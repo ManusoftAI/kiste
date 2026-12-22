@@ -1,0 +1,544 @@
+{
+ "agent": [
+  {
+   "argv": [
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--permission-mode",
+    "auto",
+    "--append-system-prompt",
+    "Alex spricht gerade per Sprache mit dir (kleine Sprachbox na … sha256:7580d94f47eaac0eb24f126e2eee36123532d9f4b8b461ce5f2a09ddd27a9581",
+    "--session-id",
+    "<id6>",
+    "--name",
+    "Sprache <date> <clock>",
+    "--effort",
+    "medium",
+    "--",
+    "Frage"
+   ],
+   "cwd": "<brain>",
+   "secrets": [],
+   "who": "claude"
+  },
+  {
+   "argv": [
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--permission-mode",
+    "auto",
+    "--append-system-prompt",
+    "Alex spricht gerade per Sprache mit dir (kleine Sprachbox na … sha256:7580d94f47eaac0eb24f126e2eee36123532d9f4b8b461ce5f2a09ddd27a9581",
+    "--session-id",
+    "<id7>",
+    "--name",
+    "Sprache <date> <clock>",
+    "--effort",
+    "medium",
+    "--",
+    "Frage"
+   ],
+   "cwd": "<brain>",
+   "secrets": [],
+   "who": "claude"
+  },
+  {
+   "argv": [
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--permission-mode",
+    "auto",
+    "--append-system-prompt",
+    "Alex spricht gerade per Sprache mit dir (kleine Sprachbox na … sha256:7580d94f47eaac0eb24f126e2eee36123532d9f4b8b461ce5f2a09ddd27a9581",
+    "--session-id",
+    "<id8>",
+    "--name",
+    "Sprache <date> <clock>",
+    "--effort",
+    "medium",
+    "--",
+    "Frage"
+   ],
+   "cwd": "<brain>",
+   "secrets": [],
+   "who": "claude"
+  },
+  {
+   "argv": [
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--permission-mode",
+    "auto",
+    "--append-system-prompt",
+    "Alex spricht gerade per Sprache mit dir (kleine Sprachbox na … sha256:7580d94f47eaac0eb24f126e2eee36123532d9f4b8b461ce5f2a09ddd27a9581",
+    "--session-id",
+    "<id5>",
+    "--name",
+    "Sprache <date> <clock>",
+    "--effort",
+    "medium",
+    "--",
+    "Frage"
+   ],
+   "cwd": "<brain>",
+   "secrets": [],
+   "who": "claude"
+  }
+ ],
+ "files": {
+  "jobs/<id1>/answer.m4a": "file",
+  "jobs/<id1>/answer.mp3": "file",
+  "jobs/<id1>/answer.wav": "file",
+  "jobs/<id1>/input.wav": "file",
+  "jobs/<id1>/job.json": {
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "detail": "Claude gave no result (exit 3): Traceback /home/secret\n",
+   "error": "Das hat leider nicht geklappt. Versuch es bitte noch einmal.",
+   "id": "<id1>",
+   "input": "input.wav",
+   "new": false,
+   "parts": [],
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": true,
+    "score": 0.85,
+    "seconds": 2.0,
+    "short": false
+   },
+   "status": "error",
+   "timings": [
+    "speaker",
+    "stt"
+   ],
+   "transcript": "Frage",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "owner"
+  },
+  "jobs/<id2>/answer.m4a": "file",
+  "jobs/<id2>/answer.mp3": "file",
+  "jobs/<id2>/answer.wav": "file",
+  "jobs/<id2>/input.wav": "file",
+  "jobs/<id2>/job.json": {
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "detail": "Claude error: You've hit your session limit · resets 3pm",
+   "error": "Das Kontingent ist gerade aufgebraucht. Versuch es später noch einmal.",
+   "id": "<id2>",
+   "input": "input.wav",
+   "new": false,
+   "parts": [],
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": true,
+    "score": 0.85,
+    "seconds": 2.0,
+    "short": false
+   },
+   "status": "error",
+   "timings": [
+    "speaker",
+    "stt"
+   ],
+   "transcript": "Frage",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "owner"
+  },
+  "jobs/<id3>/answer.m4a": "file",
+  "jobs/<id3>/input.wav": "file",
+  "jobs/<id3>/job.json": {
+   "answer": "Ich suche.",
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "detail": "Das hat zu lange gedauert, ich habe abgebrochen.",
+   "error": "Das hat zu lange gedauert, ich habe abgebrochen.",
+   "id": "<id3>",
+   "input": "input.wav",
+   "new": false,
+   "part_texts": [
+    "Ich suche.",
+    "Das hat zu lange gedauert, ich habe abgebrochen."
+   ],
+   "parts": [
+    "part1.m4a",
+    "part2.m4a"
+   ],
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": true,
+    "score": 0.85,
+    "seconds": 2.0,
+    "short": false
+   },
+   "status": "error",
+   "timings": [
+    "speaker",
+    "stt"
+   ],
+   "transcript": "Frage",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "owner"
+  },
+  "jobs/<id3>/part1.m4a": "file",
+  "jobs/<id3>/part1.mp3": "file",
+  "jobs/<id3>/part1.wav": "file",
+  "jobs/<id3>/part2.m4a": "file",
+  "jobs/<id3>/part2.mp3": "file",
+  "jobs/<id3>/part2.wav": "file",
+  "jobs/<id4>/answer.m4a": "file",
+  "jobs/<id4>/input.wav": "file",
+  "jobs/<id4>/job.json": {
+   "answer": "Geht wieder.",
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "id": "<id4>",
+   "input": "input.wav",
+   "new": false,
+   "part_texts": [
+    "Geht wieder."
+   ],
+   "parts": [
+    "part1.m4a"
+   ],
+   "session_id": "<id5>",
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": true,
+    "score": 0.85,
+    "seconds": 2.0,
+    "short": false
+   },
+   "status": "done",
+   "timings": [
+    "claude",
+    "first_audio",
+    "speaker",
+    "stt",
+    "tts"
+   ],
+   "transcript": "Frage",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "owner"
+  },
+  "jobs/<id4>/part1.m4a": "file",
+  "jobs/<id4>/part1.mp3": "file",
+  "jobs/<id4>/part1.wav": "file",
+  "state.json": {
+   "last_used": "<volatile>",
+   "session_id": "<id5>"
+  },
+  "voices.json": {
+   "owner": "<volatile>"
+  }
+ },
+ "log": [
+  [
+   "ask 'Frage'",
+   200,
+   {
+    "answer": null,
+    "audio_url": "<server>/api/jobs/<id1>/audio",
+    "created": "<volatile>",
+    "done": true,
+    "error": "Das hat leider nicht geklappt. Versuch es bitte noch einmal.",
+    "id": "<id1>",
+    "parts": 0,
+    "ready": "yes",
+    "session_id": null,
+    "source": "box",
+    "speaker": {
+     "failed": false,
+     "ok": true,
+     "score": 0.85,
+     "seconds": 2.0,
+     "short": false
+    },
+    "status": "error",
+    "timings": [
+     "speaker",
+     "stt"
+    ],
+    "transcript": "Frage",
+    "updated": "<volatile>",
+    "who": "owner"
+   }
+  ],
+  [
+   "next after=0",
+   {
+    "answer": null,
+    "more": "no",
+    "part": 1,
+    "ready": "yes",
+    "status": "error",
+    "text": "Das hat leider nicht geklappt. Versuch es bitte noch einmal.",
+    "transcript": "Frage",
+    "url": "<server>/api/jobs/<id1>/audio"
+   }
+  ],
+  [
+   "part 1",
+   200,
+   "audio/mpeg",
+   true
+  ],
+  [
+   "ask 'Frage'",
+   200,
+   {
+    "answer": null,
+    "audio_url": "<server>/api/jobs/<id2>/audio",
+    "created": "<volatile>",
+    "done": true,
+    "error": "Das Kontingent ist gerade aufgebraucht. Versuch es später noch einmal.",
+    "id": "<id2>",
+    "parts": 0,
+    "ready": "yes",
+    "session_id": null,
+    "source": "box",
+    "speaker": {
+     "failed": false,
+     "ok": true,
+     "score": 0.85,
+     "seconds": 2.0,
+     "short": false
+    },
+    "status": "error",
+    "timings": [
+     "speaker",
+     "stt"
+    ],
+    "transcript": "Frage",
+    "updated": "<volatile>",
+    "who": "owner"
+   }
+  ],
+  [
+   "next after=0",
+   {
+    "answer": null,
+    "more": "no",
+    "part": 1,
+    "ready": "yes",
+    "status": "error",
+    "text": "Das Kontingent ist gerade aufgebraucht. Versuch es später noch einmal.",
+    "transcript": "Frage",
+    "url": "<server>/api/jobs/<id2>/audio"
+   }
+  ],
+  [
+   "part 1",
+   200,
+   "audio/mpeg",
+   true
+  ],
+  [
+   "ask 'Frage'",
+   200,
+   {
+    "answer": "Ich suche.",
+    "audio_url": "<server>/api/jobs/<id3>/audio",
+    "created": "<volatile>",
+    "done": true,
+    "error": "Das hat zu lange gedauert, ich habe abgebrochen.",
+    "id": "<id3>",
+    "parts": 2,
+    "ready": "yes",
+    "session_id": null,
+    "source": "box",
+    "speaker": {
+     "failed": false,
+     "ok": true,
+     "score": 0.85,
+     "seconds": 2.0,
+     "short": false
+    },
+    "status": "error",
+    "timings": [
+     "speaker",
+     "stt"
+    ],
+    "transcript": "Frage",
+    "updated": "<volatile>",
+    "who": "owner"
+   }
+  ],
+  [
+   "next after=0",
+   {
+    "answer": null,
+    "more": "yes",
+    "part": 1,
+    "ready": "yes",
+    "status": "error",
+    "text": "Ich suche.",
+    "transcript": "Frage",
+    "url": "<server>/api/jobs/<id3>/parts/1"
+   }
+  ],
+  [
+   "part 1",
+   200,
+   "audio/mpeg",
+   true
+  ],
+  [
+   "next after=1",
+   {
+    "answer": null,
+    "more": "no",
+    "part": 2,
+    "ready": "yes",
+    "status": "error",
+    "text": "Das hat zu lange gedauert, ich habe abgebrochen.",
+    "transcript": "Frage",
+    "url": "<server>/api/jobs/<id3>/parts/2"
+   }
+  ],
+  [
+   "part 2",
+   200,
+   "audio/mpeg",
+   true
+  ],
+  [
+   "ask 'Frage'",
+   200,
+   {
+    "answer": "Geht wieder.",
+    "audio_url": "<server>/api/jobs/<id4>/audio",
+    "created": "<volatile>",
+    "done": true,
+    "error": null,
+    "id": "<id4>",
+    "parts": 1,
+    "ready": "yes",
+    "session_id": "<id5>",
+    "source": "box",
+    "speaker": {
+     "failed": false,
+     "ok": true,
+     "score": 0.85,
+     "seconds": 2.0,
+     "short": false
+    },
+    "status": "done",
+    "timings": [
+     "claude",
+     "first_audio",
+     "speaker",
+     "stt",
+     "tts"
+    ],
+    "transcript": "Frage",
+    "updated": "<volatile>",
+    "who": "owner"
+   }
+  ],
+  [
+   "next after=0",
+   {
+    "answer": null,
+    "more": "no",
+    "part": 1,
+    "ready": "yes",
+    "status": "done",
+    "text": "Geht wieder.",
+    "transcript": "Frage",
+    "url": "<server>/api/jobs/<id4>/parts/1"
+   }
+  ],
+  [
+   "part 1",
+   200,
+   "audio/mpeg",
+   true
+  ]
+ ],
+ "models": [
+  {
+   "lib": "parakeet",
+   "model": "nemo-parakeet-tdt-0.6b-v3"
+  },
+  {
+   "lib": "piper",
+   "model": "de_DE-thorsten-medium.onnx"
+  }
+ ],
+ "stt": [
+  {
+   "lib": "parakeet",
+   "sample_rate": 16000
+  },
+  {
+   "lib": "parakeet",
+   "sample_rate": 16000
+  },
+  {
+   "lib": "parakeet",
+   "sample_rate": 16000
+  },
+  {
+   "lib": "parakeet",
+   "sample_rate": 16000
+  }
+ ],
+ "tts": [
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Das hat leider nicht geklappt. Versuch es bitte noch einmal.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Das Kontingent ist gerade aufgebraucht. Versuch es später noch einmal.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Ich suche.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Das hat zu lange gedauert, ich habe abgebrochen.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Geht wieder.",
+   "voice": [
+    "azelma"
+   ]
+  }
+ ]
+}

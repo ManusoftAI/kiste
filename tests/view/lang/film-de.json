@@ -1,0 +1,48 @@
+{
+  "question": "Habe ich das Gartenhaus jemals fertig gebaut?",
+  "answer": [
+    "In deiner Notiz vom März steht: dieses Wochenende, ganz sicher. In denen vom April, Mai und Juni auch.",
+    "Ich habe es auf nächstes Wochenende verschoben. Ganz sicher."
+  ],
+  "phone_question": "Haben wir noch\nMilch zu Hause?",
+  "phone_answer": "Nein. Aber du hast vier Gläser Senf.",
+  "phone_listens": "Ich höre zu ...",
+  "captions": [
+    [
+      "Das ist eine Kiste.",
+      "Sie heißt Kiste.\nDer Name hat eine Minute gedauert."
+    ],
+    [
+      "Du drückst und fragst.",
+      "Sie hört nur zu, solange du drückst."
+    ],
+    [
+      "Sie liest deine Notizen.",
+      "Alle. Tut mir leid."
+    ],
+    [
+      "Sie antwortet.",
+      "Laut. Vor allen Leuten."
+    ],
+    [
+      "Deine Stimme bleibt zu Hause.",
+      "Nur der Text geht an die KI deiner Wahl.\nNimm eine lokale, und nicht einmal der."
+    ],
+    [
+      "Unterwegs? Frag dein Handy.",
+      "Ein iOS-Kurzbefehl, derselbe Server."
+    ],
+    [
+      "Genauso ehrlich.",
+      "„Nein. Aber du hast vier Gläser Senf.“"
+    ]
+  ],
+  "end": [
+    "100 % Open Source aus Bio-Anbau.",
+    "Code aus Freilandhaltung. Ohne Aktivierungswort. Kann Spuren von Bugs enthalten."
+  ],
+  "seal": [
+    "BIO",
+    "handgedrückt"
+  ]
+}

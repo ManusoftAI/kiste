@@ -1,0 +1,16 @@
+{
+  "id": "seventies",
+  "name": "Seventies",
+  "base": "terminal",
+  "bg": "#1d1713", "card": "#30261f", "pressed": "#463930",
+  "fg": "#fff3dc", "dim": "#b8a68c", "off": "#5a4c40",
+  "accent": "#ff5a36", "accent2": "#e9b44c", "accent_pressed": "#d2431f", "ink": "#ffffff",
+  "ok": "#4fc3a1", "bad": "#ff5a5a", "warn": "#ffd166",
+  "ring": ["#e9b44c", "#2a9d8f"],
+  "palette": ["#ff5a36", "#d99a26", "#2a9d8f", "#c8553d"],
+  "listen": ["#e9b44c", "#ff5a36", "#2a9d8f"],
+  "speak": ["#2a9d8f", "#ff5a36", "#e9b44c"],
+  "logo": "#fff3dc",
+  "round": true, "border": 0, "icon_box": true, "commands": false,
+  "home": "tiles", "wave": "bars", "think": "dots", "deco": "none", "font": "round"
+}

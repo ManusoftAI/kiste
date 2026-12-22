@@ -1,0 +1,62 @@
+{
+ "agent": [],
+ "files": {
+  "box-battery.csv": [
+   "time,bat,mv,charging,screen,state,rssi,uptime,version,bssid,ch,ap",
+   "<time>,80,3900,1,on,idle,-60,5,v1,34e1a9ba2aca,6,attic"
+  ],
+  "box-charger.json": "file",
+  "box-log/<day>.log": [
+   "=== <clock> boot=ab12 pos=0 uptime=5 version=v1",
+   "line 1",
+   "line 2"
+  ]
+ },
+ "log": [
+  [
+   "status",
+   200,
+   "application/json",
+   {
+    "ok": true
+   }
+  ],
+  [
+   "log",
+   200,
+   "application/json",
+   {
+    "ok": true
+   }
+  ],
+  [
+   "log",
+   200,
+   "application/json",
+   {
+    "dup": true,
+    "ok": true
+   }
+  ],
+  [
+   "log too large",
+   413,
+   "application/json",
+   {
+    "error": "log chunk too large"
+   }
+  ]
+ ],
+ "models": [
+  {
+   "lib": "parakeet",
+   "model": "nemo-parakeet-tdt-0.6b-v3"
+  },
+  {
+   "lib": "piper",
+   "model": "de_DE-thorsten-medium.onnx"
+  }
+ ],
+ "stt": [],
+ "tts": []
+}

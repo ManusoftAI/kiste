@@ -1,0 +1,198 @@
+{
+ "agent": [
+  {
+   "argv": [
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--permission-mode",
+    "auto",
+    "--append-system-prompt",
+    "Alex spricht gerade per Sprache mit dir (kleine Sprachbox na … sha256:7580d94f47eaac0eb24f126e2eee36123532d9f4b8b461ce5f2a09ddd27a9581",
+    "--session-id",
+    "<id3>",
+    "--name",
+    "Sprache <date> <clock>",
+    "--effort",
+    "medium",
+    "--",
+    "Dauert länger"
+   ],
+   "cwd": "<brain>",
+   "secrets": [],
+   "who": "claude"
+  },
+  {
+   "argv": [
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--permission-mode",
+    "auto",
+    "--append-system-prompt",
+    "Alex spricht gerade per Sprache mit dir (kleine Sprachbox na … sha256:7580d94f47eaac0eb24f126e2eee36123532d9f4b8b461ce5f2a09ddd27a9581",
+    "--session-id",
+    "<id2>",
+    "--name",
+    "Sprache <date> <clock>",
+    "--effort",
+    "medium",
+    "--",
+    "Dauert länger"
+   ],
+   "cwd": "<brain>",
+   "secrets": [],
+   "who": "claude"
+  }
+ ],
+ "files": {
+  "jobs/<id1>/answer.m4a": "file",
+  "jobs/<id1>/input.wav": "file",
+  "jobs/<id1>/job.json": {
+   "answer": "Jetzt aber. Fertig geworden.",
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "id": "<id1>",
+   "input": "input.wav",
+   "new": false,
+   "part_texts": [
+    "Jetzt aber. Fertig geworden."
+   ],
+   "parts": [
+    "part1.m4a"
+   ],
+   "session_id": "<id2>",
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": true,
+    "score": 0.85,
+    "seconds": 2.0,
+    "short": false
+   },
+   "status": "done",
+   "timings": [
+    "claude",
+    "first_audio",
+    "speaker",
+    "stt",
+    "tts"
+   ],
+   "transcript": "Dauert länger",
+   "tries": 2,
+   "updated": "<volatile>",
+   "who": "owner"
+  },
+  "jobs/<id1>/part1.m4a": "file",
+  "jobs/<id1>/part1.wav": "file",
+  "state.json": {
+   "last_used": "<volatile>",
+   "session_id": "<id2>"
+  },
+  "voices.json": {
+   "owner": "<volatile>"
+  }
+ },
+ "log": [
+  [
+   "ask 'Dauert länger'",
+   200,
+   {
+    "done": false,
+    "id": "<id1>",
+    "source": "box",
+    "who": "owner"
+   }
+  ],
+  [
+   "before",
+   {
+    "answer": null,
+    "more": "yes",
+    "part": 1,
+    "ready": "yes",
+    "status": "thinking",
+    "text": "Ich fange an.",
+    "transcript": "Dauert länger",
+    "url": "<server>/api/jobs/<id1>/parts/1"
+   }
+  ],
+  [
+   "after",
+   {
+    "answer": "Jetzt aber. Fertig geworden.",
+    "audio_url": "<server>/api/jobs/<id1>/audio",
+    "created": "<volatile>",
+    "done": true,
+    "error": null,
+    "id": "<id1>",
+    "parts": 1,
+    "ready": "yes",
+    "session_id": "<id2>",
+    "source": "box",
+    "speaker": {
+     "failed": false,
+     "ok": true,
+     "score": 0.85,
+     "seconds": 2.0,
+     "short": false
+    },
+    "status": "done",
+    "timings": [
+     "claude",
+     "first_audio",
+     "speaker",
+     "stt",
+     "tts"
+    ],
+    "transcript": "Dauert länger",
+    "updated": "<volatile>",
+    "who": "owner"
+   }
+  ]
+ ],
+ "models": [
+  {
+   "lib": "parakeet",
+   "model": "nemo-parakeet-tdt-0.6b-v3"
+  },
+  {
+   "lib": "parakeet",
+   "model": "nemo-parakeet-tdt-0.6b-v3"
+  },
+  {
+   "lib": "piper",
+   "model": "de_DE-thorsten-medium.onnx"
+  },
+  {
+   "lib": "piper",
+   "model": "de_DE-thorsten-medium.onnx"
+  }
+ ],
+ "stt": [
+  {
+   "lib": "parakeet",
+   "sample_rate": 16000
+  }
+ ],
+ "tts": [
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Ich fange an.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Jetzt aber. Fertig geworden.",
+   "voice": [
+    "azelma"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,9 @@
+menu "Kiste"
+    config BOX_SYSTEM_SOUNDS
+        bool "Systemklänge (Start, Update beginnt, Update fertig)"
+        default y
+        help
+            Short tunes at a cold start (not when waking up from deep sleep),
+            when an update begins to load and at the first start of a new version.
+            Switch off: CONFIG_BOX_SYSTEM_SOUNDS=n in sdkconfig.defaults and sdkconfig.
+endmenu

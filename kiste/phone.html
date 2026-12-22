@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kiste</title>
+<style>
+:root{color-scheme:light dark;--bg:#f2f2f7;--card:#fff;--text:#111;--dim:#6b6b70;--accent:#b84a00;--on:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1d24;--text:#fff;--dim:#a7a7ad;--accent:#ff9040;--on:#000}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.4 system-ui,sans-serif}
+main{max-width:34rem;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:1.7rem;margin:0 0 12px}h2{font-size:1.1rem;margin:0 0 4px}
+p{margin:0 0 12px;color:var(--dim)}
+ol,ul{margin:0 0 12px;padding-left:1.4rem}li{margin:0 0 6px}
+section{background:var(--card);border-radius:14px;padding:16px;margin:0 0 12px}
+button,a{display:block;width:100%;font:inherit;font-weight:600;text-align:center;text-decoration:none;min-height:48px;padding:12px 16px;margin:8px 0 0;border:0;border-radius:10px;background:var(--accent);color:var(--on)}
+</style>
+</head>
+<body>
+<main id="main"></main>
+<script>
+"use strict";
+const T = {
+en: {title:"Kiste on the iPhone", copyT:"1. Copy the connection", copyP:"Address and token of your server, in one piece.", copy:"Copy", copied:"Copied",
+  addT:"2. Add a shortcut", addP:"Do this for one of them or for both. The copy from step 1 counts for both.",
+  addS:"Tap one below, then “Download”.|Open the download: tap the arrow in the address bar of Safari, then “Downloads”. Or open the Files app, folder Downloads.|Tap the file “Kiste”. The Shortcuts app opens. Tap “Set Up Shortcut”.|Tap the empty field, then “Paste”.|Tap “Add Shortcut”.", rec:"Kiste: records what you say", dict:"Kiste Text: dictates, works in noise",
+  askT:"3. Ask something", askP:"Open the Shortcuts app and tap “Kiste”. The first time, allow what the iPhone asks for: microphone, local network and your server. After you have spoken, tap to stop. The answer is read out.",
+  startT:"4. Start it faster", startP:"Choose what you like, all of them work side by side.",
+  startS:"Siri: say “Hey Siri, Kiste”.|Action button: Settings → Action Button → Shortcut → Kiste.|Tap on the back: Settings → Accessibility → Touch → Back Tap → Double Tap → Kiste.|Home screen: in the Shortcuts app hold “Kiste”, then Share → Add to Home Screen.|Lock screen or Control Center: edit it and add the control “Shortcut”, then choose Kiste.",
+  awayP:"Away from home the iPhone needs a tunnel to your network, such as WireGuard.",
+  none:"Run “kiste phone” on the computer of your server and scan the code it shows."},
+de: {title:"Kiste auf dem iPhone", copyT:"1. Verbindung kopieren", copyP:"Adresse und Token deines Servers, in einem Stück.", copy:"Kopieren", copied:"Kopiert",
+  addT:"2. Kurzbefehl hinzufügen", addP:"Mach das für einen oder für beide. Die Kopie aus Schritt 1 gilt für beide.",
+  addS:"Unten einen antippen, dann „Laden“.|Den Download öffnen: in der Adresszeile von Safari auf den Pfeil tippen, dann „Downloads“. Oder die App Dateien öffnen, Ordner Downloads.|Die Datei „Kiste“ antippen. Die App Kurzbefehle geht auf. „Kurzbefehl konfigurieren“ antippen.|In das leere Feld tippen, dann „Einsetzen“.|„Kurzbefehl hinzufügen“ antippen.", rec:"Kiste: nimmt auf, was du sagst", dict:"Kiste Text: diktiert, geht auch bei Lärm",
+  askT:"3. Etwas fragen", askP:"Öffne die App Kurzbefehle und tippe auf „Kiste“. Erlaube beim ersten Mal, wonach das iPhone fragt: Mikrofon, lokales Netzwerk und deinen Server. Wenn du fertig gesprochen hast, tippe zum Beenden. Die Antwort wird vorgelesen.",
+  startT:"4. Schneller starten", startP:"Such dir aus, was dir gefällt, alles geht nebeneinander.",
+  startS:"Siri: „Hey Siri, Kiste“ sagen.|Aktionstaste: Einstellungen → Aktionstaste → Kurzbefehl → Kiste.|Auf die Rückseite tippen: Einstellungen → Bedienungshilfen → Tippen → Auf Rückseite tippen → Doppeltippen → Kiste.|Home-Bildschirm: in der App Kurzbefehle „Kiste“ gedrückt halten, dann Teilen → Zum Home-Bildschirm.|Sperrbildschirm oder Kontrollzentrum: bearbeiten, das Steuerelement „Kurzbefehl“ hinzufügen und Kiste wählen.",
+  awayP:"Unterwegs braucht das iPhone einen Tunnel in dein Netz, etwa WireGuard.",
+  none:"Starte „kiste phone“ auf dem Computer deines Servers und scanne den Code, den es zeigt."}};
+const lang = navigator.language.startsWith("de") ? "de" : "en", L = T[lang];
+document.documentElement.lang = lang;
+const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const token = location.hash.slice(1);   // behind the #, so it never reaches a log
+if (token) history.replaceState(null, "", location.pathname);
+
+function copy(button) {
+  const box = el("textarea", {value: location.origin + " " + token, readOnly: true});   // navigator.clipboard needs https
+  box.style.cssText = "position:fixed;top:0;opacity:0";
+  document.body.append(box);
+  box.focus();
+  box.setSelectionRange(0, box.value.length);
+  if (document.execCommand("copy")) button.textContent = "✓ " + L.copied;
+  else prompt(L.copyT, box.value);
+  box.remove();
+}
+const part = (title, text, ...more) => el("section", {}, el("h2", {textContent: title}), el("p", {textContent: text}), ...more);
+const list = (tag, text) => el(tag, {}, ...text.split("|").map(x => el("li", {textContent: x})));
+const add = (name, text) => el("a", {href: "/phone/" + encodeURIComponent(name) + ".shortcut", textContent: text});
+document.getElementById("main").append(el("h1", {textContent: L.title}), ...(token ? [
+  part(L.copyT, L.copyP, el("button", {textContent: L.copy, onclick: e => copy(e.target)})),
+  part(L.addT, L.addP, list("ol", L.addS), add("Kiste", L.rec), add("Kiste Text", L.dict)),
+  part(L.askT, L.askP),
+  part(L.startT, L.startP, list("ul", L.startS), el("p", {textContent: L.awayP}))] : [part(L.title, L.none)]));
+</script>
+</body>
+</html>

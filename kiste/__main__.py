@@ -1,0 +1,50 @@
+"""The command `kiste`, on the computer of the server:
+
+    kiste setup        ask everything and set it up; again to change an answer
+    kiste ask "..."    ask a question here, without a box
+    kiste box          put the firmware on a new box and set it up, over USB
+    kiste phone        ask with the iPhone, without a box
+    kiste doctor       find out what is wrong
+    kiste logs         what the server is doing right now
+    kiste update       get the newest version, for the box as well
+    kiste restart      restart the server as soon as nobody is waiting for an answer
+    kiste check        try an adapter or a language you have written
+    kiste serve        run the server in this window
+    kiste uninstall    stop it and remove it from the autostart
+
+Without the command: `uv run python -m kiste ...` in this folder. More about one of them: kiste <command> --help
+"""
+from __future__ import annotations
+
+import importlib
+import os
+import sys
+
+from .service import certificates
+from .settings import ROOT, read_env
+
+COMMANDS = {"setup": "setup", "ask": "client", "box": "usb", "phone": "phone", "doctor": "doctor", "logs": "service", "update": "update",
+            "restart": "restart", "check": "check", "serve": "serve", "uninstall": "service"}
+
+
+def main() -> int:
+    name, args = (sys.argv[1:2] or [""])[0], sys.argv[2:]
+    if name not in COMMANDS:
+        print(__doc__.strip())
+        return 0 if name in ("", "help", "-h", "--help") else 2
+    os.chdir(ROOT)
+    for key, value in (certificates() | read_env(ROOT / ".env")).items():
+        os.environ.setdefault(key, value)
+    module = importlib.import_module(f".{COMMANDS[name]}", __package__)
+    if args[:1] in (["--help"], ["-h"]) and name != "setup":
+        print((module.__doc__ or "").strip())
+        return 0
+    try:
+        return getattr(module, name if COMMANDS[name] == "service" else "main")(args) or 0
+    except KeyboardInterrupt:
+        print()
+        return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main())

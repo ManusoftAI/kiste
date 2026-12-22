@@ -1,0 +1,2430 @@
+#include "esp_system.h"
+#include "voice_engine.h"
+
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
+#include "box_battery.h"
+#include "box_power.h"
+#include "box_service.h"
+#include "box_setup.h"
+#include "rec_queue.h"
+#include "box_config.h"
+#include "box_lang.h"
+#include "assets/clip_battery_de.h"
+#include "assets/clip_battery_en.h"
+#include "net_probe.h"
+#include <math.h>
+#include "bsp_board_extra.h"
+#include "cJSON.h"
+#include "esp_heap_caps.h"
+#include "esp_http_client.h"
+#include "esp_attr.h"
+#include "esp_log.h"
+#include "esp_netif.h"
+#include "esp_random.h"
+#include "esp_timer.h"
+#include "esp_wifi.h"
+#include "decoder/esp_audio_dec.h"
+#include "decoder/impl/esp_mp3_dec.h"
+#include "simple_dec/esp_audio_simple_dec.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/event_groups.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
+#include "nvs.h"
+
+static const char *TAG = "voice";
+
+// What is heard, for the tests on the PC (tests/box); empty on the box
+#ifndef VE_TRACE
+#define VE_TRACE(...) ((void)0)
+#endif
+
+#define RATE 24000
+#define SLOTS 4                          // ES7210 TDM: mic1, echo reference, mic2, empty
+#define CHUNK_FRAMES (RATE / 100)        // 10 ms
+#define MAX_REC_S 60                     // without microSD (recording only in RAM)
+#define MAX_REC_SD_S 600                 // with microSD: 10 min, against recording forever by accident
+#define MIN_REC_MS 500                   // shorter = pressed by accident (pocket), dropped with a "tock"
+#define OWNER BSP_EXTRA_AUDIO_OWNER_VOICE
+
+#define EV_START BIT0
+#define EV_STOP BIT1
+#define EV_CANCEL BIT2
+#define EV_SWITCH (1 << 8)               // change to another server (s_want)
+#define EV_CHECK BIT3                    // look for missed answers
+#define EV_JINGLE BIT4                   // play a system sound (start/update), see ve_play_jingle
+#define EV_READ BIT5                     // read out the answer to a saved question (tapped)
+
+#define BAT_LOW_PCT 15                   // warn from here on (like the red symbol on the start screen)
+#define BAT_OK_PCT 25                    // only above this (or on the cable) the next warning counts again
+
+#define ANSWER_WAIT_S (15 * 60)          // the box does not wait longer (on battery it falls asleep earlier, the answer is fetched later)
+#ifndef BOX_STATUS_REPORT
+#define BOX_STATUS_REPORT 1              // battery report to the server (0 = off)
+#endif
+#define STATUS_EVERY_MS (60 * 1000)      // how often the box reports battery and state to the server
+#define CHECK_EVERY_MS (60 * 1000)       // how often to look for missed answers when idle
+#define REPLAY_MAX_AGE_S (6 * 3600)      // older missed answers are not read out any more
+#define QUEUE_CHECK_MS (15 * 1000)       // while recordings/answers of the queue are open
+#define RESEND_LIVE_US (120LL * 1000000)  // for this long after the recording, sending it late still counts as a normal question
+#define GONG_AGAIN_US (20LL * 1000000)   // in the dark, sound the gong again if nothing was heard for this long
+#define RESEND_CHECK_MS (5 * 1000)       // how often this is tried during that time
+#define HOLD_AWAKE_US (5LL * 60 * 1000000)   // for this long the box stays out of deep sleep for it
+
+static EventGroupHandle_t s_ev;
+static SemaphoreHandle_t s_lock;
+static ve_status_t s_st;
+static int16_t *s_pcm;                   // recording, 16 kHz mono, PSRAM (at most MAX_REC_S)
+static size_t s_pcm_len;                 // samples in it
+static bool s_rec_sd;                    // the current recording also goes to the microSD
+static rq_item_t s_rec_meta;             // ID, time and note of the last recording
+// Answers to recordings that were sent late: not read out but announced with a gong (NVS "late2").
+// If a new question comes first, they move to the waiting list and are read out in order.
+#define LATE_MAX 10
+typedef struct { char id[40]; char created[40]; } late_t;
+static late_t s_late[LATE_MAX];
+static int s_late_n;
+static char s_late_id[40];               // shown, a tap reads it out
+static int64_t s_done_at;                // when the last answer was finished
+static int64_t s_rec_end;                // end of the last recording (esp_timer)
+static bool s_resend_live;               // it did not get out: send it soon and read the answer out like for a normal question
+static int64_t s_hold_since;             // since when the box has stayed awake for the queue
+static bool s_session;                   // the audio session is ours
+// Board manager/display have started: only then touch the microSD. When the talk key wakes the box, the
+// engine already runs while the display starts; its access to the card initialised the board manager a second
+// time in parallel with main, and the box hung while waking up (only off/on helped).
+static volatile bool s_board_ready;
+static volatile int s_want;              // wanted server (cfg_server_id), 0 = none
+static volatile bool s_new_servers;      // the setup was closed, maybe with other servers
+// What belongs to a server is in NVS under its number. The first one keeps the names from before.
+static const char *nkey(const char *name)
+{
+    static char k[16];
+    const int id = cfg_server_id();
+    if (id == 1) return name;
+    snprintf(k, sizeof(k), "%s.%d", name, id);
+    return k;
+}
+static bool s_rq_ready;                  // queue on the card has been read
+static void (*s_fg_cb)(void);
+static char s_last[40];                  // "created" of the last answer that is done (NVS)
+static bool s_gong;                      // a gong before the next part of the answer (box was dark)
+static bool s_fg_pending;                // bring the voice app to the front as soon as somebody wakes the display
+// Interrupting without loss: answers the box was still waiting for when the key was pressed again are read out
+// in order after the new recording (first the old ones, then the new one). Who interrupts while an answer is read
+// out has stopped it on purpose: the rest is not caught up, but the server tells the model what was not heard.
+#define PENDING_MAX 12                   // also for recordings that are sent late before a new question
+typedef struct { char id[40]; char created[40]; int after; bool foreign; } pending_t;   // foreign: kids mode
+static pending_t s_pending[PENDING_MAX];
+static int s_pending_n;
+static char s_cut[40];                   // answer that was interrupted while being read out, goes along with the next recording
+static int s_cut_heard;                  // parts of it that were heard completely
+static volatile int64_t s_paused_at;     // deep sleep forgets the position: stay awake for a while
+#define PAUSE_AWAKE_US (30LL * 60 * 1000000)
+static volatile int64_t s_press_at;      // last key press: how long does the microphone take? (log)
+
+// Copies text without cutting a character (umlaut) at the end
+static void utf8_fit(char *s, size_t size)
+{
+    size_t n = strlen(s), i = n;
+    if (n + 1 < size) return;   // nothing cut off
+    while (i > 0 && ((uint8_t)s[i - 1] & 0xC0) == 0x80) i--;
+    if (i == 0) return;
+    const uint8_t c = (uint8_t)s[i - 1];
+    const size_t need = c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : c >= 0xC0 ? 2 : 1;
+    if (n - (i - 1) < need) s[i - 1] = 0;
+}
+
+static void text_copy(char *dst, const char *src, size_t size)
+{
+    strlcpy(dst, src, size);
+    utf8_fit(dst, size);
+}
+
+// ------------------------------------------------------------------ Status
+
+static void st_set(ve_state_t state)
+{
+    if (state == VE_DONE) s_done_at = esp_timer_get_time();
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    s_st.state = state;
+    s_st.seq++;
+    xSemaphoreGive(s_lock);
+}
+
+static void st_error(const char *msg)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    strlcpy(s_st.error, msg, sizeof(s_st.error));
+    s_st.state = VE_ERROR;
+    s_st.seq++;
+    xSemaphoreGive(s_lock);
+    ESP_LOGW(TAG, "%s", msg);
+}
+
+void ve_get_status(ve_status_t *out)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    *out = s_st;
+    xSemaphoreGive(s_lock);
+}
+
+bool ve_get_muted(void) { return s_st.muted; }
+ve_state_t ve_get_state(void) { return s_st.state; }
+int ve_held(void) { return s_st.held; }
+bool ve_has_new(void) { return s_st.late; }
+
+// Muted and dark: nobody would notice an answer (no gong, no sound, the text disappears after a minute).
+// So it goes to the gong list, and instead of the gong the display lights up with "new answer" (show_late).
+static bool unnoticed(void) { return s_st.muted && box_power_screen() == BOX_SCREEN_OFF; }
+bool ve_answer_started(void) { return s_st.answer[0] != 0; }
+
+bool ve_busy(void)
+{
+    ve_state_t st = s_st.state;
+    // Waiting (VE_THINKING) does not count: the display dims as when idle, ve_hold_awake keeps the box awake
+    // Pause does not either: forgotten, it kept the display bright until the battery was empty
+    return st == VE_RECORDING || st == VE_SENDING || (st == VE_SPEAKING && !s_st.paused);
+}
+
+bool ve_recording(void)
+{
+    return s_st.state == VE_RECORDING || (s_ev && (xEventGroupGetBits(s_ev) & EV_START));
+}
+
+bool ve_in_use(void)
+{
+    return ve_busy() || s_st.state == VE_THINKING || s_st.state == VE_SPEAKING || ve_recording();   // also while paused
+}
+
+void ve_set_muted(bool muted)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    s_st.muted = muted;
+    s_st.seq++;
+    xSemaphoreGive(s_lock);
+    nvs_handle_t h;
+    if (nvs_open("voice", NVS_READWRITE, &h) == ESP_OK) {
+        nvs_set_u8(h, "mute", muted);
+        nvs_commit(h);
+        nvs_close(h);
+    }
+}
+
+void ve_toggle_pause(void)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    s_st.paused = !s_st.paused;
+    s_paused_at = esp_timer_get_time();
+    s_st.seq++;
+    xSemaphoreGive(s_lock);
+}
+
+bool ve_get_paused(void) { return s_st.paused; }
+
+void ve_set_foreground_cb(void (*cb)(void)) { s_fg_cb = cb; }
+
+void ve_start_recording(void)
+{
+    s_press_at = esp_timer_get_time();
+    xEventGroupClearBits(s_ev, EV_STOP);   // from now on EV_STOP means: released after this press
+    xEventGroupSetBits(s_ev, EV_START);
+}
+void ve_stop_and_send(void) { xEventGroupSetBits(s_ev, EV_STOP); }
+void ve_cancel(void) { xEventGroupSetBits(s_ev, EV_CANCEL); }
+
+// Interrupt if the key was pressed again or cancelled
+static bool interrupted(void)
+{
+    return xEventGroupGetBits(s_ev) & (EV_START | EV_CANCEL);
+}
+
+// Pause between two attempts: a key press ends it at once
+static void pause_ms(int ms)
+{
+    xEventGroupWaitBits(s_ev, EV_START | EV_CANCEL, pdFALSE, pdFALSE, pdMS_TO_TICKS(ms));
+}
+
+// End the sound at once: interrupted or muted. When paused, wait here.
+static bool stop_sound(void)
+{
+    while (s_st.paused && !s_st.muted && !interrupted()) vTaskDelay(pdMS_TO_TICKS(50));
+    return interrupted() || s_st.muted;
+}
+
+// ------------------------------------------------------------------ Audio
+
+static bool audio_open(void)
+{
+    if (s_session) return true;
+    if (bsp_extra_audio_session_acquire(OWNER) != ESP_OK) return false;
+    s_session = true;
+    if (bsp_extra_codec_init() != ESP_OK ||
+        bsp_extra_codec_set_voice_fs(RATE, CODEC_DEFAULT_BIT_WIDTH, SLOTS, BSP_EXTRA_ES7210_TDM_ALL_SLOTS_MASK,
+                                     BSP_EXTRA_ES7210_PHYSICAL_FRONT_MIC_MASK) != ESP_OK) {
+        bsp_extra_audio_session_release(OWNER);
+        s_session = false;
+        return false;
+    }
+    return true;
+}
+
+static void audio_close(void)
+{
+    if (!s_session) return;
+    bsp_extra_codec_dev_stop();
+    bsp_extra_audio_session_release(OWNER);
+    s_session = false;
+}
+
+// ------------------------------------------------------------------ Signals
+// Fixed meanings: pling = recording, plong = sent, tock = dropped/error, gong = answer is there,
+// three notes down = finished reading out in the dark (tell_finished).
+// They also play when muted: with a dark box they are the only feedback.
+typedef enum { TONE_PLING, TONE_PLONG, TONE_TOCK } tone_t;
+static void output_silence(void);
+
+static void play_tone(tone_t tone)
+{
+    if (!audio_open()) return;
+    VE_TRACE("%s", tone == TONE_PLING ? "pling" : tone == TONE_PLONG ? "plong" : "tock");
+    float f1, f2, len, decay;
+    switch (tone) {
+    case TONE_PLING: f1 = 1318.5f; f2 = 1760.0f; len = 0.18f; decay = 18.0f; break;   // bright, upwards
+    case TONE_PLONG: f1 = 784.0f;  f2 = 523.3f;  len = 0.26f; decay = 12.0f; break;   // lower, downwards
+    default:         f1 = 196.0f;  f2 = 196.0f;  len = 0.09f; decay = 40.0f; break;   // short, dull
+    }
+    const int n = (int)(RATE * len);
+    int16_t *out = heap_caps_malloc((size_t)n * 2 * sizeof(int16_t), MALLOC_CAP_SPIRAM);
+    if (!out) return;
+    for (int i = 0; i < n; i++) {
+        float t = (float)i / RATE, half = len * 0.4f;
+        float f = t < half ? f1 : f2;           // two short tones in a row
+        float u = t < half ? t : t - half;
+        float v = 0.28f * sinf(2 * (float)M_PI * f * u) * expf(-u * decay);
+        if (tone == TONE_TOCK) v *= 1.4f;
+        int edge = (int)(u * RATE);
+        if (edge < 48) v *= edge / 48.0f;       // no click
+        out[i * 2] = out[i * 2 + 1] = (int16_t)(v * 32767);
+    }
+    for (int i = 0; i < n; i += 2400) {
+        int m = n - i < 2400 ? n - i : 2400;
+        bsp_extra_i2s_write(out + i * 2, (size_t)m * 2 * sizeof(int16_t), NULL, 1000);
+    }
+    output_silence();
+    free(out);
+}
+
+// ------------------------------------------------------------------ System sounds
+// Start (cold start, not on wake-up), update begins, update done (first start of the new version).
+// Can be left out of the build: CONFIG_BOX_SYSTEM_SOUNDS (Kconfig of this component).
+static volatile int s_jingle = -1;
+
+static void play_notes(const float *f, int count, float note_len, float decay)
+{
+    if (!audio_open()) return;
+    const int per = (int)(RATE * note_len), n = per * count;
+    int16_t *out = heap_caps_malloc((size_t)n * 2 * sizeof(int16_t), MALLOC_CAP_SPIRAM);
+    if (!out) return;
+    for (int i = 0; i < n; i++) {
+        int k = i / per;
+        float u = (float)(i - k * per) / RATE;
+        float v = 0.24f * sinf(2 * (float)M_PI * f[k] * u) * expf(-u * decay);
+        int edge = i - k * per;
+        if (edge < 48) v *= edge / 48.0f;
+        out[i * 2] = out[i * 2 + 1] = (int16_t)(v * 32767);
+    }
+    for (int i = 0; i < n; i += 2400) {
+        int m = n - i < 2400 ? n - i : 2400;
+        bsp_extra_i2s_write(out + i * 2, (size_t)m * 2 * sizeof(int16_t), NULL, 1000);
+    }
+    output_silence();
+    free(out);
+}
+
+static bool play_jingle(int kind)
+{
+    static const float start[] = {523.3f, 659.3f, 784.0f};                 // C-E-G, calmly upwards
+    static const float update[] = {784.0f, 784.0f, 1046.5f, 1046.5f};      // twice double: "something is going on"
+    static const float updated[] = {523.3f, 659.3f, 784.0f, 1046.5f};      // C-E-G-C: new version is running
+    if (!audio_open()) return false;
+    switch (kind) {
+    case VE_JINGLE_START:   play_notes(start, 3, 0.14f, 9.0f); break;
+    case VE_JINGLE_UPDATE:  play_notes(update, 4, 0.11f, 16.0f); break;
+    default:                play_notes(updated, 4, 0.16f, 8.0f); break;
+    }
+    return true;
+}
+
+// Read out in the dark: G-E-C downwards (start sound backwards) = that was all. As long as it is missing, more is to come.
+// With a bright display it says "done" there.
+static void tell_finished(void)
+{
+    if (s_st.muted || box_power_screen() != BOX_SCREEN_OFF || interrupted()) return;
+    static const float notes[] = {784.0f, 659.3f, 523.3f};
+    VE_TRACE("done");
+    play_notes(notes, 3, 0.12f, 14.0f);
+    audio_close();
+}
+
+static SemaphoreHandle_t s_jingle_done;
+
+// Wi-Fi power saving on again, unless an update is loading (that needs it off, see box_service.c)
+static void ps_idle(void)
+{
+    if (!box_ota_busy()) esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
+}
+
+// Runs in the update task before the download: waits until the sound is over. While flash is written,
+// caches and tasks stop for moments again and again, and a sound playing at the same time crackles.
+static void ota_started(void)
+{
+    if (!s_jingle_done) return;
+    xSemaphoreTake(s_jingle_done, 0);
+    ve_play_jingle(VE_JINGLE_UPDATE);
+    xSemaphoreTake(s_jingle_done, pdMS_TO_TICKS(6000));
+}
+
+void ve_play_jingle(int kind)
+{
+#if CONFIG_BOX_SYSTEM_SOUNDS
+    if (!s_ev) return;
+    s_jingle = kind;
+    xEventGroupSetBits(s_ev, EV_JINGLE);
+#else
+    (void)kind;
+#endif
+}
+
+static void make_uuid(char *out);
+
+// 24 kHz -> 16 kHz (3:2) while recording, with a small low-pass (mean of neighbours): 3 samples become 2.
+// Needs the first sample of the next group of three, so it is one group behind.
+static int s_ds[3], s_ds_n;
+
+static int ds_push(int v, int16_t *out)
+{
+    if (s_ds_n < 3) {
+        s_ds[s_ds_n++] = v;
+        return 0;
+    }
+    const int a = s_ds[0], b = s_ds[1], c = s_ds[2];
+    out[0] = (int16_t)((a * 2 + b) / 3);
+    out[1] = (int16_t)((b + c * 2 + v) / 4);
+    s_ds[0] = v;
+    s_ds_n = 1;
+    return 2;
+}
+
+static int ds_flush(int16_t *out)   // last full group (without a successor)
+{
+    if (s_ds_n < 3) return 0;
+    const int a = s_ds[0], b = s_ds[1], c = s_ds[2];
+    out[0] = (int16_t)((a * 2 + b) / 3);
+    out[1] = (int16_t)((b + c * 3) / 4);
+    s_ds_n = 0;
+    return 2;
+}
+
+// Store 16 kHz samples: in RAM (up to MAX_REC_S) and, if possible, on the microSD
+static void rec_store(const int16_t *x, int n)
+{
+    for (int i = 0; i < n && s_pcm_len < (size_t)RQ_RATE * MAX_REC_S; i++) s_pcm[s_pcm_len++] = x[i];
+    if (s_rec_sd && !rq_rec_push(x, (size_t)n)) {
+        s_rec_sd = false;   // the card is on strike: go on in RAM only (at most MAX_REC_S)
+        ESP_LOGW(TAG, "recording: microSD fails, going on in RAM only");
+    }
+}
+
+// Records until STOP/CANCEL/START comes or the maximum length is reached. true = send it.
+// s_rec_meta.samples = length; s_rec_sd = complete on the microSD (queue).
+static bool record(void)
+{
+    static int16_t chunk[CHUNK_FRAMES * SLOTS];
+    static int16_t out16[CHUNK_FRAMES];   // 10 ms at 16 kHz = 160 samples (+ spare)
+    // If this comes to nothing (too short, cancelled), the previous unsent recording stays the last one
+    static rq_item_t before;
+    before = s_rec_meta;
+    s_pcm_len = 0;
+    s_ds_n = 0;
+    s_hold_since = 0;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    s_st.rec_ms = 0;
+    s_st.level = 0;
+    s_st.transcript[0] = 0;
+    s_st.answer[0] = 0;
+    s_st.error[0] = 0;
+    s_st.late = s_st.hidden = false;
+    xSemaphoreGive(s_lock);
+    // An answer to a saved question that is shown but not read out yet stays first in the gong list:
+    // if the new question gets out, it is read out before, otherwise shown again later.
+    s_late_id[0] = 0;
+    st_set(VE_RECORDING);
+    // Create the file on the card before the pling: that can take some hundred ms (check the card, create
+    // the file), afterwards the first words would be missing
+    memset(&s_rec_meta, 0, sizeof(s_rec_meta));
+    make_uuid(s_rec_meta.id);   // same ID with every attempt: the server does not create a second job
+    const time_t now = time(NULL);
+    s_rec_meta.recorded_at = now > 1767225600 ? (int64_t)now : 0;   // the clock is set (RTC/NTP)
+    strlcpy(s_rec_meta.cut, s_cut, sizeof(s_rec_meta.cut));
+    s_rec_meta.cut_heard = s_cut_heard;
+    s_rec_meta.server = cfg_server_id();
+    const int64_t t_sd = esp_timer_get_time();
+    s_rec_sd = s_rq_ready && rq_rec_begin(&s_rec_meta);   // before the start is complete: RAM only
+    if (s_rec_sd) ESP_LOGI(TAG, "recording file created in %d ms", (int)((esp_timer_get_time() - t_sd) / 1000));
+    if (!audio_open()) {
+        rq_rec_end(false);
+        s_rec_sd = false;
+        s_rec_meta = before;
+        st_error(tr("Audio is in use"));
+        return false;
+    }
+    ESP_LOGI(TAG, "pling %d ms after the press", (int)((esp_timer_get_time() - s_press_at) / 1000));
+    play_tone(TONE_PLING);   // from now on the microphone listens
+    // Drop the settling of the ADC and the pling itself (~250 ms)
+    for (int i = 0; i < 25; i++) bsp_extra_i2s_read(chunk, sizeof(chunk), NULL, 1000);
+    size_t total = 0;   // 16 kHz samples in total (maybe more on the card than in RAM)
+    bool cancel = false;
+    int mic_errors = 0;
+    for (;;) {
+        EventBits_t b = xEventGroupGetBits(s_ev);
+        if (b & EV_CANCEL) {
+            cancel = true;
+            break;
+        }
+        if (b & (EV_STOP | EV_START)) {
+            xEventGroupClearBits(s_ev, EV_STOP | EV_START);
+            break;
+        }
+        size_t got = 0;
+        if (bsp_extra_i2s_read(chunk, sizeof(chunk), &got, 1000) != ESP_OK) {
+            if (++mic_errors > 100) break;   // microphone on strike: send what is there instead of "listening" forever
+            vTaskDelay(pdMS_TO_TICKS(10));
+            continue;
+        }
+        mic_errors = 0;
+        size_t frames = got / (sizeof(int16_t) * SLOTS);
+        int peak = 0, k = 0;
+        for (size_t f = 0; f < frames; f++) {
+            int v = ((int)chunk[f * SLOTS + 0] + (int)chunk[f * SLOTS + 2]) / 2;
+            k += ds_push(v, out16 + k);
+            if (v < 0) v = -v;
+            if (v > peak) peak = v;
+        }
+        rec_store(out16, k);
+        total += (size_t)k;
+        xSemaphoreTake(s_lock, portMAX_DELAY);
+        s_st.rec_ms = (uint32_t)(total / (RQ_RATE / 1000));   // total * 1000 would overflow after 4.5 minutes
+        s_st.level = peak * 100 / 12000 > 100 ? 100 : peak * 100 / 12000;
+        s_st.seq++;
+        xSemaphoreGive(s_lock);
+        const size_t max = (size_t)RQ_RATE * (s_rec_sd ? MAX_REC_SD_S : MAX_REC_S);
+        if (total >= max) break;   // maximum length: send by itself
+    }
+    if (!cancel) {
+        int k = ds_flush(out16);
+        rec_store(out16, k);
+        total += (size_t)k;
+    }
+    if (cancel || total / (RQ_RATE / 1000) < MIN_REC_MS) {
+        rq_rec_end(false);
+        s_rec_sd = false;
+        s_rec_meta = before;
+        if (cancel) return false;
+        play_tone(TONE_TOCK);
+        st_error(tr("Too short"));
+        return false;
+    }
+    s_resend_live = false;   // new question: an older waiting recording is not the last one any more
+    s_rec_end = esp_timer_get_time();
+    play_tone(TONE_PLONG);   // end of the recording (also without Wi-Fi: then the display says "saved")
+    s_rec_sd = s_rec_sd ? rq_rec_end(true) : rq_rec_rescue(s_pcm_len);   // rescue: the card has failed on the way
+    s_rec_meta.samples = (uint32_t)(s_rec_sd ? total : s_pcm_len);
+    if (s_rec_sd) {
+        s_cut[0] = 0;   // the note is in the file now and goes to the server with it
+        xSemaphoreTake(s_lock, portMAX_DELAY);
+        s_st.queued = rq_count();
+        xSemaphoreGive(s_lock);
+    }
+    ESP_LOGI(TAG, "recording %lu ms%s", (unsigned long)(total / (RQ_RATE / 1000)),
+             s_rec_sd ? ", on the microSD" : " (RAM only)");
+    return true;
+}
+
+static void wav_header(uint8_t *h, uint32_t samples, uint32_t rate)
+{
+    uint32_t data = samples * 2, riff = 36 + data, byte_rate = rate * 2;
+    memcpy(h, "RIFF", 4);
+    memcpy(h + 4, &riff, 4);
+    memcpy(h + 8, "WAVEfmt ", 8);
+    uint32_t fmt_len = 16;
+    uint16_t pcm = 1, ch = 1, align = 2, bits = 16;
+    memcpy(h + 16, &fmt_len, 4);
+    memcpy(h + 20, &pcm, 2);
+    memcpy(h + 22, &ch, 2);
+    memcpy(h + 24, &rate, 4);
+    memcpy(h + 28, &byte_rate, 4);
+    memcpy(h + 32, &align, 2);
+    memcpy(h + 34, &bits, 2);
+    memcpy(h + 36, "data", 4);
+    memcpy(h + 40, &data, 4);
+}
+
+// ------------------------------------------------------------------ HTTP
+// Everything the engine waits for runs in small pieces: so a key press works at once in every phase, and
+// not only when connection, upload or download are done or have failed after many seconds.
+// breakable = stop on a key press.
+#define HTTP_SLICE_MS 250                // a piece waits at most this long
+#define HTTP_STALL_US (5LL * 1000000)    // without progress for this long, connect again
+
+static esp_http_client_handle_t http_new(const char *url, int method)
+{
+    esp_http_client_config_t cfg = {.url = url, .method = method, .timeout_ms = 1000, .buffer_size = 4096,
+                                    .buffer_size_tx = 2048};
+    esp_http_client_handle_t c = esp_http_client_init(&cfg);
+    if (!c) return NULL;   // that is no address
+    char auth[160];
+    snprintf(auth, sizeof(auth), "Bearer %s", box_token());
+    esp_http_client_set_header(c, "Authorization", auth);
+    return c;
+}
+
+// Connect with growing attempts (1, 2, 4 s): if the first packet got lost, a new attempt is faster than
+// waiting. First the probe, which can be stopped, then the real connection: that one blocks, but is done at once
+// after the probe. From then on HTTP_SLICE_MS counts for every read and write.
+static bool http_open(esp_http_client_handle_t c, int len, int budget_ms, bool breakable)
+{
+    const int64_t end = esp_timer_get_time() + (int64_t)budget_ms * 1000;
+    for (int ms = 1000;; ms = ms < 4000 ? ms * 2 : 4000) {
+        const int left = (int)((end - esp_timer_get_time()) / 1000);
+        if (left <= 0) return false;
+        const probe_t p = net_probe(box_server_url(), ms < left ? ms : left, breakable ? interrupted : NULL);
+        if (p == PROBE_TIMEOUT) continue;
+        // Refused at once (no Wi-Fi, service restarting): the caller decides when to try again
+        if (p != PROBE_OK || (breakable && interrupted())) return false;
+        esp_http_client_set_timeout_ms(c, 1000);
+        if (esp_http_client_open(c, len) == ESP_OK) {
+            esp_http_client_set_timeout_ms(c, HTTP_SLICE_MS);
+            return true;
+        }
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+}
+
+// false = connection lost, stuck for too long or key pressed
+static bool http_send(esp_http_client_handle_t c, const char *data, size_t len, bool breakable)
+{
+    int64_t last = esp_timer_get_time();
+    while (len) {
+        if (breakable && interrupted()) return false;
+        // 0 = no room in the send buffer in this piece, nothing got out (if there is room, 8 KB always fit completely)
+        const int w = esp_http_client_write(c, data, (int)len);
+        if (w < 0) return false;
+        if (w > 0) {
+            data += w;
+            len -= (size_t)w;
+            last = esp_timer_get_time();
+        } else if (esp_timer_get_time() - last > HTTP_STALL_US) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Wait for the answer. HTTP status, 0 = no answer (in time) or key pressed
+static int http_status(esp_http_client_handle_t c, int budget_ms, bool breakable)
+{
+    const int64_t end = esp_timer_get_time() + (int64_t)budget_ms * 1000;
+    int64_t r;
+    while ((r = esp_http_client_fetch_headers(c)) == -ESP_ERR_HTTP_EAGAIN) {
+        if ((breakable && interrupted()) || esp_timer_get_time() > end) return 0;
+    }
+    const int st = r < 0 ? 0 : esp_http_client_get_status_code(c);
+    return st > 0 ? st : 0;
+}
+
+// Read the whole answer, ends with 0. Length, -1 = incomplete, too long or key pressed
+static int http_body(esp_http_client_handle_t c, char *buf, int cap, bool breakable)
+{
+    int n = 0;
+    int64_t last = esp_timer_get_time();
+    while (n < cap - 1) {
+        const int r = esp_http_client_read(c, buf + n, cap - 1 - n);
+        if (r > 0) {
+            n += r;
+            last = esp_timer_get_time();
+        } else if (r != -ESP_ERR_HTTP_EAGAIN) {
+            break;   // done or connection lost
+        }
+        if (breakable && interrupted()) return -1;
+        if (esp_timer_get_time() - last > HTTP_STALL_US) return -1;
+    }
+    buf[n] = 0;
+    if (!esp_http_client_is_complete_data_received(c)) {
+        ESP_LOGW(TAG, "answer incomplete (%d bytes)", n);
+        return -1;
+    }
+    return n;
+}
+
+// GET with its answer. Status like http_status, with 200 the text is in buf
+static int http_get(const char *url, char *buf, int cap, int open_ms, int wait_ms)
+{
+    esp_http_client_handle_t c = http_new(url, HTTP_METHOD_GET);
+    if (!c) return 0;
+    int status = 0;
+    if (http_open(c, 0, open_ms, true)) {
+        status = http_status(c, wait_ms, true);
+        if (status == 200 && http_body(c, buf, cap, true) <= 0) status = 0;
+    }
+    esp_http_client_cleanup(c);
+    return status;
+}
+
+// Loads a sound file from the server completely into PSRAM (a part of an answer is mostly below 100 KB).
+// It is only played afterwards: so nothing stutters when the Wi-Fi is slow for a moment.
+// If nothing comes for 5 s (Wi-Fi stuck) or no answer at all, the connection is made again and loading goes on
+// where it stopped, with Range (up to 5 attempts, at most 45 s together); half a part is never
+// played. *refused: the server has answered but does not have the part.
+static uint8_t *download(const char *url, const char *format, size_t *len, bool *refused)
+{
+    char full[320];
+    snprintf(full, sizeof(full), "%s%sformat=%s", url, strchr(url, '?') ? "&" : "?", format);
+    uint8_t *buf = NULL;
+    size_t cap = 0, n = 0;
+    int64_t cl = -1, t0 = esp_timer_get_time();
+    bool done = false;
+    *refused = false;
+    for (int attempt = 0; attempt < 5 && !done && !interrupted() && esp_timer_get_time() - t0 < 45LL * 1000000; attempt++) {
+        esp_http_client_handle_t c = http_new(full, HTTP_METHOD_GET);
+        if (!c) {   // another attempt does not make it an address: go on with the next part
+            *refused = true;
+            break;
+        }
+        char range[40];
+        if (n > 0) {
+            snprintf(range, sizeof(range), "bytes=%u-", (unsigned)n);
+            esp_http_client_set_header(c, "Range", range);
+        }
+        if (!http_open(c, 0, 8000, true)) {
+            ESP_LOGW(TAG, "part: connection failed (attempt %d)", attempt + 1);
+            esp_http_client_cleanup(c);
+            pause_ms(500);
+            continue;
+        }
+        const int status = http_status(c, 8000, true);
+        if (status == 0) {   // the answer did not come in time (slow Wi-Fi): try again, do not give up
+            ESP_LOGW(TAG, "part: no answer (attempt %d)", attempt + 1);
+            esp_http_client_cleanup(c);
+            continue;
+        }
+        const int64_t got = esp_http_client_get_content_length(c);
+        if (n == 0) {
+            ESP_LOGI(TAG, "part: HTTP %d, length %lld", status, (long long)got);
+            if (status != 200) {
+                *refused = true;
+                esp_http_client_cleanup(c);
+                break;
+            }
+            cl = got;
+            cap = cl > 0 ? (size_t)cl : 512 * 1024;
+            if (cap > 6 * 1024 * 1024) cap = 6 * 1024 * 1024;
+            free(buf);   // from the previous attempt, which broke before the first byte
+            buf = heap_caps_malloc(cap, MALLOC_CAP_SPIRAM);
+        } else {
+            ESP_LOGW(TAG, "part: going on from %u, HTTP %d", (unsigned)n, status);
+            if (status == 200) n = 0;            // the server cannot do Range: from the beginning
+            else if (status != 206) { esp_http_client_cleanup(c); break; }
+        }
+        int64_t last = esp_timer_get_time();
+        while (buf && !interrupted()) {
+            if (cl > 0 && n >= (size_t)cl) { done = true; break; }   // all there
+            if (n == cap) {                                          // without Content-Length: let it grow
+                uint8_t *nb = heap_caps_realloc(buf, cap * 2, MALLOC_CAP_SPIRAM);
+                if (!nb) break;
+                buf = nb;
+                cap *= 2;
+            }
+            size_t want = cap - n > 16384 ? 16384 : cap - n;
+            int r = esp_http_client_read(c, (char *)buf + n, (int)want);
+            if (r > 0) {
+                n += r;
+                last = esp_timer_get_time();
+                continue;
+            }
+            if (r != -ESP_ERR_HTTP_EAGAIN) {   // end or connection lost
+                done = cl <= 0 && r == 0 && esp_http_client_is_complete_data_received(c);
+                break;
+            }
+            if (esp_timer_get_time() - last > HTTP_STALL_US) break;   // stuck: connect again
+        }
+        esp_http_client_cleanup(c);
+        if (!buf) break;
+    }
+    ESP_LOGI(TAG, "part: %u of %lld bytes in %d ms", (unsigned)n, (long long)cl,
+             (int)((esp_timer_get_time() - t0) / 1000));
+    if (buf && (!done || n < 44 || interrupted())) {
+        free(buf);
+        buf = NULL;
+    }
+    *len = n;
+    return buf;
+}
+
+static volatile int s_play_level;   // only for the wave on the screen
+
+int ve_play_level(void) { return s_st.state == VE_SPEAKING && !s_st.paused ? s_play_level : 0; }
+
+static void play_out(const int16_t *out, int frames)   // stereo
+{
+    int peak = 0;
+    for (int i = 0; i < frames * 2; i += 8) {   // every fourth is enough
+        const int v = out[i] < 0 ? -out[i] : out[i];
+        if (v > peak) peak = v;
+    }
+    s_play_level = peak * 100 / 16000 > 100 ? 100 : peak * 100 / 16000;
+    bsp_extra_i2s_write((void *)out, (size_t)frames * 2 * sizeof(int16_t), NULL, 1000);
+}
+
+// Plays 16-bit PCM (mono/stereo, any rate) as 24 kHz stereo (linear conversion)
+static void output_pcm(const int16_t *in, size_t frames, int ch, uint32_t rate)
+{
+    static int16_t out[2400 * 2];
+    if (rate == RATE) {   // Normal case (Pocket TTS delivers 24 kHz): only double it to stereo, do not lose a sample
+        size_t i = 0;
+        while (i < frames && !stop_sound()) {
+            int o = 0;
+            for (; o < 2400 && i < frames; o++, i++) {
+                int16_t v = ch == 2 ? (int16_t)((in[i * 2] + in[i * 2 + 1]) / 2) : in[i];
+                out[o * 2] = v;
+                out[o * 2 + 1] = v;
+            }
+            play_out(out, o);
+        }
+        return;
+    }
+    const uint32_t step = (uint32_t)(((uint64_t)rate << 16) / RATE);   // 16.16 fixed point
+    uint64_t pos = 0;
+    while (!stop_sound()) {
+        int o = 0;
+        while (o < 2400 && (pos >> 16) + 1 < frames) {
+            size_t i = pos >> 16;
+            uint32_t frac = pos & 0xFFFF;
+            int a = ch == 2 ? (in[i * 2] + in[i * 2 + 1]) / 2 : in[i];
+            int b = ch == 2 ? (in[(i + 1) * 2] + in[(i + 1) * 2 + 1]) / 2 : in[i + 1];
+            int16_t v = (int16_t)(a + (((b - a) * (int32_t)frac) >> 16));
+            out[o * 2] = v;
+            out[o * 2 + 1] = v;
+            o++;
+            pos += step;
+        }
+        if (!o) break;
+        play_out(out, o);
+    }
+}
+
+static void output_silence(void)
+{
+    static int16_t zero[1200 * 2];   // 50 ms, so that the end is not cut off
+    s_play_level = 0;
+    bsp_extra_i2s_write(zero, sizeof(zero), NULL, 1000);
+}
+
+// Decodes an MP3 (completely in memory) and plays it
+static bool play_mp3(const uint8_t *mp3, size_t len)
+{
+    // skip the ID3v2 header
+    if (len > 10 && memcmp(mp3, "ID3", 3) == 0) {
+        size_t tag = 10 + ((mp3[6] & 0x7F) << 21 | (mp3[7] & 0x7F) << 14 | (mp3[8] & 0x7F) << 7 | (mp3[9] & 0x7F));
+        if (tag >= len) return false;
+        mp3 += tag;
+        len -= tag;
+    }
+    esp_audio_simple_dec_cfg_t cfg = {.dec_type = ESP_AUDIO_SIMPLE_DEC_TYPE_MP3};
+    esp_audio_simple_dec_handle_t dec = NULL;
+    if (esp_audio_simple_dec_open(&cfg, &dec) != ESP_AUDIO_ERR_OK) return false;
+    const size_t pcm_cap = 4608 * 2;   // an MP3 frame: at most 1152 samples x 2 channels x 2 bytes (with spare)
+    int16_t *pcm = heap_caps_malloc(pcm_cap, MALLOC_CAP_SPIRAM);
+    bool ok = pcm && audio_open();
+    esp_audio_simple_dec_info_t info = {0};
+    esp_audio_simple_dec_raw_t raw = {.buffer = (uint8_t *)mp3, .len = len, .eos = true};
+    int empty = 0;
+    while (ok && raw.len && !stop_sound()) {
+        esp_audio_simple_dec_out_t out = {.buffer = (uint8_t *)pcm, .len = pcm_cap};
+        raw.consumed = 0;
+        esp_audio_err_t r = esp_audio_simple_dec_process(dec, &raw, &out);
+        if (r == ESP_AUDIO_ERR_BUFF_NOT_ENOUGH) {   // output buffer too small: make it bigger
+            int16_t *bigger = heap_caps_realloc(pcm, out.needed_size, MALLOC_CAP_SPIRAM);
+            if (!bigger) break;
+            pcm = bigger;
+            continue;
+        }
+        if (r != ESP_AUDIO_ERR_OK || raw.consumed > raw.len || (!raw.consumed && !out.decoded_size)) {
+            ESP_LOGW(TAG, "MP3 decoder stops (%d)", r);
+            break;
+        }
+        raw.buffer += raw.consumed;
+        raw.len -= raw.consumed;
+        if (!out.decoded_size) {
+            if (++empty > 64) break;
+            continue;
+        }
+        empty = 0;
+        if (!info.sample_rate &&
+            (esp_audio_simple_dec_get_info(dec, &info) != ESP_AUDIO_ERR_OK || !info.sample_rate ||
+             info.bits_per_sample != 16 || (info.channel != 1 && info.channel != 2))) {
+            ok = false;
+            break;
+        }
+        output_pcm(pcm, out.decoded_size / (info.channel * 2), info.channel, info.sample_rate);
+    }
+    if (ok && !stop_sound()) output_silence();
+    esp_audio_simple_dec_close(dec);
+    free(pcm);
+    return ok;
+}
+
+// Plays a WAV (16 bit, mono/stereo, any rate) as 24 kHz stereo
+static bool play_wav(const uint8_t *wav, size_t len)
+{
+    uint16_t ch, bits;
+    uint32_t rate;
+    memcpy(&ch, wav + 22, 2);
+    memcpy(&rate, wav + 24, 4);
+    memcpy(&bits, wav + 34, 2);
+    if (ch < 1 || ch > 2 || bits != 16 || rate < 8000) return false;
+    // find the "data" block (mostly at 36, but may be elsewhere)
+    size_t off = 12;
+    const uint8_t *pcm = NULL;
+    size_t pcm_len = 0;
+    while (off + 8 <= len) {
+        uint32_t sz;
+        memcpy(&sz, wav + off + 4, 4);
+        if (memcmp(wav + off, "data", 4) == 0) {
+            pcm = wav + off + 8;
+            pcm_len = len - off - 8;
+            if (sz < pcm_len) pcm_len = sz;
+            break;
+        }
+        if (sz > len - off - 8) break;   // broken, and close to 4 GB it would go round in circles
+        off += 8 + sz + (sz & 1);
+    }
+    if (!pcm || !audio_open()) return false;
+    output_pcm((const int16_t *)pcm, pcm_len / (ch * 2), ch, rate);
+    output_silence();
+    return true;
+}
+
+// Two-tone gong (about 0.7 s): announces an answer if the box was dark
+static void play_gong(void)
+{
+    if (!audio_open()) return;
+    VE_TRACE("gong");
+    const int n = RATE * 7 / 10;
+    int16_t *pcm = heap_caps_malloc(n * sizeof(int16_t), MALLOC_CAP_SPIRAM);
+    if (!pcm) return;
+    for (int i = 0; i < n; i++) {
+        float t = (float)i / RATE, v = 0;
+        v += 0.30f * sinf(2 * (float)M_PI * 880.0f * t) * expf(-t * 6.0f);              // high tone
+        if (t >= 0.22f) {
+            float u = t - 0.22f;
+            v += 0.30f * sinf(2 * (float)M_PI * 659.3f * u) * expf(-u * 5.0f);          // lower tone
+        }
+        if (i < 48) v *= i / 48.0f;   // no click at the beginning
+        pcm[i] = (int16_t)(v * 32767);
+    }
+    output_pcm(pcm, n, 1, RATE);
+    output_silence();
+    free(pcm);
+}
+
+// ------------------------------------------------------------------ battery almost empty
+// Say it once per discharge, right after an answer: then somebody is surely listening. The symbol alone was not
+// noticed with a dark display. Kept in NVS: otherwise it would come again after every deep sleep.
+static bool s_bat_told;
+
+static void bat_told(bool told)
+{
+    if (s_bat_told == told) return;
+    s_bat_told = told;
+    nvs_handle_t h;
+    if (nvs_open("voice", NVS_READWRITE, &h) == ESP_OK) {
+        nvs_set_u8(h, "battold", told);
+        nvs_commit(h);
+        nvs_close(h);
+    }
+}
+
+static void battery_check(void)
+{
+    int pct = -1, mv = 0;
+    bool charging = false;
+    if (!box_battery_get(&pct, &mv, &charging) || pct < 0) return;
+    if (charging || pct >= BAT_OK_PCT) bat_told(false);
+    // Once low, it stays low until charging: under load the value goes up and down by some percent
+    const bool low = !charging && (pct <= BAT_LOW_PCT || (s_st.bat_low && pct < BAT_OK_PCT));
+    if (low == s_st.bat_low) return;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    s_st.bat_low = low;
+    s_st.seq++;
+    xSemaphoreGive(s_lock);
+}
+
+// After an answer that was read out completely. When muted only as text (voice app), it is said after unmuting.
+static void battery_tell(void)
+{
+    battery_check();
+    if (!s_st.bat_low || s_bat_told || s_st.muted || interrupted()) return;
+    VE_TRACE("battery");
+    const bool ok = strcmp(cfg_lang(), "de") == 0 ? play_mp3(CLIP_BATTERY_DE, sizeof(CLIP_BATTERY_DE))
+                                                  : play_mp3(CLIP_BATTERY_EN, sizeof(CLIP_BATTERY_EN));
+    audio_close();
+    if (!ok || interrupted() || s_st.muted) return;   // not heard to the end: once more after the next answer
+    ESP_LOGI(TAG, "battery almost empty: announced");
+    bat_told(true);
+}
+
+// PART_LOST = did not arrive (again later), PART_BROKEN = the server does not have it or it is broken
+typedef enum { PART_PLAYED, PART_LOST, PART_BROKEN } part_result_t;
+
+static part_result_t play_url(const char *url)
+{
+    size_t len = 0;
+    int64_t t0 = esp_timer_get_time();
+    bool refused;
+    uint8_t *data = download(url, "mp3", &len, &refused);   // MP3: ~10x smaller than WAV
+    if (!data) return refused ? PART_BROKEN : PART_LOST;
+    ESP_LOGI(TAG, "part loaded: %u KB in %d ms", (unsigned)(len / 1024), (int)((esp_timer_get_time() - t0) / 1000));
+    VE_TRACE("play:%s", strrchr(url, '=') ? strrchr(url, '=') + 1 : url);
+    bool ok = memcmp(data, "RIFF", 4) == 0 ? play_wav(data, len) : play_mp3(data, len);
+    free(data);
+    return ok ? PART_PLAYED : PART_BROKEN;
+}
+
+// ------------------------------------------------------------------ Server
+
+static void make_uuid(char *out)
+{
+    uint8_t b[16];
+    esp_fill_random(b, sizeof(b));
+    b[6] = (b[6] & 0x0F) | 0x40;
+    b[8] = (b[8] & 0x3F) | 0x80;
+    sprintf(out, "%02x%02x%02x%02x-%02x%02x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x", b[0], b[1], b[2], b[3],
+            b[4], b[5], b[6], b[7], b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15]);
+}
+
+static bool online(void)
+{
+    esp_netif_t *sta = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
+    esp_netif_ip_info_t ip;
+    return sta && esp_netif_get_ip_info(sta, &ip) == ESP_OK && ip.ip.addr;
+}
+
+// Wi-Fi is up and the server can be reached the right way: away from home only with the tunnel, otherwise token
+// and recording would go to a stranger's device if the network there uses the same addresses as at home.
+static bool network_up(void) { return box_server_path() && online(); }
+
+// Short probe before a saved recording is visibly ("sending ...") sent late
+static bool server_reachable(void)
+{
+    char url[160], buf[512];
+    snprintf(url, sizeof(url), "%s/health", box_server_url());
+    return http_get(url, buf, sizeof(buf), 3000, 3000) == 200;
+}
+
+// After an early start from deep sleep the recording is done before the Wi-Fi is up: wait up to 15 s.
+// Do not ask before ~5.5 s of uptime, the network stack is only created after ~4.5 s.
+static bool wait_network(void)
+{
+    int64_t until = esp_timer_get_time() + 15000000LL;
+    for (;;) {
+        if (esp_timer_get_time() > 5500000LL && network_up()) {
+            // Woken by the talk key, the engine asked for this before Wi-Fi was running, and it had no effect:
+            // the first upload then went out with power saving on
+            esp_wifi_set_ps(WIFI_PS_NONE);
+            return true;
+        }
+        if (esp_timer_get_time() > until || interrupted()) return false;
+        vTaskDelay(pdMS_TO_TICKS(200));
+    }
+}
+
+// Who was speaking? The server sorts every recording while it is uploaded ("who"): owner, short = too short
+// to check, otherwise a stranger (kids mode or refused). After a stranger's voice the owner's waiting answers are
+// neither shown nor read out until the owner speaks again. In NVS: off/on does not lift it.
+// "unclear" (too short, e.g. pressed by accident) and "short" say nothing about the voice and change nothing.
+static bool s_foreign;
+static bool s_up_foreign;                // last recording
+
+static void held_set(int n)
+{
+    if (s_st.held == n) return;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    s_st.held = n;
+    s_st.seq++;
+    xSemaphoreGive(s_lock);
+}
+
+static void who_update(const char *who)
+{
+    const bool owner = who && strcmp(who, "owner") == 0;
+    const bool unsure = who && (strcmp(who, "short") == 0 || strcmp(who, "unclear") == 0);
+    s_up_foreign = !owner && !unsure;   // not given: a stranger, to be safe
+    if (unsure || s_foreign == s_up_foreign) return;
+    s_foreign = s_up_foreign;
+    if (!s_foreign) held_set(0);   // The owner is back and gets them read out now
+    nvs_handle_t h;
+    if (nvs_open("voice", NVS_READWRITE, &h) == ESP_OK) {
+        nvs_set_u8(h, nkey("foreign"), s_foreign);
+        nvs_commit(h);
+        nvs_close(h);
+    }
+}
+
+// Uploads a recording, returns job ID and "created". from_file: from the queue (rq_open before),
+// otherwise from RAM (s_pcm). m: ID, time of the recording, note about an interruption, length.
+// *refused: the server refuses it for good (empty, too big), another attempt does not help.
+static bool upload(char *job_id, char *created, const rq_item_t *m, bool from_file, bool *refused)
+{
+    *refused = false;
+    char url[160];
+    snprintf(url, sizeof(url), "%s/api/ask?wait=0", box_server_url());
+    int64_t t0 = esp_timer_get_time();
+    static const char *B = "----kiste7f3a";
+    char head[900];
+    char extra[300] = "";
+    int el = 0;
+    if (m->cut[0]) {   // interrupted while being read out: the server tells the model what was not heard
+        el += snprintf(extra + el, sizeof(extra) - el,
+                       "--%s\r\nContent-Disposition: form-data; name=\"interrupted\"\r\n\r\n%s\r\n"
+                       "--%s\r\nContent-Disposition: form-data; name=\"heard\"\r\n\r\n%d\r\n",
+                       B, m->cut, B, m->cut_heard);
+    }
+    if (m->recorded_at > 0) {   // for old recordings the server tells the model when they were made
+        snprintf(extra + el, sizeof(extra) - el,
+                 "--%s\r\nContent-Disposition: form-data; name=\"recorded_at\"\r\n\r\n%lld\r\n", B,
+                 (long long)m->recorded_at);
+    }
+    int head_len = snprintf(head, sizeof(head),
+                            "--%s\r\nContent-Disposition: form-data; name=\"id\"\r\n\r\n%s\r\n"
+                            "--%s\r\nContent-Disposition: form-data; name=\"source\"\r\n\r\nbox\r\n"
+                            "--%s\r\nContent-Disposition: form-data; name=\"device\"\r\n\r\n%s\r\n%s"
+                            "--%s\r\nContent-Disposition: form-data; name=\"audio\"; filename=\"box.wav\"\r\n"
+                            "Content-Type: audio/wav\r\n\r\n",
+                            B, m->id, B, B, box_device(), extra, B);
+    char tail[64];
+    int tail_len = snprintf(tail, sizeof(tail), "\r\n--%s--\r\n", B);
+    const size_t samples = from_file ? m->samples : s_pcm_len;
+    uint8_t wav[44];
+    wav_header(wav, (uint32_t)samples, RQ_RATE);
+    int total = head_len + 44 + (int)(samples * 2) + tail_len;
+
+    esp_http_client_handle_t c = http_new(url, HTTP_METHOD_POST);
+    if (!c) return false;
+    char ctype[80];
+    snprintf(ctype, sizeof(ctype), "multipart/form-data; boundary=%s", B);
+    esp_http_client_set_header(c, "Content-Type", ctype);
+    // If it is on the microSD, a new question may come in between: it gets out right afterwards with the same ID.
+    // Only in RAM, the new recording would overwrite it, then the key has to wait.
+    const bool brk = from_file;
+    bool ok = false;
+    char *fbuf = from_file ? heap_caps_malloc(8192, MALLOC_CAP_SPIRAM) : NULL;
+    if ((!from_file || fbuf) && http_open(c, total, 10000, brk)) {
+        bool sent = http_send(c, head, (size_t)head_len, brk) && http_send(c, (const char *)wav, 44, brk);
+        size_t left = samples * 2;
+        const char *p = (const char *)s_pcm;
+        while (left && sent) {
+            size_t want = left > 8192 ? 8192 : left;
+            if (from_file) {   // from the card, piece by piece
+                sent = rq_read(fbuf, want) == want;
+                p = fbuf;
+            }
+            sent = sent && http_send(c, p, want, brk);
+            if (!from_file) p += want;
+            left -= want;
+        }
+        sent = sent && http_send(c, tail, (size_t)tail_len, brk);
+        const int status = sent ? http_status(c, 10000, brk) : 0;
+        // Big enough for question and answer: on a repetition the job may already be done
+        const int cap = 64 * 1024;
+        char *buf = status == 200 ? heap_caps_malloc(cap, MALLOC_CAP_SPIRAM) : NULL;
+        const bool body = buf && http_body(c, buf, cap, brk) > 0;
+        const int ms = (int)((esp_timer_get_time() - t0) / 1000);
+        if (body) {
+            ESP_LOGI(TAG, "Upload %u KB in %d ms (HTTP %d)%s", (unsigned)(total / 1024), ms, status,
+                     from_file ? " from the microSD" : "");
+            cJSON *j = cJSON_Parse(buf);
+            const cJSON *id = cJSON_GetObjectItem(j, "id");
+            const char *cr = cJSON_GetStringValue(cJSON_GetObjectItem(j, "created"));
+            if (cJSON_IsString(id)) {
+                strlcpy(job_id, id->valuestring, 40);
+                strlcpy(created, cr ? cr : "", 40);
+                who_update(cJSON_GetStringValue(cJSON_GetObjectItem(j, "who")));
+                ok = true;
+            }
+            cJSON_Delete(j);
+        } else {
+            *refused = status == 400 || status == 413 || status == 422;
+            ESP_LOGW(TAG, "upload %s after %d ms (HTTP %d)", brk && interrupted() ? "interrupted" : "broken off", ms,
+                     status);
+        }
+        free(buf);
+    } else {
+        ESP_LOGW(TAG, "upload: no connection after %d ms", (int)((esp_timer_get_time() - t0) / 1000));
+    }
+    free(fbuf);
+    esp_http_client_cleanup(c);
+    return ok;
+}
+
+typedef enum { SR_SENT, SR_FAILED, SR_REFUSED } sr_result_t;
+
+// Upload a recording with up to 3 attempts. From the queue: delete it there afterwards; if the server refuses it
+// for good, it is put aside, otherwise nothing behind it would ever get through.
+static sr_result_t send_recording(char *job, char *created, const rq_item_t *m, bool from_file)
+{
+    bool sent = false, refused = false;
+    for (int attempt = 0; attempt < 3 && !sent && !refused && !interrupted(); attempt++) {
+        if (attempt) {
+            if (from_file) pause_ms(1000); else vTaskDelay(pdMS_TO_TICKS(1000));
+        }
+        if (from_file) {
+            rq_item_t it;
+            if (!rq_open(m->id, &it)) return SR_FAILED;
+            sent = upload(job, created, &it, true, &refused);
+            rq_close();
+        } else {
+            sent = upload(job, created, m, false, &refused);
+        }
+    }
+    if (sent && from_file) rq_remove(m->id);
+    if (refused && from_file && !rq_reject(m->id)) return SR_FAILED;
+    return sent ? SR_SENT : refused ? SR_REFUSED : SR_FAILED;
+}
+
+typedef enum { FA_DONE, FA_FAILED, FA_INTERRUPTED, FA_GONE } fa_result_t;
+
+// Counts attempts for the same part, also across several fetch_answer
+static bool part_give_up(const char *id, int part)
+{
+    static char last[40];
+    static int last_part, n;
+    if (strcmp(last, id) != 0 || last_part != part) {
+        strlcpy(last, id, sizeof(last));
+        last_part = part;
+        n = 0;
+    }
+    if (++n < 3) return false;
+    ESP_LOGW(TAG, "part %d of %s does not arrive, going on without it", part, id);
+    n = 0;
+    return true;
+}
+
+// Fetches parts of the answer, shows the text and plays the sound.
+// FA_DONE = answer complete (also if the server reports an error, which is then read out),
+// FA_INTERRUPTED = stopped by key, FA_FAILED = did not arrive (completely) -> caught up later from *heard,
+// FA_GONE = the server does not know the job any more.
+// start_after: skip parts that were heard. *heard: afterwards the parts heard completely (absolute),
+// *while_speaking: with FA_INTERRUPTED, whether pressed while reading out (true) or while waiting (false).
+static fa_result_t fetch_answer(const char *job_id, int start_after, bool *server_error, int *heard,
+                                bool *while_speaking)
+{
+    int after = start_after;
+    *server_error = false;
+    *heard = start_after;
+    *while_speaking = false;
+    const int cap = 64 * 1024;   // question and answer of a long recording (8 KB were not enough: it waited forever)
+    char *buf = heap_caps_malloc(cap, MALLOC_CAP_SPIRAM);
+    if (!buf) return FA_FAILED;
+    fa_result_t res = FA_FAILED;
+    // Long answers (the model looks things up first) may take time. Wi-Fi power saving stays off during the whole
+    // answer (the caller does that): switching it before every part made downloads hang at the repeater,
+    // in power saving mode incoming packets wait for the next DTIM beacon.
+    int64_t deadline = esp_timer_get_time() + (int64_t)ANSWER_WAIT_S * 1000000;
+    int fails = 0, lost = 0, shown = start_after;
+    int64_t last_sound = 0;
+    while (esp_timer_get_time() < deadline) {
+        if (interrupted()) {
+            res = FA_INTERRUPTED;
+            break;
+        }
+        char url[200];
+        // Long poll: the server answers as soon as there is something, after 25 s at the latest
+        snprintf(url, sizeof(url), "%s/api/jobs/%s/next?after=%d&wait=25", box_server_url(), job_id, after);
+        const int status = http_get(url, buf, cap, 10000, 35000);
+        if (interrupted()) continue;   // above: FA_INTERRUPTED
+        if (status == 404) {
+            res = FA_GONE;
+            break;
+        }
+        cJSON *j = status == 200 ? cJSON_Parse(buf) : NULL;
+        if (!j) {
+            // Wi-Fi gone or the like: keep trying, but not forever, otherwise the box catches up later
+            if (++fails > 60) break;
+            pause_ms(fails < 10 ? 1000 : 5000);
+            continue;
+        }
+        fails = 0;
+        const char *st = cJSON_GetStringValue(cJSON_GetObjectItem(j, "status"));
+        const char *transcript = cJSON_GetStringValue(cJSON_GetObjectItem(j, "transcript"));
+        const char *ready = cJSON_GetStringValue(cJSON_GetObjectItem(j, "ready"));
+        const char *more = cJSON_GetStringValue(cJSON_GetObjectItem(j, "more"));
+        const char *purl = cJSON_GetStringValue(cJSON_GetObjectItem(j, "url"));
+        const char *text = cJSON_GetStringValue(cJSON_GetObjectItem(j, "text"));
+        const cJSON *part = cJSON_GetObjectItem(j, "part");
+        if (transcript) {
+            xSemaphoreTake(s_lock, portMAX_DELAY);
+            static char fit[sizeof(s_st.transcript)];
+            text_copy(fit, transcript, sizeof(fit));
+            if (strcmp(s_st.transcript, fit) != 0) {
+                strlcpy(s_st.transcript, fit, sizeof(s_st.transcript));
+                s_st.seq++;
+            }
+            xSemaphoreGive(s_lock);
+        }
+        bool is_ready = ready && strcmp(ready, "yes") == 0;
+        bool has_more = more && strcmp(more, "yes") == 0;
+        if (is_ready) {
+            after = cJSON_IsNumber(part) ? part->valueint : after + 1;
+            xSemaphoreTake(s_lock, portMAX_DELAY);
+            if (text && *text && after > shown) {   // on the second attempt for the same part it is already there
+                shown = after;
+                if (s_st.answer[0]) strlcat(s_st.answer, "\n", sizeof(s_st.answer));   // one paragraph per part
+                strlcat(s_st.answer, text, sizeof(s_st.answer));
+                utf8_fit(s_st.answer, sizeof(s_st.answer));
+            }
+            // Box dark (e.g. waited for long): announce with a gong. Check before VE_SPEAKING,
+            // that switches the display on again.
+            // Only once per answer, after a longer pause (the model goes on working) once more.
+            const bool is_dark = box_power_screen() == BOX_SCREEN_OFF;
+            bool gong = s_gong || (is_dark && (!last_sound || esp_timer_get_time() - last_sound > GONG_AGAIN_US));
+            s_gong = false;
+            if (is_dark) box_power_keep_dark();   // leave it dark: gong + sound are enough, display only on a key press
+            s_st.state = VE_SPEAKING;
+            s_st.seq++;
+            bool muted = s_st.muted, played = muted;
+            xSemaphoreGive(s_lock);
+            // Muted, it is read: display bright and on for the full time (dimmed, it would go off right afterwards)
+            if (muted && !is_dark) box_power_wake();
+            if (!muted && purl && *purl) {
+                if (gong) play_gong();
+                const part_result_t pr = play_url(purl);
+                played = pr == PART_PLAYED;
+                last_sound = esp_timer_get_time();
+                if (pr == PART_LOST && !interrupted()) {
+                    // Do not skip it silently: once more now, otherwise check_missed catches up from here
+                    // If it does not come in three attempts (server reachable otherwise), go on without it: it would hold up
+                    // all later answers
+                    if (++lost < 2 || !part_give_up(job_id, after)) {
+                        cJSON_Delete(j);
+                        after = *heard;
+                        if (lost >= 2) break;
+                        st_set(VE_THINKING);
+                        continue;
+                    }
+                }
+                lost = 0;
+            }
+            if (s_fg_pending && box_power_screen() != BOX_SCREEN_OFF && s_fg_cb) {   // woken with PWR
+                s_fg_pending = false;
+                s_fg_cb();
+            }
+            if (interrupted()) {
+                // This part was not heard to the end. If nothing could be heard yet (part still loading), it counts as
+                // waiting: the answer comes after the new question.
+                *while_speaking = played || *heard > start_after;
+            } else {
+                *heard = after;
+            }
+        }
+        bool failed = st && strcmp(st, "error") == 0;
+        cJSON_Delete(j);
+        if (interrupted()) {   // pressed again while reading out
+            res = FA_INTERRUPTED;
+            break;
+        }
+        if (!has_more) {   // done, no more parts
+            *server_error = failed;
+            res = FA_DONE;
+            break;
+        }
+        if (is_ready && s_st.state == VE_SPEAKING) st_set(VE_THINKING);   // interim update read out, go on waiting
+    }
+    free(buf);
+    return res;
+}
+
+static void mark_handled(const char *created);
+
+// After FA_INTERRUPTED: while waiting -> read out later; while reading out -> done, the model is told.
+// Returns true if the answer stays in or gets into the waiting list.
+static bool keep_interrupted(const char *id, const char *created, int heard, bool while_speaking)
+{
+    if (while_speaking) {
+        strlcpy(s_cut, id, sizeof(s_cut));
+        s_cut_heard = heard;
+        mark_handled(created);
+        return false;
+    }
+    for (int i = 0; i < s_pending_n; i++) {
+        if (strcmp(s_pending[i].id, id) == 0) {
+            s_pending[i].after = heard;
+            return true;
+        }
+    }
+    if (s_pending_n == PENDING_MAX) {   // full: the oldest drops out
+        memmove(&s_pending[0], &s_pending[1], sizeof(pending_t) * (PENDING_MAX - 1));
+        s_pending_n--;
+    }
+    pending_t *p = &s_pending[s_pending_n++];
+    strlcpy(p->id, id, sizeof(p->id));
+    strlcpy(p->created, created ? created : "", sizeof(p->created));
+    p->after = heard;
+    p->foreign = false;
+    ESP_LOGI(TAG, "answer %s in the waiting list (%d)", id, s_pending_n);
+    return true;
+}
+
+// New in the waiting list; if it is there already, what was heard of it is kept
+static void pending_add(const char *id, const char *created)
+{
+    for (int i = 0; i < s_pending_n; i++) {
+        if (strcmp(s_pending[i].id, id) == 0) return;
+    }
+    keep_interrupted(id, created, 0, false);
+}
+
+static void pending_mark_foreign(const char *id)
+{
+    for (int i = 0; i < s_pending_n; i++) {
+        if (strcmp(s_pending[i].id, id) == 0) s_pending[i].foreign = true;
+    }
+}
+
+static void pending_pop(void)
+{
+    if (!s_pending_n) return;
+    memmove(&s_pending[0], &s_pending[1], sizeof(pending_t) * (PENDING_MAX - 1));
+    s_pending_n--;
+}
+
+static void pending_remove(const char *id)
+{
+    int w = 0;
+    for (int i = 0; i < s_pending_n; i++) {
+        if (strcmp(s_pending[i].id, id) != 0) s_pending[w++] = s_pending[i];
+    }
+    s_pending_n = w;
+}
+
+// ------------------------------------------------------------------ missed answers
+
+// Remembers the last answer that is done (time stamp "created" of the server), also across restarts.
+static void mark_handled(const char *created)
+{
+    if (!created || !*created || strcmp(created, s_last) <= 0) return;
+    strlcpy(s_last, created, sizeof(s_last));
+    nvs_handle_t h;
+    if (nvs_open("voice", NVS_READWRITE, &h) == ESP_OK) {
+        nvs_set_str(h, nkey("last"), s_last);
+        nvs_commit(h);
+        nvs_close(h);
+    }
+}
+
+static void last_load(void)
+{
+    nvs_handle_t h;
+    size_t len = sizeof(s_last);
+    s_last[0] = 0;
+    if (nvs_open("voice", NVS_READONLY, &h) != ESP_OK) return;
+    if (nvs_get_str(h, nkey("last"), s_last, &len) != ESP_OK) s_last[0] = 0;
+    nvs_close(h);
+}
+
+// "2026-12-18T16:26:03+00:00" (UTC) -> Unix time
+static int64_t iso_to_epoch(const char *iso)
+{
+    int y, mo, d, h, mi, sec;
+    if (!iso || sscanf(iso, "%d-%d-%dT%d:%d:%d", &y, &mo, &d, &h, &mi, &sec) != 6) return 0;
+    y -= mo <= 2;
+    int era = y / 400, yoe = y - era * 400;
+    int doy = (153 * (mo + (mo > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    int doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    int64_t days = (int64_t)era * 146097 + doe - 719468;
+    return days * 86400 + h * 3600 + mi * 60 + sec;
+}
+
+static void reset_text(void)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    s_st.transcript[0] = 0;
+    s_st.answer[0] = 0;
+    s_st.error[0] = 0;
+    s_st.paused = false;
+    s_st.replay = false;
+    xSemaphoreGive(s_lock);
+}
+
+// ------------------------------------------------------------------ queue (microSD)
+
+static void late_save(void)
+{
+    nvs_handle_t h;
+    if (nvs_open("voice", NVS_READWRITE, &h) == ESP_OK) {
+        nvs_set_blob(h, nkey("late2"), s_late, sizeof(s_late[0]) * (size_t)s_late_n);
+        nvs_commit(h);
+        nvs_close(h);
+    }
+}
+
+static void late_load(void)
+{
+    nvs_handle_t h;
+    s_late_n = 0;
+    s_foreign = false;
+    if (nvs_open("voice", NVS_READWRITE, &h) != ESP_OK) return;
+    uint8_t foreign = 0;
+    if (nvs_get_u8(h, nkey("foreign"), &foreign) == ESP_OK) s_foreign = foreign != 0;
+    size_t len = sizeof(s_late);
+    if (nvs_get_blob(h, nkey("late2"), s_late, &len) == ESP_OK) {
+        s_late_n = (int)(len / sizeof(s_late[0]));
+    } else {
+        // Old format (only IDs): take it over, without time stamps
+        static char old[LATE_MAX][40];
+        len = sizeof(old);
+        if (nvs_get_blob(h, nkey("late"), old, &len) == ESP_OK) {
+            for (int i = 0; i < (int)(len / sizeof(old[0])); i++) {
+                strlcpy(s_late[s_late_n].id, old[i], sizeof(s_late[0].id));
+                s_late[s_late_n++].created[0] = 0;
+            }
+            nvs_erase_key(h, nkey("late"));
+            nvs_commit(h);
+        }
+    }
+    nvs_close(h);
+    if (s_late_n) late_save();
+}
+
+static int late_find(const char *id)
+{
+    for (int i = 0; i < s_late_n; i++) {
+        if (strcmp(s_late[i].id, id) == 0) return i;
+    }
+    return -1;
+}
+
+static void late_add(const char *id, const char *created)
+{
+    if (late_find(id) >= 0) return;
+    if (s_late_n == LATE_MAX) {   // full: the oldest is then caught up normally
+        memmove(&s_late[0], &s_late[1], sizeof(s_late[0]) * (LATE_MAX - 1));
+        s_late_n--;
+    }
+    strlcpy(s_late[s_late_n].id, id, sizeof(s_late[0].id));
+    strlcpy(s_late[s_late_n].created, created ? created : "", sizeof(s_late[0].created));
+    s_late_n++;
+    late_save();
+}
+
+static void late_remove(const char *id)
+{
+    pending_remove(id);   // done: the next question does not read it out again either
+    int i = late_find(id);
+    if (i < 0) return;
+    memmove(&s_late[i], &s_late[i + 1], sizeof(s_late[0]) * (size_t)(s_late_n - i - 1));
+    s_late_n--;
+    late_save();
+}
+
+static void queued_update(void)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    if (s_st.queued != rq_count()) {
+        s_st.queued = rq_count();
+        s_st.seq++;
+    }
+    xSemaphoreGive(s_lock);
+}
+
+// Take answers of the gong list out of the waiting list again (the new question did not get out after all):
+// otherwise check_missed shows them and the next question reads them out a second time
+static void pending_drop_late(void)
+{
+    int w = 0;
+    for (int i = 0; i < s_pending_n; i++) {
+        if (late_find(s_pending[i].id) < 0) s_pending[w++] = s_pending[i];
+    }
+    s_pending_n = w;
+}
+
+// A stranger's voice has asked: take the owner's answers out of the waiting list and keep them in the gong list
+// (NVS). The owner's next question gets them from there again.
+static void pending_keep_private(const char *current)
+{
+    int w = 0;
+    for (int i = 0; i < s_pending_n; i++) {
+        if (s_pending[i].foreign || strcmp(s_pending[i].id, current) == 0) {   // the question just asked, always
+            s_pending[w++] = s_pending[i];
+        } else {
+            late_add(s_pending[i].id, s_pending[i].created);
+        }
+    }
+    s_pending_n = w;
+}
+
+// No network or server gone: the recording is on the card and gets out later
+static void saved_offline(void)
+{
+    pending_drop_late();
+    s_resend_live = true;
+    if (xEventGroupGetBits(s_ev) & EV_START) {   // pressed again while sending: record right away, it gets out afterwards
+        queued_update();
+        ESP_LOGI(TAG, "sending interrupted by a new question, %d in the queue", rq_count());
+        return;
+    }
+    audio_close();   // no sound of its own: start/stop sound are enough, the display says "saved"
+    ps_idle();
+    queued_update();
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    strlcpy(s_st.error, tr("Saved. Will be sent when the Kiste is awake and connected"), sizeof(s_st.error));
+    s_st.state = VE_SAVED;
+    s_st.seq++;
+    xSemaphoreGive(s_lock);
+    ESP_LOGW(TAG, "recording %s saved, %d in the queue", s_rec_meta.id, rq_count());
+}
+
+// Send saved recordings (oldest first) as long as there is a network and nobody presses the key.
+// The answers come later through check_missed: gong + display instead of reading out.
+static void send_queue(void)
+{
+    while (rq_count() > 0 && network_up() && !interrupted()) {
+        rq_item_t it;
+        if (!rq_open_oldest(&it)) break;
+        rq_close();
+        char job[40], created[40];
+        esp_wifi_set_ps(WIFI_PS_NONE);
+        const sr_result_t sr = send_recording(job, created, &it, true);
+        ps_idle();
+        queued_update();
+        if (sr == SR_REFUSED) {
+            st_error(tr("Recording not accepted"));   // instead of still "saved - will be sent ..."
+            continue;
+        }
+        if (sr != SR_SENT) break;
+        late_add(job, created);
+        ESP_LOGI(TAG, "saved recording sent now: job %s, %lu ms", job, (unsigned long)(it.samples / 16));
+    }
+}
+
+// GET /api/jobs/<id>: done? Recognised text and answer for the display. false = not reachable/missing
+static bool fetch_job(const char *id, bool *done, char *transcript, size_t tlen, char *answer, size_t alen)
+{
+    char url[200];
+    if (snprintf(url, sizeof(url), "%s/api/jobs/%s", box_server_url(), id) >= (int)sizeof(url)) return false;
+    const int cap = 64 * 1024;
+    char *buf = heap_caps_malloc(cap, MALLOC_CAP_SPIRAM);
+    const int status = buf ? http_get(url, buf, cap, 10000, 10000) : 0;
+    bool ok = false;
+    if (status == 200) {
+        cJSON *j = cJSON_Parse(buf);
+        if (j) {
+            ok = true;
+            *done = cJSON_IsTrue(cJSON_GetObjectItem(j, "done"));
+            const char *t = cJSON_GetStringValue(cJSON_GetObjectItem(j, "transcript"));
+            const char *a = cJSON_GetStringValue(cJSON_GetObjectItem(j, "answer"));
+            text_copy(transcript, t ? t : "", tlen);
+            text_copy(answer, a ? a : "", alen);
+            cJSON_Delete(j);
+        }
+    } else if (status == 404) {
+        ok = true;   // does not exist (any more): treat as done
+        *done = true;
+        transcript[0] = answer[0] = 0;
+    }
+    free(buf);
+    return ok;
+}
+
+// Answer to a recording that was sent late: show + gong, it is only read out when tapped.
+// false = not ready yet (again later).
+static bool show_late(const char *id, const char *created)
+{
+    static char question[512], an[4096];
+    bool done = false;
+    if (!fetch_job(id, &done, question, sizeof(question), an, sizeof(an)) || !done) return false;
+    mark_handled(created);
+    if (!an[0]) {   // job gone or empty
+        late_remove(id);
+        return true;
+    }
+    // Stays in the gong list until it has been read out (or is read out with the next question): a
+    // restart in between (update, deep sleep) would lose it otherwise
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    strlcpy(s_st.transcript, question, sizeof(s_st.transcript));
+    strlcpy(s_st.answer, an, sizeof(s_st.answer));
+    s_st.error[0] = 0;
+    s_st.replay = false;
+    s_st.paused = false;
+    s_st.late = true;
+    s_st.hidden = unnoticed();   // the display is about to switch on by itself: whoever stands there should not read along
+    const bool light = s_st.hidden;
+    s_st.state = VE_DONE;
+    s_st.seq++;
+    xSemaphoreGive(s_lock);
+    strlcpy(s_late_id, id, sizeof(s_late_id));
+    ESP_LOGI(TAG, "answer to saved question %s shown", id);
+    if (box_power_screen() == BOX_SCREEN_OFF && !light) {
+        s_fg_pending = true;   // dark: only the gong, voice app to the front when somebody wakes the box
+    } else if (s_fg_cb) {
+        s_fg_cb();
+    }
+    if (!s_st.muted) {
+        play_gong();
+        audio_close();
+    }
+    return true;
+}
+
+// Tapped: read out the shown answer to a saved question
+static void read_late(void)
+{
+    char id[40];
+    strlcpy(id, s_late_id, sizeof(id));
+    if (!id[0]) return;
+    if (s_st.muted) {   // nothing to read out, the text is there already: works without network, too
+        xSemaphoreTake(s_lock, portMAX_DELAY);
+        s_st.late = s_st.hidden = false;
+        xSemaphoreGive(s_lock);
+        s_late_id[0] = 0;
+        late_remove(id);
+        st_set(VE_DONE);
+        return;
+    }
+    reset_text();   // fetch_answer builds up the text again part by part
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    s_st.late = s_st.hidden = false;
+    s_st.replay = true;
+    xSemaphoreGive(s_lock);
+    st_set(VE_THINKING);
+    esp_wifi_set_ps(WIFI_PS_NONE);
+    bool srv_err, speaking;
+    int heard;
+    fa_result_t r = fetch_answer(id, 0, &srv_err, &heard, &speaking);
+    audio_close();
+    ps_idle();
+    if (r == FA_FAILED) {
+        st_error(tr("The answer cannot be loaded right now"));
+        return;   // stays in the gong list: check_missed shows it again
+    }
+    s_late_id[0] = 0;
+    if (r == FA_GONE) {
+        late_remove(id);
+        st_error(tr("The answer no longer exists"));
+        return;
+    }
+    if (r == FA_INTERRUPTED && !speaking) return;   // pressed again before the first sound: stays in the list
+    late_remove(id);   // read out, or stopped while reading out
+    if (r == FA_DONE) {
+        battery_tell();
+        tell_finished();
+        st_set(VE_DONE);
+    }
+}
+
+void ve_forget_shown(void)
+{
+    // Runs in the power task with the LVGL lock: do not wait long for the engine
+    if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(200)) != pdTRUE) return;
+    if (!s_st.late && (s_st.state == VE_DONE || s_st.state == VE_ERROR || s_st.state == VE_IDLE)) {
+        s_st.transcript[0] = 0;
+        s_st.answer[0] = 0;
+        s_st.error[0] = 0;
+        s_st.replay = false;
+        s_st.state = VE_IDLE;
+        s_st.seq++;
+    }
+    xSemaphoreGive(s_lock);
+}
+
+void ve_read_late(void)
+{
+    if (s_st.late && s_late_id[0]) xEventGroupSetBits(s_ev, EV_READ);
+}
+
+bool ve_hold_awake(void)
+{
+    if (s_st.paused && s_st.state == VE_SPEAKING && esp_timer_get_time() - s_paused_at < PAUSE_AWAKE_US) return true;
+    if (s_st.state != VE_THINKING && rq_count() == 0 && (s_late_n == 0 || s_foreign)) {   // answers held back: waiting does not help
+        s_hold_since = 0;
+        return false;
+    }
+    const int64_t now = esp_timer_get_time();
+    if (!s_hold_since) s_hold_since = now;
+    return now - s_hold_since < HOLD_AWAKE_US;
+}
+
+// How many finished answers are there for the owner? Only the number is shown, never the content.
+static void held_count(char (*ids)[40], const bool *foreign, const bool *done, int cnt)
+{
+    int n = 0;
+    for (int k = 0; k < s_late_n && s_foreign; k++) {
+        int i = 0;
+        while (i < cnt && strcmp(ids[i], s_late[k].id) != 0) i++;
+        if (i == cnt || (!foreign[i] && done[i])) n++;   // not in the list any more: older, so done long ago
+    }
+    held_set(n);
+}
+
+// Asks the server for answers of the box that were not read out yet, and reads them out in order.
+static void check_missed(void)
+{
+    char url[200];
+    snprintf(url, sizeof(url), "%s/api/jobs?limit=20&brief=1&device=%s", box_server_url(), box_device());
+    const int cap = 96 * 1024;
+    char *buf = heap_caps_malloc(cap, MALLOC_CAP_SPIRAM);
+    if (!buf || http_get(url, buf, cap, 10000, 10000) != 200) {
+        free(buf);
+        return;
+    }
+    cJSON *arr = cJSON_Parse(buf);
+    free(buf);
+    if (!cJSON_IsArray(arr)) {
+        cJSON_Delete(arr);
+        return;
+    }
+    // Get ids + time stamps of the box jobs (the list is sorted by "created", oldest first)
+    enum { MAXJ = 20 };
+    static char ids[MAXJ][40], created[MAXJ][40];
+    static bool foreign[MAXJ];   // kids mode or refused
+    static bool done[MAXJ];
+    int cnt = 0;
+    const cJSON *it;
+    cJSON_ArrayForEach(it, arr) {
+        const char *src = cJSON_GetStringValue(cJSON_GetObjectItem(it, "source"));
+        const char *id = cJSON_GetStringValue(cJSON_GetObjectItem(it, "id"));
+        const char *cr = cJSON_GetStringValue(cJSON_GetObjectItem(it, "created"));
+        if (!src || strcmp(src, "box") != 0 || !id || !cr || cnt >= MAXJ) continue;
+        strlcpy(ids[cnt], id, 40);
+        strlcpy(created[cnt], cr, 40);
+        const char *who = cJSON_GetStringValue(cJSON_GetObjectItem(it, "who"));
+        foreign[cnt] = who && (strcmp(who, "kids") == 0 || strcmp(who, "reject") == 0 || strcmp(who, "unclear") == 0);
+        done[cnt] = cJSON_IsTrue(cJSON_GetObjectItem(it, "done"));
+        cnt++;
+    }
+    cJSON_Delete(arr);
+    if (!cnt) return;
+    int64_t now = time(NULL);
+    bool clock_ok = now > 1767225600;   // 2026: the clock is set by NTP
+    if (!s_last[0]) {
+        if (!clock_ok) return;   // clock not set yet: decide next time
+        // First start with this function: only catch up the newest answer, if it is fresh (< 30 min)
+        bool fresh = clock_ok && now - iso_to_epoch(created[cnt - 1]) < 30 * 60;
+        mark_handled(fresh && cnt > 1 ? created[cnt - 2] : created[cnt - 1]);
+        if (!fresh) return;
+        if (cnt == 1) s_last[0] = 0;   // the only answer: read it out below anyway
+    }
+    // Answers to recordings sent late first, and independent of s_last: several of them arrive in the same
+    // second (same "created"), the second would already count as done. One after the other:
+    // the next one only when the shown one was read out or a new recording came.
+    held_count(ids, foreign, done, cnt);
+    if (s_late_n) {
+        // Those held back (s_foreign) do not expire: otherwise they would be gone before the owner speaks again
+        for (int k = s_late_n - 1; k >= 0 && !s_foreign; k--) {   // not in the list (any more): job too old or gone
+            bool listed = false;
+            for (int i = 0; i < cnt && !listed; i++) listed = strcmp(ids[i], s_late[k].id) == 0;
+            if (!listed) late_remove(s_late[k].id);
+        }
+        // In the order of sending (s_late), not of the server's list: within a second the order there is arbitrary
+        for (int k = 0; k < s_late_n;) {
+            char id[40];
+            strlcpy(id, s_late[k].id, sizeof(id));
+            int i = 0;
+            while (i < cnt && strcmp(ids[i], id) != 0) i++;
+            if (s_foreign && (i == cnt || !foreign[i])) {   // somebody else spoke last: the owner's answer waits
+                k++;
+                continue;
+            }
+            if (i == cnt) break;   // cannot be (cleaned up above)
+            if (clock_ok && now - iso_to_epoch(created[i]) > REPLAY_MAX_AGE_S) {
+                late_remove(id);
+                continue;
+            }
+            if (s_st.late || interrupted()) return;   // the shown one was not read out yet
+            // Muted, it is read: only show the next one after the display was off
+            if (s_st.muted && s_st.state == VE_DONE && s_st.answer[0] && box_power_screen() != BOX_SCREEN_OFF) return;
+            show_late(id, created[i]);
+            return;   // one per round (not ready yet: next time)
+        }
+    }
+    bool told = false;
+    for (int i = 0; i < cnt; i++) {
+        if (s_last[0] && strcmp(created[i], s_last) <= 0) continue;
+        if (late_find(ids[i]) >= 0) continue;   // handled above
+        if (clock_ok && now - iso_to_epoch(created[i]) > REPLAY_MAX_AGE_S) {
+            mark_handled(created[i]);   // too old, do not read out any more
+            pending_remove(ids[i]);
+            continue;
+        }
+        if (interrupted()) return;
+        if (s_foreign && !foreign[i]) {   // somebody else spoke last: keep it for the owner's next question
+            late_add(ids[i], created[i]);
+            mark_handled(created[i]);
+            held_count(ids, foreign, done, cnt);
+            continue;
+        }
+        if (unnoticed()) {
+            pending_remove(ids[i]);
+            late_add(ids[i], created[i]);
+            mark_handled(created[i]);
+            xEventGroupSetBits(s_ev, EV_CHECK);
+            continue;
+        }
+        ESP_LOGI(TAG, "getting missed answer %s (%s)", ids[i], created[i]);
+        int from = 0;   // it was waiting already (interrupted while waiting): go on after what was heard
+        for (int k = 0; k < s_pending_n; k++) {
+            if (strcmp(s_pending[k].id, ids[i]) == 0) from = s_pending[k].after;
+        }
+        reset_text();
+        xSemaphoreTake(s_lock, portMAX_DELAY);
+        s_st.replay = true;
+        xSemaphoreGive(s_lock);
+        st_set(VE_THINKING);
+        s_gong = box_power_screen() == BOX_SCREEN_OFF;
+        if (s_gong) {
+            s_fg_pending = true;   // dark: only gong + sound, voice app to the front when somebody wakes the box
+        } else if (s_fg_cb) {
+            s_fg_cb();   // voice app to the front
+        }
+        esp_wifi_set_ps(WIFI_PS_NONE);
+        bool srv_err, speaking;
+        int heard;
+        fa_result_t r = fetch_answer(ids[i], from, &srv_err, &heard, &speaking);
+        audio_close();
+        ps_idle();
+        if (r == FA_FAILED) {
+            keep_interrupted(ids[i], created[i], heard, false);   // next time go on after what was heard
+            if (foreign[i]) pending_mark_foreign(ids[i]);
+            st_error(tr(VE_ERR_LATER));
+            return;
+        }
+        if (r == FA_INTERRUPTED) {   // pressed again: the recording comes first, the answer maybe afterwards
+            if (!keep_interrupted(ids[i], created[i], heard, speaking)) {
+                pending_remove(ids[i]);
+            } else if (foreign[i]) {
+                pending_mark_foreign(ids[i]);
+            }
+            mark_handled(created[i]);   // is in the waiting list now (or was heard)
+            return;
+        }
+        pending_remove(ids[i]);   // otherwise the next question would read it out again
+        mark_handled(created[i]);
+        if (r == FA_DONE) {
+            battery_tell();
+            told = true;
+        }
+        st_set(r == FA_GONE ? VE_IDLE : VE_DONE);
+    }
+    if (told) tell_finished();   // only after the last one
+}
+
+// ------------------------------------------------------------------ battery notice
+
+static const char *state_name(ve_state_t st)
+{
+    switch (st) {
+    case VE_RECORDING: return "rec";
+    case VE_SENDING: return "send";
+    case VE_THINKING: return "wait";
+    case VE_SPEAKING: return "speak";
+    case VE_DONE: return "done";
+    case VE_ERROR: return "error";
+    case VE_SAVED: return "saved";
+    default: return "idle";
+    }
+}
+
+// true = the server answered with 200
+static bool post_status_req(const cfg_server_t *s, const char *url, const char *body, size_t len)
+{
+    esp_http_client_config_t cfg = {.url = url, .method = HTTP_METHOD_POST, .timeout_ms = 5000};
+    esp_http_client_handle_t c = esp_http_client_init(&cfg);
+    if (!c) return false;
+    char auth[160];
+    snprintf(auth, sizeof(auth), "Bearer %s", s->token);
+    esp_http_client_set_header(c, "Authorization", auth);
+    if (body) {
+        esp_http_client_set_header(c, "Content-Type", "text/plain; charset=utf-8");
+        esp_http_client_set_post_field(c, body, (int)len);
+    }
+    bool ok = esp_http_client_perform(c) == ESP_OK && esp_http_client_get_status_code(c) == 200;
+    esp_http_client_cleanup(c);
+    return ok;
+}
+
+// Reports battery, state and access point every minute (server: data/box-battery.csv), also while the box
+// waits, and uploads the new log lines (server: data/box-log/). So the log survives switching the box
+// off and on; /lastlog only survives software restarts.
+static void __attribute__((unused)) status_task(void *arg)
+{
+    static const char *screens[] = {"on", "dim", "off"};
+    uint64_t log_pos = 0;   // upload from the ring buffer (without microSD)
+    const size_t chunk = 8192;
+    char *buf = heap_caps_malloc(chunk, MALLOC_CAP_SPIRAM);
+    for (;;) {
+        vTaskDelay(pdMS_TO_TICKS(STATUS_EVERY_MS));
+        int pct = -1, mv = 0;
+        bool chg = false;
+        const cfg_server_t *home = cfg_server_home();
+        if (!box_home_path() || !online() || !box_battery_get(&pct, &mv, &chg)) continue;
+        wifi_ap_record_t ap = {0};
+        esp_wifi_sta_get_ap_info(&ap);
+        box_screen_t sc = box_power_screen();
+        char url[320];
+        snprintf(url, sizeof(url), "%s/api/box/status?bat=%d&mv=%d&charging=%d&screen=%s&state=%s&rssi=%d&uptime=%lld&version=%s&icc=%d"
+                 "&bssid=%02x%02x%02x%02x%02x%02x&ch=%d",
+                 home->url, pct, mv, chg, sc <= BOX_SCREEN_OFF ? screens[sc] : "?", state_name(s_st.state),
+                 ap.rssi, esp_timer_get_time() / 1000000, box_version(), box_power_charge_ma(),
+                 ap.bssid[0], ap.bssid[1], ap.bssid[2], ap.bssid[3], ap.bssid[4], ap.bssid[5], ap.primary);
+        post_status_req(home, url, NULL, 0);
+        if (!buf) continue;
+        // Upload the log: with microSD from there (also what is left of earlier starts, up to 128 KB a minute), otherwise
+        // from the ring buffer (at most 48 KB, all of it). boot = start counter, pos = byte in the log of this start.
+        for (int i = 0; i < 16; i++) {
+            uint32_t boot = box_boot_id();
+            uint64_t from = log_pos;
+            uint32_t sd_pos = 0;
+            size_t n;
+            const bool sd = box_sdlog_active();
+            if (sd) {
+                n = box_sdlog_next(&boot, &sd_pos, buf, chunk);
+                from = sd_pos;
+            } else {
+                if (i >= 6) break;
+                n = box_log_read_since(&log_pos, buf, chunk);
+            }
+            if (n == 0) break;
+            snprintf(url, sizeof(url), "%s/api/box/log?device=%s&boot=%08lx&pos=%llu&uptime=%lld&version=%s", home->url,
+                     box_device(), (unsigned long)boot, (unsigned long long)from, esp_timer_get_time() / 1000000, box_version());
+            if (!post_status_req(home, url, buf, n)) {   // did not arrive: again next minute
+                if (!sd) log_pos = from;
+                break;
+            }
+            if (sd) {
+                box_sdlog_sent(boot, sd_pos + (uint32_t)n);
+                if (boot == box_boot_id() && sd_pos + n > log_pos) log_pos = sd_pos + n;   // in case the card fails
+            }
+            if (n < chunk && (!sd || boot == box_boot_id())) break;
+        }
+    }
+}
+
+// ------------------------------------------------------------------ main loop
+
+// As soon as the board manager is ready: read the queue on the card (once)
+static void rq_ready_check(void)
+{
+    if (s_rq_ready || !s_board_ready) return;
+    const int64_t t_init = esp_timer_get_time();
+    rq_set_server(cfg_server_id());
+    rq_init();   // microSD: read the queue, rescue a recording that was cut off
+    s_rq_ready = true;
+    ESP_LOGI(TAG, "queue ready after %d ms", (int)((esp_timer_get_time() - t_init) / 1000));
+    queued_update();
+}
+
+// Sends the last recording (s_rec_meta), older waiting ones before, and reads out the answers in
+// order. queued: it is on the microSD and stays there if the server cannot be reached.
+static void send_and_answer(bool queued)
+{
+    audio_close();   // no I2S during upload/waiting, the answer opens it again
+    // Recordings already sent late whose answers would only be shown with a gong: now somebody is there,
+    // so read them out in order like the queue, before the new question (on the way the first
+    // answers never came otherwise). They stay in the gong list until they have been read out.
+    for (int k = 0; k < s_late_n && s_pending_n < PENDING_MAX - 2; k++) {
+        pending_add(s_late[k].id, s_late[k].created);
+    }
+    // Older saved recordings first, in their order: otherwise the model gets the new question before
+    // the old ones. Their answers are read out before (waiting list).
+    bool older_ok = true;
+    while (queued && s_pending_n < PENDING_MAX - 1 && rq_count() > 1 && !interrupted()) {
+        rq_item_t it;
+        if (!rq_open_oldest(&it)) break;
+        rq_close();
+        if (strcmp(it.id, s_rec_meta.id) == 0) break;   // the new one is the oldest left: done
+        char oj[40], oc[40];
+        const sr_result_t sr = send_recording(oj, oc, &it, true);
+        if (sr == SR_REFUSED) {
+            play_tone(TONE_TOCK);   // an older recording was dropped; the new one gets out right afterwards
+            audio_close();
+            continue;
+        }
+        if (sr != SR_SENT) {
+            older_ok = false;
+            break;
+        }
+        pending_add(oj, oc);   // to the end of the waiting list, is read out in order
+        if (s_up_foreign) pending_mark_foreign(oj);
+        queued_update();
+        ESP_LOGI(TAG, "older saved recording sent first: job %s", oj);
+    }
+    if (!older_ok) {   // an older one does not get out: the new one must not overtake it, both stay saved
+        saved_offline();
+        return;
+    }
+    char job[40], created[40];
+    const sr_result_t sr = send_recording(job, created, &s_rec_meta, queued);
+    if (sr != SR_SENT) {
+        if (queued && sr != SR_REFUSED) {
+            saved_offline();
+            return;
+        }
+        pending_drop_late();
+        play_tone(TONE_TOCK);
+        audio_close();
+        ps_idle();
+        queued_update();
+        st_error(sr == SR_REFUSED ? tr("Recording not accepted") : tr("Server not reachable"));
+        return;
+    }
+    if (!queued) s_cut[0] = 0;   // the note has reached the server
+    queued_update();
+    ESP_LOGI(TAG, "job %s, recording of %u ms, at the server %d ms after the release", job, (unsigned)s_st.rec_ms,
+             (int)((esp_timer_get_time() - s_rec_end) / 1000));
+    // New question to the end of the waiting list: first interrupted older answers, then this one
+    pending_add(job, created);
+    if (s_up_foreign) pending_mark_foreign(job);
+    if (s_foreign) {   // kids mode: only read out the answers to them, the owner's wait
+        ESP_LOGI(TAG, "other voice: the waiting answers of the owner stay where they are");
+        pending_keep_private(job);
+    }
+    fa_result_t r = FA_DONE;
+    bool srv_err = false;
+    while (s_pending_n) {
+        pending_t cur = s_pending[0];
+        bool is_new = strcmp(cur.id, job) == 0;
+        // Too old as in check_missed; those kept (gong list) do not expire
+        const int64_t t_now = time(NULL), t_cr = iso_to_epoch(cur.created);
+        if (!is_new && late_find(cur.id) < 0 && t_now > 1767225600 && t_cr && t_now - t_cr > REPLAY_MAX_AGE_S) {
+            pending_pop();
+            continue;
+        }
+        if (!is_new) reset_text();   // older answer: its own text on the display
+        st_set(VE_THINKING);
+        bool speaking;
+        int heard;
+        esp_wifi_set_ps(WIFI_PS_NONE);
+        r = fetch_answer(cur.id, cur.after, &srv_err, &heard, &speaking);
+        audio_close();
+        if (r == FA_INTERRUPTED) {
+            if (!keep_interrupted(cur.id, cur.created, heard, speaking)) {
+                pending_pop();
+                late_remove(cur.id);   // stopped while reading out: counts as heard
+            }
+            break;
+        }
+        if (r == FA_FAILED) {   // check_missed (or the next question) catches up after what was heard
+            s_pending[0].after = heard;
+            break;
+        }
+        pending_pop();
+        if (r == FA_GONE) {
+            r = FA_DONE;
+            srv_err = is_new;
+        }
+        if (r == FA_DONE && unnoticed()) {
+            late_add(cur.id, cur.created);
+            xEventGroupSetBits(s_ev, EV_CHECK);   // announce soon
+        } else {
+            late_remove(cur.id);   // if it was one sent late: done
+        }
+        mark_handled(cur.created);
+        if (!is_new && s_pending_n) reset_text();
+    }
+    ps_idle();
+    if (r == FA_DONE) {
+        battery_tell();
+        tell_finished();
+    }
+    if (s_foreign && s_late_n) xEventGroupSetBits(s_ev, EV_CHECK);   // show soon that something is waiting for the owner
+    if (xEventGroupGetBits(s_ev) & EV_START) return;   // pressed again: record again at once
+    xEventGroupClearBits(s_ev, EV_CANCEL);
+    if (r == FA_DONE && !srv_err) {
+        st_set(VE_DONE);
+    } else if (r == FA_DONE) {
+        st_error(tr("That did not work"));
+    } else if (s_st.state != VE_ERROR) {
+        st_error(tr(VE_ERR_LATER));
+    }
+}
+
+// Between two conversations: change to the server s_want. What is open with the old one stays with it (answers in
+// NVS, recordings on the card) and goes on as soon as it is chosen again.
+static void leave_server(void)
+{
+    for (int i = 0; i < s_pending_n; i++) late_add(s_pending[i].id, s_pending[i].created);
+}
+
+static void enter_server(int from)
+{
+    const int to = cfg_server_id();
+    ESP_LOGI(TAG, "server %d instead of %d: %s", to, from, cfg_server()->name);
+    s_pending_n = 0;
+    s_cut[0] = s_late_id[0] = 0;
+    s_resend_live = s_fg_pending = false;
+    last_load();
+    late_load();
+    rq_set_server(to);
+    held_set(0);
+    reset_text();
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    s_st.late = s_st.hidden = false;
+    xSemaphoreGive(s_lock);
+    queued_update();
+    st_set(VE_IDLE);
+    box_wg_notify();   // the new one may not need the tunnel, or need it now
+}
+
+static void switch_server(void)
+{
+    if (s_new_servers) {   // setup: new addresses count from now on, even the server in use may be gone
+        s_new_servers = false;
+        const int from = cfg_server_id(), to = cfg_servers_next_id();
+        if (to && to != from) leave_server();
+        if (cfg_servers_apply()) ESP_LOGI(TAG, "list of servers taken over");
+        if (cfg_server_id() != from) enter_server(from);
+        else box_wg_notify();
+    }
+    const int from = cfg_server_id(), to = __atomic_exchange_n(&s_want, 0, __ATOMIC_SEQ_CST);   // set by the screen
+    if (!to || to == from) return;
+    leave_server();
+    if (cfg_server_use(to)) enter_server(from);
+}
+
+// Also in the middle of a conversation: that one ends with the old addresses
+static void setup_closed(void)
+{
+    if (!cfg_servers_next_id()) return;
+    s_new_servers = true;
+    xEventGroupSetBits(s_ev, EV_SWITCH);
+}
+
+bool ve_use_server(int id)
+{
+    // A recording belongs to the server it was spoken for. On the card it waits there for that server.
+    if (!s_ev || ve_recording() || (s_st.state == VE_SENDING && !s_rec_sd)) return false;
+    s_want = id;
+    xEventGroupSetBits(s_ev, EV_SWITCH | EV_CANCEL);
+    return true;
+}
+
+static void engine_task(void *arg)
+{
+    TickType_t wait = pdMS_TO_TICKS(8000);   // look for the first time shortly after the start
+    late_load();
+    TickType_t next_check = xTaskGetTickCount() + wait;
+    for (;;) {
+        rq_ready_check();
+        if (s_resend_live && (int32_t)(next_check - xTaskGetTickCount()) > (int32_t)pdMS_TO_TICKS(RESEND_CHECK_MS)) {
+            next_check = xTaskGetTickCount() + pdMS_TO_TICKS(RESEND_CHECK_MS);
+        }
+        // Answer shown in the dark: voice app to the front as soon as somebody wakes the display (look often)
+        const int32_t left = (int32_t)(next_check - xTaskGetTickCount());   // safe against overflow
+        TickType_t until = left > 0 ? (TickType_t)left : 0;
+        if (s_fg_pending && until > pdMS_TO_TICKS(500)) until = pdMS_TO_TICKS(500);
+        EventBits_t got = xEventGroupWaitBits(s_ev, EV_START | EV_CHECK | EV_JINGLE | EV_READ | EV_SWITCH, pdFALSE, pdFALSE,
+                                              until);
+        // Cancel without a recording: do not leave it set, otherwise everything counts as interrupted when idle
+        // and missed answers never come
+        if (!(got & EV_START)) xEventGroupClearBits(s_ev, EV_CANCEL);
+        if (got & EV_SWITCH) {   // before anything else: a key pressed just now already means the new server
+            xEventGroupClearBits(s_ev, EV_SWITCH);
+            switch_server();
+            next_check = xTaskGetTickCount() + pdMS_TO_TICKS(1000);
+            continue;
+        }
+        if (s_fg_pending && box_power_screen() != BOX_SCREEN_OFF && s_fg_cb) {
+            s_fg_pending = false;
+            s_fg_cb();
+        }
+        // Read out in the dark: forget the text after a minute, otherwise whoever wakes the box later reads it
+        if (box_power_screen() == BOX_SCREEN_OFF && s_st.state == VE_DONE && !s_st.late &&
+            esp_timer_get_time() - s_done_at > 60 * 1000000LL) {
+            ve_forget_shown();
+            s_fg_pending = false;
+        }
+        const bool due = (int32_t)(xTaskGetTickCount() - next_check) >= 0;
+        if (!got && !due) continue;   // only looking at the display
+        if (due || (got & EV_CHECK)) {
+            battery_check();
+            // While recordings or their answers are open, look more often
+            next_check = xTaskGetTickCount() +
+                         pdMS_TO_TICKS(rq_count() > 0 || (s_late_n > 0 && !s_foreign) ? QUEUE_CHECK_MS : CHECK_EVERY_MS);
+        }
+        if ((got & EV_JINGLE) && !(got & EV_START)) {
+            xEventGroupClearBits(s_ev, EV_JINGLE);
+            int kind = s_jingle;
+            // At the start the audio chips may not be ready yet: try a few times
+            for (int i = 0; i < 10 && !interrupted() && !play_jingle(kind); i++) pause_ms(500);
+            audio_close();
+            if (s_jingle_done) xSemaphoreGive(s_jingle_done);
+            continue;
+        }
+        if ((got & EV_READ) && !(got & EV_START)) {
+            xEventGroupClearBits(s_ev, EV_READ);
+            read_late();
+            continue;
+        }
+        if (!(got & EV_START)) {
+            xEventGroupClearBits(s_ev, EV_CHECK);
+            // If the last recording only just did not get out (change of Wi-Fi), the person is still there: send it
+            // and read out the answer as usual. Later there is only gong + display (send_queue, check_missed).
+            if (s_resend_live && (rq_count() == 0 || esp_timer_get_time() - s_rec_end > RESEND_LIVE_US)) {
+                s_resend_live = false;
+            }
+            // Muted and dark there would be neither sound nor gong: then rather show it later
+            const bool unheard = s_st.muted && box_power_screen() == BOX_SCREEN_OFF;
+            if (network_up() && s_resend_live && !unheard && !interrupted()) {
+                esp_wifi_set_ps(WIFI_PS_NONE);   // for the probe as well
+                if (!server_reachable()) {
+                    ps_idle();
+                    continue;   // leave "saved" on the display, once more soon
+                }
+                ESP_LOGI(TAG, "recording %s is sent like a normal question", s_rec_meta.id);
+                s_resend_live = false;   // if it fails again, saved_offline() sets it anew
+                reset_text();
+                if (box_power_screen() == BOX_SCREEN_OFF) {
+                    box_power_keep_dark();   // dark by now: leave it, gong + sound are enough
+                    s_fg_pending = true;
+                } else if (s_fg_cb) {
+                    s_fg_cb();   // voice app to the front: text and pause key
+                }
+                xSemaphoreTake(s_lock, portMAX_DELAY);
+                s_st.late = s_st.hidden = false;
+                s_st.state = VE_SENDING;
+                s_st.seq++;
+                xSemaphoreGive(s_lock);
+                s_late_id[0] = 0;   // older answer on the display: is read out before (as with a new question)
+                send_and_answer(true);
+                continue;
+            }
+            if (network_up()) {
+                send_queue();
+                check_missed();
+            }
+            if (!(xEventGroupGetBits(s_ev) & EV_START)) continue;
+        }
+        const bool released = xEventGroupClearBits(s_ev, EV_START | EV_STOP | EV_CANCEL | EV_CHECK) & EV_STOP;
+        if (released) {   // released before the microphone was running: otherwise the recording would never end
+            play_tone(TONE_TOCK);
+            audio_close();
+            // As with every new recording: a late answer on the display comes back at the next look
+            reset_text();
+            xSemaphoreTake(s_lock, portMAX_DELAY);
+            s_st.late = s_st.hidden = false;
+            xSemaphoreGive(s_lock);
+            s_late_id[0] = 0;
+            st_error(tr("Wait for the sound, then talk"));
+            continue;
+        }
+        xSemaphoreTake(s_lock, portMAX_DELAY);
+        s_st.paused = false;
+        s_st.replay = false;
+        xSemaphoreGive(s_lock);
+        esp_wifi_set_ps(WIFI_PS_NONE);   // Power saving costs a lot of throughput and latency: off while working
+        if (!record()) {
+            xEventGroupClearBits(s_ev, EV_CANCEL);
+            audio_close();
+            ps_idle();
+            if (s_st.state != VE_ERROR) st_set(VE_IDLE);
+            continue;
+        }
+        // If the recording ran before the card was ready (woken by the talk key): save it now,
+        // otherwise it is lost when the Wi-Fi is bad
+        rq_ready_check();
+        if (!s_rec_sd && s_rq_ready && s_pcm_len > 0) {
+            const int64_t t_sv = esp_timer_get_time();
+            s_rec_sd = rq_save(&s_rec_meta, s_pcm, s_pcm_len);
+            ESP_LOGI(TAG, "recording saved to the microSD afterwards: %s (%d ms)", s_rec_sd ? "ok" : "failed",
+                     (int)((esp_timer_get_time() - t_sv) / 1000));
+        }
+        const bool queued = s_rec_sd;   // is on the microSD: does not get lost without a network
+        // Leave the recording state at once; without Wi-Fi (e.g. just after waking up) "waiting for Wi-Fi"
+        xSemaphoreTake(s_lock, portMAX_DELAY);
+        s_st.wait_net = !network_up();
+        s_st.state = VE_SENDING;
+        s_st.seq++;
+        xSemaphoreGive(s_lock);
+        const bool net = wait_network();
+        xSemaphoreTake(s_lock, portMAX_DELAY);
+        s_st.wait_net = false;
+        s_st.seq++;
+        xSemaphoreGive(s_lock);
+        if (!net) {
+            if (queued) {
+                saved_offline();
+                continue;
+            }
+            play_tone(TONE_TOCK);
+            audio_close();
+            ps_idle();
+            st_error(tr("No Wi-Fi, recording dropped"));
+            continue;
+        }
+        send_and_answer(queued);
+    }
+}
+
+void ve_board_ready(void)
+{
+    s_board_ready = true;
+    if (s_ev) xEventGroupSetBits(s_ev, EV_CHECK);   // wake the engine: read the queue
+}
+
+void ve_init(void)
+{
+    if (s_ev) return;
+    s_ev = xEventGroupCreate();
+    esp_log_level_set("HTTP_CLIENT", ESP_LOG_ERROR);   // otherwise reports every short wait as "timed out"
+    s_lock = xSemaphoreCreateMutex();
+    s_pcm = heap_caps_malloc((size_t)RQ_RATE * MAX_REC_S * sizeof(int16_t), MALLOC_CAP_SPIRAM);
+    nvs_handle_t h;
+    uint8_t mute = 0, told = 0;
+    if (nvs_open("voice", NVS_READONLY, &h) == ESP_OK) {
+        nvs_get_u8(h, "mute", &mute);
+        nvs_get_u8(h, "battold", &told);
+        nvs_close(h);
+    }
+    s_st.muted = mute;
+    s_bat_told = told != 0;
+    last_load();
+    if (esp_audio_dec_check_audio_type(ESP_AUDIO_TYPE_MP3) != ESP_AUDIO_ERR_OK) esp_mp3_dec_register();
+    box_setup_set_closed_cb(setup_closed);
+    box_service_set_busy_cb(ve_in_use);   // no updates in the middle of a conversation
+    // internal stack: I2S/codec, HTTP and MP3 decoder
+    xTaskCreatePinnedToCore(engine_task, "voice", 16384, NULL, 5, NULL, 1);
+#if CONFIG_BOX_SYSTEM_SOUNDS
+    s_jingle_done = xSemaphoreCreateBinary();
+    box_service_set_ota_start_cb(ota_started);
+    // Start sound only on a real start; after an update (other version than at the last start) the update sound
+    if (esp_reset_reason() != ESP_RST_DEEPSLEEP) {
+        char prev[40] = "";
+        size_t plen = sizeof(prev);
+        if (nvs_open("voice", NVS_READWRITE, &h) == ESP_OK) {
+            nvs_get_str(h, "bootver", prev, &plen);
+            if (strcmp(prev, box_version()) != 0) {
+                nvs_set_str(h, "bootver", box_version());
+                nvs_commit(h);
+            }
+            nvs_close(h);
+        }
+        ve_play_jingle(prev[0] && strcmp(prev, box_version()) != 0 ? VE_JINGLE_UPDATED : VE_JINGLE_START);
+    }
+#endif
+#if BOX_STATUS_REPORT
+    // only HTTP, so its stack is in PSRAM (internal RAM is scarce)
+    xTaskCreatePinnedToCoreWithCaps(status_task, "box_status", 6144, NULL, 2, NULL, 1, MALLOC_CAP_SPIRAM);
+#endif
+}

@@ -1,0 +1,2 @@
+# Your own pronunciation, wins over the list of the language. Read again without a restart. Rules: kiste/lexicon.py
+# Word = spelled the way it should sound

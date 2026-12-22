@@ -1,0 +1,10 @@
+.venv/
+/models/
+/data/
+.env
+__pycache__/
+*.shortcut
+!/shortcut/ready/*.shortcut
+/bin/
+/extensions/
+/config/

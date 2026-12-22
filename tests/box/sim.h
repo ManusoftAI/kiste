@@ -1,0 +1,58 @@
+// Simulated box + fake server for test_engine.c
+#pragma once
+#include "idf_stub.h"
+#include "cJSON.h"
+
+typedef struct {
+    char id[40], created[40], who[12], cut[40];
+    char device[16];                  // which box asked
+    int heard, parts, posts;          // posts: uploaded this many times (same ID = repetition)
+    int srv;                          // server 1 or 2
+    int64_t at, delay;                // created, until the first part (us)
+    int samples;
+} sim_job_t;
+
+typedef struct {   // survives a simulated restart (shared memory)
+    int64_t now;
+    int server;                       // chosen server of the box
+    int next_server;                  // after the setup, 0 = unchanged
+    void (*setup_closed)(void);
+    bool wlan, tunnel_wanted, tunnel_up, server_up, board_late;
+    int lose_replies;                 // this many answers to uploads get lost
+    int screen;                       // box_screen_t
+    char who[12];                     // the server sorts the next recording like this
+    int parts;                        // parts of the answer to the next recording
+    int64_t delay;
+    // disturbances
+    bool frozen;                      // Wi-Fi connected, but nothing gets through any more
+    int64_t latency;                  // until the server answers (us)
+    int rate;                         // bytes/s in both directions, 0 = fast
+    int ask_status, ask_status_n;     // the server refuses this many uploads with this HTTP code
+    int lose_parts;                   // this many downloads of a part break off in the middle
+    bool parts_down;                  // parts do not arrive at all, everything else does
+    int part_status;                  // HTTP code instead of the part
+    bool part_no_address;             // the server names a part without its own address
+    bool gone;                        // the server no longer knows any job
+    int text_len;                     // length of the recognised question and of every part (umlauts), 0 = short
+    bool mic_broken, audio_taken;
+    bool card_hangs;                  // nothing gets onto the microSD
+    int bat;                          // battery in %, 0 = no value yet
+    bool charging;
+    int64_t press_at;                 // last press of the key
+    int presses, plings, worst_ms;    // longest time from the press to the pling
+    int requests;                     // all HTTP requests that have reached a device
+    int jobs_n;
+    sim_job_t jobs[64];
+    int failed_starts;                // simulated starts that crashed or found an error
+    int saving_uploads;               // uploads that began with Wi-Fi power saving on
+    char trace[8192];                 // what is heard and seen, e.g. "pling plong 1/1 1/2 "
+    char dir[64];
+} sim_t;
+extern sim_t *S;
+void sim_other_box(void);         // somebody asks at another box of the same server
+
+void sim_at(double s, void (*fn)(void));       // run at this time (seconds after the start)
+void sim_run(double s);                        // let the engine run for this long
+void sim_boot(void (*script)(void), bool deepsleep);   // one start of the box in a process of its own
+void sim_reset(void);                          // everything new, for each test
+extern bool sim_verbose;

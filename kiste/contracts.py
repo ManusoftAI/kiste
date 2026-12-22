@@ -1,0 +1,204 @@
+"""The interfaces between the server and everything that can be exchanged.
+
+An adapter is one Python file with a function `create(settings)` that returns an object with one of the shapes below.
+The built-in ones in kiste/adapters are found and loaded exactly like your own (see registry.py), so they are the best
+examples to copy. Nothing here depends on a vendor.
+
+Rules for all adapters
+- Constructors are cheap. Load models in `load()`, which runs in the background after the start.
+- Methods may be called from several threads. Block as long as you need; never swallow errors, raise them.
+- Read settings only through `settings`, never write secrets to the log or into error texts.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Iterator, Optional, Protocol, Union, runtime_checkable
+
+# ------------------------------------------------------------------ brain
+
+
+@dataclass(frozen=True)
+class Capabilities:
+    """What a brain can do. Be honest: the server relies on it for safety."""
+    sessions: bool = False   # remembers a conversation by itself; otherwise the server sends `history` along
+    tools: bool = False      # can act (files, shell, home automation), not only talk
+    web: bool = False        # can look something up on the web
+    isolated: bool = False   # cannot reach the owner's files, accounts, network or memory; required for children
+
+
+@dataclass(frozen=True)
+class Turn:
+    """One question to a brain."""
+    text: str
+    instructions: str = ""                         # system prompt: how to talk, what is allowed
+    session: Optional[str] = None                  # from an earlier Done, None = new conversation
+    title: str = ""                                # human-readable name for a new conversation
+    history: tuple[tuple[str, str], ...] = ()      # (question, answer) pairs, only for brains without sessions
+
+
+@dataclass(frozen=True)
+class Say:
+    """Text for the user. It is spoken at once, so yield it as soon as a sentence or paragraph is complete."""
+    text: str
+
+
+@dataclass(frozen=True)
+class Working:
+    """The brain uses a tool. Nothing is spoken."""
+    tool: str = ""
+
+
+@dataclass(frozen=True)
+class Done:
+    """The last event of a successful turn."""
+    session: Optional[str] = None                  # pass it to the next Turn to go on with this conversation
+
+
+Event = Union[Say, Working, Done]
+
+
+class BrainError(RuntimeError):
+    """A turn failed. `kind` decides what the user hears, the message goes only to the log and to job.json.
+
+    limit         quota or rate limit reached
+    timeout       took too long; the adapter has stopped the work
+    session_lost  the session no longer exists; the server asks again in a new conversation
+    failed        everything else
+    """
+    KINDS = ("limit", "timeout", "session_lost", "failed")
+
+    def __init__(self, kind: str, message: str = ""):
+        assert kind in self.KINDS, kind
+        super().__init__(message)
+        self.kind = kind
+
+
+@runtime_checkable
+class Brain(Protocol):
+    capabilities: Capabilities
+
+    def ask(self, turn: Turn) -> Iterator[Event]:
+        """Answer one question as a generator: any number of Say and Working, then one Done; or raise BrainError.
+
+        The server closes the generator early when it can no longer use the answer. Stop everything you started then
+        (processes, containers, requests): put the clean-up in `finally`."""
+
+    # Optional:
+    #   ready() -> bool                    False = not set up (a token is missing ...); the profile is switched off
+    #   usage(refresh: bool) -> dict       quotas for the display, shape: see usage_shape() below
+
+
+def usage_shape(provider: str, name: str, source: str, limits: list[dict] = (), updated: Optional[float] = None,
+                age_s: Optional[int] = None, error: Optional[str] = None) -> dict:
+    """What GET /api/box/usage returns. Each limit: {"id", "label", "used": 0..1 or None, "resets_at": Unix time or
+    None, "window_s": length of the period or None, "status": "allowed" | "rejected"}. Not a period but money, credits or
+    whatever a vendor counts: add "value", shown large instead of the percentage ("$191"), and "of" ("of $300"), both
+    short. The box shows the first two and knows no vendors."""
+    return {"provider": provider, "name": name, "source": source, "updated": int(updated) if updated else None,
+            "age_s": age_s, "limits": list(limits), "error": error if not limits else None}
+
+
+# ------------------------------------------------------------------ ears and mouth
+
+
+@runtime_checkable
+class SpeechToText(Protocol):
+    def transcribe(self, audio: Path, language: str) -> str:
+        """The words in a recording (any format ffmpeg reads), "" if there are none. `language` is a code like "de".
+        The box records up to 10 minutes. If your model takes less, cut with kiste.audio.pieces()."""
+
+    # Optional: load() -> None
+
+
+@runtime_checkable
+class TextToSpeech(Protocol):
+    def speak(self, text: str) -> bytes:
+        """The text as a complete WAV file (16-bit, mono). The text is already prepared for speaking: no Markdown,
+        numbers as words if the language does that, pronunciation list applied."""
+
+    # Optional: load() -> None
+
+
+@dataclass
+class Adapter:
+    """What the registry knows about a loaded adapter."""
+    kind: str
+    name: str
+    path: Path
+    instance: object = field(repr=False)
+
+
+# ------------------------------------------------------------------ language
+
+
+@runtime_checkable
+class Language(Protocol):
+    """A language is a module with these names: kiste/lang/<code>/__init__.py, or your own in
+    extensions/<code>/language.py. Copy kiste/lang/en and translate; `name` is how the owner is called."""
+
+    CODE: str                      # "de", handed to the speech recognition
+    PRONUNCIATION: Path            # list of words the voice says wrong, see lexicon.py
+
+    # Said by the server itself, without a brain
+    FAILED: str
+    LIMIT: str                     # the brain's quota is used up
+    TIMEOUT: str
+    NOT_UNDERSTOOD: str
+    NEW_CONVERSATION: str
+    FINISHED: str                  # the brain worked, but wrote nothing
+    UNKNOWN_VOICE: str
+    TOO_SHORT: str
+    NO_VOICE_LEARNED: str          # the voice check is on, but there is no profile yet
+    # Learning the voice of the owner, see lesson.py. {sentence} is the next one to repeat
+    LEARN_VOICE_EXAMPLE: str       # what to say for it
+    LESSON_START: str
+    LESSON_SENTENCES: list         # five, each about three seconds long, with many different sounds and no digits
+    LESSON_NEXT: str
+    LESSON_AGAIN: str              # it was another sentence, or too short
+    LESSON_CANCEL: object          # compiled pattern, looked for in short messages
+    LESSON_CANCELLED: str
+    LESSON_OVER: str               # it was too long ago
+    LESSON_FAILED: str             # the sentences do not sound like one person
+    LESSON_DONE: str
+    LESSON_DONE_CHECK_OFF: str     # learned, but the settings keep the check off
+    KIDS_ON: str                   # switched by voice
+    KIDS_OFF: str
+    KIDS_IS_ON: str                # only asked
+    KIDS_IS_OFF: str
+    KIDS_NEEDS_VOICE: str          # the voice check is off, so nobody could be told apart
+    KIDS_NOT_READY: str            # its brain has no login
+    KIDS_FAILED: str
+    KIDS_LIMIT: str
+    KIDS_NOT_UNDERSTOOD: str
+
+    # Shown, not said
+    CONVERSATION_TITLE: str        # with {now}, a datetime
+    CUT_OFF: str                   # marks an answer in the diary that broke off
+    NO_QUOTA: str
+    QUOTA_LABELS: dict             # five_hour, seven_day, seven_day_opus, seven_day_sonnet, spend
+
+    SOMEONE: str                   # what to call the owner if owner.name is not set
+    NEW_PHRASE: object             # compiled pattern: start of a message that asks for a new conversation
+    COMMANDS: dict                 # name: (patterns that all have to be found, pattern that must not), see commands.py
+    MISHEARD_NAME: object          # compiled pattern: what the speech recognition makes of "Kiste" at the start; group 1 stays
+    UNVERIFIED: str                # note for the brain: voice not checked
+    KIDS_PROMPT: str
+
+    TALK_ONLY: str                 # added to both prompts if the brain has neither tools nor web: do not make things up
+
+    def owner_prompt(self, name: str, tools: bool) -> str: ...   # tools: say so before you look something up
+    def about_the_kiste(self, name: str, root: Path) -> str: ...   # where its code and guides are, for agents
+    def diary_hint(self, name: str, folder: Path) -> str: ...
+    def late_note(self, name: str, when, today) -> str: ...
+    def interrupted_note(self, name: str, missed: str) -> str: ...
+    def with_history(self, history, text: str) -> str: ...      # for brains that take one text only
+    def money(self, amount: float, currency: str) -> str: ...   # short, for the display: "$191"
+    def of_limit(self, limit: str) -> str: ...                  # "of $300"
+    def goes_on(self, before: str, after: str) -> bool: ...     # the full stop at the end of `before` is no end
+    def numbers_to_words(self, text: str) -> str: ...           # return `text` if the voice reads digits well
+
+
+def missing_in_language(module) -> list[str]:
+    methods = [k for k, v in vars(Language).items() if callable(v) and not k.startswith("_")]
+    return [name for name in [*Language.__annotations__, *methods] if not hasattr(module, name)]

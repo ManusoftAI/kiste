@@ -1,0 +1,36 @@
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [server, flow]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --frozen
+      - run: uv run --no-sync python -m pytest -q tests/${{ matrix.part }}
+
+  # The logic of the firmware on the PC. Of all libraries it needs only cJSON, in the version of dependencies.lock
+  box:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          version=$(sed -n '/^  espressif\/cjson:/,/^    version:/s/^    version: \([0-9.]*\).*/\1/p' box/firmware/dependencies.lock)
+          git clone -q --depth 1 --branch "v$version" https://github.com/DaveGamble/cJSON box/firmware/managed_components/espressif__cjson/cJSON
+      - run: tests/box/run.sh

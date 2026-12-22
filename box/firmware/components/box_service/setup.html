@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kiste</title>
+<style>
+:root{color-scheme:light dark;--bg:#f2f2f7;--card:#fff;--text:#111;--dim:#6b6b70;--line:#d9d9de;--accent:#b84a00;--bad:#c4281c;--good:#1d7a36}
+@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1d24;--text:#fff;--dim:#a7a7ad;--line:#3a3a3c;--accent:#ff9040;--bad:#ff6b60;--good:#5bd778}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.4 system-ui,sans-serif}
+main{max-width:34rem;margin:0 auto;padding:20px 16px 110px}
+h1{font-size:1.7rem;margin:0 0 4px}h2{font-size:1.2rem;margin:28px 0 8px}
+p{margin:0 0 10px;color:var(--dim)}
+.card{background:var(--card);border-radius:14px;padding:4px 16px;margin:0 0 10px}
+.row{display:flex;align-items:center;gap:12px;min-height:56px;border-bottom:1px solid var(--line)}
+.row:last-child{border:0}.row>div{flex:1;min-width:0;overflow-wrap:anywhere}.row small{display:block;color:var(--dim)}
+form{padding:12px 0}.row>form{flex:1;min-width:0}label{display:block;margin:0 0 12px}label>span{display:block;font-size:.9rem;color:var(--dim);margin-bottom:4px}
+label.check{display:flex;gap:10px;align-items:center;min-height:36px}label.check input{width:22px;height:22px;flex:none}
+input:not([type=checkbox]),select,textarea{width:100%;font:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text)}
+textarea{height:10rem;font:14px/1.4 ui-monospace,monospace}
+button{font:inherit;min-height:44px;padding:8px 16px;border:0;border-radius:10px;background:var(--line);color:var(--text)}
+button.main{background:var(--accent);color:#fff}@media(prefers-color-scheme:dark){button.main{color:#000}}
+button.plain{background:none;color:var(--accent);padding:8px}button.del{color:var(--bad)}button:disabled{opacity:.5}
+.buttons{display:flex;flex-wrap:wrap;gap:8px}
+.msg{min-height:1.4em;margin:8px 0 0}.bad{color:var(--bad)}.good{color:var(--good)}
+footer{position:fixed;inset:auto 0 0;background:var(--card);border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+footer button{display:block;width:100%;max-width:32rem;margin:0 auto}
+</style>
+</head>
+<body>
+<main id="main"></main>
+<script>
+"use strict";
+const T = {
+en: {title:"Set up the Kiste", intro:"Changes are saved at once.", codeT:"Code", codeP:"Enter the six digits shown on the Kiste.", next:"Continue",
+ closed:"The setup is closed. Open it on the Kiste: Settings, Setup.", gone:"No connection to the Kiste. Is this device still in its Wi-Fi?",
+ nets:"Wi-Fi", netsP:"The Kiste connects by itself to the network it knows. Up to {n}.", add:"Add", edit:"Change", del:"Remove", save:"Save", cancel:"Cancel", sure:"Tap again to remove",
+ ssid:"Name of the network", pwd:"Password", keep:"Leave empty to keep the stored one", open:"Network without a password", home:"Home, prefer over others", tunnel:"Use WireGuard here", isHome:"Home", isTunnel:"with WireGuard",
+ servers:"Server", serversP:"The first one is in use.", name:"Name", url:"Address, such as http://192.168.1.20:10041", token:"Token", test:"Test the connection", testing:"Testing …", ok:"The server answers, the token is right.", used:"in use", place:"Where is it?", p_home:"At home", p_work:"At work", p_cloud:"On the internet", p_other:"Somewhere else", placeP:"The Kiste shows it as a symbol. With \"At work\" it always says so while this server is in use.",
+ wg:"WireGuard", wgP:"Way home from other networks. Every Kiste needs an access of its own, never one that another device uses.", wgNone:"Not set up", wgConf:"Contents of the .conf file", wgFile:"or choose the file", via:"via {h}, for {n}",
+ lang:"Language of the Kiste", langP:"Changes after a restart. The voice follows the server.",
+ done:"Finish", doneR:"Finish and restart", bye:"Done. The Kiste restarts if necessary and connects. You can close this page.",
+ e_ssid:"The name is missing or longer than 32 characters.", e_exists:"There is already a network with this name.", e_pwd:"The password needs 8 to 64 characters.", e_full:"No more room. Remove one first.", e_name:"The name is missing or too long.", e_url:"This is not an address. Example: http://192.168.1.20:10041",
+ e_https:"https does not work yet, only http.", e_token:"The token is missing. After a change of the address it has to be entered again.", e_wg:"This is not a complete WireGuard file.", e_save:"Could not be saved.", e_offline:"The Kiste is not in a Wi-Fi at the moment, so it cannot test. You can save anyway.",
+ e_unreachable:"No answer from this address.", e_refused:"The server answers, but the token is wrong.", e_other:"Something answers there, but it is no Kiste server.", e_code:"This code is not right.", e_request:"That did not work."},
+de: {title:"Kiste einrichten", intro:"Änderungen sind sofort gespeichert.", codeT:"Code", codeP:"Gib die sechs Ziffern ein, die auf der Kiste stehen.", next:"Weiter",
+ closed:"Die Einrichtung ist zu. Öffne sie auf der Kiste: Einstellungen, Einrichten.", gone:"Keine Verbindung zur Kiste. Ist dieses Gerät noch in ihrem WLAN?",
+ nets:"WLAN", netsP:"Die Kiste verbindet sich von selbst mit einem Netz, das sie kennt. Bis zu {n}.", add:"Hinzufügen", edit:"Ändern", del:"Entfernen", save:"Speichern", cancel:"Abbrechen", sure:"Zum Entfernen noch einmal tippen",
+ ssid:"Name des WLANs", pwd:"Passwort", keep:"Leer lassen, um das gespeicherte zu behalten", open:"WLAN ohne Passwort", home:"Zuhause, vor anderen bevorzugen", tunnel:"Hier WireGuard benutzen", isHome:"Zuhause", isTunnel:"mit WireGuard",
+ servers:"Server", serversP:"Der erste wird benutzt.", name:"Name", url:"Adresse, etwa http://192.168.1.20:10041", token:"Token", test:"Verbindung testen", testing:"Teste …", ok:"Der Server antwortet, der Token stimmt.", used:"wird benutzt", place:"Wo steht er?", p_home:"Zuhause", p_work:"Firma", p_cloud:"Im Internet", p_other:"Woanders", placeP:"Die Kiste zeigt es als Symbol. Bei „Firma“ steht es immer dabei, solange dieser Server benutzt wird.",
+ wg:"WireGuard", wgP:"Der Weg nach Hause aus anderen Netzen. Jede Kiste braucht einen eigenen Zugang, nie den eines anderen Geräts.", wgNone:"Nicht eingerichtet", wgConf:"Inhalt der .conf-Datei", wgFile:"oder Datei auswählen", via:"über {h}, für {n}",
+ lang:"Sprache der Kiste", langP:"Ändert sich nach einem Neustart. Die Stimme richtet sich nach dem Server.",
+ done:"Fertig", doneR:"Fertig und neu starten", bye:"Fertig. Die Kiste startet falls nötig neu und verbindet sich. Du kannst diese Seite schließen.",
+ e_ssid:"Der Name fehlt oder ist länger als 32 Zeichen.", e_exists:"Ein WLAN mit diesem Namen gibt es schon.", e_pwd:"Das Passwort braucht 8 bis 64 Zeichen.", e_full:"Kein Platz mehr. Entferne zuerst einen Eintrag.", e_name:"Der Name fehlt oder ist zu lang.", e_url:"Das ist keine Adresse. Beispiel: http://192.168.1.20:10041",
+ e_https:"https geht noch nicht, nur http.", e_token:"Der Token fehlt. Nach einer Änderung der Adresse muss er neu eingegeben werden.", e_wg:"Das ist keine vollständige WireGuard-Datei.", e_save:"Konnte nicht gespeichert werden.", e_offline:"Die Kiste ist gerade in keinem WLAN und kann nicht testen. Speichern geht trotzdem.",
+ e_unreachable:"Unter dieser Adresse antwortet nichts.", e_refused:"Der Server antwortet, aber der Token ist falsch.", e_other:"Dort antwortet etwas, aber kein Kiste-Server.", e_code:"Der Code stimmt nicht.", e_request:"Das hat nicht geklappt."}};
+const NAMES = {en: "English", de: "Deutsch"};   // languages of the box (box_config/lang)
+const lang = (navigator.language || "en").startsWith("de") ? "de" : "en", L = T[lang];
+document.documentElement.lang = lang;
+const say = e => L["e_" + e] || L[e] || L.e_request, main = document.getElementById("main");
+let code = location.hash.startsWith("#c=") ? location.hash.slice(3) : "-", S = null;
+if (code !== "-") history.replaceState(null, "", location.pathname);
+
+function el(tag, props, ...kids) {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids.filter(k => k != null));
+  return e;
+}
+async function api(body) {
+  let r;
+  try {
+    r = await fetch("/api/setup", {method: body ? "POST" : "GET", headers: {"X-Kiste": code, "Content-Type": "application/json"},
+                                   body: body && JSON.stringify(body)});
+    return await r.json();
+  } catch { return {error: "gone"}; }
+}
+let loads = 0;
+async function load() {
+  const n = ++loads, s = await api();
+  if (n !== loads) return;   // a newer one is on its way, do not draw old values over it
+  if (s.error === "code") return askCode(code !== "-");
+  if (s.error) return main.replaceChildren(el("h1", {textContent: L.title}), el("p", {textContent: say(s.error)}));
+  if (!s.lang && s.langs.includes(lang) && !(await api({op: "lang_set", lang})).error) return load();   // first setup: as this browser
+  S = s;
+  draw();
+}
+function askCode(wrong) {
+  const f = el("input", {inputMode: "numeric", maxLength: 6, autocomplete: "off", required: true});
+  main.replaceChildren(el("h1", {textContent: L.title}), el("p", {textContent: L.codeP}),
+    el("form", {onsubmit: e => { e.preventDefault(); code = f.value.trim() || "-"; load(); }},
+      el("label", {}, el("span", {textContent: L.codeT}), f), el("button", {className: "main", textContent: L.next}),
+      el("p", {className: "msg bad", role: "alert", textContent: wrong ? L.e_code : ""})));
+  f.focus();
+}
+const field = (label, input) => el("label", {}, el("span", {textContent: label}), input);
+const check = (label, input) => el("label", {className: "check"}, input, label);
+function delButton(body) {
+  let armed = false;
+  return el("button", {type: "button", className: "plain del", textContent: L.del, onclick: async e => {
+    if (!armed) { armed = true; e.target.textContent = L.sure; return; }
+    const r = await api(body);
+    r.error ? e.target.textContent = say(r.error) : load();
+  }});
+}
+function form(place, fields, body, extra, remove) {
+  const msg = el("p", {className: "msg", role: "status"});
+  const show = (text, good) => { msg.textContent = text; msg.className = "msg " + (good ? "good" : "bad"); };
+  const f = el("form", {onsubmit: async e => {
+    e.preventDefault();
+    const r = await api(body());
+    r.error ? show(say(r.error)) : load();
+  }}, ...fields, el("div", {className: "buttons"}, el("button", {className: "main", textContent: L.save}),
+      extra && extra(show), el("button", {type: "button", textContent: L.cancel, onclick: draw}), remove && delButton(remove)), msg);
+  place.replaceChildren(f);
+  document.querySelector("footer").hidden = true;   // "Finish" would throw away what is typed here
+  (f.querySelector("input:not([type=checkbox]),textarea")).focus();
+}
+function editNet(place, n) {
+  const ssid = el("input", {value: n ? n.ssid : "", required: true, autocapitalize: "off", autocomplete: "off"});
+  const pwd = el("input", {type: "password", autocomplete: "off", placeholder: n && n.secret ? L.keep : ""});
+  const open = el("input", {type: "checkbox", checked: n ? !n.secret : false, onchange: () => { pwd.disabled = open.checked; }});
+  const home = el("input", {type: "checkbox", checked: n ? n.home : !S.nets.length});
+  const tunnel = el("input", {type: "checkbox", checked: n ? n.tunnel : S.nets.length > 0});
+  pwd.disabled = open.checked;
+  ssid.setAttribute("list", "seen");
+  form(place, [field(L.ssid, ssid), el("datalist", {id: "seen"}, ...S.seen.map(x => el("option", {value: x}))), field(L.pwd, pwd),
+    check(L.open, open), check(L.home, home), check(L.tunnel, tunnel)],
+    () => ({op: "net_set", old: n ? n.ssid : undefined, ssid: ssid.value, pwd: pwd.value, open: open.checked, home: home.checked, tunnel: tunnel.checked}),
+    null, n && {op: "net_del", ssid: n.ssid});
+}
+function editServer(place, s, index) {
+  const name = el("input", {value: s ? s.name : "", required: true, maxLength: 20});
+  const url = el("input", {value: s ? s.url : "http://", required: true, inputMode: "url", autocapitalize: "off", autocomplete: "off"});
+  const token = el("input", {type: "password", autocomplete: "off", placeholder: s && s.secret ? L.keep : ""});
+  const place_ = el("select", {}, ...["home", "work", "cloud", "other"].map(v => el("option", {value: v, textContent: L["p_" + v]})));
+  place_.value = s ? s.place : S.servers.length ? "other" : "home";
+  const body = op => ({op, index, name: name.value.trim(), url: url.value, token: token.value.trim(), place: place_.value});
+  form(place, [field(L.name, name), field(L.url, url), field(L.token, token), field(L.place, place_), el("p", {textContent: L.placeP})], () => body("server_set"),
+    show => el("button", {type: "button", textContent: L.test, onclick: async e => {
+      e.target.disabled = true; show(L.testing, true);
+      const r = await api(body("server_test"));
+      e.target.disabled = false; show(r.error ? say(r.error) : L.ok, !r.error);
+    }}), s && {op: "server_del", index});
+}
+function editWg(place) {
+  const conf = el("textarea", {spellcheck: false, autocapitalize: "off", required: true});
+  const file = el("input", {type: "file", onchange: async () => { if (file.files[0]) conf.value = await file.files[0].text(); }});
+  form(place, [field(L.wgConf, conf), field(L.wgFile, file)], () => ({op: "wg_set", conf: conf.value}), null, S.wg && {op: "wg_del"});
+}
+function row(title, detail, edit) {
+  const r = el("div", {className: "row"}, el("div", {}, title, el("small", {textContent: detail})));
+  r.append(el("button", {className: "plain", textContent: L.edit, ariaLabel: L.edit + ": " + title, onclick: () => edit(r)}));
+  return r;
+}
+function addButton(edit) {
+  const r = el("div", {className: "row"});
+  r.append(el("button", {className: "plain", textContent: "+ " + L.add, onclick: () => edit(r)}));
+  return r;
+}
+function langSelect() {
+  const msg = el("p", {className: "msg bad", role: "alert"});
+  const s = el("select", {ariaLabel: L.lang, onchange: async () => {
+    const r = await api({op: "lang_set", lang: s.value});
+    r.error ? msg.textContent = say(r.error) : load();
+  }}, ...S.langs.map(v => el("option", {value: v, textContent: NAMES[v] || v})));
+  s.value = S.lang || "en";
+  return el("div", {className: "card"}, el("form", {}, s, msg));
+}
+function draw() {
+  const nets = S.nets.map(n => row(n.ssid, [n.home && L.isHome, n.tunnel && S.wg && L.isTunnel].filter(Boolean).join(", "), r => editNet(r, n)));
+  if (S.nets.length < S.nets_max) nets.push(addButton(r => editNet(r)));
+  const servers = S.servers.map((s, i) => row(s.name, L["p_" + s.place] + ", " + s.url + (i ? "" : ", " + L.used), r => editServer(r, s, i)));
+  if (S.servers.length < S.servers_max) servers.push(addButton(r => editServer(r, null, S.servers.length)));
+  const wg = S.wg ? row("WireGuard", L.via.replace("{h}", S.wg.host).replace("{n}", S.wg.net), editWg) : row("WireGuard", L.wgNone, editWg);
+  main.replaceChildren(el("h1", {textContent: L.title}), el("p", {textContent: L.intro}),
+    el("h2", {textContent: L.nets}), el("p", {textContent: L.netsP.replace("{n}", S.nets_max)}), el("div", {className: "card"}, ...nets),
+    el("h2", {textContent: L.servers}), el("p", {textContent: L.serversP}), el("div", {className: "card"}, ...servers),
+    el("h2", {textContent: L.wg}), el("p", {textContent: L.wgP}), el("div", {className: "card"}, wg),
+    el("h2", {textContent: L.lang}), el("p", {textContent: L.langP}), langSelect(),
+    el("footer", {}, el("button", {className: "main", textContent: S.restart ? L.doneR : L.done, onclick: async () => {
+      const r = await api({op: "finish"});
+      main.replaceChildren(el("h1", {textContent: L.title}), el("p", {textContent: r.error ? say(r.error) : L.bye}));
+    }})));
+}
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+// For AI people: a night sky, and while it thinks the neurons fire
+{
+    .id = "neural", .name = N_("Neural net"),
+    .bg = 0x070912, .card = 0x12162A, .pressed = 0x222848,
+    .fg = 0xFFFFFF, .dim = 0x98A0C6, .off = 0x3C4468,
+    .accent = 0xFF5A36, .accent_pressed = 0xD2431F, .ink = 0xFFFFFF,
+    .ok = 0x2EE6D6, .bad = 0xFF4D5E, .warn = 0xFFB454,
+    .ring = {0x7C5CFF, 0x2EE6D6},
+    .palette = {0xFF5A36, 0x7C5CFF, 0x14A99C, 0xE0744E},
+    .listen = {0xFF5A36, 0xFF9D7A, 0x7C5CFF, 0xFF5A36, 0xFF9D7A},
+    .speak = {0x2EE6D6, 0x7C5CFF, 0x64B4FF, 0x2EE6D6, 0x7C5CFF},
+    .logo = 0xF4F2F0,
+    .round = true, .icon_box = true,
+    .home = UI_HOME_BALL, .wave = UI_WAVE_LINES, .think = UI_THINK_NET, .deco = UI_DECO_STARS,
+    .font = FONT_ROUND, .ball = &img_ball_neural,
+},

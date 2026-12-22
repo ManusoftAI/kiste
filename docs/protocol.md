@@ -1,0 +1,108 @@
+# The protocol between device and server
+
+For your own device, app or script. The box is only one client: everything is HTTP and JSON, and `curl` is enough.
+
+```
+curl -H "Authorization: Bearer $TOKEN" -F audio=@question.wav "http://server:10041/api/ask?wait=50"
+```
+
+All calls except `GET /health` and the page `/phone` with its shortcuts need the token, as the header above or as `?token=…` for clients that cannot set headers (it then
+appears in the log of the server). Errors are `{"error": "…"}` with a fitting status: 400 bad request, 401 wrong token,
+404 unknown, 413 larger than 50 MB. There is no TLS: use it at home or through a tunnel such as WireGuard.
+
+## Ask
+
+**`POST /api/ask?wait=<seconds>`**, a form with
+
+| Field | |
+|---|---|
+| `audio` or `text` | the question. Audio in any format ffmpeg reads, up to 10 minutes |
+| `id` | a UUID you choose. Send the same one again after a broken connection: it stays one question |
+| `new=1` | start a new conversation |
+| `source` | what is asking, e.g. `kitchen`. The voice check learns one voiceprint per source. `box` shortens some answers, see below |
+| `device` | a name for this very device, if several share the server. See `GET /api/jobs` |
+| `recorded_at` | Unix time of the recording, if it was made earlier |
+| `interrupted`, `heard` | the user talked into an answer: id of that job, and how many of its parts were heard completely. The model is told what was missed |
+
+**`POST /api/say?wait=<seconds>`** takes the audio (with its `Content-Type`) or `{"text": "…", "new": "1"}` as the body, and `id`,
+`new` and `source` in the query.
+
+Both return the job as soon as it is finished or `wait` is over (at most 55 s, default 25). `wait=0` returns when the upload is
+stored and the voice is checked.
+
+## The job
+
+```json
+{"id": "…", "status": "thinking", "done": false, "ready": "no", "who": "owner", "source": "kitchen",
+ "created": "2026-01-31T18:00:00+00:00", "updated": "…", "session_id": null,
+ "transcript": "What time is it?", "answer": null, "error": null, "parts": 1,
+ "speaker": {"score": 0.71, "seconds": 2.4, "ok": true}, "timings": {"speaker": 0.1, "stt": 0.4}}
+```
+
+- `status`: `queued` → `transcribing` → `thinking` → `speaking` → `done` or `error`. An error has a sentence for the user in `error`
+  and is voiced as well.
+- `ready` is `done` as "yes" or "no", for clients that have trouble with booleans. When it is done there is `audio_url`.
+- `session_id`: the conversation of the language model this belongs to, once it has answered.
+- `timings`: seconds each step took, `speaker`: how well the voice fits. Both are for looking at, they can change.
+- `who`: `owner`, `short` (too short to check, in the middle of the owner's conversation), `kids`, `reject`, `unclear`. **If you
+  store answers for later, only play those of `owner` and `short` after somebody else has spoken.** Without a voice check
+  everybody is `owner`.
+
+`GET /api/jobs/<id>?wait=…` returns it again and waits until it is finished.
+
+## Hear the answer while it is being made
+
+`GET /api/jobs/<id>/next?after=<n>&wait=25` waits for the part after number n. Start with 0.
+
+```
+after = 0
+repeat:
+    r = GET /api/jobs/<id>/next?after={after}&wait=25
+    if r.ready == "yes":  play r.url (with the token); after = r.part
+    until r.more == "no"
+```
+
+`text` is what is said in this part. With `more` = "yes" and `ready` = "no" the time was simply over: ask again. Fetch the next part
+while one is playing, then there are no gaps. Errors come as one part, so this loop is all you need.
+
+The sound itself is at `GET /api/jobs/<id>/parts/<n>`, the whole answer at `GET /api/jobs/<id>/audio` once it is done. It is m4a, or
+with `?format=wav` or `?format=mp3` that format.
+
+With `source=box`, `answer` is always empty here and `transcript` has at most 500 characters: small devices read `text`.
+
+## Everything else
+
+| Call | |
+|---|---|
+| `GET /api/jobs?since=<ISO time>&limit=20&brief=1&device=<name>` | jobs changed since then, newest last, at most 200. Any time zone; without one it is UTC. `brief` leaves the texts out, `device` what other devices have asked. To catch up on answers after a break |
+| `POST /api/conversation/new` | the next question starts a new conversation |
+| `GET /api/box/usage` | quotas of the language model, shape: `usage_shape()` in [`contracts.py`](../kiste/contracts.py) |
+| `GET /health` | `{"ok": true, "queue": 0}` |
+| `GET /phone` | the page that `kiste phone` opens on an iPhone. The token stands behind the `#`, so the server never sees it |
+| `GET /phone/{name}.shortcut` | a signed iOS shortcut for that page, `Kiste` or `Kiste Text`, 404 if there is none |
+
+For a device that updates itself like the box:
+
+| Call | |
+|---|---|
+| `GET /api/box/firmware?version=…&ip=…&reset=…` | `{"version", "size", "sha256"}` of the newest firmware, no `version` if there is none. In both cases `tz`, the time zone of the server for the clock of the box, as in `CET-1CEST,M3.5.0,M10.5.0/3` |
+| `GET /api/box/firmware.bin` | the file |
+| `POST /api/box/status?bat=…&mv=…&charging=…&rssi=…` | battery and signal, once a minute |
+| `POST /api/box/log?boot=…&pos=…` | new log lines as the body, at most 64 KB. The same `boot` and `pos` again is no duplicate |
+
+## Calls to the box
+
+Port 80. The address is in `data/box.json` on the server. The token is that of the first server.
+
+| Call | |
+|---|---|
+| `GET /info` | version, address, memory, state of update and WireGuard. Without a token |
+| `GET /log`, `GET /lastlog` | the log since the start; that of the run before, with a report after a crash |
+| `POST /ota` | look for an update now |
+| `POST /reboot` | |
+| `GET /setup` | the setup page, only while the box shows its QR code |
+
+## Rules for changes
+
+Boxes and servers are not updated at the same moment. New fields are fine, clients ignore what they do not know. Do not rename or
+remove anything, and give new parameters a default.

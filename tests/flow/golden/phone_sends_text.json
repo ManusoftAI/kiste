@@ -1,0 +1,326 @@
+{
+ "agent": [
+  {
+   "argv": [
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--permission-mode",
+    "auto",
+    "--append-system-prompt",
+    "Alex spricht gerade per Sprache mit dir (kleine Sprachbox na … sha256:7580d94f47eaac0eb24f126e2eee36123532d9f4b8b461ce5f2a09ddd27a9581",
+    "--session-id",
+    "<id2>",
+    "--name",
+    "Sprache <date> <clock>",
+    "--effort",
+    "medium",
+    "--",
+    "Hallo"
+   ],
+   "cwd": "<brain>",
+   "secrets": [],
+   "who": "claude"
+  },
+  {
+   "argv": [
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--permission-mode",
+    "auto",
+    "--append-system-prompt",
+    "Alex spricht gerade per Sprache mit dir (kleine Sprachbox na … sha256:7580d94f47eaac0eb24f126e2eee36123532d9f4b8b461ce5f2a09ddd27a9581",
+    "--session-id",
+    "<id4>",
+    "--name",
+    "Sprache <date> <clock>",
+    "--effort",
+    "medium",
+    "--",
+    "Und jetzt neu"
+   ],
+   "cwd": "<brain>",
+   "secrets": [],
+   "who": "claude"
+  },
+  {
+   "argv": [
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--permission-mode",
+    "auto",
+    "--append-system-prompt",
+    "Alex spricht gerade per Sprache mit dir (kleine Sprachbox na … sha256:7580d94f47eaac0eb24f126e2eee36123532d9f4b8b461ce5f2a09ddd27a9581",
+    "--session-id",
+    "<id6>",
+    "--name",
+    "Sprache <date> <clock>",
+    "--effort",
+    "medium",
+    "--",
+    "Per Adresse neu"
+   ],
+   "cwd": "<brain>",
+   "secrets": [],
+   "who": "claude"
+  }
+ ],
+ "files": {
+  "jobs/<id1>/answer.m4a": "file",
+  "jobs/<id1>/job.json": {
+   "answer": "Hallo.",
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "id": "<id1>",
+   "new": false,
+   "part_texts": [
+    "Hallo."
+   ],
+   "parts": [
+    "part1.m4a"
+   ],
+   "session_id": "<id2>",
+   "source": "",
+   "status": "done",
+   "timings": [
+    "claude",
+    "first_audio",
+    "tts"
+   ],
+   "transcript": "Hallo",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "owner"
+  },
+  "jobs/<id1>/part1.m4a": "file",
+  "jobs/<id1>/part1.wav": "file",
+  "jobs/<id3>/answer.m4a": "file",
+  "jobs/<id3>/job.json": {
+   "answer": "Neu.",
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "id": "<id3>",
+   "new": true,
+   "part_texts": [
+    "Neu."
+   ],
+   "parts": [
+    "part1.m4a"
+   ],
+   "session_id": "<id4>",
+   "source": "",
+   "status": "done",
+   "timings": [
+    "claude",
+    "first_audio",
+    "tts"
+   ],
+   "transcript": "Und jetzt neu",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "owner"
+  },
+  "jobs/<id3>/part1.m4a": "file",
+  "jobs/<id3>/part1.wav": "file",
+  "jobs/<id5>/answer.m4a": "file",
+  "jobs/<id5>/job.json": {
+   "answer": "Auch neu.",
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "id": "<id5>",
+   "new": true,
+   "part_texts": [
+    "Auch neu."
+   ],
+   "parts": [
+    "part1.m4a"
+   ],
+   "session_id": "<id6>",
+   "source": "iphone",
+   "status": "done",
+   "timings": [
+    "claude",
+    "first_audio",
+    "tts"
+   ],
+   "transcript": "Per Adresse neu",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "owner"
+  },
+  "jobs/<id5>/part1.m4a": "file",
+  "jobs/<id5>/part1.wav": "file",
+  "state.json": {
+   "last_used": "<volatile>",
+   "session_id": "<id6>"
+  }
+ },
+ "log": [
+  [
+   "say 'Hallo'",
+   200,
+   {
+    "answer": "Hallo.",
+    "audio_url": "<server>/api/jobs/<id1>/audio",
+    "created": "<volatile>",
+    "done": true,
+    "error": null,
+    "id": "<id1>",
+    "parts": 1,
+    "ready": "yes",
+    "session_id": "<id2>",
+    "source": "",
+    "speaker": null,
+    "status": "done",
+    "timings": [
+     "claude",
+     "first_audio",
+     "tts"
+    ],
+    "transcript": "Hallo",
+    "updated": "<volatile>",
+    "who": "owner"
+   }
+  ],
+  [
+   "say 'Und jetzt neu'",
+   200,
+   {
+    "answer": "Neu.",
+    "audio_url": "<server>/api/jobs/<id3>/audio",
+    "created": "<volatile>",
+    "done": true,
+    "error": null,
+    "id": "<id3>",
+    "parts": 1,
+    "ready": "yes",
+    "session_id": "<id4>",
+    "source": "",
+    "speaker": null,
+    "status": "done",
+    "timings": [
+     "claude",
+     "first_audio",
+     "tts"
+    ],
+    "transcript": "Und jetzt neu",
+    "updated": "<volatile>",
+    "who": "owner"
+   }
+  ],
+  [
+   "say 'Per Adresse neu'",
+   200,
+   {
+    "answer": "Auch neu.",
+    "audio_url": "<server>/api/jobs/<id5>/audio",
+    "created": "<volatile>",
+    "done": true,
+    "error": null,
+    "id": "<id5>",
+    "parts": 1,
+    "ready": "yes",
+    "session_id": "<id6>",
+    "source": "iphone",
+    "speaker": null,
+    "status": "done",
+    "timings": [
+     "claude",
+     "first_audio",
+     "tts"
+    ],
+    "transcript": "Per Adresse neu",
+    "updated": "<volatile>",
+    "who": "owner"
+   }
+  ],
+  [
+   "next after=0",
+   {
+    "answer": "Hallo.",
+    "more": "no",
+    "part": 1,
+    "ready": "yes",
+    "status": "done",
+    "text": "Hallo.",
+    "transcript": "Hallo",
+    "url": "<server>/api/jobs/<id1>/parts/1"
+   }
+  ],
+  [
+   "part 1",
+   200,
+   "audio/mp4",
+   true
+  ],
+  [
+   "status",
+   200,
+   "application/json",
+   {
+    "answer": "Hallo.",
+    "audio_url": "<server>/api/jobs/<id1>/audio",
+    "created": "<volatile>",
+    "done": true,
+    "error": null,
+    "id": "<id1>",
+    "parts": 1,
+    "ready": "yes",
+    "session_id": "<id2>",
+    "source": "",
+    "speaker": null,
+    "status": "done",
+    "timings": [
+     "claude",
+     "first_audio",
+     "tts"
+    ],
+    "transcript": "Hallo",
+    "updated": "<volatile>",
+    "who": "owner"
+   }
+  ]
+ ],
+ "models": [
+  {
+   "lib": "parakeet",
+   "model": "nemo-parakeet-tdt-0.6b-v3"
+  },
+  {
+   "lib": "piper",
+   "model": "de_DE-thorsten-medium.onnx"
+  }
+ ],
+ "stt": [],
+ "tts": [
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Hallo.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Neu.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Auch neu.",
+   "voice": [
+    "azelma"
+   ]
+  }
+ ]
+}

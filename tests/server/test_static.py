@@ -1,0 +1,250 @@
+"""Checks of the source: no secrets in git, texts of the box complete and with letters that its fonts have."""
+import hashlib
+import json
+import re
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+COMP = ROOT / "box/firmware/components"
+UI = [p for d in ("Settings", "VoiceApp", "UsageApp") for p in (COMP / d).rglob("*.[ch]pp")]
+UI += [*(COMP / "ServerApp").glob("*.c*"), *(COMP / "box_config/lang").glob("*.h"), COMP / "UsageApp/usage_text.h"]
+UI += [COMP / "VoiceApp/voice_engine.c", COMP / "VoiceApp/voice_engine.h", ROOT / "box/firmware/main/main.cpp"]
+
+
+def tracked():
+    out = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "."], cwd=ROOT, capture_output=True, text=True, check=True)
+    return [ROOT / f for f in out.stdout.splitlines() if (ROOT / f).is_file()]
+
+
+def test_no_secrets_in_git():
+    secrets = {}
+    env = ROOT / ".env"
+    if env.exists():
+        for line in env.read_text().splitlines():
+            k, _, v = line.partition("=")
+            if re.search(r"TOKEN|PASS|KEY|SECRET|PSK", k) and len(v.strip(" '\"")) >= 8:
+                secrets[k] = v.strip(" '\"")
+    pattern = re.compile(r"sk-ant-[a-z0-9]{3,}-[\w-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|^\s*(?:PrivateKey|PresharedKey)\s*=\s*\S{40,}", re.M)
+    files = tracked()
+    assert len(files) > 20
+    for f in files:
+        text = f.read_text(errors="ignore")
+        # no assert on the values: pytest would print the secret itself
+        if pattern.search(text):
+            pytest.fail(f"key in {f.relative_to(ROOT)}", pytrace=False)
+        for k, v in secrets.items():
+            if v in text:
+                pytest.fail(f"{k} is in {f.relative_to(ROOT)}", pytrace=False)
+
+
+def test_secret_files_are_ignored():
+    names = [".env", "data/x", "box/wireguard-box.conf", "box/firmware/components/box_service/secrets.h",
+             "box/firmware/components/box_service/wg.h", "box/firmware/components/system_status/hotspot.h",
+             "box/firmware/components/box_config/seed.h"]
+    for n in names:
+        assert subprocess.run(["git", "check-ignore", "-q", n], cwd=ROOT).returncode == 0, n
+
+
+def ui_strings():
+    for p in UI:
+        code = re.sub(r"/\*.*?\*/", "", p.read_text(), flags=re.S)
+        for n, line in enumerate(code.splitlines(), 1):
+            line = re.sub(r"(?<!:)//.*", "", line)
+            if "LOG" not in line:
+                for s in re.findall(r'"((?:[^"\\]|\\.)*)"', line):
+                    yield f"{p.name}:{n}", s
+
+
+def test_ui_text_is_in_the_fonts():
+    """Missing characters show up as little boxes on the display."""
+    extra = set("–—‘’‚“”„•…€")
+    seen = 0
+    for where, s in ui_strings():
+        bad = {c for c in s if ord(c) > 0x7E and not 0xA0 <= ord(c) <= 0xFF and c not in extra}
+        assert not bad, f"{where}: {bad} in {s!r}"
+        seen += 1
+    assert seen > 200
+
+
+def test_settings_use_fonts_with_umlauts():
+    for p in (COMP / "Settings").rglob("*.[ch]pp"):
+        assert not re.search(r"&lv_font_montserrat_\d+", p.read_text()), f"{p.name}: font without umlauts"
+
+
+def used_texts():
+    """English texts in the code that are shown in the language of the user."""
+    out = {}
+    for p in [*COMP.rglob("*.c"), *COMP.rglob("*.cpp"), *COMP.rglob("*.h"), *COMP.rglob("*.hpp"), ROOT / "box/firmware/main/main.cpp"]:
+        for s in re.findall(r'\b(?:tr|N_)\("((?:[^"\\]|\\.)*)"\)', re.sub(r"(?m)^\s*//.*$", "", p.read_text())):
+            out[s] = p.name
+    lang = (COMP / "box_config/box_lang.c").read_text()
+    for names in re.findall(r"const (?:days|months)\[\] = \{(.*?)\};", lang, re.S):
+        out |= dict.fromkeys(re.findall(r'"(\w+)"', names), "box_lang.c")
+    out[re.search(r'VE_ERR_LATER "(.*?)"', (COMP / "VoiceApp/voice_engine.h").read_text()).group(1)] = "voice_engine.h"
+    return out
+
+
+@pytest.mark.parametrize("lang", sorted(p.stem for p in (COMP / "box_config/lang").glob("*.h")))
+def test_every_text_is_translated(lang):
+    code = re.sub(r"(?m)^//.*", "", (COMP / f"box_config/lang/{lang}.h").read_text())
+    pairs = re.findall(r'\{"((?:[^"\\]|\\.)*)", "((?:[^"\\]|\\.)*)"\}', code)
+    texts, used = dict(pairs), used_texts()
+    assert len(used) > 150 and len(texts) == len(pairs), "a text is there twice"
+    assert not {k: v for k, v in used.items() if k not in texts}, "not translated"
+    assert sorted(texts.keys() - used.keys()) == [], "no longer used"
+    for en, other in pairs:
+        if "%H" not in en:   # strftime, any order will do
+            conv = r"%[-0-9.]*[a-z]+|%%"
+            assert re.findall(conv, en) == re.findall(conv, other), f"{en!r} and {other!r} take different values"
+    assert f'"{lang}"' in (COMP / "box_config/box_lang.c").read_text()
+    assert f"{lang}:" in (COMP / "box_service/setup.html").read_text().split("const NAMES = ")[1].split("}")[0]
+
+
+def test_texts_on_the_box_go_through_tr():
+    """Everything else would stay English for everybody."""
+    same = re.compile(r"^(> \w+_|WireGuard|SSID|Chip|ESP-IDF|ESP-Brookesia|Waveshare.*|Flash / PSRAM|SDMMC.*|ABC|LLM|.*(MHz|MiB/s|dBm)|"
+                      r"4 MiB test.*)$")
+    show = re.compile(r"set_text\w*\(|add_\w+\(|add\(|st_error\(|hint = |note = |placeholder|create_confirmation|setBusy|label\(|\btext\(")
+    bad = []
+    for p in UI:
+        if p.name == "main.cpp":   # what it shows comes before the settings are loaded
+            continue
+        for n, line in enumerate(p.read_text().splitlines(), 1):
+            line = re.sub(r"(?<![:\"])//.*", "", line)
+            if show.search(line) and "LOG" not in line:
+                line = re.sub(r'\b(tr|N_)\("(?:[^"\\]|\\.)*"\)', "", line)
+                bad += [f"{p.name}:{n}: {s}" for s in re.findall(r'"((?:[^"\\]|\\.)*)"', line)
+                        if re.search(r"[A-Za-z]{3}", re.sub(r"\\x..|%\w+", "", s)) and not same.match(s)]
+    assert not bad, bad
+
+
+def test_manifest_matches_firmware():
+    d = ROOT / "box/dist"
+    if not (d / "manifest.json").exists():
+        pytest.skip("nothing built yet")
+    m, data = json.loads((d / "manifest.json").read_text()), (d / "firmware.bin").read_bytes()
+    assert m["size"] == len(data) and m["sha256"] == hashlib.sha256(data).hexdigest()
+    assert data[48:80].split(b"\0")[0].decode() == m["version"]
+    assert len(data) < 6 * 1024 * 1024, "does not fit into the area for updates"
+
+
+def test_code_and_comments_are_english():
+    """Only what users read or hear exists in other languages, in the folders for them."""
+    german = re.compile(r"\b(und|nicht|oder|wird|werden|keine?|eine[nmrs]?|für|über|zurück|Uhr|Akku|Karte|Ablauf|Taste|Einrichten|"
+                        r"Netz|Warteschlange|abgeschaltet|dieser|sind|noch|nur|aktuell|Akku\w+|Lautsprecher\w*|Mikrofon\w*|vorhanden|messen|halten|"
+                        r"Ausschalten|Einschalten|serialisiert|Zustand\w*|Zugangspunkt|neuer?|Dateien|Bausteine|verpasst|C-Dateien)\b")
+    bad = []
+    for f in tracked():
+        path = f.relative_to(ROOT).as_posix()
+        if f.suffix not in (".py", ".c", ".h", ".cpp", ".hpp", ".sh", ".cmake") or re.search(r"/lang/|/assets/|/fonts/|setup\.html", path):
+            continue
+        for n, line in enumerate(f.read_text(errors="ignore").splitlines(), 1):
+            if path.startswith("box/") or not path.startswith("tests/"):
+                part = line   # texts as well
+            else:             # the tests speak German to the server, only their comments count
+                part = (re.search(r"(?:^|\s)(?://|#(?!define|include)).*", line) or [""])[0]
+            part = re.sub(r'tr\("[^"]*"\)', "", part)
+            if german.search(part) and "test_static.py" not in path:
+                bad.append(f"{path}:{n}: {line.strip()[:100]}")
+    assert not bad, "\n".join(bad)
+
+
+DOCS = [p for p in tracked() if p.suffix == ".md"]
+
+
+@pytest.mark.parametrize("doc", DOCS, ids=lambda p: p.relative_to(ROOT).as_posix())
+def test_links_in_the_documents_work(doc):
+    slug = lambda h: re.sub(r"[^\w\- ]", "", h.lower()).strip().replace(" ", "-")
+    for link in re.findall(r"\]\(([^)\s]+)\)", re.sub(r"```.*?```", "", doc.read_text(), flags=re.S)):
+        if link.startswith("http"):
+            continue
+        file, _, anchor = link.partition("#")
+        target = (doc.parent / file).resolve() if file else doc
+        assert target.exists(), f"{doc.name}: {link}"
+        if anchor:
+            assert anchor in [slug(h) for h in re.findall(r"^#+ (.+)$", target.read_text(), re.M)], f"{doc.name}: {link}"
+
+
+def test_protocol_guide_is_complete():
+    """Every call of server and box is described, with all its parameters, and nothing that does not exist."""
+    guide = (ROOT / "docs/protocol.md").read_text()
+    api = (ROOT / "kiste/api.py").read_text()
+    calls = {(m.upper(), p) for m, p in re.findall(r'@app\.(get|post)\("([^"]+)"', api)}
+    box = "".join((COMP / "box_service" / f).read_text() for f in ("box_service.c", "box_setup.c"))
+    calls |= {(m, p) for p, m in re.findall(r'\.uri = "([^"]+)", \.method = HTTP_(\w+)', box)}
+    assert len(calls) > 15
+    text = guide.replace("<id>", "{job_id}").replace("<n>", "{n}")
+    for method, path in calls:
+        if path == "/api/setup":   # belongs to the setup page, not for others
+            continue
+        assert path in text, f"{method} {path} is not in docs/protocol.md"
+        if path not in ("/api/jobs/{job_id}/audio", "/api/jobs/{job_id}/parts/{n}"):
+            assert re.search(rf"{method} {re.escape(path)}(?![\w/])", text), f"{method} {path}"
+    for method, path in re.findall(r"(GET|POST) (/[\w/.{}]*)", text):
+        assert (method, path) in calls, f"docs/protocol.md describes {method} {path}, which does not exist"
+    asked = api[api.index("async def ask("):api.index('"""Start a job')]
+    for field in re.findall(r"^        (\w+): Optional", asked, re.M):
+        assert field == "new_q" or f"`{field}" in guide, f"field {field} of /api/ask"
+
+
+def test_installers_name_what_is_on_the_screen():
+    """The installer once sent people to a menu entry that is only called so in German."""
+    files = ("kiste/setup.py", "kiste/usb.py", "kiste/doctor.py")
+    entries = [e for f in files for e in re.findall(r"Settings, (?:then )?([A-Z][\w-]+)", (ROOT / f).read_text())]
+    shown = "".join(p.read_text() for p in (COMP / "Settings").rglob("*.cpp"))
+    assert entries and all(f'"{e}"' in shown for e in entries), entries
+
+
+def test_apps_of_the_box_exist():
+    """A removed app must not leave anything behind that asks for it, and one in the list needs its folder."""
+    fw = ROOT / "box/firmware"
+    apps = set(re.search(r"BOX_ALL_APPS ([^)]*)\)", (fw / "box_apps.cmake").read_text())[1].split())
+    assert apps and all((fw / "components" / a / "CMakeLists.txt").is_file() for a in apps)
+    for f in [*fw.glob("main/*.cpp"), *fw.glob("components/*/*.c*")]:
+        assert set(re.findall(r"BOX_HAS_(\w+)", f.read_text(errors="ignore"))) <= apps, f.name
+
+
+def test_branch_build_removes_what_was_removed():
+    """The build folder kept deleted components and compiled them."""
+    assert re.search(r"^rsync .*--delete\b", (ROOT / "box/branch.sh").read_text(), re.M)
+
+
+def test_film_has_the_same_texts_in_every_language():
+    shape = lambda x: {k: shape(v) for k, v in x.items()} if isinstance(x, dict) else [shape(v) for v in x] if isinstance(x, list) else type(x)
+    en, *others = (json.loads(p.read_text()) for p in sorted((ROOT / "tests/view/lang").glob("film-*.json"), key=lambda p: p.stem != "film-en"))
+    assert others and all(shape(o) == shape(en) for o in others)
+
+
+def test_readme_gets_the_code_before_it_starts_an_installer():
+    """The Mac section once began with a script, without saying where that comes from."""
+    start = (ROOT / "README.md").read_text().split("\n## Install")[1].split("```")[1]
+    assert "raw.githubusercontent.com/ManusoftAI/kiste/main/install.sh" in start and (ROOT / "install.sh").exists()
+
+
+def test_guides_name_files_that_exist():
+    """For agents a wrong path in a guide is worse than none."""
+    made = ("box/dist", "box/firmware/build", "box/wireguard-box.conf", "kiste/designs", "kiste/queue")   # built, private, on the card
+    for doc in DOCS:
+        for path in re.findall(r"`((?:kiste|box|docs|tests|install|shortcut|config\.example)/[\w./-]+)", doc.read_text()):
+            assert path.startswith(made) or (ROOT / path).exists(), f"{doc.name}: {path}"
+
+
+def test_guides_name_commands_that_exist():
+    from kiste.__main__ import COMMANDS
+    for doc in DOCS:
+        for name in re.findall(r"(?:python -m kiste|`kiste|^kiste) ([a-z]+)\b", doc.read_text(), re.M):
+            assert name in COMMANDS, f"{doc.name}: kiste {name}"
+        for module in re.findall(r"python -m kiste\.(\w+)", doc.read_text()):
+            assert (ROOT / f"kiste/{module}.py").exists(), f"{doc.name}: {module}"
+
+
+def test_an_update_waits_longer_than_a_recording_can_take():
+    """It once gave up after five minutes and would have restarted the box in the middle of a long recording."""
+    folder = ROOT / "box/firmware/components"
+    longest = int(re.search(r"define MAX_REC_SD_S (\d+)", (folder / "VoiceApp/voice_engine.c").read_text())[1])
+    service = (folder / "box_service/box_service.c").read_text()
+    minutes = int(re.search(r"define QUIET_WAIT_S \((\d+) \* 60\)", service)[1])
+    assert minutes * 60 > longest and re.findall(r"^ +wait_until_quiet\((\w+)\);", service, re.M) == ["QUIET_WAIT_S"] * 2

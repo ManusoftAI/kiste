@@ -1,0 +1,1024 @@
+{
+ "agent": [
+  {
+   "argv": [
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--permission-mode",
+    "auto",
+    "--append-system-prompt",
+    "Alex spricht gerade per Sprache mit dir (kleine Sprachbox na … sha256:7580d94f47eaac0eb24f126e2eee36123532d9f4b8b461ce5f2a09ddd27a9581",
+    "--session-id",
+    "<id3>",
+    "--name",
+    "Sprache <date> <clock>",
+    "--effort",
+    "medium",
+    "--",
+    "Lösch die Liste"
+   ],
+   "cwd": "<brain>",
+   "secrets": [],
+   "who": "claude"
+  },
+  {
+   "argv": [
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--permission-mode",
+    "auto",
+    "--append-system-prompt",
+    "Alex spricht gerade per Sprache mit dir (kleine Sprachbox na … sha256:7580d94f47eaac0eb24f126e2eee36123532d9f4b8b461ce5f2a09ddd27a9581",
+    "--resume",
+    "<id3>",
+    "--effort",
+    "medium",
+    "--",
+    "[Kiste: sehr kurze Aufnahme, Stimme nicht geprüft. Ist das die Zustimmung zu Löschen, Senden oder einem anderen schwer umkehrbaren Schritt, nicht ausführen, sondern bitten, es in einem ganzen Satz zu bestätigen.]\nja"
+   ],
+   "cwd": "<brain>",
+   "secrets": [],
+   "who": "claude"
+  },
+  {
+   "argv": [
+    "run",
+    "--rm",
+    "--init",
+    "--name",
+    "kiste-kids-<n>",
+    "--pull",
+    "never",
+    "--read-only",
+    "--tmpfs",
+    "/home/kid:mode=1777",
+    "--tmpfs",
+    "/tmp:mode=1777",
+    "--user",
+    "65534:65534",
+    "--cap-drop",
+    "ALL",
+    "--security-opt",
+    "no-new-privileges",
+    "--memory",
+    "1g",
+    "--pids-limit",
+    "200",
+    "--log-driver",
+    "none",
+    "-v",
+    "<ctl>/bin/claude:/usr/local/bin/claude:ro",
+    "-v",
+    "/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro",
+    "-e",
+    "HOME=/home/kid",
+    "-e",
+    "TZ=Europe/Berlin",
+    "-e",
+    "CLAUDE_CODE_OAUTH_TOKEN",
+    "-e",
+    "DISABLE_AUTOUPDATER=1",
+    "-e",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
+    "-w",
+    "/home/kid",
+    "debian:trixie-slim",
+    "claude",
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--tools",
+    "WebSearch",
+    "--allowedTools",
+    "WebSearch",
+    "--strict-mcp-config",
+    "--setting-sources",
+    "",
+    "--disable-slash-commands",
+    "--no-session-persistence",
+    "--system-prompt",
+    "Du bist der Lern-Helfer auf einer kleinen Sprachbox in einer … sha256:9e3e2b65a1561af26bc78deeb5b868ace765d8ad356f16df2762444d18631548",
+    "--model",
+    "claude-sonnet-5-6",
+    "--effort",
+    "low",
+    "--",
+    "nein"
+   ],
+   "cwd": "/",
+   "secrets": [
+    "CLAUDE_CODE_OAUTH_TOKEN"
+   ],
+   "who": "docker"
+  },
+  {
+   "argv": [
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--permission-mode",
+    "auto",
+    "--append-system-prompt",
+    "Alex spricht gerade per Sprache mit dir (kleine Sprachbox na … sha256:7580d94f47eaac0eb24f126e2eee36123532d9f4b8b461ce5f2a09ddd27a9581",
+    "--resume",
+    "<id3>",
+    "--effort",
+    "medium",
+    "--",
+    "ja"
+   ],
+   "cwd": "<brain>",
+   "secrets": [],
+   "who": "claude"
+  },
+  {
+   "argv": [
+    "run",
+    "--rm",
+    "--init",
+    "--name",
+    "kiste-kids-<n>",
+    "--pull",
+    "never",
+    "--read-only",
+    "--tmpfs",
+    "/home/kid:mode=1777",
+    "--tmpfs",
+    "/tmp:mode=1777",
+    "--user",
+    "65534:65534",
+    "--cap-drop",
+    "ALL",
+    "--security-opt",
+    "no-new-privileges",
+    "--memory",
+    "1g",
+    "--pids-limit",
+    "200",
+    "--log-driver",
+    "none",
+    "-v",
+    "<ctl>/bin/claude:/usr/local/bin/claude:ro",
+    "-v",
+    "/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro",
+    "-e",
+    "HOME=/home/kid",
+    "-e",
+    "TZ=Europe/Berlin",
+    "-e",
+    "CLAUDE_CODE_OAUTH_TOKEN",
+    "-e",
+    "DISABLE_AUTOUPDATER=1",
+    "-e",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
+    "-w",
+    "/home/kid",
+    "debian:trixie-slim",
+    "claude",
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--tools",
+    "WebSearch",
+    "--allowedTools",
+    "WebSearch",
+    "--strict-mcp-config",
+    "--setting-sources",
+    "",
+    "--disable-slash-commands",
+    "--no-session-persistence",
+    "--system-prompt",
+    "Du bist der Lern-Helfer auf einer kleinen Sprachbox in einer … sha256:9e3e2b65a1561af26bc78deeb5b868ace765d8ad356f16df2762444d18631548",
+    "--model",
+    "claude-sonnet-5-6",
+    "--effort",
+    "low",
+    "--",
+    "Bisheriges Gespräch:\nFrage: nein\nDu: Gut.\n\nNeue Nachricht: Ich bin ein Kind"
+   ],
+   "cwd": "/",
+   "secrets": [
+    "CLAUDE_CODE_OAUTH_TOKEN"
+   ],
+   "who": "docker"
+  },
+  {
+   "argv": [
+    "run",
+    "--rm",
+    "--init",
+    "--name",
+    "kiste-kids-<n>",
+    "--pull",
+    "never",
+    "--read-only",
+    "--tmpfs",
+    "/home/kid:mode=1777",
+    "--tmpfs",
+    "/tmp:mode=1777",
+    "--user",
+    "65534:65534",
+    "--cap-drop",
+    "ALL",
+    "--security-opt",
+    "no-new-privileges",
+    "--memory",
+    "1g",
+    "--pids-limit",
+    "200",
+    "--log-driver",
+    "none",
+    "-v",
+    "<ctl>/bin/claude:/usr/local/bin/claude:ro",
+    "-v",
+    "/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro",
+    "-e",
+    "HOME=/home/kid",
+    "-e",
+    "TZ=Europe/Berlin",
+    "-e",
+    "CLAUDE_CODE_OAUTH_TOKEN",
+    "-e",
+    "DISABLE_AUTOUPDATER=1",
+    "-e",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
+    "-w",
+    "/home/kid",
+    "debian:trixie-slim",
+    "claude",
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--tools",
+    "WebSearch",
+    "--allowedTools",
+    "WebSearch",
+    "--strict-mcp-config",
+    "--setting-sources",
+    "",
+    "--disable-slash-commands",
+    "--no-session-persistence",
+    "--system-prompt",
+    "Du bist der Lern-Helfer auf einer kleinen Sprachbox in einer … sha256:9e3e2b65a1561af26bc78deeb5b868ace765d8ad356f16df2762444d18631548",
+    "--model",
+    "claude-sonnet-5-6",
+    "--effort",
+    "low",
+    "--",
+    "Bisheriges Gespräch:\nFrage: nein\nDu: Gut.\nFrage: Ich bin ein Kind\nDu: Gut.\n\nNeue Nachricht: ja"
+   ],
+   "cwd": "/",
+   "secrets": [
+    "CLAUDE_CODE_OAUTH_TOKEN"
+   ],
+   "who": "docker"
+  },
+  {
+   "argv": [
+    "run",
+    "--rm",
+    "--init",
+    "--name",
+    "kiste-kids-<n>",
+    "--pull",
+    "never",
+    "--read-only",
+    "--tmpfs",
+    "/home/kid:mode=1777",
+    "--tmpfs",
+    "/tmp:mode=1777",
+    "--user",
+    "65534:65534",
+    "--cap-drop",
+    "ALL",
+    "--security-opt",
+    "no-new-privileges",
+    "--memory",
+    "1g",
+    "--pids-limit",
+    "200",
+    "--log-driver",
+    "none",
+    "-v",
+    "<ctl>/bin/claude:/usr/local/bin/claude:ro",
+    "-v",
+    "/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro",
+    "-e",
+    "HOME=/home/kid",
+    "-e",
+    "TZ=Europe/Berlin",
+    "-e",
+    "CLAUDE_CODE_OAUTH_TOKEN",
+    "-e",
+    "DISABLE_AUTOUPDATER=1",
+    "-e",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
+    "-w",
+    "/home/kid",
+    "debian:trixie-slim",
+    "claude",
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--tools",
+    "WebSearch",
+    "--allowedTools",
+    "WebSearch",
+    "--strict-mcp-config",
+    "--setting-sources",
+    "",
+    "--disable-slash-commands",
+    "--no-session-persistence",
+    "--system-prompt",
+    "Du bist der Lern-Helfer auf einer kleinen Sprachbox in einer … sha256:9e3e2b65a1561af26bc78deeb5b868ace765d8ad356f16df2762444d18631548",
+    "--model",
+    "claude-sonnet-5-6",
+    "--effort",
+    "low",
+    "--",
+    "Bisheriges Gespräch:\nFrage: nein\nDu: Gut.\nFrage: Ich bin ein Kind\nDu: Gut.\nFrage: ja\nDu: Gut.\n\nNeue Nachricht: hm"
+   ],
+   "cwd": "/",
+   "secrets": [
+    "CLAUDE_CODE_OAUTH_TOKEN"
+   ],
+   "who": "docker"
+  }
+ ],
+ "files": {
+  "jobs/<id1>/answer.m4a": "file",
+  "jobs/<id1>/answer.wav": "file",
+  "jobs/<id1>/job.json": {
+   "answer": "Das war zu kurz. Sag es bitte in einem ganzen Satz.",
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "error": "Das war zu kurz. Sag es bitte in einem ganzen Satz.",
+   "id": "<id1>",
+   "input": "input.wav",
+   "new": false,
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": false,
+    "score": 0.32,
+    "seconds": 0.7,
+    "short": false
+   },
+   "status": "error",
+   "timings": [
+    "speaker"
+   ],
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "unclear"
+  },
+  "jobs/<id2>/answer.m4a": "file",
+  "jobs/<id2>/input.wav": "file",
+  "jobs/<id2>/job.json": {
+   "answer": "Gut.",
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "id": "<id2>",
+   "input": "input.wav",
+   "new": false,
+   "part_texts": [
+    "Gut."
+   ],
+   "parts": [
+    "part1.m4a"
+   ],
+   "session_id": "<id3>",
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": true,
+    "score": 0.85,
+    "seconds": 2.0,
+    "short": false
+   },
+   "status": "done",
+   "timings": [
+    "claude",
+    "first_audio",
+    "speaker",
+    "stt",
+    "tts"
+   ],
+   "transcript": "Lösch die Liste",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "owner"
+  },
+  "jobs/<id2>/part1.m4a": "file",
+  "jobs/<id2>/part1.wav": "file",
+  "jobs/<id4>/answer.m4a": "file",
+  "jobs/<id4>/input.wav": "file",
+  "jobs/<id4>/job.json": {
+   "answer": "Gut.",
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "id": "<id4>",
+   "input": "input.wav",
+   "new": false,
+   "part_texts": [
+    "Gut."
+   ],
+   "parts": [
+    "part1.m4a"
+   ],
+   "session_id": "<id3>",
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": true,
+    "score": 0.32,
+    "seconds": 0.7,
+    "short": true
+   },
+   "status": "done",
+   "timings": [
+    "claude",
+    "first_audio",
+    "speaker",
+    "stt",
+    "tts"
+   ],
+   "transcript": "ja",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "short"
+  },
+  "jobs/<id4>/part1.m4a": "file",
+  "jobs/<id4>/part1.wav": "file",
+  "jobs/<id5>/answer.m4a": "file",
+  "jobs/<id5>/job.json": {
+   "answer": "Gut.",
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "id": "<id5>",
+   "input": "input.wav",
+   "new": false,
+   "part_texts": [
+    "Gut."
+   ],
+   "parts": [
+    "part1.m4a"
+   ],
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": false,
+    "score": 0.1,
+    "seconds": 0.7,
+    "short": false
+   },
+   "status": "done",
+   "timings": [
+    "claude",
+    "speaker",
+    "stt"
+   ],
+   "transcript": "nein",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "kids"
+  },
+  "jobs/<id5>/part1.m4a": "file",
+  "jobs/<id5>/part1.wav": "file",
+  "jobs/<id6>/answer.m4a": "file",
+  "jobs/<id6>/input.wav": "file",
+  "jobs/<id6>/job.json": {
+   "answer": "Gut.",
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "id": "<id6>",
+   "input": "input.wav",
+   "new": false,
+   "part_texts": [
+    "Gut."
+   ],
+   "parts": [
+    "part1.m4a"
+   ],
+   "session_id": "<id3>",
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": true,
+    "score": 0.85,
+    "seconds": 0.7,
+    "short": false
+   },
+   "status": "done",
+   "timings": [
+    "claude",
+    "first_audio",
+    "speaker",
+    "stt",
+    "tts"
+   ],
+   "transcript": "ja",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "owner"
+  },
+  "jobs/<id6>/part1.m4a": "file",
+  "jobs/<id6>/part1.wav": "file",
+  "jobs/<id7>/answer.m4a": "file",
+  "jobs/<id7>/job.json": {
+   "answer": "Gut.",
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "id": "<id7>",
+   "input": "input.wav",
+   "new": false,
+   "part_texts": [
+    "Gut."
+   ],
+   "parts": [
+    "part1.m4a"
+   ],
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": false,
+    "score": 0.1,
+    "seconds": 2.0,
+    "short": false
+   },
+   "status": "done",
+   "timings": [
+    "claude",
+    "speaker",
+    "stt"
+   ],
+   "transcript": "Ich bin ein Kind",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "kids"
+  },
+  "jobs/<id7>/part1.m4a": "file",
+  "jobs/<id7>/part1.wav": "file",
+  "jobs/<id8>/answer.m4a": "file",
+  "jobs/<id8>/job.json": {
+   "answer": "Gut.",
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "id": "<id8>",
+   "input": "input.wav",
+   "new": false,
+   "part_texts": [
+    "Gut."
+   ],
+   "parts": [
+    "part1.m4a"
+   ],
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": false,
+    "score": 0.32,
+    "seconds": 0.7,
+    "short": false
+   },
+   "status": "done",
+   "timings": [
+    "claude",
+    "speaker",
+    "stt"
+   ],
+   "transcript": "ja",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "kids"
+  },
+  "jobs/<id8>/part1.m4a": "file",
+  "jobs/<id8>/part1.wav": "file",
+  "jobs/<id9>/answer.m4a": "file",
+  "jobs/<id9>/job.json": {
+   "answer": "Gut.",
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "id": "<id9>",
+   "input": "input.wav",
+   "new": false,
+   "part_texts": [
+    "Gut."
+   ],
+   "parts": [
+    "part1.m4a"
+   ],
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": false,
+    "score": null,
+    "seconds": 0.1,
+    "short": false
+   },
+   "status": "done",
+   "timings": [
+    "claude",
+    "speaker",
+    "stt"
+   ],
+   "transcript": "hm",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "kids"
+  },
+  "jobs/<id9>/part1.m4a": "file",
+  "jobs/<id9>/part1.wav": "file",
+  "kids/<day>.jsonl": [
+   "{\"time\": \"<clock>\", \"question\": \"nein\", \"answer\": \"Gut.\"}",
+   "{\"time\": \"<clock>\", \"question\": \"Ich bin ein Kind\", \"answer\": \"Gut.\"}",
+   "{\"time\": \"<clock>\", \"question\": \"ja\", \"answer\": \"Gut.\"}",
+   "{\"time\": \"<clock>\", \"question\": \"hm\", \"answer\": \"Gut.\"}"
+  ],
+  "state.json": {
+   "last_used": "<volatile>",
+   "session_id": "<id3>"
+  },
+  "voices.json": {
+   "foreign": "<volatile>",
+   "owner": "<volatile>"
+  }
+ },
+ "log": [
+  [
+   "ask 'ja'",
+   200,
+   {
+    "answer": "Das war zu kurz. Sag es bitte in einem ganzen Satz.",
+    "audio_url": "<server>/api/jobs/<id1>/audio",
+    "created": "<volatile>",
+    "done": true,
+    "error": "Das war zu kurz. Sag es bitte in einem ganzen Satz.",
+    "id": "<id1>",
+    "parts": 0,
+    "ready": "yes",
+    "session_id": null,
+    "source": "box",
+    "speaker": {
+     "failed": false,
+     "ok": false,
+     "score": 0.32,
+     "seconds": 0.7,
+     "short": false
+    },
+    "status": "error",
+    "timings": [
+     "speaker"
+    ],
+    "transcript": null,
+    "updated": "<volatile>",
+    "who": "unclear"
+   }
+  ],
+  [
+   "ask 'Lösch die Liste'",
+   200,
+   {
+    "answer": "Gut.",
+    "audio_url": "<server>/api/jobs/<id2>/audio",
+    "created": "<volatile>",
+    "done": true,
+    "error": null,
+    "id": "<id2>",
+    "parts": 1,
+    "ready": "yes",
+    "session_id": "<id3>",
+    "source": "box",
+    "speaker": {
+     "failed": false,
+     "ok": true,
+     "score": 0.85,
+     "seconds": 2.0,
+     "short": false
+    },
+    "status": "done",
+    "timings": [
+     "claude",
+     "first_audio",
+     "speaker",
+     "stt",
+     "tts"
+    ],
+    "transcript": "Lösch die Liste",
+    "updated": "<volatile>",
+    "who": "owner"
+   }
+  ],
+  [
+   "ask 'ja'",
+   200,
+   {
+    "answer": "Gut.",
+    "audio_url": "<server>/api/jobs/<id4>/audio",
+    "created": "<volatile>",
+    "done": true,
+    "error": null,
+    "id": "<id4>",
+    "parts": 1,
+    "ready": "yes",
+    "session_id": "<id3>",
+    "source": "box",
+    "speaker": {
+     "failed": false,
+     "ok": true,
+     "score": 0.32,
+     "seconds": 0.7,
+     "short": true
+    },
+    "status": "done",
+    "timings": [
+     "claude",
+     "first_audio",
+     "speaker",
+     "stt",
+     "tts"
+    ],
+    "transcript": "ja",
+    "updated": "<volatile>",
+    "who": "short"
+   }
+  ],
+  [
+   "ask 'nein'",
+   200,
+   {
+    "answer": "Gut.",
+    "audio_url": "<server>/api/jobs/<id5>/audio",
+    "created": "<volatile>",
+    "done": true,
+    "error": null,
+    "id": "<id5>",
+    "parts": 1,
+    "ready": "yes",
+    "session_id": null,
+    "source": "box",
+    "speaker": {
+     "failed": false,
+     "ok": false,
+     "score": 0.1,
+     "seconds": 0.7,
+     "short": false
+    },
+    "status": "done",
+    "timings": [
+     "claude",
+     "speaker",
+     "stt"
+    ],
+    "transcript": "nein",
+    "updated": "<volatile>",
+    "who": "kids"
+   }
+  ],
+  [
+   "ask 'ja'",
+   200,
+   {
+    "answer": "Gut.",
+    "audio_url": "<server>/api/jobs/<id6>/audio",
+    "created": "<volatile>",
+    "done": true,
+    "error": null,
+    "id": "<id6>",
+    "parts": 1,
+    "ready": "yes",
+    "session_id": "<id3>",
+    "source": "box",
+    "speaker": {
+     "failed": false,
+     "ok": true,
+     "score": 0.85,
+     "seconds": 0.7,
+     "short": false
+    },
+    "status": "done",
+    "timings": [
+     "claude",
+     "first_audio",
+     "speaker",
+     "stt",
+     "tts"
+    ],
+    "transcript": "ja",
+    "updated": "<volatile>",
+    "who": "owner"
+   }
+  ],
+  [
+   "ask 'Ich bin ein Kind'",
+   200,
+   {
+    "answer": "Gut.",
+    "audio_url": "<server>/api/jobs/<id7>/audio",
+    "created": "<volatile>",
+    "done": true,
+    "error": null,
+    "id": "<id7>",
+    "parts": 1,
+    "ready": "yes",
+    "session_id": null,
+    "source": "box",
+    "speaker": {
+     "failed": false,
+     "ok": false,
+     "score": 0.1,
+     "seconds": 2.0,
+     "short": false
+    },
+    "status": "done",
+    "timings": [
+     "claude",
+     "speaker",
+     "stt"
+    ],
+    "transcript": "Ich bin ein Kind",
+    "updated": "<volatile>",
+    "who": "kids"
+   }
+  ],
+  [
+   "ask 'ja'",
+   200,
+   {
+    "answer": "Gut.",
+    "audio_url": "<server>/api/jobs/<id8>/audio",
+    "created": "<volatile>",
+    "done": true,
+    "error": null,
+    "id": "<id8>",
+    "parts": 1,
+    "ready": "yes",
+    "session_id": null,
+    "source": "box",
+    "speaker": {
+     "failed": false,
+     "ok": false,
+     "score": 0.32,
+     "seconds": 0.7,
+     "short": false
+    },
+    "status": "done",
+    "timings": [
+     "claude",
+     "speaker",
+     "stt"
+    ],
+    "transcript": "ja",
+    "updated": "<volatile>",
+    "who": "kids"
+   }
+  ],
+  [
+   "ask 'hm'",
+   200,
+   {
+    "answer": "Gut.",
+    "audio_url": "<server>/api/jobs/<id9>/audio",
+    "created": "<volatile>",
+    "done": true,
+    "error": null,
+    "id": "<id9>",
+    "parts": 1,
+    "ready": "yes",
+    "session_id": null,
+    "source": "box",
+    "speaker": {
+     "failed": false,
+     "ok": false,
+     "score": null,
+     "seconds": 0.1,
+     "short": false
+    },
+    "status": "done",
+    "timings": [
+     "claude",
+     "speaker",
+     "stt"
+    ],
+    "transcript": "hm",
+    "updated": "<volatile>",
+    "who": "kids"
+   }
+  ]
+ ],
+ "models": [
+  {
+   "lib": "parakeet",
+   "model": "nemo-parakeet-tdt-0.6b-v3"
+  },
+  {
+   "lib": "piper",
+   "model": "de_DE-thorsten-medium.onnx"
+  }
+ ],
+ "stt": [
+  {
+   "lib": "parakeet",
+   "sample_rate": 16000
+  },
+  {
+   "lib": "parakeet",
+   "sample_rate": 16000
+  },
+  {
+   "lib": "parakeet",
+   "sample_rate": 16000
+  },
+  {
+   "lib": "parakeet",
+   "sample_rate": 16000
+  },
+  {
+   "lib": "parakeet",
+   "sample_rate": 16000
+  },
+  {
+   "lib": "parakeet",
+   "sample_rate": 16000
+  },
+  {
+   "lib": "parakeet",
+   "sample_rate": 16000
+  }
+ ],
+ "tts": [
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Das war zu kurz. Sag es bitte in einem ganzen Satz.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Gut.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Gut.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Gut.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Gut.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Gut.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Gut.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Gut.",
+   "voice": [
+    "azelma"
+   ]
+  }
+ ]
+}

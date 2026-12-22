@@ -1,0 +1,14 @@
+// Battery level for components in C (from the monitor in system_status)
+#pragma once
+#include <stdbool.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/** Last battery level: percent, voltage in mV, charging. false = no value yet. */
+bool box_battery_get(int *percent, int *mv, bool *charging);
+
+#ifdef __cplusplus
+}
+#endif

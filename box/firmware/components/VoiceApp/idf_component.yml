@@ -1,0 +1,5 @@
+version: 0.1.0
+dependencies:
+  idf: ">=6.1,<6.2"
+  # MP3 decoder for the parts of the answer (same version as the music app from the factory)
+  espressif/esp_audio_codec: "2.4.1"

@@ -1,0 +1,16 @@
+// The orange of the logo runs through pink to purple, on black
+{
+    .id = "sunset", .name = N_("Sunset"),
+    .bg = 0x000000, .card = 0x1C1C1E, .pressed = 0x2C2C2E,
+    .fg = 0xFFFFFF, .dim = 0xA1A1A6, .off = 0x48484A,
+    .accent = 0xFF5A36, .accent_pressed = 0xD2431F, .ink = 0xFFFFFF,
+    .ok = 0x30D158, .bad = 0xFF453A, .warn = 0xFF9F0A,
+    .ring = {0xFF9F43, 0xB66BFF},
+    .palette = {0xFF5A36, 0xF08A24, 0xFF3D7F, 0xA855F7},
+    .listen = {0xFF9F43, 0xFF5A36, 0xFF3D7F, 0xD946EF, 0xA855F7},
+    .speak = {0xA855F7, 0xD946EF, 0xFF3D7F, 0xFF5A36, 0xFF9F43},
+    .logo = 0xF4F2F0,
+    .round = true, .icon_box = true,
+    .home = UI_HOME_BALL, .wave = UI_WAVE_BARS, .think = UI_THINK_DOTS, .deco = UI_DECO_NONE,
+    .font = FONT_ROUND, .ball = &img_ball_sunset,
+},

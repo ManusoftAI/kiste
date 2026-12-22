@@ -1,0 +1,349 @@
+{
+ "agent": [
+  {
+   "argv": [
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--permission-mode",
+    "auto",
+    "--append-system-prompt",
+    "Alex spricht gerade per Sprache mit dir (kleine Sprachbox na … sha256:7580d94f47eaac0eb24f126e2eee36123532d9f4b8b461ce5f2a09ddd27a9581",
+    "--session-id",
+    "<id2>",
+    "--name",
+    "Sprache <date> <clock>",
+    "--effort",
+    "medium",
+    "--",
+    "Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel  … sha256:6a4a101ed7091f4ff29c0c6e88746565b17e98c736dc7d0a3ae2c34eb59ba712"
+   ],
+   "cwd": "<brain>",
+   "secrets": [],
+   "who": "claude"
+  }
+ ],
+ "files": {
+  "jobs/<id1>/answer.m4a": "file",
+  "jobs/<id1>/input.wav": "file",
+  "jobs/<id1>/job.json": {
+   "answer": "Das ist Satz Nummer 1 von vielen, ca. z. B. am 1. Mai. Das i … sha256:060e9fe99f79228610374488a1da29623ab2f1b23ba9e0e1b545cb84342b0d3b",
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "id": "<id1>",
+   "input": "input.wav",
+   "new": false,
+   "part_texts": [
+    "Das ist Satz Nummer 1 von vielen, ca. z. B. am 1. Mai.",
+    "Das ist Satz Nummer 2 von vielen, ca. z. B. am 2. Mai. Das ist Satz Nummer 3 von vielen, ca. z. B. am 3. Mai.",
+    "Das ist Satz Nummer 4 von vielen, ca. z. B. am 4. Mai. Das ist Satz Nummer 5 von vielen, ca. z. B. am 5. Mai. Das ist Satz Nummer 6 von vielen, ca. z. B. am 6. Mai.",
+    "Das ist Satz Nummer 7 von vielen, ca. z. B. am 7. Mai. Das ist Satz Nummer 8 von vielen, ca. z. B. am 8. Mai. Das ist Satz Nummer 9 von vielen, ca. z. B. am 9. Mai. Das ist Satz Nummer 10 von vielen, ca. z. B. am 10. Mai.",
+    "Das ist Satz Nummer 11 von vielen, ca. z. B. am 11. Mai. Das ist Satz Nummer 12 von vielen, ca. z. B. am 12. Mai. Das ist Satz Nummer 13 von vielen, ca. z. B. am 13. Mai. Das ist Satz Nummer 14 von vielen, ca. z. B. am 14. Mai. Das ist Satz Nummer 15 von vielen, ca. z. B. am 15. Mai.",
+    "Das ist Satz Nummer 16 von vielen, ca. z. B. am 16. Mai. Das ist Satz Nummer 17 von vielen, ca. z. B. am 17. Mai. Das ist Satz Nummer 18 von vielen, ca. z. B. am 18. Mai. Das ist Satz Nummer 19 von vielen, ca. z. B. am 19. Mai. Das ist Satz Nummer 20 von vielen, ca. z. B. am 20. Mai. Das ist Satz Nummer 21 von vielen, ca. z. B. am 21. Mai. Das ist Satz Nummer 22 von vielen, ca. z. B. am 22. Mai.",
+    "Das ist Satz Nummer 23 von vielen, ca. z. B. am 23. Mai. Das ist Satz Nummer 24 von vielen, ca. z. B. am 24. Mai."
+   ],
+   "parts": [
+    "part1.m4a",
+    "part2.m4a",
+    "part3.m4a",
+    "part4.m4a",
+    "part5.m4a",
+    "part6.m4a",
+    "part7.m4a"
+   ],
+   "session_id": "<id2>",
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": true,
+    "score": 0.85,
+    "seconds": 2.0,
+    "short": false
+   },
+   "status": "done",
+   "timings": [
+    "claude",
+    "first_audio",
+    "speaker",
+    "stt",
+    "tts"
+   ],
+   "transcript": "Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel  … sha256:6a4a101ed7091f4ff29c0c6e88746565b17e98c736dc7d0a3ae2c34eb59ba712",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "owner"
+  },
+  "jobs/<id1>/part1.m4a": "file",
+  "jobs/<id1>/part1.mp3": "file",
+  "jobs/<id1>/part1.wav": "file",
+  "jobs/<id1>/part2.m4a": "file",
+  "jobs/<id1>/part2.mp3": "file",
+  "jobs/<id1>/part2.wav": "file",
+  "jobs/<id1>/part3.m4a": "file",
+  "jobs/<id1>/part3.mp3": "file",
+  "jobs/<id1>/part3.wav": "file",
+  "jobs/<id1>/part4.m4a": "file",
+  "jobs/<id1>/part4.mp3": "file",
+  "jobs/<id1>/part4.wav": "file",
+  "jobs/<id1>/part5.m4a": "file",
+  "jobs/<id1>/part5.mp3": "file",
+  "jobs/<id1>/part5.wav": "file",
+  "jobs/<id1>/part6.m4a": "file",
+  "jobs/<id1>/part6.mp3": "file",
+  "jobs/<id1>/part6.wav": "file",
+  "jobs/<id1>/part7.m4a": "file",
+  "jobs/<id1>/part7.mp3": "file",
+  "jobs/<id1>/part7.wav": "file",
+  "state.json": {
+   "last_used": "<volatile>",
+   "session_id": "<id2>"
+  },
+  "voices.json": {
+   "owner": "<volatile>"
+  }
+ },
+ "log": [
+  [
+   "ask 'Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl  … sha256:81a32fd78259ca319d8e178f905512edf0e07b17948a8ee62947c40d85cad2cd",
+   200,
+   {
+    "answer": "Das ist Satz Nummer 1 von vielen, ca. z. B. am 1. Mai. Das i … sha256:060e9fe99f79228610374488a1da29623ab2f1b23ba9e0e1b545cb84342b0d3b",
+    "audio_url": "<server>/api/jobs/<id1>/audio",
+    "created": "<volatile>",
+    "done": true,
+    "error": null,
+    "id": "<id1>",
+    "parts": 7,
+    "ready": "yes",
+    "session_id": "<id2>",
+    "source": "box",
+    "speaker": {
+     "failed": false,
+     "ok": true,
+     "score": 0.85,
+     "seconds": 2.0,
+     "short": false
+    },
+    "status": "done",
+    "timings": [
+     "claude",
+     "first_audio",
+     "speaker",
+     "stt",
+     "tts"
+    ],
+    "transcript": "Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel  … sha256:6a4a101ed7091f4ff29c0c6e88746565b17e98c736dc7d0a3ae2c34eb59ba712",
+    "updated": "<volatile>",
+    "who": "owner"
+   }
+  ],
+  [
+   "next after=0",
+   {
+    "answer": null,
+    "more": "yes",
+    "part": 1,
+    "ready": "yes",
+    "status": "done",
+    "text": "Das ist Satz Nummer 1 von vielen, ca. z. B. am 1. Mai.",
+    "transcript": "Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl v",
+    "url": "<server>/api/jobs/<id1>/parts/1"
+   }
+  ],
+  [
+   "part 1",
+   200,
+   "audio/mpeg",
+   true
+  ],
+  [
+   "next after=1",
+   {
+    "answer": null,
+    "more": "yes",
+    "part": 2,
+    "ready": "yes",
+    "status": "done",
+    "text": "Das ist Satz Nummer 2 von vielen, ca. z. B. am 2. Mai. Das ist Satz Nummer 3 von vielen, ca. z. B. am 3. Mai.",
+    "transcript": "Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl v",
+    "url": "<server>/api/jobs/<id1>/parts/2"
+   }
+  ],
+  [
+   "part 2",
+   200,
+   "audio/mpeg",
+   true
+  ],
+  [
+   "next after=2",
+   {
+    "answer": null,
+    "more": "yes",
+    "part": 3,
+    "ready": "yes",
+    "status": "done",
+    "text": "Das ist Satz Nummer 4 von vielen, ca. z. B. am 4. Mai. Das ist Satz Nummer 5 von vielen, ca. z. B. am 5. Mai. Das ist Satz Nummer 6 von vielen, ca. z. B. am 6. Mai.",
+    "transcript": "Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl v",
+    "url": "<server>/api/jobs/<id1>/parts/3"
+   }
+  ],
+  [
+   "part 3",
+   200,
+   "audio/mpeg",
+   true
+  ],
+  [
+   "next after=3",
+   {
+    "answer": null,
+    "more": "yes",
+    "part": 4,
+    "ready": "yes",
+    "status": "done",
+    "text": "Das ist Satz Nummer 7 von vielen, ca. z. B. am 7. Mai. Das ist Satz Nummer 8 von vielen, ca. z. B. am 8. Mai. Das ist Satz Nummer 9 von vielen, ca. z. B. am 9. Mai. Das ist Satz Nummer 10 von vielen, ca. z. B. am 10. Mai.",
+    "transcript": "Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl v",
+    "url": "<server>/api/jobs/<id1>/parts/4"
+   }
+  ],
+  [
+   "part 4",
+   200,
+   "audio/mpeg",
+   true
+  ],
+  [
+   "next after=4",
+   {
+    "answer": null,
+    "more": "yes",
+    "part": 5,
+    "ready": "yes",
+    "status": "done",
+    "text": "Das ist Satz Nummer 11 von vielen, ca. z. B. am 11. Mai. Das ist Satz Nummer 12 von vielen, ca. z. B. am 12. Mai. Das ist Satz Nummer 13 von vielen, ca. z. B. am 13. Mai. Das ist Satz Nummer 14 von vielen, ca. z. B. am 14. Mai. Das ist Satz Nummer 15 von vielen, ca. z. B. am 15. Mai.",
+    "transcript": "Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl v",
+    "url": "<server>/api/jobs/<id1>/parts/5"
+   }
+  ],
+  [
+   "part 5",
+   200,
+   "audio/mpeg",
+   true
+  ],
+  [
+   "next after=5",
+   {
+    "answer": null,
+    "more": "yes",
+    "part": 6,
+    "ready": "yes",
+    "status": "done",
+    "text": "Das ist Satz Nummer 16 von vielen, ca. z. B. am 16. Mai. Das ist Satz Nummer 17 von vielen, ca. z. B. am 17. Mai. Das ist Satz Nummer 18 von vielen, ca. z. B. am 18. Mai. Das ist Satz Nummer 19 von vielen, ca. z. B. am 19. Mai. Das ist Satz Nummer 20 von vielen, ca. z. B. am 20. Mai. Das ist Satz Nummer 21 von vielen, ca. z. B. am 21. Mai. Das ist Satz Nummer 22 von vielen, ca. z. B. am 22. Mai.",
+    "transcript": "Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl v",
+    "url": "<server>/api/jobs/<id1>/parts/6"
+   }
+  ],
+  [
+   "part 6",
+   200,
+   "audio/mpeg",
+   true
+  ],
+  [
+   "next after=6",
+   {
+    "answer": null,
+    "more": "no",
+    "part": 7,
+    "ready": "yes",
+    "status": "done",
+    "text": "Das ist Satz Nummer 23 von vielen, ca. z. B. am 23. Mai. Das ist Satz Nummer 24 von vielen, ca. z. B. am 24. Mai.",
+    "transcript": "Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl v",
+    "url": "<server>/api/jobs/<id1>/parts/7"
+   }
+  ],
+  [
+   "part 7",
+   200,
+   "audio/mpeg",
+   true
+  ]
+ ],
+ "models": [
+  {
+   "lib": "parakeet",
+   "model": "nemo-parakeet-tdt-0.6b-v3"
+  },
+  {
+   "lib": "piper",
+   "model": "de_DE-thorsten-medium.onnx"
+  }
+ ],
+ "stt": [
+  {
+   "lib": "parakeet",
+   "sample_rate": 16000
+  }
+ ],
+ "tts": [
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Das ist Satz Nummer eins von vielen, ca. z. B. am ersten Mai.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Das ist Satz Nummer zwei von vielen, ca. z. B. am zweiten Mai. Das ist Satz Nummer drei von vielen, ca. z. B. am dritten Mai.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Das ist Satz Nummer vier von vielen, ca. z. B. am vierten Mai. Das ist Satz Nummer fünf von vielen, ca. z. B. am fünften Mai. Das ist Satz Nummer sechs von vielen, ca. z. B. am sechsten Mai.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Das ist Satz Nummer sieben von vielen, ca. z. B. am siebten Mai. Das ist Satz Nummer acht von vielen, ca. z. B. am achten Mai. Das ist Satz Nummer neun von vielen, ca. z. B. am neunten Mai. Das ist Satz Nummer zehn von vielen, ca. z. B. am zehnten Mai.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Das ist Satz Nummer elf von vielen, ca. z. B. am elften Mai. Das ist Satz Nummer zwölf von vielen, ca. z. B. am zwölften Mai. Das ist Satz Nummer dreizehn von vielen, ca. z. B. am dreizehnten Mai. Das ist Satz Nummer vierzehn von vielen, ca. z. B. am vierzehnten Mai. Das ist Satz Nummer fünfzehn von vielen, ca. z. B. am fünfzehnten Mai.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Das ist Satz Nummer sechzehn von vielen, ca. z. B. am sechzehnten Mai. Das ist Satz Nummer siebzehn von vielen, ca. z. B. am siebzehnten Mai. Das ist Satz Nummer achtzehn von vielen, ca. z. B. am achtzehnten Mai. Das ist Satz Nummer neunzehn von vielen, ca. z. B. am neunzehnten Mai. Das ist Satz Nummer zwanzig von vielen, ca. z. B. am zwanzigsten Mai. Das ist Satz Nummer einundzwanzig von vielen, ca. z. B. am einundzwanzigsten Mai. Das ist Satz Nummer zweiundzwanzig von vielen, ca. z. B. am zweiundzwanzigsten Mai.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Das ist Satz Nummer dreiundzwanzig von vielen, ca. z. B. am dreiundzwanzigsten Mai. Das ist Satz Nummer vierundzwanzig von vielen, ca. z. B. am vierundzwanzigsten Mai.",
+   "voice": [
+    "azelma"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,669 @@
+{
+ "agent": [
+  {
+   "argv": [
+    "run",
+    "--rm",
+    "--init",
+    "--name",
+    "kiste-kids-<n>",
+    "--pull",
+    "never",
+    "--read-only",
+    "--tmpfs",
+    "/home/kid:mode=1777",
+    "--tmpfs",
+    "/tmp:mode=1777",
+    "--user",
+    "65534:65534",
+    "--cap-drop",
+    "ALL",
+    "--security-opt",
+    "no-new-privileges",
+    "--memory",
+    "1g",
+    "--pids-limit",
+    "200",
+    "--log-driver",
+    "none",
+    "-v",
+    "<ctl>/bin/claude:/usr/local/bin/claude:ro",
+    "-v",
+    "/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro",
+    "-e",
+    "HOME=/home/kid",
+    "-e",
+    "TZ=Europe/Berlin",
+    "-e",
+    "CLAUDE_CODE_OAUTH_TOKEN",
+    "-e",
+    "DISABLE_AUTOUPDATER=1",
+    "-e",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
+    "-w",
+    "/home/kid",
+    "debian:trixie-slim",
+    "claude",
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--tools",
+    "WebSearch",
+    "--allowedTools",
+    "WebSearch",
+    "--strict-mcp-config",
+    "--setting-sources",
+    "",
+    "--disable-slash-commands",
+    "--no-session-persistence",
+    "--system-prompt",
+    "Du bist der Lern-Helfer auf einer kleinen Sprachbox in einer … sha256:9e3e2b65a1561af26bc78deeb5b868ace765d8ad356f16df2762444d18631548",
+    "--model",
+    "claude-sonnet-5-6",
+    "--effort",
+    "low",
+    "--",
+    "Eins"
+   ],
+   "cwd": "/",
+   "secrets": [
+    "CLAUDE_CODE_OAUTH_TOKEN"
+   ],
+   "who": "docker"
+  },
+  {
+   "argv": [
+    "run",
+    "--rm",
+    "--init",
+    "--name",
+    "kiste-kids-<n>",
+    "--pull",
+    "never",
+    "--read-only",
+    "--tmpfs",
+    "/home/kid:mode=1777",
+    "--tmpfs",
+    "/tmp:mode=1777",
+    "--user",
+    "65534:65534",
+    "--cap-drop",
+    "ALL",
+    "--security-opt",
+    "no-new-privileges",
+    "--memory",
+    "1g",
+    "--pids-limit",
+    "200",
+    "--log-driver",
+    "none",
+    "-v",
+    "<ctl>/bin/claude:/usr/local/bin/claude:ro",
+    "-v",
+    "/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro",
+    "-e",
+    "HOME=/home/kid",
+    "-e",
+    "TZ=Europe/Berlin",
+    "-e",
+    "CLAUDE_CODE_OAUTH_TOKEN",
+    "-e",
+    "DISABLE_AUTOUPDATER=1",
+    "-e",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
+    "-w",
+    "/home/kid",
+    "debian:trixie-slim",
+    "claude",
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--tools",
+    "WebSearch",
+    "--allowedTools",
+    "WebSearch",
+    "--strict-mcp-config",
+    "--setting-sources",
+    "",
+    "--disable-slash-commands",
+    "--no-session-persistence",
+    "--system-prompt",
+    "Du bist der Lern-Helfer auf einer kleinen Sprachbox in einer … sha256:9e3e2b65a1561af26bc78deeb5b868ace765d8ad356f16df2762444d18631548",
+    "--model",
+    "claude-sonnet-5-6",
+    "--effort",
+    "low",
+    "--",
+    "Zwei"
+   ],
+   "cwd": "/",
+   "secrets": [
+    "CLAUDE_CODE_OAUTH_TOKEN"
+   ],
+   "who": "docker"
+  },
+  {
+   "argv": [
+    "kill",
+    "kiste-kids-<n>"
+   ],
+   "cwd": "<root>",
+   "secrets": [],
+   "who": "docker"
+  },
+  {
+   "argv": [
+    "run",
+    "--rm",
+    "--init",
+    "--name",
+    "kiste-kids-<n>",
+    "--pull",
+    "never",
+    "--read-only",
+    "--tmpfs",
+    "/home/kid:mode=1777",
+    "--tmpfs",
+    "/tmp:mode=1777",
+    "--user",
+    "65534:65534",
+    "--cap-drop",
+    "ALL",
+    "--security-opt",
+    "no-new-privileges",
+    "--memory",
+    "1g",
+    "--pids-limit",
+    "200",
+    "--log-driver",
+    "none",
+    "-v",
+    "<ctl>/bin/claude:/usr/local/bin/claude:ro",
+    "-v",
+    "/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro",
+    "-e",
+    "HOME=/home/kid",
+    "-e",
+    "TZ=Europe/Berlin",
+    "-e",
+    "CLAUDE_CODE_OAUTH_TOKEN",
+    "-e",
+    "DISABLE_AUTOUPDATER=1",
+    "-e",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
+    "-w",
+    "/home/kid",
+    "debian:trixie-slim",
+    "claude",
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--tools",
+    "WebSearch",
+    "--allowedTools",
+    "WebSearch",
+    "--strict-mcp-config",
+    "--setting-sources",
+    "",
+    "--disable-slash-commands",
+    "--no-session-persistence",
+    "--system-prompt",
+    "Du bist der Lern-Helfer auf einer kleinen Sprachbox in einer … sha256:9e3e2b65a1561af26bc78deeb5b868ace765d8ad356f16df2762444d18631548",
+    "--model",
+    "claude-sonnet-5-6",
+    "--effort",
+    "low",
+    "--",
+    "Drei"
+   ],
+   "cwd": "/",
+   "secrets": [
+    "CLAUDE_CODE_OAUTH_TOKEN"
+   ],
+   "who": "docker"
+  }
+ ],
+ "files": {
+  "jobs/<id1>/answer.m4a": "file",
+  "jobs/<id1>/answer.mp3": "file",
+  "jobs/<id1>/answer.wav": "file",
+  "jobs/<id1>/job.json": {
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "error": "Das hat gerade nicht geklappt. Probier es gleich noch einmal.",
+   "id": "<id1>",
+   "input": "input.wav",
+   "new": false,
+   "parts": [],
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": false,
+    "score": 0.1,
+    "seconds": 2.0,
+    "short": false
+   },
+   "status": "error",
+   "timings": [
+    "speaker",
+    "stt"
+   ],
+   "transcript": "Eins",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "kids"
+  },
+  "jobs/<id2>/answer.m4a": "file",
+  "jobs/<id2>/job.json": {
+   "answer": "Also",
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "error": "Das hat gerade nicht geklappt. Probier es gleich noch einmal.",
+   "id": "<id2>",
+   "input": "input.wav",
+   "new": false,
+   "part_texts": [
+    "Also",
+    "Das hat gerade nicht geklappt.",
+    "Probier es gleich noch einmal."
+   ],
+   "parts": [
+    "part1.m4a",
+    "part2.m4a",
+    "part3.m4a"
+   ],
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": false,
+    "score": 0.1,
+    "seconds": 2.0,
+    "short": false
+   },
+   "status": "error",
+   "timings": [
+    "speaker",
+    "stt"
+   ],
+   "transcript": "Zwei",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "kids"
+  },
+  "jobs/<id2>/part1.m4a": "file",
+  "jobs/<id2>/part1.mp3": "file",
+  "jobs/<id2>/part1.wav": "file",
+  "jobs/<id2>/part2.m4a": "file",
+  "jobs/<id2>/part2.mp3": "file",
+  "jobs/<id2>/part2.wav": "file",
+  "jobs/<id2>/part3.m4a": "file",
+  "jobs/<id2>/part3.mp3": "file",
+  "jobs/<id2>/part3.wav": "file",
+  "jobs/<id3>/answer.m4a": "file",
+  "jobs/<id3>/answer.mp3": "file",
+  "jobs/<id3>/answer.wav": "file",
+  "jobs/<id3>/job.json": {
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "error": "Das hat gerade nicht geklappt. Probier es gleich noch einmal.",
+   "id": "<id3>",
+   "input": "input.wav",
+   "new": false,
+   "parts": [],
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": false,
+    "score": 0.1,
+    "seconds": 2.0,
+    "short": false
+   },
+   "status": "error",
+   "timings": [
+    "speaker",
+    "stt"
+   ],
+   "transcript": "Drei",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "kids"
+  },
+  "jobs/<id4>/answer.m4a": "file",
+  "jobs/<id4>/answer.wav": "file",
+  "jobs/<id4>/job.json": {
+   "answer": "Ich habe dich nicht verstanden. Sag es bitte noch einmal.",
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "id": "<id4>",
+   "input": "input.wav",
+   "new": false,
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": false,
+    "score": 0.1,
+    "seconds": 2.0,
+    "short": false
+   },
+   "status": "done",
+   "timings": [
+    "speaker",
+    "stt"
+   ],
+   "transcript": "",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "kids"
+  },
+  "kids/<day>.jsonl": [
+   "{\"time\": \"<clock>\", \"question\": \"Eins\", \"answer\": \"[abgebrochen]\"}",
+   "{\"time\": \"<clock>\", \"question\": \"Zwei\", \"answer\": \"Also [abgebrochen]\"}",
+   "{\"time\": \"<clock>\", \"question\": \"Drei\", \"answer\": \"[abgebrochen]\"}"
+  ],
+  "voices.json": {
+   "foreign": "<volatile>"
+  }
+ },
+ "log": [
+  [
+   "ask 'Eins'",
+   200,
+   {
+    "answer": null,
+    "audio_url": "<server>/api/jobs/<id1>/audio",
+    "created": "<volatile>",
+    "done": true,
+    "error": "Das hat gerade nicht geklappt. Probier es gleich noch einmal.",
+    "id": "<id1>",
+    "parts": 0,
+    "ready": "yes",
+    "session_id": null,
+    "source": "box",
+    "speaker": {
+     "failed": false,
+     "ok": false,
+     "score": 0.1,
+     "seconds": 2.0,
+     "short": false
+    },
+    "status": "error",
+    "timings": [
+     "speaker",
+     "stt"
+    ],
+    "transcript": "Eins",
+    "updated": "<volatile>",
+    "who": "kids"
+   }
+  ],
+  [
+   "next after=0",
+   {
+    "answer": null,
+    "more": "no",
+    "part": 1,
+    "ready": "yes",
+    "status": "error",
+    "text": "Das hat gerade nicht geklappt. Probier es gleich noch einmal.",
+    "transcript": "Eins",
+    "url": "<server>/api/jobs/<id1>/audio"
+   }
+  ],
+  [
+   "part 1",
+   200,
+   "audio/mpeg",
+   true
+  ],
+  [
+   "ask 'Zwei'",
+   200,
+   {
+    "answer": "Also",
+    "audio_url": "<server>/api/jobs/<id2>/audio",
+    "created": "<volatile>",
+    "done": true,
+    "error": "Das hat gerade nicht geklappt. Probier es gleich noch einmal.",
+    "id": "<id2>",
+    "parts": 3,
+    "ready": "yes",
+    "session_id": null,
+    "source": "box",
+    "speaker": {
+     "failed": false,
+     "ok": false,
+     "score": 0.1,
+     "seconds": 2.0,
+     "short": false
+    },
+    "status": "error",
+    "timings": [
+     "speaker",
+     "stt"
+    ],
+    "transcript": "Zwei",
+    "updated": "<volatile>",
+    "who": "kids"
+   }
+  ],
+  [
+   "next after=0",
+   {
+    "answer": null,
+    "more": "yes",
+    "part": 1,
+    "ready": "yes",
+    "status": "error",
+    "text": "Also",
+    "transcript": "Zwei",
+    "url": "<server>/api/jobs/<id2>/parts/1"
+   }
+  ],
+  [
+   "part 1",
+   200,
+   "audio/mpeg",
+   true
+  ],
+  [
+   "next after=1",
+   {
+    "answer": null,
+    "more": "yes",
+    "part": 2,
+    "ready": "yes",
+    "status": "error",
+    "text": "Das hat gerade nicht geklappt.",
+    "transcript": "Zwei",
+    "url": "<server>/api/jobs/<id2>/parts/2"
+   }
+  ],
+  [
+   "part 2",
+   200,
+   "audio/mpeg",
+   true
+  ],
+  [
+   "next after=2",
+   {
+    "answer": null,
+    "more": "no",
+    "part": 3,
+    "ready": "yes",
+    "status": "error",
+    "text": "Probier es gleich noch einmal.",
+    "transcript": "Zwei",
+    "url": "<server>/api/jobs/<id2>/parts/3"
+   }
+  ],
+  [
+   "part 3",
+   200,
+   "audio/mpeg",
+   true
+  ],
+  [
+   "ask 'Drei'",
+   200,
+   {
+    "answer": null,
+    "audio_url": "<server>/api/jobs/<id3>/audio",
+    "created": "<volatile>",
+    "done": true,
+    "error": "Das hat gerade nicht geklappt. Probier es gleich noch einmal.",
+    "id": "<id3>",
+    "parts": 0,
+    "ready": "yes",
+    "session_id": null,
+    "source": "box",
+    "speaker": {
+     "failed": false,
+     "ok": false,
+     "score": 0.1,
+     "seconds": 2.0,
+     "short": false
+    },
+    "status": "error",
+    "timings": [
+     "speaker",
+     "stt"
+    ],
+    "transcript": "Drei",
+    "updated": "<volatile>",
+    "who": "kids"
+   }
+  ],
+  [
+   "next after=0",
+   {
+    "answer": null,
+    "more": "no",
+    "part": 1,
+    "ready": "yes",
+    "status": "error",
+    "text": "Das hat gerade nicht geklappt. Probier es gleich noch einmal.",
+    "transcript": "Drei",
+    "url": "<server>/api/jobs/<id3>/audio"
+   }
+  ],
+  [
+   "part 1",
+   200,
+   "audio/mpeg",
+   true
+  ],
+  [
+   "ask ''",
+   200,
+   {
+    "answer": "Ich habe dich nicht verstanden. Sag es bitte noch einmal.",
+    "audio_url": "<server>/api/jobs/<id4>/audio",
+    "created": "<volatile>",
+    "done": true,
+    "error": null,
+    "id": "<id4>",
+    "parts": 0,
+    "ready": "yes",
+    "session_id": null,
+    "source": "box",
+    "speaker": {
+     "failed": false,
+     "ok": false,
+     "score": 0.1,
+     "seconds": 2.0,
+     "short": false
+    },
+    "status": "done",
+    "timings": [
+     "speaker",
+     "stt"
+    ],
+    "transcript": "",
+    "updated": "<volatile>",
+    "who": "kids"
+   }
+  ]
+ ],
+ "models": [
+  {
+   "lib": "parakeet",
+   "model": "nemo-parakeet-tdt-0.6b-v3"
+  },
+  {
+   "lib": "piper",
+   "model": "de_DE-thorsten-medium.onnx"
+  }
+ ],
+ "stt": [
+  {
+   "lib": "parakeet",
+   "sample_rate": 16000
+  },
+  {
+   "lib": "parakeet",
+   "sample_rate": 16000
+  },
+  {
+   "lib": "parakeet",
+   "sample_rate": 16000
+  },
+  {
+   "lib": "parakeet",
+   "sample_rate": 16000
+  }
+ ],
+ "tts": [
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Das hat gerade nicht geklappt. Probier es gleich noch einmal.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Also",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Das hat gerade nicht geklappt.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Probier es gleich noch einmal.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Das hat gerade nicht geklappt. Probier es gleich noch einmal.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Ich habe dich nicht verstanden. Sag es bitte noch einmal.",
+   "voice": [
+    "azelma"
+   ]
+  }
+ ]
+}

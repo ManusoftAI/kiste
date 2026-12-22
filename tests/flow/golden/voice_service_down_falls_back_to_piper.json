@@ -1,0 +1,247 @@
+{
+ "agent": [
+  {
+   "argv": [
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--permission-mode",
+    "auto",
+    "--append-system-prompt",
+    "Alex spricht gerade per Sprache mit dir (kleine Sprachbox na … sha256:7580d94f47eaac0eb24f126e2eee36123532d9f4b8b461ce5f2a09ddd27a9581",
+    "--session-id",
+    "<id2>",
+    "--name",
+    "Sprache <date> <clock>",
+    "--effort",
+    "medium",
+    "--",
+    "Hallo"
+   ],
+   "cwd": "<brain>",
+   "secrets": [],
+   "who": "claude"
+  },
+  {
+   "argv": [
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--permission-mode",
+    "auto",
+    "--append-system-prompt",
+    "Alex spricht gerade per Sprache mit dir (kleine Sprachbox na … sha256:7580d94f47eaac0eb24f126e2eee36123532d9f4b8b461ce5f2a09ddd27a9581",
+    "--resume",
+    "<id2>",
+    "--effort",
+    "medium",
+    "--",
+    "Hallo nochmal"
+   ],
+   "cwd": "<brain>",
+   "secrets": [],
+   "who": "claude"
+  }
+ ],
+ "files": {
+  "jobs/<id1>/answer.m4a": "file",
+  "jobs/<id1>/input.wav": "file",
+  "jobs/<id1>/job.json": {
+   "answer": "Ich klinge anders.",
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "id": "<id1>",
+   "input": "input.wav",
+   "new": false,
+   "part_texts": [
+    "Ich klinge anders."
+   ],
+   "parts": [
+    "part1.m4a"
+   ],
+   "session_id": "<id2>",
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": true,
+    "score": 0.85,
+    "seconds": 2.0,
+    "short": false
+   },
+   "status": "done",
+   "timings": [
+    "claude",
+    "first_audio",
+    "speaker",
+    "stt",
+    "tts"
+   ],
+   "transcript": "Hallo",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "owner"
+  },
+  "jobs/<id1>/part1.m4a": "file",
+  "jobs/<id1>/part1.wav": "file",
+  "jobs/<id3>/answer.m4a": "file",
+  "jobs/<id3>/input.wav": "file",
+  "jobs/<id3>/job.json": {
+   "answer": "Wieder normal.",
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "id": "<id3>",
+   "input": "input.wav",
+   "new": false,
+   "part_texts": [
+    "Wieder normal."
+   ],
+   "parts": [
+    "part1.m4a"
+   ],
+   "session_id": "<id2>",
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": true,
+    "score": 0.85,
+    "seconds": 2.0,
+    "short": false
+   },
+   "status": "done",
+   "timings": [
+    "claude",
+    "first_audio",
+    "speaker",
+    "stt",
+    "tts"
+   ],
+   "transcript": "Hallo nochmal",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "owner"
+  },
+  "jobs/<id3>/part1.m4a": "file",
+  "jobs/<id3>/part1.wav": "file",
+  "state.json": {
+   "last_used": "<volatile>",
+   "session_id": "<id2>"
+  },
+  "voices.json": {
+   "owner": "<volatile>"
+  }
+ },
+ "log": [
+  [
+   "ask 'Hallo'",
+   200,
+   {
+    "answer": "Ich klinge anders.",
+    "audio_url": "<server>/api/jobs/<id1>/audio",
+    "created": "<volatile>",
+    "done": true,
+    "error": null,
+    "id": "<id1>",
+    "parts": 1,
+    "ready": "yes",
+    "session_id": "<id2>",
+    "source": "box",
+    "speaker": {
+     "failed": false,
+     "ok": true,
+     "score": 0.85,
+     "seconds": 2.0,
+     "short": false
+    },
+    "status": "done",
+    "timings": [
+     "claude",
+     "first_audio",
+     "speaker",
+     "stt",
+     "tts"
+    ],
+    "transcript": "Hallo",
+    "updated": "<volatile>",
+    "who": "owner"
+   }
+  ],
+  [
+   "ask 'Hallo nochmal'",
+   200,
+   {
+    "answer": "Wieder normal.",
+    "audio_url": "<server>/api/jobs/<id3>/audio",
+    "created": "<volatile>",
+    "done": true,
+    "error": null,
+    "id": "<id3>",
+    "parts": 1,
+    "ready": "yes",
+    "session_id": "<id2>",
+    "source": "box",
+    "speaker": {
+     "failed": false,
+     "ok": true,
+     "score": 0.85,
+     "seconds": 2.0,
+     "short": false
+    },
+    "status": "done",
+    "timings": [
+     "claude",
+     "first_audio",
+     "speaker",
+     "stt",
+     "tts"
+    ],
+    "transcript": "Hallo nochmal",
+    "updated": "<volatile>",
+    "who": "owner"
+   }
+  ]
+ ],
+ "models": [
+  {
+   "lib": "parakeet",
+   "model": "nemo-parakeet-tdt-0.6b-v3"
+  },
+  {
+   "lib": "piper",
+   "model": "de_DE-thorsten-medium.onnx"
+  }
+ ],
+ "stt": [
+  {
+   "lib": "parakeet",
+   "sample_rate": 16000
+  },
+  {
+   "lib": "parakeet",
+   "sample_rate": 16000
+  }
+ ],
+ "tts": [
+  {
+   "broken": true,
+   "lib": "pocket",
+   "text": "Ich klinge anders.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "lib": "piper",
+   "text": "Ich klinge anders."
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Wieder normal.",
+   "voice": [
+    "azelma"
+   ]
+  }
+ ]
+}

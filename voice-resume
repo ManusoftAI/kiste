@@ -1,0 +1,19 @@
+#!/bin/sh
+# Continue the current voice conversation in an interactive Claude Code session.
+# (-p sessions don't show up in the `claude --resume` picker.)
+root=$(dirname "$(readlink -f "$0")")
+python="$root/.venv/bin/python"; [ -x "$python" ] || python=python3   # the one of macOS is too old
+out=$(KISTE_ROOT="$root" "$python" - <<'P'
+import json, os, sys
+sys.path.insert(0, os.environ["KISTE_ROOT"])
+from pathlib import Path
+from kiste.settings import Settings
+s = Settings(os.environ, Path(os.environ["KISTE_ROOT"]))
+print(s.path("claude_code.folder", Path.home()))
+try:
+    print(json.loads((s.data / "state.json").read_text())["session_id"])
+except (OSError, ValueError, KeyError):
+    sys.exit("There is no voice conversation to continue.")
+P
+) || exit 1
+cd "$(printf '%s\n' "$out" | sed -n 1p)" && exec claude --resume "$(printf '%s\n' "$out" | sed -n 2p)" "$@"

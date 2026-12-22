@@ -1,0 +1,16 @@
+// The orange of the logo meets its opposite: listens in orange, talks in teal
+{
+    .id = "teal", .name = N_("Teal"),
+    .bg = 0x04100F, .card = 0x0D2421, .pressed = 0x18403B,
+    .fg = 0xFFFFFF, .dim = 0x8FB5AF, .off = 0x35544F,
+    .accent = 0xFF5A36, .accent_pressed = 0xD2431F, .ink = 0xFFFFFF,
+    .ok = 0x2DD4BF, .bad = 0xFF5D6C, .warn = 0xFFB703,
+    .ring = {0x2DD4BF, 0xFFB703},
+    .palette = {0xFF5A36, 0x17A594, 0xDB9200, 0x2B97DA},
+    .listen = {0xFF5A36, 0xFF5A36, 0xFF5A36, 0xFF5A36, 0xFF5A36},
+    .speak = {0x2DD4BF, 0x2DD4BF, 0x2DD4BF, 0x2DD4BF, 0x2DD4BF},
+    .logo = 0xF4F2F0,
+    .round = true, .icon_box = true,
+    .home = UI_HOME_CLOCK, .wave = UI_WAVE_BARS, .think = UI_THINK_DOTS, .deco = UI_DECO_NONE,
+    .font = FONT_ROUND,
+},

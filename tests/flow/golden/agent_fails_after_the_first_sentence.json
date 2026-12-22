@@ -1,0 +1,191 @@
+{
+ "agent": [
+  {
+   "argv": [
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--permission-mode",
+    "auto",
+    "--append-system-prompt",
+    "Alex spricht gerade per Sprache mit dir (kleine Sprachbox na … sha256:7580d94f47eaac0eb24f126e2eee36123532d9f4b8b461ce5f2a09ddd27a9581",
+    "--session-id",
+    "<id2>",
+    "--name",
+    "Sprache <date> <clock>",
+    "--effort",
+    "medium",
+    "--",
+    "Frage"
+   ],
+   "cwd": "<brain>",
+   "secrets": [],
+   "who": "claude"
+  }
+ ],
+ "files": {
+  "jobs/<id1>/answer.m4a": "file",
+  "jobs/<id1>/input.wav": "file",
+  "jobs/<id1>/job.json": {
+   "answer": "Moment.",
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "detail": "Claude error: API Error: 429",
+   "error": "Das Kontingent ist gerade aufgebraucht. Versuch es später noch einmal.",
+   "id": "<id1>",
+   "input": "input.wav",
+   "new": false,
+   "part_texts": [
+    "Moment.",
+    "Das Kontingent ist gerade aufgebraucht.",
+    "Versuch es später noch einmal."
+   ],
+   "parts": [
+    "part1.m4a",
+    "part2.m4a",
+    "part3.m4a"
+   ],
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": true,
+    "score": 0.85,
+    "seconds": 2.0,
+    "short": false
+   },
+   "status": "error",
+   "timings": [
+    "speaker",
+    "stt"
+   ],
+   "transcript": "Frage",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "owner"
+  },
+  "jobs/<id1>/part1.m4a": "file",
+  "jobs/<id1>/part1.mp3": "file",
+  "jobs/<id1>/part1.wav": "file",
+  "jobs/<id1>/part2.m4a": "file",
+  "jobs/<id1>/part2.mp3": "file",
+  "jobs/<id1>/part2.wav": "file",
+  "jobs/<id1>/part3.m4a": "file",
+  "jobs/<id1>/part3.mp3": "file",
+  "jobs/<id1>/part3.wav": "file",
+  "voices.json": {
+   "owner": "<volatile>"
+  }
+ },
+ "log": [
+  [
+   "ask 'Frage'",
+   200,
+   {
+    "done": false,
+    "id": "<id1>",
+    "source": "box",
+    "who": "owner"
+   }
+  ],
+  [
+   "next after=0",
+   {
+    "answer": null,
+    "more": "yes",
+    "part": 1,
+    "ready": "yes",
+    "status": "error",
+    "text": "Moment.",
+    "transcript": "Frage",
+    "url": "<server>/api/jobs/<id1>/parts/1"
+   }
+  ],
+  [
+   "part 1",
+   200,
+   "audio/mpeg",
+   true
+  ],
+  [
+   "next after=1",
+   {
+    "answer": null,
+    "more": "yes",
+    "part": 2,
+    "ready": "yes",
+    "status": "error",
+    "text": "Das Kontingent ist gerade aufgebraucht.",
+    "transcript": "Frage",
+    "url": "<server>/api/jobs/<id1>/parts/2"
+   }
+  ],
+  [
+   "part 2",
+   200,
+   "audio/mpeg",
+   true
+  ],
+  [
+   "next after=2",
+   {
+    "answer": null,
+    "more": "no",
+    "part": 3,
+    "ready": "yes",
+    "status": "error",
+    "text": "Versuch es später noch einmal.",
+    "transcript": "Frage",
+    "url": "<server>/api/jobs/<id1>/parts/3"
+   }
+  ],
+  [
+   "part 3",
+   200,
+   "audio/mpeg",
+   true
+  ]
+ ],
+ "models": [
+  {
+   "lib": "parakeet",
+   "model": "nemo-parakeet-tdt-0.6b-v3"
+  },
+  {
+   "lib": "piper",
+   "model": "de_DE-thorsten-medium.onnx"
+  }
+ ],
+ "stt": [
+  {
+   "lib": "parakeet",
+   "sample_rate": 16000
+  }
+ ],
+ "tts": [
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Moment.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Das Kontingent ist gerade aufgebraucht.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Versuch es später noch einmal.",
+   "voice": [
+    "azelma"
+   ]
+  }
+ ]
+}

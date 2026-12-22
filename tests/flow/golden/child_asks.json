@@ -1,0 +1,824 @@
+{
+ "agent": [
+  {
+   "argv": [
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--permission-mode",
+    "auto",
+    "--append-system-prompt",
+    "Alex spricht gerade per Sprache mit dir (kleine Sprachbox na … sha256:7580d94f47eaac0eb24f126e2eee36123532d9f4b8b461ce5f2a09ddd27a9581",
+    "--session-id",
+    "<id2>",
+    "--name",
+    "Sprache <date> <clock>",
+    "--effort",
+    "medium",
+    "--",
+    "Meine geheime Frage"
+   ],
+   "cwd": "<brain>",
+   "secrets": [],
+   "who": "claude"
+  },
+  {
+   "argv": [
+    "run",
+    "--rm",
+    "--init",
+    "--name",
+    "kiste-kids-<n>",
+    "--pull",
+    "never",
+    "--read-only",
+    "--tmpfs",
+    "/home/kid:mode=1777",
+    "--tmpfs",
+    "/tmp:mode=1777",
+    "--user",
+    "65534:65534",
+    "--cap-drop",
+    "ALL",
+    "--security-opt",
+    "no-new-privileges",
+    "--memory",
+    "1g",
+    "--pids-limit",
+    "200",
+    "--log-driver",
+    "none",
+    "-v",
+    "<ctl>/bin/claude:/usr/local/bin/claude:ro",
+    "-v",
+    "/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro",
+    "-e",
+    "HOME=/home/kid",
+    "-e",
+    "TZ=Europe/Berlin",
+    "-e",
+    "CLAUDE_CODE_OAUTH_TOKEN",
+    "-e",
+    "DISABLE_AUTOUPDATER=1",
+    "-e",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
+    "-w",
+    "/home/kid",
+    "debian:trixie-slim",
+    "claude",
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--tools",
+    "WebSearch",
+    "--allowedTools",
+    "WebSearch",
+    "--strict-mcp-config",
+    "--setting-sources",
+    "",
+    "--disable-slash-commands",
+    "--no-session-persistence",
+    "--system-prompt",
+    "Du bist der Lern-Helfer auf einer kleinen Sprachbox in einer … sha256:9e3e2b65a1561af26bc78deeb5b868ace765d8ad356f16df2762444d18631548",
+    "--model",
+    "claude-sonnet-5-6",
+    "--effort",
+    "low",
+    "--",
+    "Warum ist der Himmel blau?"
+   ],
+   "cwd": "/",
+   "secrets": [
+    "CLAUDE_CODE_OAUTH_TOKEN"
+   ],
+   "who": "docker"
+  },
+  {
+   "argv": [
+    "run",
+    "--rm",
+    "--init",
+    "--name",
+    "kiste-kids-<n>",
+    "--pull",
+    "never",
+    "--read-only",
+    "--tmpfs",
+    "/home/kid:mode=1777",
+    "--tmpfs",
+    "/tmp:mode=1777",
+    "--user",
+    "65534:65534",
+    "--cap-drop",
+    "ALL",
+    "--security-opt",
+    "no-new-privileges",
+    "--memory",
+    "1g",
+    "--pids-limit",
+    "200",
+    "--log-driver",
+    "none",
+    "-v",
+    "<ctl>/bin/claude:/usr/local/bin/claude:ro",
+    "-v",
+    "/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro",
+    "-e",
+    "HOME=/home/kid",
+    "-e",
+    "TZ=Europe/Berlin",
+    "-e",
+    "CLAUDE_CODE_OAUTH_TOKEN",
+    "-e",
+    "DISABLE_AUTOUPDATER=1",
+    "-e",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
+    "-w",
+    "/home/kid",
+    "debian:trixie-slim",
+    "claude",
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--tools",
+    "WebSearch",
+    "--allowedTools",
+    "WebSearch",
+    "--strict-mcp-config",
+    "--setting-sources",
+    "",
+    "--disable-slash-commands",
+    "--no-session-persistence",
+    "--system-prompt",
+    "Du bist der Lern-Helfer auf einer kleinen Sprachbox in einer … sha256:9e3e2b65a1561af26bc78deeb5b868ace765d8ad356f16df2762444d18631548",
+    "--model",
+    "claude-sonnet-5-6",
+    "--effort",
+    "low",
+    "--",
+    "Bisheriges Gespräch:\nFrage: Warum ist der Himmel blau?\nDu: Der Himmel ist blau, weil ... Kannst du dir denken, warum?\n\nNeue Nachricht: Und nachts?"
+   ],
+   "cwd": "/",
+   "secrets": [
+    "CLAUDE_CODE_OAUTH_TOKEN"
+   ],
+   "who": "docker"
+  },
+  {
+   "argv": [
+    "run",
+    "--rm",
+    "--init",
+    "--name",
+    "kiste-kids-<n>",
+    "--pull",
+    "never",
+    "--read-only",
+    "--tmpfs",
+    "/home/kid:mode=1777",
+    "--tmpfs",
+    "/tmp:mode=1777",
+    "--user",
+    "65534:65534",
+    "--cap-drop",
+    "ALL",
+    "--security-opt",
+    "no-new-privileges",
+    "--memory",
+    "1g",
+    "--pids-limit",
+    "200",
+    "--log-driver",
+    "none",
+    "-v",
+    "<ctl>/bin/claude:/usr/local/bin/claude:ro",
+    "-v",
+    "/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro",
+    "-e",
+    "HOME=/home/kid",
+    "-e",
+    "TZ=Europe/Berlin",
+    "-e",
+    "CLAUDE_CODE_OAUTH_TOKEN",
+    "-e",
+    "DISABLE_AUTOUPDATER=1",
+    "-e",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
+    "-w",
+    "/home/kid",
+    "debian:trixie-slim",
+    "claude",
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--tools",
+    "WebSearch",
+    "--allowedTools",
+    "WebSearch",
+    "--strict-mcp-config",
+    "--setting-sources",
+    "",
+    "--disable-slash-commands",
+    "--no-session-persistence",
+    "--system-prompt",
+    "Du bist der Lern-Helfer auf einer kleinen Sprachbox in einer … sha256:9e3e2b65a1561af26bc78deeb5b868ace765d8ad356f16df2762444d18631548",
+    "--model",
+    "claude-sonnet-5-6",
+    "--effort",
+    "low",
+    "--",
+    "Was ist ein Wal?"
+   ],
+   "cwd": "/",
+   "secrets": [
+    "CLAUDE_CODE_OAUTH_TOKEN"
+   ],
+   "who": "docker"
+  },
+  {
+   "argv": [
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--permission-mode",
+    "auto",
+    "--append-system-prompt",
+    "Alex spricht gerade per Sprache mit dir (kleine Sprachbox na … sha256:7580d94f47eaac0eb24f126e2eee36123532d9f4b8b461ce5f2a09ddd27a9581",
+    "--resume",
+    "<id2>",
+    "--effort",
+    "medium",
+    "--",
+    "Bin wieder da"
+   ],
+   "cwd": "<brain>",
+   "secrets": [],
+   "who": "claude"
+  }
+ ],
+ "files": {
+  "jobs/<id1>/answer.m4a": "file",
+  "jobs/<id1>/input.wav": "file",
+  "jobs/<id1>/job.json": {
+   "answer": "Gut.",
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "id": "<id1>",
+   "input": "input.wav",
+   "new": false,
+   "part_texts": [
+    "Gut."
+   ],
+   "parts": [
+    "part1.m4a"
+   ],
+   "session_id": "<id2>",
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": true,
+    "score": 0.85,
+    "seconds": 2.0,
+    "short": false
+   },
+   "status": "done",
+   "timings": [
+    "claude",
+    "first_audio",
+    "speaker",
+    "stt",
+    "tts"
+   ],
+   "transcript": "Meine geheime Frage",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "owner"
+  },
+  "jobs/<id1>/part1.m4a": "file",
+  "jobs/<id1>/part1.wav": "file",
+  "jobs/<id3>/answer.m4a": "file",
+  "jobs/<id3>/job.json": {
+   "answer": "Der Himmel ist blau, weil ... Kannst du dir denken, warum?",
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "id": "<id3>",
+   "input": "input.wav",
+   "new": false,
+   "part_texts": [
+    "Der Himmel ist blau, weil ...",
+    "Kannst du dir denken, warum?"
+   ],
+   "parts": [
+    "part1.m4a",
+    "part2.m4a"
+   ],
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": false,
+    "score": 0.1,
+    "seconds": 2.0,
+    "short": false
+   },
+   "status": "done",
+   "timings": [
+    "claude",
+    "speaker",
+    "stt"
+   ],
+   "transcript": "Warum ist der Himmel blau?",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "kids"
+  },
+  "jobs/<id3>/part1.m4a": "file",
+  "jobs/<id3>/part1.mp3": "file",
+  "jobs/<id3>/part1.wav": "file",
+  "jobs/<id3>/part2.m4a": "file",
+  "jobs/<id3>/part2.mp3": "file",
+  "jobs/<id3>/part2.wav": "file",
+  "jobs/<id4>/answer.m4a": "file",
+  "jobs/<id4>/job.json": {
+   "answer": "Gut.",
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "id": "<id4>",
+   "input": "input.wav",
+   "new": false,
+   "part_texts": [
+    "Gut."
+   ],
+   "parts": [
+    "part1.m4a"
+   ],
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": false,
+    "score": 0.1,
+    "seconds": 2.0,
+    "short": false
+   },
+   "status": "done",
+   "timings": [
+    "claude",
+    "speaker",
+    "stt"
+   ],
+   "transcript": "Und nachts?",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "kids"
+  },
+  "jobs/<id4>/part1.m4a": "file",
+  "jobs/<id4>/part1.wav": "file",
+  "jobs/<id5>/answer.m4a": "file",
+  "jobs/<id5>/answer.wav": "file",
+  "jobs/<id5>/job.json": {
+   "answer": "Okay, neues Gespräch.",
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "id": "<id5>",
+   "input": "input.wav",
+   "new": false,
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": false,
+    "score": 0.1,
+    "seconds": 2.0,
+    "short": false
+   },
+   "status": "done",
+   "timings": [
+    "speaker",
+    "stt"
+   ],
+   "transcript": "Neues Gespräch",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "kids"
+  },
+  "jobs/<id6>/answer.m4a": "file",
+  "jobs/<id6>/job.json": {
+   "answer": "Gut.",
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "id": "<id6>",
+   "input": "input.wav",
+   "new": false,
+   "part_texts": [
+    "Gut."
+   ],
+   "parts": [
+    "part1.m4a"
+   ],
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": false,
+    "score": 0.1,
+    "seconds": 2.0,
+    "short": false
+   },
+   "status": "done",
+   "timings": [
+    "claude",
+    "speaker",
+    "stt"
+   ],
+   "transcript": "Was ist ein Wal?",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "kids"
+  },
+  "jobs/<id6>/part1.m4a": "file",
+  "jobs/<id6>/part1.wav": "file",
+  "jobs/<id7>/answer.m4a": "file",
+  "jobs/<id7>/input.wav": "file",
+  "jobs/<id7>/job.json": {
+   "answer": "Gut.",
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "id": "<id7>",
+   "input": "input.wav",
+   "new": false,
+   "part_texts": [
+    "Gut."
+   ],
+   "parts": [
+    "part1.m4a"
+   ],
+   "session_id": "<id2>",
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": true,
+    "score": 0.85,
+    "seconds": 2.0,
+    "short": false
+   },
+   "status": "done",
+   "timings": [
+    "claude",
+    "first_audio",
+    "speaker",
+    "stt",
+    "tts"
+   ],
+   "transcript": "Bin wieder da",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "owner"
+  },
+  "jobs/<id7>/part1.m4a": "file",
+  "jobs/<id7>/part1.wav": "file",
+  "kids/<day>.jsonl": [
+   "{\"time\": \"<clock>\", \"question\": \"Warum ist der Himmel blau?\", \"answer\": \"Der Himmel ist blau, weil ... Kannst du dir denken, warum?\"}",
+   "{\"time\": \"<clock>\", \"question\": \"Und nachts?\", \"answer\": \"Gut.\"}",
+   "{\"time\": \"<clock>\", \"question\": \"Was ist ein Wal?\", \"answer\": \"Gut.\"}"
+  ],
+  "state.json": {
+   "last_used": "<volatile>",
+   "session_id": "<id2>"
+  },
+  "voices.json": {
+   "foreign": "<volatile>",
+   "owner": "<volatile>"
+  }
+ },
+ "log": [
+  [
+   "ask 'Meine geheime Frage'",
+   200,
+   {
+    "answer": "Gut.",
+    "audio_url": "<server>/api/jobs/<id1>/audio",
+    "created": "<volatile>",
+    "done": true,
+    "error": null,
+    "id": "<id1>",
+    "parts": 1,
+    "ready": "yes",
+    "session_id": "<id2>",
+    "source": "box",
+    "speaker": {
+     "failed": false,
+     "ok": true,
+     "score": 0.85,
+     "seconds": 2.0,
+     "short": false
+    },
+    "status": "done",
+    "timings": [
+     "claude",
+     "first_audio",
+     "speaker",
+     "stt",
+     "tts"
+    ],
+    "transcript": "Meine geheime Frage",
+    "updated": "<volatile>",
+    "who": "owner"
+   }
+  ],
+  [
+   "ask 'Warum ist der Himmel blau?'",
+   200,
+   {
+    "answer": "Der Himmel ist blau, weil ... Kannst du dir denken, warum?",
+    "audio_url": "<server>/api/jobs/<id3>/audio",
+    "created": "<volatile>",
+    "done": true,
+    "error": null,
+    "id": "<id3>",
+    "parts": 2,
+    "ready": "yes",
+    "session_id": null,
+    "source": "box",
+    "speaker": {
+     "failed": false,
+     "ok": false,
+     "score": 0.1,
+     "seconds": 2.0,
+     "short": false
+    },
+    "status": "done",
+    "timings": [
+     "claude",
+     "speaker",
+     "stt"
+    ],
+    "transcript": "Warum ist der Himmel blau?",
+    "updated": "<volatile>",
+    "who": "kids"
+   }
+  ],
+  [
+   "next after=0",
+   {
+    "answer": null,
+    "more": "yes",
+    "part": 1,
+    "ready": "yes",
+    "status": "done",
+    "text": "Der Himmel ist blau, weil ...",
+    "transcript": "Warum ist der Himmel blau?",
+    "url": "<server>/api/jobs/<id3>/parts/1"
+   }
+  ],
+  [
+   "part 1",
+   200,
+   "audio/mpeg",
+   true
+  ],
+  [
+   "next after=1",
+   {
+    "answer": null,
+    "more": "no",
+    "part": 2,
+    "ready": "yes",
+    "status": "done",
+    "text": "Kannst du dir denken, warum?",
+    "transcript": "Warum ist der Himmel blau?",
+    "url": "<server>/api/jobs/<id3>/parts/2"
+   }
+  ],
+  [
+   "part 2",
+   200,
+   "audio/mpeg",
+   true
+  ],
+  [
+   "ask 'Und nachts?'",
+   200,
+   {
+    "answer": "Gut.",
+    "audio_url": "<server>/api/jobs/<id4>/audio",
+    "created": "<volatile>",
+    "done": true,
+    "error": null,
+    "id": "<id4>",
+    "parts": 1,
+    "ready": "yes",
+    "session_id": null,
+    "source": "box",
+    "speaker": {
+     "failed": false,
+     "ok": false,
+     "score": 0.1,
+     "seconds": 2.0,
+     "short": false
+    },
+    "status": "done",
+    "timings": [
+     "claude",
+     "speaker",
+     "stt"
+    ],
+    "transcript": "Und nachts?",
+    "updated": "<volatile>",
+    "who": "kids"
+   }
+  ],
+  [
+   "ask 'Neues Gespräch'",
+   200,
+   {
+    "answer": "Okay, neues Gespräch.",
+    "audio_url": "<server>/api/jobs/<id5>/audio",
+    "created": "<volatile>",
+    "done": true,
+    "error": null,
+    "id": "<id5>",
+    "parts": 0,
+    "ready": "yes",
+    "session_id": null,
+    "source": "box",
+    "speaker": {
+     "failed": false,
+     "ok": false,
+     "score": 0.1,
+     "seconds": 2.0,
+     "short": false
+    },
+    "status": "done",
+    "timings": [
+     "speaker",
+     "stt"
+    ],
+    "transcript": "Neues Gespräch",
+    "updated": "<volatile>",
+    "who": "kids"
+   }
+  ],
+  [
+   "ask 'Was ist ein Wal?'",
+   200,
+   {
+    "answer": "Gut.",
+    "audio_url": "<server>/api/jobs/<id6>/audio",
+    "created": "<volatile>",
+    "done": true,
+    "error": null,
+    "id": "<id6>",
+    "parts": 1,
+    "ready": "yes",
+    "session_id": null,
+    "source": "box",
+    "speaker": {
+     "failed": false,
+     "ok": false,
+     "score": 0.1,
+     "seconds": 2.0,
+     "short": false
+    },
+    "status": "done",
+    "timings": [
+     "claude",
+     "speaker",
+     "stt"
+    ],
+    "transcript": "Was ist ein Wal?",
+    "updated": "<volatile>",
+    "who": "kids"
+   }
+  ],
+  [
+   "ask 'Bin wieder da'",
+   200,
+   {
+    "answer": "Gut.",
+    "audio_url": "<server>/api/jobs/<id7>/audio",
+    "created": "<volatile>",
+    "done": true,
+    "error": null,
+    "id": "<id7>",
+    "parts": 1,
+    "ready": "yes",
+    "session_id": "<id2>",
+    "source": "box",
+    "speaker": {
+     "failed": false,
+     "ok": true,
+     "score": 0.85,
+     "seconds": 2.0,
+     "short": false
+    },
+    "status": "done",
+    "timings": [
+     "claude",
+     "first_audio",
+     "speaker",
+     "stt",
+     "tts"
+    ],
+    "transcript": "Bin wieder da",
+    "updated": "<volatile>",
+    "who": "owner"
+   }
+  ]
+ ],
+ "models": [
+  {
+   "lib": "parakeet",
+   "model": "nemo-parakeet-tdt-0.6b-v3"
+  },
+  {
+   "lib": "piper",
+   "model": "de_DE-thorsten-medium.onnx"
+  }
+ ],
+ "stt": [
+  {
+   "lib": "parakeet",
+   "sample_rate": 16000
+  },
+  {
+   "lib": "parakeet",
+   "sample_rate": 16000
+  },
+  {
+   "lib": "parakeet",
+   "sample_rate": 16000
+  },
+  {
+   "lib": "parakeet",
+   "sample_rate": 16000
+  },
+  {
+   "lib": "parakeet",
+   "sample_rate": 16000
+  },
+  {
+   "lib": "parakeet",
+   "sample_rate": 16000
+  }
+ ],
+ "tts": [
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Gut.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Der Himmel ist blau, weil ...",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Kannst du dir denken, warum?",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Gut.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Okay, neues Gespräch.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Gut.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Gut.",
+   "voice": [
+    "azelma"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,16 @@
+// An amber screen of 1983: everything is text, no corner is round
+{
+    .id = "terminal", .name = N_("Terminal"),
+    .bg = 0x0B0500, .card = 0x0B0500, .pressed = 0x3A1E08,
+    .fg = 0xFFB066, .dim = 0xB87436, .off = 0x5A3212,
+    .accent = 0xFF8A3C, .accent_pressed = 0xC96A28, .ink = 0x0B0500,
+    .ok = 0xFFD08A, .bad = 0xFF4030, .warn = 0xFFE08A,
+    .ring = {0xFFB870, 0xD0722C},
+    .palette = {0xFF8A3C, 0xFFB870, 0xFF8A3C, 0xFFB870},
+    .listen = {0xFF8A3C, 0xFF8A3C, 0xFF8A3C, 0xFF8A3C, 0xFF8A3C},
+    .speak = {0xFFB870, 0xFFB870, 0xFFB870, 0xFFB870, 0xFFB870},
+    .logo = 0xFFB066,
+    .round = false, .border = 2, .line = 0x7A4317, .icon_box = false,
+    .home = UI_HOME_TILES, .wave = UI_WAVE_BLOCKS, .think = UI_THINK_CURSOR, .deco = UI_DECO_SCANLINES,
+    .commands = true, .font = FONT_MONO,
+},

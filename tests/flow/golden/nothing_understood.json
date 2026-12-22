@@ -1,0 +1,116 @@
+{
+ "agent": [],
+ "files": {
+  "jobs/<id1>/answer.m4a": "file",
+  "jobs/<id1>/answer.mp3": "file",
+  "jobs/<id1>/answer.wav": "file",
+  "jobs/<id1>/input.wav": "file",
+  "jobs/<id1>/job.json": {
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "detail": "Ich habe nichts verstanden.",
+   "error": "Ich habe nichts verstanden.",
+   "id": "<id1>",
+   "input": "input.wav",
+   "new": false,
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": true,
+    "score": 0.85,
+    "seconds": 2.0,
+    "short": false
+   },
+   "status": "error",
+   "timings": [
+    "speaker",
+    "stt"
+   ],
+   "transcript": "",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "owner"
+  },
+  "voices.json": {
+   "owner": "<volatile>"
+  }
+ },
+ "log": [
+  [
+   "ask ''",
+   200,
+   {
+    "answer": null,
+    "audio_url": "<server>/api/jobs/<id1>/audio",
+    "created": "<volatile>",
+    "done": true,
+    "error": "Ich habe nichts verstanden.",
+    "id": "<id1>",
+    "parts": 0,
+    "ready": "yes",
+    "session_id": null,
+    "source": "box",
+    "speaker": {
+     "failed": false,
+     "ok": true,
+     "score": 0.85,
+     "seconds": 2.0,
+     "short": false
+    },
+    "status": "error",
+    "timings": [
+     "speaker",
+     "stt"
+    ],
+    "transcript": "",
+    "updated": "<volatile>",
+    "who": "owner"
+   }
+  ],
+  [
+   "next after=0",
+   {
+    "answer": null,
+    "more": "no",
+    "part": 1,
+    "ready": "yes",
+    "status": "error",
+    "text": "Ich habe nichts verstanden.",
+    "transcript": null,
+    "url": "<server>/api/jobs/<id1>/audio"
+   }
+  ],
+  [
+   "part 1",
+   200,
+   "audio/mpeg",
+   true
+  ]
+ ],
+ "models": [
+  {
+   "lib": "parakeet",
+   "model": "nemo-parakeet-tdt-0.6b-v3"
+  },
+  {
+   "lib": "piper",
+   "model": "de_DE-thorsten-medium.onnx"
+  }
+ ],
+ "stt": [
+  {
+   "lib": "parakeet",
+   "sample_rate": 16000
+  }
+ ],
+ "tts": [
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Ich habe nichts verstanden.",
+   "voice": [
+    "azelma"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+# Kiste: two app areas for updates over Wi-Fi (instead of a "factory" partition).
+# The offsets up to "model" are as in the factory firmware. "model" is unused; boxes in use cannot change their partitions.
+# Name,      Type, SubType, Offset,      Size,      Flags
+nvsfactory,  data, nvs,     0x00009000,  200K,
+nvs,         data, nvs,     0x0003B000,  840K,
+otadata,     data, ota,     0x0010D000,  0x2000,
+phy_init,    data, phy,     0x0010F000,  0x1000,
+model,       data, spiffs,  0x00110000,  0xF0000,
+ota_0,       app,  ota_0,   0x00200000,  6M,
+ota_1,       app,  ota_1,   0x00800000,  6M,
+storage,     data, spiffs,  0x00E00000,  2M,

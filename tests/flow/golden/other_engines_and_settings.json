@@ -1,0 +1,157 @@
+{
+ "agent": [
+  {
+   "argv": [
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--permission-mode",
+    "auto",
+    "--append-system-prompt",
+    "Alex spricht gerade per Sprache mit dir (kleine Sprachbox na … sha256:7580d94f47eaac0eb24f126e2eee36123532d9f4b8b461ce5f2a09ddd27a9581",
+    "--session-id",
+    "<id2>",
+    "--name",
+    "Sprache <date> <clock>",
+    "--model",
+    "opus",
+    "--",
+    "Was gibt es?"
+   ],
+   "cwd": "<brain>",
+   "secrets": [],
+   "who": "claude"
+  }
+ ],
+ "files": {
+  "jobs/<id1>/answer.m4a": "file",
+  "jobs/<id1>/input.wav": "file",
+  "jobs/<id1>/job.json": {
+   "answer": "Es sind 3 Dinge.",
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "id": "<id1>",
+   "input": "input.wav",
+   "new": false,
+   "part_texts": [
+    "Es sind 3 Dinge."
+   ],
+   "parts": [
+    "part1.m4a"
+   ],
+   "session_id": "<id2>",
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": true,
+    "score": 0.85,
+    "seconds": 2.0,
+    "short": false
+   },
+   "status": "done",
+   "timings": [
+    "claude",
+    "first_audio",
+    "speaker",
+    "stt",
+    "tts"
+   ],
+   "transcript": "Was gibt es?",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "owner"
+  },
+  "jobs/<id1>/part1.m4a": "file",
+  "jobs/<id1>/part1.mp3": "file",
+  "jobs/<id1>/part1.wav": "file",
+  "state.json": {
+   "last_used": "<volatile>",
+   "session_id": "<id2>"
+  },
+  "voices.json": {
+   "owner": "<volatile>"
+  }
+ },
+ "log": [
+  [
+   "ask 'Was gibt es?'",
+   200,
+   {
+    "answer": "Es sind 3 Dinge.",
+    "audio_url": "<server>/api/jobs/<id1>/audio",
+    "created": "<volatile>",
+    "done": true,
+    "error": null,
+    "id": "<id1>",
+    "parts": 1,
+    "ready": "yes",
+    "session_id": "<id2>",
+    "source": "box",
+    "speaker": {
+     "failed": false,
+     "ok": true,
+     "score": 0.85,
+     "seconds": 2.0,
+     "short": false
+    },
+    "status": "done",
+    "timings": [
+     "claude",
+     "first_audio",
+     "speaker",
+     "stt",
+     "tts"
+    ],
+    "transcript": "Was gibt es?",
+    "updated": "<volatile>",
+    "who": "owner"
+   }
+  ],
+  [
+   "next after=0",
+   {
+    "answer": null,
+    "more": "no",
+    "part": 1,
+    "ready": "yes",
+    "status": "done",
+    "text": "Es sind 3 Dinge.",
+    "transcript": "Was gibt es?",
+    "url": "<server>/api/jobs/<id1>/parts/1"
+   }
+  ],
+  [
+   "part 1",
+   200,
+   "audio/mpeg",
+   true
+  ]
+ ],
+ "models": [
+  {
+   "lib": "piper",
+   "model": "de_DE-thorsten-medium.onnx"
+  },
+  {
+   "device": "cpu",
+   "lib": "whisper",
+   "model": "small"
+  }
+ ],
+ "stt": [
+  {
+   "beam_size": 1,
+   "initial_prompt": "Anna, Bert",
+   "language": "de",
+   "lib": "whisper",
+   "vad_filter": true
+  }
+ ],
+ "tts": [
+  {
+   "lib": "piper",
+   "text": "Es sind 3 Dinge."
+  }
+ ]
+}

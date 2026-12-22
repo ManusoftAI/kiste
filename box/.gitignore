@@ -1,0 +1,16 @@
+# reference clones, vendor repository and factory backup do not belong here
+ref/
+vendor/
+backup/
+dist/
+.cache/
+firmware/build/
+firmware/managed_components/
+firmware/sdkconfig.old
+firmware/version.txt
+firmware/components/box_service/secrets.h
+firmware/spiffs-abgeschaltet/
+firmware/components/system_status/hotspot.h
+wireguard-box.conf
+firmware/components/box_service/wg.h
+firmware/components/box_config/seed.h

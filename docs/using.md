@@ -1,0 +1,180 @@
+# Using the Kiste
+
+Installing it: [README](../README.md). This is what you can do once it runs.
+
+## Without a box
+
+The box is optional. `kiste phone` on the computer of the server sets up an iPhone: scan the code, copy the connection, add a shortcut. "Kiste" records what you
+say, "Kiste Text" dictates and works in noise. The page behind the code explains every tap. The answer
+is read out sentence by sentence, like on the box, and both share one conversation. What the server does is the same as well: a new conversation
+after a pause, your notes, the pronunciation, [its settings](server.md). More: [iOS shortcuts](server.md#ios-shortcuts).
+
+Start them the way you like:
+
+| | |
+|---|---|
+| Siri | "Hey Siri, Kiste" |
+| Action button | Settings → Action Button → Shortcut → Kiste |
+| Tap on the back | Settings → Accessibility → Touch → Back Tap → Double Tap → Kiste |
+| Home screen | in the Shortcuts app hold "Kiste", then Share → Add to Home Screen |
+| Lock screen, Control Center | edit it, add the control "Shortcut", choose Kiste |
+
+A shortcut cannot do everything: it does not keep a recording if the server is out of reach, and an answer you stop does not come back. Other
+phones are not supported yet; [the protocol](protocol.md) is open for them.
+
+Everything below is about the box.
+
+## Talk
+
+| | |
+|---|---|
+| **Press shortly** | the recording goes on until you press again |
+| **Hold** | it records as long as you hold, letting go sends it |
+
+Both work with the **talk key** on the side and with the round button on the display, from every screen, also while the display is
+off. Then the box stays dark and tells you everything by sound. Asleep, it wakes up with the same press and records at once.
+
+Wait for the rising *pling*, then talk. The answer is read out sentence by sentence while the agent is still working, and stands on the display.
+
+- **Ask something else** at any time, also while it thinks or reads. An answer that was not finished yet comes before the new one.
+  If you talk into an answer, reading stops, and the agent is told what you did not hear.
+- **A new conversation** starts after 30 minutes, or when you say "New conversation" or "New topic", also right before a question.
+- **Changed your mind?** The left key drops a recording.
+- **Pause, sound off:** the two buttons next to the wave while it reads. With the sound off, answers are only shown.
+- A recording takes up to 10 minutes with a memory card, 1 minute without.
+
+## Things to say
+
+These the server does by itself, at once and without the language model. The words that count have to be in it, the rest is up to you.
+
+| | In English | In German |
+|---|---|---|
+| [Obey only you](server.md#whose-voice) | "Learn my voice" | "Lerne meine Stimme" |
+| Stop learning | "Cancel" | "Abbrechen" |
+| [Kids mode](server.md#kids-mode) | "Kids mode on", "Kids mode off", "Is the kids mode on?" | "Kindermodus an", "Kindermodus aus", "Ist der Kindermodus an?" |
+| Forget the conversation | "New conversation" | "Neues Gespräch" |
+
+"Could you please learn my voice again?" and "My voice you must learn" are fine. Longer messages and questions about these things go to the agent. So does everything
+else, for example ["Set up a second brain for me"](second-brain.md).
+
+## Sounds
+
+| You hear | It means |
+|---|---|
+| *pling*, rising | it records |
+| *plong*, falling | recording finished |
+| a short *tock* | too short, or dropped |
+| gong | an answer comes, after a while in the dark |
+| three falling notes | in the dark: that was all of the answer |
+| three rising notes | the box has started |
+| four notes | an update is being loaded; four rising ones: it is installed |
+
+## Keys
+
+| | |
+|---|---|
+| **Talk key** (side) | talk, wake up |
+| **Left key** (BOOT) | one step back; wake up |
+| **PWR** | display on or off, also while it reads. Hold for 4 seconds: switch off. It cannot wake the box from deep sleep, use the talk key |
+
+## The screens
+
+The **start screen** has the button to talk, the quota of your language model, the server in use and the settings. Press the left key to
+go back. Apps of your own get tiles on a page behind it, swipe left. At the top: date, WireGuard, Wi-Fi, battery. The clock follows the time zone of
+the first server.
+
+- **Quota** shows how much of your limits is used and when they start again, or the money spent. Tap it for details.
+- **Server** switches between up to four, for example one at home and one at work. The conversation, waiting recordings and answers
+  stay with the server they belong to. Updates always come from the first one.
+- **Settings:** Wi-Fi, Server (the same list), Setup, Sound (volume), Display (brightness, [design](designs.md)), Battery, Storage, About.
+
+After 20 seconds of rest the display shows a dark idle picture, after a minute it goes off, after two the box sleeps deeply. On the cable it takes
+twice as long. While an answer is open it stays awake for up to 5 more minutes. When the display goes off, the text of the last conversation is
+gone from it, so that nobody else reads it.
+
+## Without a connection
+
+With a memory card nothing you say gets lost. The display says "Saved", the recording waits on the card, and goes out by itself as soon as the box is
+awake and reaches the server. Within two minutes the answer is read out as usual. Later you hear a gong, and the answer waits on the
+display until you tap it. The agent is told when you asked, so "in an hour" is understood correctly. Answers you have missed are read
+out after waking up if they are younger than 6 hours.
+
+**On the way:** store the hotspot of your phone under Setup, with "Use WireGuard here", and load a WireGuard file for the box, step by step [below](#wireguard). Then it reaches
+the server at home from everywhere. It only uses the tunnel for a server in your home network, and never sends token or recording to a
+stranger's device that happens to have the same address.
+
+## Setup page
+
+With a cable the computer does it: `kiste box` puts on the firmware, the box opens this page by itself, and gets Wi-Fi, server and language.
+The server gets the place you chose in `kiste setup`: home, work, a data centre. What it had stored stays. For the settings alone tap Settings, then Setup, leave the page open, and run `kiste box --settings`. If the box knows
+another server already, this one is added; tap Server on the start screen to choose it.
+
+**The server runs on another computer than the one with the cable?** Install it there first; address and token are shown at the end. Then, on the computer
+with the cable: `kiste box --server http://192.168.1.20:10041`. It asks for the token, tries both, and gives them to the box instead of its own. This also works
+together with `--erase` and `--settings`. The computer with the cable needs an installed Kiste as well, but its server does not have to run.
+
+**Like new,** to give the box away or to see what a new user sees: `kiste box --erase` copies what is stored on the box to `data/box-stored.bin` on the
+computer, erases the box, and sets it up again. Until the firmware is on, the display stays dark or keeps its last picture. `kiste box --restore` puts
+the copy back: Wi-Fi, servers, WireGuard, everything. The copy holds passwords and keys in plain text, so keep it to yourself; after restoring you are asked
+whether it can go. An existing copy is never overwritten. The memory card is not touched, so take it out before you give the box away.
+
+Without a cable:
+
+Settings → Setup opens a page for your phone: scan the code, or join the Wi-Fi shown on the display. You can also open it in the Wi-Fi you
+are in, with a six-digit code from the display. It closes after 10 minutes without use.
+
+- up to 20 Wi-Fi networks. "Home" is preferred over others
+- up to four servers with a connection test, and where they are: the box shows a symbol, and with "At work" it always says whom you are talking to
+- WireGuard from a `.conf` file. Every box needs an access of its own
+- the language of the screens. The voice speaks the language of the server
+
+### WireGuard
+
+1. Let your router or WireGuard server make a new access, only for this box, and save its `.conf` file.
+2. Box: Settings → Setup. Open the page: scan the code with the phone, or open the address in a browser and type in the six digits.
+3. **Wi-Fi:** add the hotspot of your phone, tick **Use WireGuard here**. An iPhone needs "Maximize Compatibility" under Personal Hotspot, because the
+   box only knows 2.4 GHz.
+4. **WireGuard:** choose the file, or paste what is in it. Save.
+5. Try it away from your own Wi-Fi: with the hotspot on, ask something.
+
+## Battery
+
+At 15 % the box says once that it is almost empty. It charges slowly on purpose, that is good for the small battery. It can stay on the cable.
+
+## Memory card
+
+Any microSD card with FAT32. It holds `kiste/queue` (recordings that wait), `kiste/designs` (your designs) and logs, never passwords. Under Settings →
+Storage you can test it, remove it safely, or use the box as a USB card reader. While it is a card reader you cannot talk to it.
+
+## Updates
+
+The box asks its first server for a new firmware, loads it when nobody is using it, and restarts. A version that does not start is
+replaced by the one before. Settings → About shows which one is running.
+
+## On the computer and on the phone
+
+- `./voice-resume` opens the current conversation in Claude Code in the terminal, with everything you have said.
+- `kiste phone` sets up two [iOS shortcuts](server.md#ios-shortcuts) that do without the box: one records, one dictates.
+- **A word sounds wrong?** Tell the Kiste: "You say Zoe wrong, it is Zo-ee." With Claude Code or Codex it adds the word itself. Or write `ZOE = Zoey` into
+  `config/pronunciation.txt`. Both count from the next answer on.
+- **It should always do something in a certain way?** Tell it as well: "From now on keep your answers shorter." It writes that into your
+  [own instructions](server.md#your-own-instructions).
+- [A second brain](second-brain.md): notes you make and find by voice.
+- [Only your voice, and a kids mode](server.md#whose-voice) for everybody else.
+
+## When something is wrong
+
+On the computer, `kiste doctor` looks at every part and says what to do.
+
+| | |
+|---|---|
+| Nothing happens at all | It sleeps: press the talk key. Still nothing: charge it for ten minutes, then hold PWR for 4 seconds and switch it on again |
+| "No Wi-Fi" | Settings → Wi-Fi. The box only knows 2.4 GHz |
+| "Server not reachable" | Settings → Setup, "Test the connection" says what is missing. On the computer: `kiste doctor`. A Mac has to allow incoming connections for Python, and must not sleep: `kiste setup` asks about that. On Linux a firewall may block port 10041 |
+| It only fails with a name ending in `.local` | Enter the IP address of the computer instead, and let your router always give it the same |
+| "The server answers, but the token is wrong" | It is in `.env` on the server, after `KISTE_TOKEN=` |
+| Answers take long | The log of the server (`kiste logs`) has a line `done` with the seconds for every step: `stt` hearing, `claude` thinking, `tts` speaking. If all are small, it is the Wi-Fi: Settings → Wi-Fi shows the signal, `data/box-log` on the server has the log of the box and a ping history |
+| It does not know my voice | Say a full sentence, not one word. If that does not help, learn again: [whose voice?](server.md#whose-voice) |
+| "The quota is used up" | The limit of your language model. The start screen shows when it starts again |
+| An answer stops after ten minutes | That is the limit for one question: `timeout` in `config/kiste.toml` |
+| After an update something is odd | `curl http://<address of the box>/info` says which version runs and why the box restarted last. Please [tell us](../CONTRIBUTING.md) |

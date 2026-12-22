@@ -1,0 +1,6 @@
+#define LV_COLOR_DEPTH 32
+#define LV_MEM_SIZE (4*1024*1024)
+#define LV_USE_OS LV_OS_NONE
+#define LV_FONT_MONTSERRAT_14 1
+#define LV_USE_DRAW_SW 1
+#define LV_BUILD_EXAMPLES 0

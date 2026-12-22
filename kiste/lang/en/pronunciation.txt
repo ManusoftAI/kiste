@@ -1,0 +1,6 @@
+# English pronunciation list. Format: Word = spelled the way it should sound. Rules: kiste/lexicon.py
+# Your own words belong in config/pronunciation.txt, they win. Numbers and units: numbers.py
+Kiste = Kista
+SSH = S S H
+WireGuard = Wire Guard
+Pi-hole = Pie Hole

@@ -1,0 +1,135 @@
+# For coding agents (and people in a hurry)
+
+A voice box (ESP32-S3, C/C++, `box/`) and its server (Python, `kiste/`). The server turns speech into text, asks a language model or agent and
+speaks the answer. Read this file first, it says where everything is.
+
+- [You are the agent inside the Kiste](#you-are-the-agent-inside-the-kiste): somebody asks you by voice to change the thing you speak through
+- [How it works](#how-it-works), [Where to change what](#where-to-change-what), [Commands](#commands), [Rules](#rules), [Traps](#traps)
+
+## You are the agent inside the Kiste
+
+You run on the computer of the server, in the working folder of the user. This folder is the Kiste itself, and you may change it if you are asked to.
+
+**First look for the smallest place.** Most wishes need no code:
+
+| The wish | Belongs in | Counts from |
+|---|---|---|
+| a word is pronounced wrongly | `config/pronunciation.txt` | the next answer |
+| how you should answer, what you should always know | `config/owner.md` (create it if it is missing), set as `instructions` under `[owner]`, see [docs/server.md](docs/server.md#your-own-instructions) | restart |
+| another voice, model, pause before a new conversation, a daily limit | `config/kiste.toml`; every setting is explained in `config.example/kiste.toml` | restart |
+| notes, a memory, "a second brain" | [docs/second-brain.md](docs/second-brain.md), second part | see there |
+| a model, voice or speech recognition that is not built in, another language | a file in `extensions/`, recipes in [docs/extend.md](docs/extend.md) | restart |
+| other colours and shapes on the display | a design, one JSON file on the memory card: [docs/designs.md](docs/designs.md) | restart of the box |
+| Wi-Fi, servers, WireGuard, language of the box | not you: Settings → Setup on the box, see [docs/using.md](docs/using.md#setup-page) | at once |
+| anything else the server does | code in `kiste/` | restart |
+| anything else the box does, a new app for it | code in `box/firmware/`, see [its guide](box/firmware/README.md) | build and update |
+
+`config/`, `extensions/` and `.env` are not in Git and survive every update. Never read `.env` aloud, and do not print it: it holds the token.
+
+**Changing code:**
+
+1. Say in one sentence what you are going to do. `git status`: changes that are not yours stay as they are.
+2. Work on a branch of your own, `git switch own 2>/dev/null || git switch -c own`, and commit every finished change. Updates then come with
+   `git fetch && git rebase origin/main`.
+3. Write the test first, then change the code. Then run the tests, see [Commands](#commands).
+4. **Server: `uv run python -m kiste restart`.** It tries out the new version and says what is wrong with it; if it is fine, the server
+   restarts by itself 20 seconds after your answer. Never use `systemctl`, `launchctl` or `kill` for this: you would cut off your own answer. Only
+   changes in `.env` need a real restart, which the user has to do.
+5. **Box:** building takes minutes, longer than anybody listens. Start it detached and say that the box updates itself in a while:
+   `setsid nohup box/build.sh push > data/build.log 2>&1 &` (on a Mac without `setsid`). It runs all tests first. The box takes the update when
+   nobody is using it, and goes back to the version before if the new one does not start.
+6. Say in one sentence what is different now and how to try it. No file names.
+
+**Too big for a voice answer?** After ten minutes an answer is cut off, and nobody wants to wait four. Say so, do a first useful step, or offer to go on at the
+computer: `./voice-resume` in this folder opens this very conversation in the terminal (Claude Code).
+
+**Something is broken?** `uv run python -m kiste doctor` first. `data/jobs/` has every question with its times, `data/box-log/` the log of the box, `curl http://<ip>/info` (address in
+`data/box.json`) its state. The log of the server: `journalctl --user -u kiste-server`, on a Mac `~/Library/Logs/Kiste/`. Find the cause before you change anything.
+
+## How it works
+
+```
+box or phone ──recording──▶ api.py ─▶ voices.py ─▶ pipeline.py ─▶ speech.py ──parts of the answer──▶ box or phone
+                             │          who speaks?   │     ▲          text → WAV, sentence by sentence
+                             ▼                        ▼     │ Say, Working, Done
+                      data/jobs/<id>/            stt adapter, brain adapter
+```
+
+- **A question is a job**: a folder with the recording, `job.json` and the parts of the answer. One worker thread takes them one after the other.
+  The box sends a job under an ID it made up, so it can repeat an upload, and then asks for part 1, 2, 3 …
+- **A brain is a generator.** It yields `Say(text)` whenever there is something to speak, and `Done` at the end. The first sentence is spoken while the
+  model still thinks. If the generator is closed, the program behind it has to die, `agent_process.py` does that.
+- **Everything exchangeable is an adapter** with a contract in `contracts.py`: brain, ears (`stt`), voice (`tts`), language. `registry.py` finds them by name, first in
+  `extensions/`, then in `kiste/adapters`. `server.py` is the only file that knows all parts.
+- **Two profiles:** the owner, and the kids mode for other voices, with a model that is locked in.
+- **The box** knows servers, networks and designs, but nothing about models or vendors. Its heart is `voice_engine.c`, a state machine in a task of its own.
+
+## Where to change what
+
+| | Where | Test |
+|---|---|---|
+| what the server says itself, the instructions for the model | `kiste/lang/<code>/__init__.py`, every language | `tests/server/test_settings.py`, `tests/flow` |
+| how text is made speakable: numbers, times, Markdown | `kiste/speech.py`, `kiste/lang/<code>` | `tests/server/test_speech_text.py` |
+| when a new conversation starts, what is remembered | `kiste/conversation.py` | `tests/server/test_conversation.py` |
+| what is understood without the brain: learn my voice, new conversation, kids mode on | `kiste/commands.py`, `COMMANDS` in `kiste/lang/<code>` | `tests/server/test_commands.py` |
+| "Learn my voice", the five sentences | `kiste/lesson.py`, `kiste/lang/<code>` | `tests/server/test_lesson.py` |
+| who is answered, voice check, kids mode | `kiste/voices.py`, `speaker.py`, `kiste/profiles.py` | `tests/server/test_voices.py`, `tests/server/test_speaker.py` |
+| the way of a question, errors, order | `kiste/pipeline.py`, `kiste/jobs.py` | `tests/server/test_robust.py`, `tests/flow` |
+| a call of the HTTP interface | `kiste/api.py` and `docs/protocol.md` | `tests/server/test_api.py` |
+| Claude Code, Codex, other models | `kiste/adapters/brain/` | `tests/server/test_brains.py` |
+| speech recognition, voices | `kiste/adapters/stt/`, `kiste/adapters/tts/` | `tests/server/test_audio.py`, `tests/server/test_parakeet.py` |
+| the quota tile | `usage()` of the brain | `tests/server/test_usage.py` |
+| installing, autostart, `kiste doctor`, a box over USB, erasing and restoring it | `install.sh`, `kiste/setup.py`, `kiste/service.py`, `kiste/usb.py`, the look and the questions: `kiste/terminal.py` | `tests/server/test_install.py`, `tests/server/test_usb.py`, `tests/server/test_terminal.py` |
+| asking with an iPhone, `kiste phone` | `kiste/phone.py`, `kiste/phone.html`, `shortcut/build_shortcut.py` | `tests/server/test_phone.py`, `tests/page` |
+| a setting | read it with `settings.str("table.key", default)`, explain it in `config.example/kiste.toml` | `tests/server/test_settings.py` |
+| recording, sending, reading out on the box | `box/firmware/components/VoiceApp/voice_engine.c` | `tests/box/test_engine.c`: one story each |
+| recordings that wait | `box/firmware/components/VoiceApp/rec_queue.c` | `tests/box/test_queue.c` |
+| the start screen, tiles, idle picture | `box/firmware/components/UsageApp/` | `tests/view/view.sh` draws them |
+| a settings page | `box/firmware/components/Settings/ui/` | only on the box |
+| the setup page for the phone | `box/firmware/components/box_service/setup.html`, `box_config/setup_api.c` | `tests/page` |
+| texts of the box | English in the code inside `tr("…")`, others in `box/firmware/components/box_config/lang/` | `tests/server/test_static.py` |
+| battery, sleep, keys | `box/firmware/components/box_power/box_power.c`, `VoiceApp/key_logic.c` | `tests/box/test_key.c` |
+
+## Commands
+
+```
+uv sync                                                   once
+uv run pytest tests/server -q                             server, 20 s
+tests/box/run.sh                                          firmware logic on the PC, needs box/idf.sh reconfigure once
+tests/box/run.sh <story>                                  one story with the log of the box
+tests/run.sh                                              everything without a device, before every commit
+uv run --env-file .env python -m kiste.check brain NAME   try an adapter
+uv run python -m kiste doctor                             what is wrong, and what to do about it
+uv run python -m kiste ask "What time is it?"             ask the running server without a box
+uv run python -m kiste restart                            restart the running server when nobody is waiting
+tests/view/view.sh                                        draw the screens, then look at ~/.cache/kiste/view/en/<design>/all2.png
+tests/view/film.sh --stills                               every design in one picture, ~/.cache/kiste/view/film/designs.png
+box/build.sh                                              build the firmware (Docker); "push" also installs it
+```
+
+You can see the pictures: draw a screen, look at it, correct it. That is much faster than building for the box.
+
+## Rules
+
+- English in code, comments, logs and documents. What users see or hear exists in every language: `kiste/lang/<code>`, `box_config/lang`.
+- No names of vendors outside of adapters. The box knows no vendor at all.
+- Nobody's personal data in the repository: own things belong in `config/`, `.env` and `extensions/`, which Git ignores.
+  List your names and places in `config/private-words.txt`, then a test looks for them.
+- **Nothing in `voice_engine.c` may block the voice key.** Network only through `http_open`, `http_send`, `http_status`, `http_body`,
+  waiting only through `pause_ms`.
+- **In doubt it is not the owner.** Changes to `voices.py` or the kids mode must never let more voices through by mistake.
+- A fixed bug gets a test that fails without the fix.
+- `tests/flow/golden` records real conversations. If one changes, read the difference before you accept it with `FLOW_WRITE=1`.
+- The protocol only grows: old boxes talk to new servers and the other way round.
+- Short code, few dependencies. Comments say why, not what.
+
+## Traps
+
+- Secrets are taken out of `os.environ` at the start, so that no agent inherits them. They are in `settings.env`.
+- `print` or a log line with what somebody said does not belong in the server log.
+- Changing a prompt in `kiste/lang` changes nearly every golden record. That is expected; look at one of them, then accept all.
+- `av` stays below 16 as long as faster-whisper needs it.
+- On the box, a callback of the display must never wait: no network, no card, no flash. `lv_*` functions need the lock of the display when they are called
+  from another task (`LvLockGuard`).
+- A task whose stack is in PSRAM must not write to flash (NVS): the box crashes. Such tasks are started with `MALLOC_CAP_SPIRAM`.
+- Every start of the box costs battery and trust. Try the logic in `tests/box` and the screens in `tests/view` first.

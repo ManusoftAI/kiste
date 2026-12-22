@@ -1,0 +1,217 @@
+{
+ "agent": [],
+ "files": {
+  "box.json": {
+   "ip": "<volatile>",
+   "reset": "",
+   "seen": "<volatile>",
+   "version": ""
+  }
+ },
+ "log": [
+  [
+   "nothing",
+   400,
+   "application/json",
+   {
+    "error": "send audio or text"
+   }
+  ],
+  [
+   "bad id",
+   400,
+   "application/json",
+   {
+    "error": "id must be a UUID"
+   }
+  ],
+  [
+   "empty recording",
+   400,
+   "application/json",
+   {
+    "error": "empty audio"
+   }
+  ],
+  [
+   "empty text",
+   400,
+   "application/json",
+   {
+    "error": "empty text"
+   }
+  ],
+  [
+   "bad json",
+   400,
+   "application/json",
+   {
+    "error": "bad json"
+   }
+  ],
+  [
+   "empty body",
+   400,
+   "application/json",
+   {
+    "error": "empty body"
+   }
+  ],
+  [
+   "/api/jobs/<id1>",
+   404,
+   "application/json",
+   {
+    "error": "Not Found"
+   }
+  ],
+  [
+   "/api/jobs/<id1> without token",
+   401,
+   "application/json",
+   {
+    "error": "unauthorized"
+   }
+  ],
+  [
+   "/api/jobs/<id1>/audio",
+   404,
+   "application/json",
+   {
+    "error": "no audio yet"
+   }
+  ],
+  [
+   "/api/jobs/<id1>/audio without token",
+   401,
+   "application/json",
+   {
+    "error": "unauthorized"
+   }
+  ],
+  [
+   "/api/jobs/<id1>/next",
+   404,
+   "application/json",
+   {
+    "error": "Not Found"
+   }
+  ],
+  [
+   "/api/jobs/<id1>/next without token",
+   401,
+   "application/json",
+   {
+    "error": "unauthorized"
+   }
+  ],
+  [
+   "/api/jobs/<id1>/parts/1",
+   404,
+   "application/json",
+   {
+    "error": "no such part yet"
+   }
+  ],
+  [
+   "/api/jobs/<id1>/parts/1 without token",
+   401,
+   "application/json",
+   {
+    "error": "unauthorized"
+   }
+  ],
+  [
+   "/api/jobs/x",
+   404,
+   "application/json",
+   {
+    "error": "Not Found"
+   }
+  ],
+  [
+   "/api/jobs/x without token",
+   401,
+   "application/json",
+   {
+    "error": "unauthorized"
+   }
+  ],
+  [
+   "/api/box/firmware",
+   404,
+   "application/json",
+   {
+    "error": "no firmware built",
+    "tz": "CET-1CEST,M3.5.0,M10.5.0/3"
+   }
+  ],
+  [
+   "/api/box/firmware without token",
+   401,
+   "application/json",
+   {
+    "error": "unauthorized"
+   }
+  ],
+  [
+   "/api/box/firmware.bin",
+   404,
+   "application/json",
+   {
+    "error": "no firmware built"
+   }
+  ],
+  [
+   "/api/box/firmware.bin without token",
+   401,
+   "application/json",
+   {
+    "error": "unauthorized"
+   }
+  ],
+  [
+   "/api/x",
+   404,
+   "application/json",
+   {
+    "detail": "Not Found"
+   }
+  ],
+  [
+   "/api/x without token",
+   404,
+   "application/json",
+   {
+    "detail": "Not Found"
+   }
+  ],
+  [
+   "token in the address",
+   200,
+   "application/json",
+   []
+  ],
+  [
+   "health is public",
+   200,
+   "application/json",
+   {
+    "ok": true,
+    "queue": 0
+   }
+  ]
+ ],
+ "models": [
+  {
+   "lib": "parakeet",
+   "model": "nemo-parakeet-tdt-0.6b-v3"
+  },
+  {
+   "lib": "piper",
+   "model": "de_DE-thorsten-medium.onnx"
+  }
+ ],
+ "stt": [],
+ "tts": []
+}

@@ -1,0 +1,48 @@
+{
+  "question": "Did I ever finish the garden shed?",
+  "answer": [
+    "Your note from March says: this weekend, definitely. So do the notes from April, May and June.",
+    "I have moved it to next weekend. Definitely."
+  ],
+  "phone_question": "Do we have milk\nat home?",
+  "phone_answer": "No. But you do have four jars of mustard.",
+  "phone_listens": "Listening ...",
+  "captions": [
+    [
+      "This is a box.",
+      "Kiste is German for box. Naming it took a minute."
+    ],
+    [
+      "You press the button and ask.",
+      "It only listens while you do."
+    ],
+    [
+      "It reads your notes.",
+      "All of them. Sorry."
+    ],
+    [
+      "It answers.",
+      "Out loud. In front of everybody."
+    ],
+    [
+      "Your voice stays at home.",
+      "Only the text goes to the AI you pick.\nPick a local one, and not even that leaves."
+    ],
+    [
+      "Not at home? Ask your phone.",
+      "An iOS shortcut, the same server."
+    ],
+    [
+      "Same honesty.",
+      "\"No. But you do have four jars of mustard.\""
+    ]
+  ],
+  "end": [
+    "100% organic open source.",
+    "Free-range code. No wake word added. May contain traces of bugs."
+  ],
+  "seal": [
+    "ORGANIC",
+    "hand-pressed"
+  ]
+}

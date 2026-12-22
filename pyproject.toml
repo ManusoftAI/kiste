@@ -1,0 +1,23 @@
+[project]
+name = "kiste-server"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "av<16",
+    "fastapi>=0.168.0",
+    "faster-whisper>=1.2.1",
+    "num2words>=0.5.14",
+    "onnx-asr[cpu,hub]>=0.13.0",
+    "piper-tts>=1.9.1",
+    "python-multipart>=0.0.34",
+    "segno>=1.6.1",
+    "sherpa-onnx>=2.0.4",
+    "uvicorn[standard]>=0.56.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+]
+

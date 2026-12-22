@@ -1,0 +1,341 @@
+"""The device protocol: HTTP interface for the box, the phone and your own devices, described in docs/protocol.md."""
+from __future__ import annotations
+
+import hmac
+import re
+import shutil
+import time
+import uuid
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import AsyncIterator, Optional
+
+import anyio
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse, Response
+from starlette.requests import ClientDisconnect
+
+from . import audio as sound
+from . import phone
+from .jobs import is_done, now_iso
+from .server import Server
+
+MAX_UPLOAD = 50 * 1024 * 1024
+AUDIO_EXT = {"audio/mp4": ".m4a", "audio/x-m4a": ".m4a", "audio/m4a": ".m4a", "audio/aac": ".aac",
+             "audio/wav": ".wav", "audio/x-wav": ".wav", "audio/mpeg": ".mp3", "audio/ogg": ".ogg",
+             "audio/opus": ".opus", "audio/webm": ".webm"}
+
+
+def yes(value: Optional[str]) -> bool:
+    return str(value or "").lower() in ("1", "true", "yes", "ja")
+
+
+def public(job: dict, request: Optional[Request] = None) -> dict:
+    out = {k: job.get(k) for k in (
+        "id", "status", "created", "updated", "transcript", "answer", "error",
+        "session_id", "timings", "source", "speaker", "who")}
+    out["done"] = is_done(job)
+    # plain string so an iOS Shortcut can compare it without Boolean quirks
+    out["ready"] = "yes" if out["done"] else "no"
+    out["parts"] = len(job.get("parts") or [])
+    if out["done"] and job.get("audio"):
+        path = f"/api/jobs/{job['id']}/audio"
+        out["audio_url"] = str(request.base_url).rstrip("/") + path if request else path
+    return out
+
+
+def box_format(path: Path, format: str) -> Optional[FileResponse]:
+    """?format=wav|mp3 for the box: the WAV version, or an MP3 made from it."""
+    wav = path.with_suffix(".wav")
+    if format not in ("wav", "mp3") or not wav.exists():
+        return None
+    if format == "wav":
+        return FileResponse(wav, media_type="audio/wav", filename=wav.name)
+    mp3 = sound.wav_to_mp3(wav, path.with_suffix(".mp3"))
+    return FileResponse(mp3, media_type="audio/mpeg", filename=mp3.name)
+
+
+def create_app(server: Server) -> FastAPI:
+    jobs, pipeline, voices, box = server.jobs, server.pipeline, server.voices, server.box
+
+    @asynccontextmanager
+    async def lifespan(_app):
+        server.start()
+        yield
+
+    app = FastAPI(title="Kiste Server", lifespan=lifespan)
+    app.state.server = server
+
+    def auth(authorization: str = Header(default=""), token: str = Query(default="")) -> None:
+        given = authorization.removeprefix("Bearer ").strip() or token
+        if not server.token or not hmac.compare_digest(given.encode(), server.token.encode()):
+            raise HTTPException(401, "unauthorized")
+
+    protected = [Depends(auth)]
+    # Waiting takes a thread each. With weak Wi-Fi the box asks again while its old calls are still waiting: in the pool
+    # all calls share (40 threads) they would keep out everything else, uploads too
+    waiting = anyio.CapacityLimiter(200)
+
+    async def wait_for(job_id: str, seconds: float, until=None) -> Optional[dict]:
+        return await anyio.to_thread.run_sync(jobs.wait, job_id, seconds, until, limiter=waiting)
+
+    async def existing(id: str, wait: float) -> tuple[str, Optional[dict]]:
+        """(job id, job if this upload is a repetition). Answers only when it is known who speaks: the box needs it."""
+        if not id:
+            return str(uuid.uuid4()), None
+        try:
+            id = str(uuid.UUID(id))
+        except ValueError:
+            raise HTTPException(400, "id must be a UUID")
+        job = jobs.load(id)
+        if not job:
+            return id, None
+        if not job.get("who") and not is_done(job):
+            await anyio.to_thread.run_sync(voices.classify_upload, id)
+        return id, await wait_for(id, wait)
+
+    async def receive(job_id: str, ext: str, chunks: AsyncIterator[bytes], empty: str) -> str:
+        """Store the recording, returns its file name."""
+        d = jobs.dir(job_id)
+        d.mkdir(parents=True, exist_ok=True)
+        dest, size = d / f"input{ext}", 0
+        try:
+            with dest.open("wb") as f:
+                async for chunk in chunks:
+                    size += len(chunk)
+                    if size > MAX_UPLOAD:
+                        raise HTTPException(413, "audio too large")
+                    f.write(chunk)
+            if size == 0:
+                raise HTTPException(400, empty)
+        except BaseException:   # also when the connection breaks off: half a recording belongs to nobody
+            if not jobs.load(job_id):
+                shutil.rmtree(d, ignore_errors=True)
+            raise
+        return dest.name
+
+    async def run(job: dict, wait: float, request: Request) -> dict:
+        if jobs.load(job["id"]):   # the same upload twice at the same moment: the other one was faster
+            return public(await wait_for(job["id"], wait), request)
+        jobs.save(job)
+        await anyio.to_thread.run_sync(voices.classify_upload, job["id"])
+        pipeline.queue.put(job["id"])
+        return public(await wait_for(job["id"], wait), request)
+
+    def known(job_id: str) -> str:
+        if not re.fullmatch(r"[0-9a-f-]{36}", job_id):
+            raise HTTPException(404)
+        return job_id
+
+    # ------------------------------------------------------------------ ask
+
+    @app.get("/health")
+    def health() -> dict:
+        return {"ok": True, "queue": pipeline.queue.qsize()}
+
+    @app.get("/phone")
+    def phone_page() -> FileResponse:
+        """Without a token, there is nothing secret in it: `kiste phone` puts the token behind the # of the address."""
+        return FileResponse(Path(__file__).with_name("phone.html"), media_type="text/html", headers={"Cache-Control": "no-cache"})
+
+    @app.get("/phone/{name}.shortcut")
+    def phone_shortcut(name: str) -> FileResponse:
+        if not (path := phone.signed(server.settings.data, name)):
+            raise HTTPException(404, "not there, run kiste phone")
+        return FileResponse(path, media_type="application/octet-stream", filename=path.name)
+
+    @app.post("/api/ask", dependencies=protected)
+    async def ask(
+        request: Request,
+        audio: Optional[UploadFile] = File(default=None),
+        text: Optional[str] = Form(default=None),
+        id: Optional[str] = Form(default=None),
+        new: Optional[str] = Form(default=None),
+        source: Optional[str] = Form(default=None),
+        interrupted: Optional[str] = Form(default=None),
+        heard: Optional[int] = Form(default=None),
+        recorded_at: Optional[int] = Form(default=None),
+        device: Optional[str] = Form(default=None),
+        wait: float = Query(default=25),
+        new_q: Optional[str] = Query(default=None, alias="new"),
+    ):
+        """Start a job. Send `audio` (any format ffmpeg reads) or `text`.
+
+        `id` (client-chosen UUID) makes uploads idempotent for devices that retry
+        after being offline. `new=1` starts a fresh conversation. Waits up to
+        `wait` seconds (max 55) for the answer before returning the job state.
+        """
+        job_id, job = await existing(id or "", wait)
+        if job:
+            return public(job, request)
+        text = (text or "").strip()
+        if not audio and not text:
+            raise HTTPException(400, "send audio or text")
+        job = {"id": job_id, "status": "queued", "created": now_iso(), "source": source or "", "new": yes(new or new_q)}
+        if interrupted and re.fullmatch(r"[0-9a-f-]{36}", interrupted):   # box: this answer was cut short
+            job["cut"] = {"job": interrupted, "heard": max(0, int(heard or 0))}
+        if recorded_at and 1767225600 < recorded_at < time.time() + 300:   # box: Unix time, if its clock was set
+            job["recorded_at"] = int(recorded_at)
+        if name := re.sub(r"[^\w-]", "", device or "")[:40]:   # several boxes: whose question was it?
+            job["device"] = name
+        if audio:
+            ext = Path(audio.filename or "").suffix.lower() or ".m4a"
+            if not re.fullmatch(r"\.[a-z0-9]{1,5}", ext):
+                ext = ".m4a"
+
+            async def chunks():
+                while chunk := await audio.read(1 << 20):
+                    yield chunk
+            job["input"] = await receive(job_id, ext, chunks(), "empty audio")
+        else:
+            job["transcript"] = text
+        return await run(job, wait, request)
+
+    @app.post("/api/say", dependencies=protected)
+    async def say(request: Request, wait: float = Query(default=25), source: str = Query(default=""),
+                  new: str = Query(default=""), id: str = Query(default="")):
+        """Shortcut-friendly variant of /api/ask: the body is either the raw audio file
+        or JSON {"text": "...", "new": "1"}. Same answer format as /api/ask."""
+        job_id, job = await existing(id, wait)
+        if job:
+            return public(job, request)
+        ctype = request.headers.get("content-type", "").split(";")[0].strip().lower()
+        job = {"id": job_id, "status": "queued", "created": now_iso(), "source": source, "new": yes(new)}
+        if ctype == "application/json":
+            try:
+                body = dict(await request.json())
+            except (ValueError, TypeError):
+                raise HTTPException(400, "bad json")
+            job["transcript"] = str(body.get("text") or "").strip()
+            if not job["transcript"]:
+                raise HTTPException(400, "empty text")
+            job["new"] = job["new"] or yes(body.get("new"))
+        else:
+            job["input"] = await receive(job_id, AUDIO_EXT.get(ctype, ".m4a"), request.stream(), "empty body")
+        return await run(job, wait, request)
+
+    @app.post("/api/conversation/new", dependencies=protected)
+    def new_conversation():
+        server.owner.memory.reset()
+        return {"ok": True}
+
+    # ------------------------------------------------------------------ answers
+
+    @app.get("/api/jobs/{job_id}", dependencies=protected)
+    async def get_job(job_id: str, request: Request, wait: float = Query(default=0)):
+        job = await wait_for(known(job_id), wait)
+        if not job:
+            raise HTTPException(404)
+        return public(job, request)
+
+    @app.get("/api/jobs/{job_id}/audio", dependencies=protected)
+    def get_audio(job_id: str, format: str = Query(default="")):
+        job = jobs.load(known(job_id))
+        if not job or not job.get("audio"):
+            raise HTTPException(404, "no audio yet")
+        path = jobs.dir(job_id) / job["audio"]
+        if (alt := box_format(path, format)) is not None:
+            return alt
+        media = "audio/mp4" if path.suffix == ".m4a" else "audio/wav"
+        return FileResponse(path, media_type=media, filename=f"answer{path.suffix}")
+
+    @app.get("/api/jobs/{job_id}/next", dependencies=protected)
+    async def next_part(job_id: str, request: Request, after: int = Query(default=0), wait: float = Query(default=25)):
+        """Long-poll for the answer part after `after` (start with 0), to play an answer sentence by sentence.
+        `ready` yes: play `url`, then ask again with after=`part`, as long as `more` is yes.
+        Answers without parts (errors, "new conversation") come as one part: the whole answer audio."""
+        job = await wait_for(known(job_id), wait, lambda j: len(j.get("parts") or []) > after)
+        if not job:
+            raise HTTPException(404)
+        base = str(request.base_url).rstrip("/") + f"/api/jobs/{job_id}"
+        parts, texts, done = job.get("parts") or [], job.get("part_texts") or [], is_done(job)
+        out = {"status": job.get("status"), "answer": job.get("answer"), "transcript": job.get("transcript"),
+               "ready": "no", "part": after, "more": "no" if done else "yes", "url": "", "text": ""}
+        if job.get("source") == "box":
+            # The box reads at most 8 KB (firmware until 2026-12-22) and shows 512 bytes of the question; it takes the
+            # answer from `text`. After a long recording the message did not fit and it waited forever.
+            out.update(answer=None, transcript=(job.get("transcript") or "")[:500] or None)
+        if len(parts) > after:
+            n = after + 1
+            out.update(ready="yes", part=n, url=f"{base}/parts/{n}",
+                       more="yes" if not done or len(parts) > n else "no",
+                       text=texts[n - 1] if len(texts) >= n else "")
+        elif done and not parts and after == 0 and job.get("audio"):
+            out.update(ready="yes", part=1, url=f"{base}/audio", more="no",
+                       text=job.get("answer") or job.get("error") or "")
+        return out
+
+    @app.get("/api/jobs/{job_id}/parts/{n}", dependencies=protected)
+    def get_part(job_id: str, n: int, format: str = Query(default="")):
+        parts = (jobs.load(known(job_id)) or {}).get("parts") or []
+        if not 1 <= n <= len(parts):
+            raise HTTPException(404, "no such part yet")
+        path = jobs.dir(job_id) / parts[n - 1]
+        if (alt := box_format(path, format)) is not None:
+            return alt
+        return FileResponse(path, media_type="audio/mp4", filename=f"part{n}.m4a")
+
+    @app.get("/api/jobs", dependencies=protected)
+    def list_jobs(request: Request, since: str = "", limit: int = 20, brief: bool = False, device: str = ""):
+        """Jobs updated after `since` (ISO time), newest last. For devices syncing answers.
+        `brief=1` leaves the texts out (the box only needs ids, times and who asked), `device` those of other devices."""
+        out = [public(j, request) for j in jobs.recent(since, max(1, min(limit, 200)), device)]
+        if brief:
+            for j in out:
+                j["transcript"] = j["answer"] = None
+        return out
+
+    # ------------------------------------------------------------------ the box itself
+
+    @app.get("/api/box/usage", dependencies=protected)
+    def box_usage(refresh: bool = False) -> dict:
+        """Quotas of the brain in a form that knows no vendors, see contracts.usage_shape."""
+        return server.usage(refresh)
+
+    @app.get("/api/box/firmware", dependencies=protected)
+    def box_firmware(request: Request, version: str = "", ip: str = "", reset: str = "") -> JSONResponse:
+        manifest = box.manifest(version, ip or (request.client.host if request.client else ""), reset)
+        return JSONResponse(manifest if "version" in manifest else {"error": "no firmware built", **manifest})   # not 404: the box
+        # would take the server for unreachable and ask every minute
+
+    @app.get("/api/box/firmware.bin", dependencies=protected)
+    def box_firmware_bin() -> FileResponse:
+        path = box.dist / "firmware.bin"
+        if not path.exists():
+            raise HTTPException(404, "no firmware built")
+        return FileResponse(path, media_type="application/octet-stream")
+
+    @app.post("/api/box/status", dependencies=protected)
+    def box_status(
+        request: Request,
+        bat: int = -1, mv: int = 0, charging: int = 0, screen: str = "", state: str = "",
+        rssi: int = 0, uptime: int = 0, version: str = "", icc: int = -1, bssid: str = "", ch: int = 0,
+    ) -> dict:
+        box.status(request.client.host if request.client else "", bat, mv, charging, screen, state, rssi, uptime,
+                   version, icc, bssid, ch)
+        return {"ok": True}
+
+    @app.post("/api/box/log", dependencies=protected)
+    async def box_log(request: Request, boot: str = "", pos: int = 0, uptime: int = 0, version: str = "",
+                      device: str = "") -> dict:
+        body = await request.body()
+        if len(body) > 64 * 1024:
+            raise HTTPException(413, "log chunk too large")
+        boot = f"{device[:6]}-{boot}" if device else boot   # every box counts its starts itself
+        return {"ok": True} if box.log(body, boot, pos, uptime, version) else {"ok": True, "dup": True}
+
+    @app.exception_handler(HTTPException)
+    async def http_error(_request: Request, exc: HTTPException):
+        return JSONResponse({"error": exc.detail}, status_code=exc.status_code)
+
+    @app.exception_handler(RequestValidationError)
+    async def bad_parameter(_request: Request, exc: RequestValidationError):
+        e = exc.errors()[0]
+        return JSONResponse({"error": f"{e['loc'][-1]}: {e['msg']}"}, status_code=400)
+
+    @app.exception_handler(ClientDisconnect)
+    async def gone(_request: Request, _exc: ClientDisconnect):   # weak Wi-Fi: the box sends it again, nothing to log
+        return Response(status_code=499)
+
+    return app

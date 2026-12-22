@@ -1,0 +1,272 @@
+// Films a question and its answer: the real start screen and the real voice app of the box, drawn on the PC.
+// The voice engine is played by the script below. Usage: film <levels of the question, 0-100, one per frame> > frames
+// (from the key on: the question, a pause, the answer; raw RGB, 480 x 480, 30 a second). Called by film.py, which also adds sound and captions.
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+#include <vector>
+#define private public
+#define protected public
+#include "VoiceApp.hpp"
+#undef private
+#undef protected
+#include "StartScreen.hpp"
+#include "usage_view.hpp"
+extern "C" {
+#include "voice_engine.h"
+#include "box_power.h"
+#include "box_battery.h"
+#include "box_setup.h"
+#include "box_config.h"
+#include "box_lang.h"
+#include "box_ui.h"
+#include "tiles_view.h"
+}
+using namespace esp_brookesia;
+
+uint32_t film_ms;
+time_t film_start;
+static ve_status_t now_st;
+static cfg_server_t home = {"Home", "http://kiste.local:10041", "x"};
+
+extern "C" {
+const char *cfg_lang(void) { const char *l = getenv("KISTE_LANG"); return l ? l : "en"; }
+const cfg_server_t *cfg_server(void) { return &home; }
+const cfg_server_t *cfg_server_home(void) { return &home; }
+int cfg_server_id(void) { return 1; }
+int cfg_server_place(int) { return PLACE_HOME; }
+bool box_wg_wanted(void) { return false; }
+bool box_wg_connected(void) { return false; }
+bool box_setup_active(void) { return false; }
+void box_power_set_home_cb(void (*)(void)) {}
+void box_power_go_home(void) {}
+void box_power_set_busy_cb(bool (*)(void)) {}
+void box_power_set_hold_cb(bool (*)(void)) {}
+void box_power_set_off_cb(void (*)(void)) {}
+bool box_power_wake(void) { return false; }
+void box_power_keep_dark(void) {}
+void box_power_dim_level(int) {}
+static bool resting = true;   // shows the idle picture with the logo
+box_screen_t box_power_screen(void) { return resting ? BOX_SCREEN_DIM : BOX_SCREEN_ON; }
+bool box_power_woke_by_key(void) { return false; }
+bool box_battery_get(int *pct, int *mv, bool *chg) { *pct = 82; *mv = 4000; *chg = false; return true; }
+void ve_init(void) {}
+void ve_board_ready(void) {}
+static int started, sent;
+void ve_start_recording(void) { started++; now_st.state = VE_RECORDING; }
+void ve_stop_and_send(void) { sent++; now_st.state = VE_SENDING; }
+ve_state_t ve_get_state(void) { return now_st.state; }
+static int cancelled;
+void ve_cancel(void) { cancelled++; now_st.state = VE_IDLE; }
+void ve_set_muted(bool) {}
+bool ve_get_muted(void) { return false; }
+void ve_get_status(ve_status_t *out) { *out = now_st; }
+static bool has_new;
+bool ve_has_new(void) { return has_new; }
+int ve_held(void) { return 0; }
+bool ve_busy(void) { return false; }
+bool ve_answer_started(void) { return now_st.answer[0]; }
+bool ve_recording(void) { return now_st.state == VE_RECORDING; }
+int ve_play_level(void) { return now_st.level; }
+void ve_toggle_pause(void) {}
+void ve_set_foreground_cb(void (*)(void)) {}
+void ve_read_late(void) {}
+void ve_forget_shown(void) {}
+bool ve_hold_awake(void) { return false; }
+}
+namespace esp_brookesia::apps {
+void usage_view(UsageView &v)
+{
+    v = {};
+    v.seq = 1; v.have = true; v.n = 2;
+    strcpy(v.name, "Claude");
+    strcpy(v.l[0].label, "5 h"); v.l[0].used = 0.34f; snprintf(v.l[0].reset, sizeof v.l[0].reset, tr("resets in %d h %d min"), 2, 10);
+    strcpy(v.l[1].label, "7 d"); v.l[1].used = 0.21f; snprintf(v.l[1].reset, sizeof v.l[1].reset, tr("resets %s %02d:%02d"), tr_day(5), 9, 0);
+}
+void usage_request_refresh(void) {}
+void usage_server_changed(void) {}
+}
+
+static uint8_t fb[480 * 480 * 4];
+
+static void run_for(int ms) { for (const uint32_t end = film_ms + ms; film_ms < end; film_ms++) lv_timer_handler(); }
+
+static bool still(const char *design, const char *what)
+{
+    lv_refr_now(NULL);
+    char name[80];
+    snprintf(name, sizeof(name), "%s-%s.ppm", design, what);
+    FILE *f = fopen(name, "wb");
+    fprintf(f, "P6 480 480 255\n");
+    int lit = 0;
+    for (int i = 0; i < 480 * 480; i++) {
+        const uint8_t rgb[] = {fb[i * 4 + 2], fb[i * 4 + 1], fb[i * 4]};
+        fwrite(rgb, 1, 3, f);
+        lit += rgb[0] > 90 || rgb[1] > 90 || rgb[2] > 90;
+    }
+    fclose(f);
+    if (lit < 400) fprintf(stderr, "%s: black\n", name);
+    return lit >= 400;
+}
+
+// Finger on the button of the start screen: tap, hold, swipe, and an answer that waits
+static struct { int x, y; bool down; } finger;
+static bool touches(systems::phone::Phone &phone, apps::VoiceApp *voice)
+{
+    lv_indev_t *in = lv_indev_create();
+    lv_indev_set_type(in, LV_INDEV_TYPE_POINTER);
+    lv_indev_set_read_cb(in, [](lv_indev_t *, lv_indev_data_t *d) {
+        d->point.x = finger.x; d->point.y = finger.y;
+        d->state = finger.down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+    });
+    apps::start_screen_begin(&phone, voice, voice, voice);   // again: it looks for touch inputs only once
+    resting = false;
+    run_for(500);
+    bool ok = true;
+    auto test = [&](const char *what, int ms, int dx, bool waits, int want_start, int want_sent, key_state_t want_key) {
+        phone.manager.active = nullptr;
+        voice->_key = {}; now_st = {}; started = sent = 0; has_new = waits;
+        run_for(300);
+        for (int t = 0; t <= ms; t += 20) { finger = {200 + dx * t / ms, 300, true}; run_for(20); if (t == 500 && !dx) { phone.manager.active = voice; voice->run(); } }
+        finger.down = false;
+        run_for(300);
+        const bool good = started == want_start && sent == want_sent && voice->_key.state == want_key;
+        fprintf(stderr, "%s: started %d, sent %d%s\n", what, started, sent, good ? "" : "  WRONG");
+        ok &= good;
+        if (voice->_timer) { voice->close(); lv_obj_clean(lv_screen_active()); }
+    };
+    test("tap", 100, 0, false, 1, 0, KEY_LATCHED);
+    test("hold", 2000, 0, false, 1, 1, KEY_IDLE);
+    test("swipe", 200, -150, false, 0, 0, KEY_IDLE);
+    test("slow swipe", 900, -150, false, 0, 0, KEY_IDLE);
+    test("swipe back", 200, 150, false, 0, 0, KEY_IDLE);   // otherwise the next taps miss the button
+    test("tap, an answer waits", 100, 0, true, 0, 0, KEY_IDLE);
+    test("tap", 100, 0, false, 1, 0, KEY_LATCHED);   // and then away with the left key
+    cancelled = 0;
+    voice->drop_recording();
+    const bool gone = cancelled == 1 && sent == 0 && voice->_key.state == KEY_IDLE;
+    fprintf(stderr, "left while recording: dropped %d%s\n", cancelled, gone ? "" : "  WRONG");
+    ok &= gone;
+    return ok;
+}
+
+// Every design with every look of the start screen and the voice app: film --stills [design.json ...]
+static int stills(systems::phone::Phone &phone, apps::VoiceApp *voice, int n, char **files)
+{
+    bool ok = true;
+    for (int i = 0; i < n; i++) {
+        static char text[8192];
+        FILE *f = fopen(files[i], "rb");
+        text[f ? fread(text, 1, sizeof(text) - 1, f) : 0] = 0;
+        if (f) fclose(f);
+        if (const char *wrong = ui_theme_add(text)) { fprintf(stderr, "%s: %s\n", files[i], wrong); ok = false; }
+    }
+    const bool de = !strcmp(cfg_lang(), "de");
+    const char *q = de ? "Habe ich das Gartenhaus jemals fertig gebaut?" : "Did I ever finish the garden shed?";
+    const char *a = de ? "In deiner Notiz vom März steht: dieses Wochenende, ganz sicher. In denen vom April, Mai und Juni auch."
+                       : "Your note from March says: this weekend, for sure. So do the ones from April, May and June.";
+    for (int i = 0; const ui_theme_t *t = ui_theme_at(i); i++) {
+        ui_theme_use(t->id);
+        resting = true;
+        run_for(400);
+        ok &= still(t->id, "0idle");
+        resting = false;
+        snprintf(now_st.answer, sizeof now_st.answer, "%s", a);   // something to read again
+        run_for(1500);
+        ok &= still(t->id, "1home");
+        now_st = {};
+        auto look = [&](const char *name, ve_state_t s, const char *question, const char *answer) {
+            now_st.state = s; now_st.seq++;
+            snprintf(now_st.transcript, sizeof now_st.transcript, "%s", question);
+            snprintf(now_st.answer, sizeof now_st.answer, "%s", answer);
+            run_for(1000);
+            ok &= still(t->id, name);
+        };
+        phone.manager.active = voice;
+        now_st = {};
+        voice->run();
+        look("2ready", VE_IDLE, "", "");
+        now_st.level = 75; now_st.rec_ms = 3000;
+        look("3listen", VE_RECORDING, "", "");
+        look("4think", VE_THINKING, q, "");
+        look("5speak", VE_SPEAKING, q, a);
+        now_st.level = 0; now_st.held = 2; now_st.bat_low = true;
+        std::string lines;
+        for (int k = 0; k < 6; k++) lines += std::string(a) + "\n";
+        look("6done", VE_DONE, q, lines.c_str());
+        snprintf(now_st.error, sizeof now_st.error, "%s", tr(VE_ERR_LATER)); now_st.held = 0; now_st.bat_low = false;
+        look("7error", VE_ERROR, "", "");
+        now_st = {}; now_st.late = now_st.hidden = true;
+        look("8late", VE_DONE, "", "");
+        now_st = {};
+        voice->close();
+        lv_obj_clean(lv_screen_active());   // Brookesia does that
+        phone.manager.active = nullptr;
+    }
+    ui_theme_use(NULL);
+    now_st = {};
+    ok &= touches(phone, voice);
+    return ok ? 0 : 1;
+}
+
+int main(int argc, char **argv)
+{
+    // film <question> <answer part 1> <answer part 2> <frames: wake key send think say1 say2 done home end> <levels ...>
+    const bool only_stills = argc > 1 && strcmp(argv[1], "--stills") == 0;
+    if (argc < 13 && !only_stills) return 2;
+    int from = 0, at[8] = {};
+    if (!only_stills) from = atoi(argv[4]);
+    for (int i = 0; !only_stills && i < 8; i++) at[i] = atoi(argv[5 + i]);
+    std::vector<int> level;
+    for (int i = 13; i < argc; i++) level.push_back(atoi(argv[i]));
+    setenv("TZ", "UTC", 1);
+    tm day = {};
+    day.tm_year = 126; day.tm_mon = 9; day.tm_mday = 8; day.tm_hour = 17; day.tm_min = 42;
+    film_start = mktime(&day);
+
+    lv_init();
+    lv_tick_set_cb([]() -> uint32_t { return film_ms; });
+    lv_display_t *d = lv_display_create(480, 480);
+    lv_display_set_flush_cb(d, [](lv_display_t *x, const lv_area_t *, uint8_t *) { lv_display_flush_ready(x); });
+    lv_display_set_buffers(d, fb, NULL, sizeof fb, LV_DISPLAY_RENDER_MODE_DIRECT);
+
+    static systems::phone::Phone phone;
+    phone.display.system = lv_layer_top();
+    phone.display.main = lv_screen_active();
+    auto *voice = apps::VoiceApp::requestInstance();
+    apps::start_screen_add_tile(LV_SYMBOL_HOME, "Server", voice, [](char *o, size_t n) { snprintf(o, n, "Home\n%s", tr("reachable")); },
+                                []() -> const char * { return ui_place_symbol(1); });
+    apps::start_screen_begin(&phone, voice, voice, voice);
+    if (only_stills) return stills(phone, voice, argc - 2, argv + 2);
+
+    auto to = [](ve_state_t s) { now_st.state = s; now_st.seq++; };
+    for (; film_ms < 500; film_ms++) lv_timer_handler();   // until the idle picture is there
+    for (int f = 0; f < at[7]; f++) {
+        if (f == from) resting = false;
+        if (f == at[0]) {
+            phone.manager.active = voice;
+            to(VE_RECORDING);
+            voice->_key.state = KEY_PRESSED;
+            voice->_key.at = film_ms;
+            voice->run();
+        }
+        if (now_st.state == VE_RECORDING && f < at[1]) {
+            now_st.rec_ms = (f - at[0]) * 1000 / 30;
+            now_st.level = f - at[0] < (int)level.size() ? level[f - at[0]] : 0;
+            now_st.seq++;
+        }
+        if (now_st.state == VE_SPEAKING) now_st.level = f - at[0] < (int)level.size() ? level[f - at[0]] : 0;
+        if (f == at[1]) { voice->_key = {}; to(VE_SENDING); }
+        if (f == at[2]) { snprintf(now_st.transcript, sizeof now_st.transcript, "%s", argv[1]); to(VE_THINKING); }
+        if (f == at[3]) { snprintf(now_st.answer, sizeof now_st.answer, "%s", argv[2]); to(VE_SPEAKING); }
+        if (f == at[4]) { strcat(now_st.answer, " "); strcat(now_st.answer, argv[3]); now_st.seq++; }
+        if (f == at[5]) to(VE_DONE);
+        if (f == at[6]) { voice->close(); phone.manager.active = nullptr; to(VE_IDLE); }
+        for (const uint32_t end = 500 + (uint32_t)((f + 1) * 1000LL / 30); film_ms < end; film_ms++) lv_timer_handler();
+        lv_refr_now(NULL);
+        static uint8_t rgb[480 * 480 * 3];
+        for (int i = 0; i < 480 * 480; i++) { rgb[i * 3] = fb[i * 4 + 2]; rgb[i * 3 + 1] = fb[i * 4 + 1]; rgb[i * 3 + 2] = fb[i * 4]; }
+        fwrite(rgb, 1, sizeof rgb, stdout);
+    }
+    return 0;
+}

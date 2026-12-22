@@ -1,0 +1,133 @@
+# How the server works
+
+For people who want to look inside. Installing and first steps: [README](../README.md). Using it: [using.md](using.md).
+
+## The way of a question
+
+Audio or text → speech recognition → who is speaking? → language model → speech output, sentence by sentence.
+
+`api.py` → `voices.py` → `pipeline.py` → `speech.py`, put together in `server.py`. `app.py` is only the entry point.
+
+- **Jobs** are on disk: `data/jobs/<id>/` with the recording, `job.json` and the answer. After a restart unfinished jobs go on.
+  Nothing of the owner is deleted automatically.
+- **The conversation** is in `data/state.json`. A new one starts after 30 minutes, with `new=1`, or when you say "New
+  conversation". `voice-resume` opens the current one in Claude Code in the terminal. While it is open there, a voice message
+  goes on in a copy, otherwise the two would split the history.
+- **Answers in parts:** what the model writes is voiced right away, also "one moment, I am looking" before it uses a tool. The
+  first part is the first sentence, later ones are longer. The next part is ready before the current one has been played.
+
+The HTTP interface is described in [protocol.md](protocol.md).
+
+`kiste setup` puts the server and Pocket TTS into the autostart, `kiste/service.py` writes the files for launchd or systemd.
+`kiste serve` runs both in the window, `kiste setup --no-autostart` leaves the rest to you.
+
+## Speech recognition
+
+`parakeet` (default, 2.4 GB) or `whisper`. On an i5-7500T a recording of a few seconds takes Parakeet 0.6 s, Whisper `small`
+1.9 s and `large-v3-turbo` 9 s. Do not use the int8 version of Parakeet: with German recordings it returned nothing.
+Recordings of up to 10 minutes are cut in pauses and recognised piece by piece; 8 minutes take about a minute.
+`av` is pinned below 16 because faster-whisper 1.2.1 does not work with newer ones.
+
+## Speech output
+
+`pocket` (Kyutai Pocket TTS, a program of its own on `127.0.0.1:10042`) or `piper`. Pocket sounds more natural, Piper needs less
+computing power and steps in when Pocket fails. On a processor with 4 cores set `RAYON_NUM_THREADS=2` for Pocket: with all
+four it took almost three times as long. The smaller model `german` is faster but repeated words in a test.
+
+Before speaking, words are rewritten with `kiste/lang/<code>/pronunciation.txt` and your `config/pronunciation.txt`, which wins.
+Entries in capitals only match capitals. The files are read again when they change.
+
+## Your own instructions
+
+What the agent should always know or do goes into a text file, in your own words, for example `config/owner.md`:
+
+```
+- keep answers to two sentences unless I ask for more
+- "the shop" is my bicycle shop, its files are in ~/shop
+- never search the big disks
+```
+
+Then `instructions = "owner.md"` under `[owner]` in `config/kiste.toml`, and `kiste restart`. Or say it to the Kiste: with Claude Code or Codex it writes the
+file itself. It is added to the built-in instructions, stays on your computer apart from the model you use, and survives updates. For the kids mode there is
+`instructions` under `[kids]`.
+
+## Whose voice?
+
+At first everybody who can press the key is answered. To let the box obey only you, say:
+
+> "Learn my voice"
+
+It reads out five sentences, you repeat each as a new recording, and the check is on from then on. No restart, no file to edit. "Cancel" stops it. This
+happens on your computer without the language model; the first time it loads 25 MB.
+
+- **Every device adds a voiceprint of its own,** nothing is lost: the box keeps its one when the iPhone learns, and the one that fits best counts.
+  Learning again on the same device replaces only the voiceprint of that device.
+- **The iPhone has another microphone.** Say it there as well. If the iPhone is refused already, start with the shortcut Kiste Text, then speak the sentences
+  with the shortcut Kiste.
+- **You are not recognised any more,** because of a cold or a new microphone? Say it again as soon as you are recognised. If that does not happen, set
+  `check = "off"` under `[speaker]` in `config/kiste.toml`, restart, say it, remove the line, restart.
+- **Everybody again:** `check = "off"`, restart. To forget your voice, delete `data/speaker-profile.json` as well.
+- **The first one wins.** As long as no voice is known, whoever says it first becomes the owner. So do it early.
+
+To look closer: `check = "log"` refuses nobody, but the log (`kiste logs`) has a line `speaker score=…` for every recording. `min`, 0.4 by default, belongs
+between your values and those of others. If you are turned away now and then, try `min = 0.35`: in our measurement it recognised 243 instead of 236 of 245
+recordings, and still none of 15 of other voices. `uv run python speaker.py enroll` learns from the recordings the server has kept, at least three for every
+device, most of them yours, and replaces the profile.
+
+Very short answers such as "yes" cannot be recognised. They pass if you have just been talking, but the model is told that
+the voice is unchecked and must not delete or send anything because of them. Typed text is not checked.
+
+## Kids mode
+
+Say "Kids mode on" or "Kids mode off", it counts at once and only from the owner. Or set `[kids] enabled`; whatever was changed last wins. Then
+other voices get a learning helper instead of a refusal. Claude then runs in a new container for
+every question, without files of the server, without memories, MCP servers or a shell; its only tool is web search.
+
+This needs Linux and Docker, with the image loaded once: `docker pull debian:trixie-slim`. Run `claude setup-token`, put the token into `.env` as `KISTE_CLAUDE_CONTAINER_TOKEN=…` and restart. Without a token the mode stays off. It also needs the
+[voice check](#whose-voice), otherwise everybody is the owner.
+`openai-compatible` works as well (`kids.brain`), also on a Mac. There is a limit of questions per day. Questions and answers are kept as text
+in `data/kids/` for 30 days, the recording is deleted after recognition. After another voice has spoken, the box holds back the
+owner's waiting answers until the owner speaks again.
+
+## iOS Shortcuts
+
+`kiste phone` shows a code in the terminal. Scan it with the camera of the iPhone: a page of your own server opens, copies the connection (address and
+token), and offers both shortcuts, one records, one dictates. Each asks for the connection when it is added, paste it there. The page goes through it tap by tap, in English or
+German, and says how to start them faster. Then the command waits for
+the first question from the phone and says whether it worked. The code holds your token, so only show it to people who may ask your server.
+
+iOS only takes signed shortcuts. Signed ones for everybody are in `shortcut/ready`, with no address and no token in them, so this works on Linux as well.
+
+The iPhone has to reach the server: at home in the same Wi-Fi, elsewhere through a tunnel such as WireGuard. The dictation uses the language of the phone.
+
+To change them: `python3 shortcut/build_shortcut.py --ask shortcut/ready`, which needs [Cherri](https://github.com/electrikmilk/cherri). Then run `kiste phone` on a Mac:
+it sees that the signed ones are older and signs new ones, through Apple. Copy them with their `.sha256` from `data/phone` to `shortcut/ready`. The certificates
+of Apple in them end in January 2028; if iPhones refuse them then, sign them again in the same way. Without `--ask`,
+your address and token are built in (`KISTE_URL=http://<server>:10041`, token from `.env`): do not pass those on and never use Cherri's `--hubsign` for them.
+
+## Tests
+
+- `tests/run.sh`: everything below except the last two. No network, no real data.
+- `tests/server`: single parts. `tests/flow`: whole conversations over HTTP, compared with recorded ones.
+- `tests/box`: the logic of the firmware, compiled for the PC, with a simulated clock, card, network and server. One story with its
+  log: `tests/box/run.sh <name>`.
+- `tests/page`: clicks through the setup page in a real browser (Docker, otherwise skipped).
+- `tests/view/view.sh`: draws screens of the box on the PC, in English and German. Needs the ESP-IDF image.
+- `tests/view/film.sh`: renders the film in the README from these screens, with `KISTE_LANG=de` in German (texts in `tests/view/lang`). The music comes from
+  `music.py`, `KISTE_MUSIC=0` leaves it out.
+  With `--stills`: a picture of every design, see [designs.md](designs.md). `tests/view/designs.py` makes the one in the README from it. `film.py --banner` draws the banner.
+- `tests/run.sh --live`: also asks the running server. Costs one question.
+
+Only the device itself shows whether display, touch, sound, sleep, real Wi-Fi and updates work.
+
+## Firmware
+
+`kiste box` takes the firmware you have built, otherwise the published one, which `install/release.sh` makes: without your settings, and
+searched for them afterwards. `box/build.sh` runs the tests, builds, and puts the update into `box/dist`, where the box finds it. `box/build.sh push` tells the box
+to look now. `box/branch.sh` does the same from a Git worktree. First settings can be built in, for a box you
+cannot reach otherwise. They are in `.env` or `config/box.env`, and the box only takes them while it has none of its own: `BOX_SERVER_URL` and `BOX_SERVER_NAME`,
+`BOX_HOME_SSID` (which of its networks is home), `BOX_HOTSPOT_MATCH` and `BOX_HOTSPOT_PASS` (hotspot of your phone, part of its name is enough), `BOX_LANG`, and WireGuard
+from `box/wireguard-box.conf`. Never pass on such a firmware.
+
+A version that does not start is replaced by the one before, and the box waits for a newer one. `POST /ota` tries it again anyway.
+A new app: [extend.md](extend.md#an-app-for-the-box). Nothing in `voice_engine.c` may block the button; the stories `second_question_*` check that the box listens again within 0.4 s.

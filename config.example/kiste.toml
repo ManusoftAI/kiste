@@ -1,0 +1,82 @@
+# Copy the folder config.example to config and change what you need. Everything is optional, the values in comments are
+# the defaults. Every setting can also come from the environment: [piper] voice = KISTE_PIPER_VOICE.
+# Secrets do NOT belong here but in .env:
+#   KISTE_TOKEN=...                    devices need it to talk to the server
+#   KISTE_CLAUDE_CONTAINER_TOKEN=...   login of the kids mode, from `claude setup-token`
+
+# language = "en"             # en, de, or your own in extensions/<code>/language.py
+# brain = "claude-code"       # who answers: claude-code, codex, openai-compatible
+# stt = "parakeet"            # ears: parakeet, whisper
+# tts = "piper"               # voice: piper, pocket
+# place = "home"              # where the server is: home, work, cloud, other. `kiste box` tells the box, which shows it
+# port = 10041
+# data = "data"               # conversations, recordings, logs
+# extensions = "extensions"   # your own adapters: extensions/<name>/adapter.py
+# firmware_dir = "box/dist"   # updates for the box
+
+[owner]
+# name = ""                   # how the brain calls you
+# instructions = ""           # text file in this folder, added to the instructions, e.g. "owner.md"
+# session_idle_min = 30       # after this pause a new conversation starts
+
+[speaker]
+# check = "on"                # not set = on once you have said "Learn my voice"; off = everybody, log = only measure
+# min = 0.4                   # similarity from which on it is you
+# short_reply_min = 10        # "yes" is too short to check, it passes this many minutes after your last question
+# model = "models/speaker/wespeaker_en_voxceleb_resnet34_LM.onnx"
+# profile = "data/speaker-profile.json"
+
+[kids]
+# enabled = false             # other voices talk to a locked-in learning helper; needs the voice check. Also by voice: "Kids mode on"
+# brain = "claude-container"  # must be isolated: claude-container or openai-compatible
+# instructions = ""           # text file in this folder, e.g. family rules or a helpline number
+# limit = 30                  # questions a day, 0 = no limit
+# keep_days = 30              # so long the parents can read questions and answers in data/kids
+
+[voice]
+# numbers_as_words = true
+# pitch = 1.0                 # below 1 = deeper
+
+# ---- brains
+
+[claude_code]
+# folder = "~"                # where it works, its CLAUDE.md there applies
+# program = "~/.local/bin/claude"
+# model = ""                  # empty = as set in Claude Code
+# effort = "medium"
+# timeout = 600
+
+[codex]
+# folder = "~"                # where it works, its AGENTS.md there applies
+# program = "codex"
+# model = ""                  # empty = as set in Codex
+# sandbox = "read-only"       # what its commands may do: read-only, workspace-write, danger-full-access
+# timeout = 600
+
+[openai_compatible]           # only talks: no files, tools or web. Key in .env: KISTE_OPENAI_COMPATIBLE_KEY=...
+# url = "https://api.openai.com/v1"   # Ollama http://127.0.0.1:11434/v1, LM Studio http://127.0.0.1:1234/v1
+# model = ""                  # required
+# timeout = 120
+
+[claude_container]
+# model = "claude-sonnet-5-6"
+# image = "debian:trixie-slim"
+# timeout = 90
+
+# ---- ears and voices
+
+[whisper]
+# model = "small"
+# hints = ""                  # names it should know: "Anna, Home Assistant"
+
+[piper]
+# voice = "models/piper/en_US-lessac-medium.onnx"
+
+[pocket]
+# url = "http://127.0.0.1:10042"
+# voice = ""
+
+# ---- names for your access points (BSSID) in the box's radio history
+
+[access_points]
+# aabbccddeeff = "kitchen"

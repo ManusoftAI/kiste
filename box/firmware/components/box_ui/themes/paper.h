@@ -1,0 +1,16 @@
+// The only light one: cream paper, dark ink, the orange of the logo as a stamp. Needs more battery than the dark ones
+{
+    .id = "paper", .name = N_("Paper"),
+    .bg = 0xF6F0E6, .card = 0xFFFBF3, .pressed = 0xEBE0CF,
+    .fg = 0x2A2420, .dim = 0x75695D, .off = 0xC9BCAA,
+    .accent = 0xFF5A36, .accent_pressed = 0xD2431F, .ink = 0xFFFFFF,
+    .ok = 0x1A7A62, .bad = 0xC9281C, .warn = 0xA86400,
+    .ring = {0x1F8A70, 0x3D6BFF},
+    .palette = {0xFF5A36, 0x1F8A70, 0x3D6BFF, 0xC98A00},
+    .listen = {0xFF5A36, 0xFF5A36, 0xFF5A36, 0xFF5A36, 0xFF5A36},
+    .speak = {0x1F8A70, 0x1F8A70, 0x1F8A70, 0x1F8A70, 0x1F8A70},
+    .logo = 0xF4F2F0,
+    .round = true, .border = 2, .line = 0xE4D9C8, .icon_box = true,
+    .home = UI_HOME_TILES, .wave = UI_WAVE_BARS, .think = UI_THINK_DOTS, .deco = UI_DECO_NONE,
+    .font = FONT_ROUND,
+},

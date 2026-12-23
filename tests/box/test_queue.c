@@ -6,7 +6,10 @@ static void writer_step(void);
 #define xTaskNotifyGive(t) writer_step()
 static bool s_open_ok = true;   // false: too many files open, card busy
 #define fopen(path, mode) (s_open_ok ? fopen(path, mode) : NULL)
+static bool s_read_only;        // a worn out card: reading works, deleting does not
+#define unlink(path) (s_read_only ? -1 : unlink(path))
 #include "../../box/firmware/components/VoiceApp/rec_queue.c"
+#undef unlink
 static bool s_card_ok = true;
 static void writer_step(void) { if (s_card_ok) drain(s_rec_f); }
 
@@ -140,6 +143,16 @@ int main(void)
     rq_item_t m = {.id = ID(8), .recorded_at = 9000};
     CHECK(rq_save(&m, s_buf, RQ_RATE) && rq_count() == 3 && rq_open(ID(8), &it) && it.samples == RQ_RATE);
     rq_close();
+
+    // A worn out card can only be read: every recording is sent once, not the first one over and over until the battery is empty
+    s_read_only = true;
+    for (int n = 3; n > 0; n--) {
+        CHECK(rq_count() == n && rq_open_oldest(&it));
+        rq_close();
+        rq_remove(it.id);
+    }
+    CHECK(rq_count() == 0 && !rq_open_oldest(&it) && exists(ID(8) ".wav"));
+    s_read_only = false;
 
     char cmd[96];
     snprintf(cmd, sizeof(cmd), "rm -r -- '%s'", S->dir);

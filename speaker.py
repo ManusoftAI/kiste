@@ -4,7 +4,7 @@ Voiceprint with WeSpeaker ResNet34 (ONNX in sherpa-onnx), compared by
 cosine similarity with the learned profile (mean of many recordings).
 
 Learn by voice: "Learn my voice", see kiste/lesson.py. Or from the recordings there are:
-    uv run python speaker.py enroll            # all data/jobs/*/input.*
+    uv run python speaker.py enroll            # all data/jobs/*/input.* that were not refused
     uv run python speaker.py test <file>...   # similarity of single files
 """
 import hashlib
@@ -166,6 +166,19 @@ def centroid(m: np.ndarray):
     return c / np.linalg.norm(c), keep
 
 
+def own_recordings() -> list[Path]:
+    """All recordings but the refused ones: many of them would move the profile towards the other voice."""
+    def own(p: Path) -> bool:
+        try:
+            job = json.loads((p.parent / "job.json").read_text())
+            return job.get("who") not in ("kids", "reject", "unclear") and (job.get("speaker") or {}).get("ok") is not False
+        except FileNotFoundError:
+            return True
+        except (OSError, ValueError, AttributeError):
+            return False
+    return [p for p in sorted((DATA / "jobs").glob("*/input.*")) if own(p)]
+
+
 def enroll(paths: list[Path]) -> dict:
     groups: dict[str, list] = {}
     for p in paths:
@@ -198,7 +211,7 @@ def enroll(paths: list[Path]) -> dict:
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "enroll":
-        files = [Path(a) for a in sys.argv[2:]] or sorted((DATA / "jobs").glob("*/input.*"))
+        files = [Path(a) for a in sys.argv[2:]] or own_recordings()
         p = enroll(files)
         print(json.dumps(p["info"], indent=1, ensure_ascii=False))
         print("Learned. Now set [speaker] check = \"log\" in config/kiste.toml, restart the server and talk to the box for a "

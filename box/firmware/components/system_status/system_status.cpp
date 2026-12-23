@@ -980,7 +980,10 @@ private:
 
         _wifi_connecting.store(false);
         if (result == ESP_ERR_WIFI_SSID) {
-            // A new board or a forgotten network has nothing to reconnect to.
+            // A new board or a forgotten network has nothing to reconnect to. But networks from the setup page are only in our
+            // own list: keep looking until one of them is in sight, the router may still be starting after a power cut.
+            static cfg_net_t any;
+            if (cfg_net_list(&any, 1) > 0) _wifi_reconnect_requested.store(true);
             return;
         }
         if (_last_wifi_connect_error != result) {

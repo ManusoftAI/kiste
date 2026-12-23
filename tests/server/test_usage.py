@@ -150,3 +150,11 @@ def test_month():
 def test_amounts_are_short():
     assert [de.money(x, "USD") for x in (0, 12.4, 99.5, 190.92, 1500)] == ["0 $", "12,40 $", "99,50 $", "191 $", "1500 $"]
     assert en.money(12.4, "USD") == "$12.40" and en.money(12, "CHF") == "12 CHF" and en.of_limit("$300") == "of $300"
+
+
+def test_a_warning_is_not_used_up(tmp_path, probe):
+    """The box shows everything but "allowed" as used up."""
+    u = make(tmp_path)
+    u.record({"type": "rate_limit_event", "rate_limit_info": {"unifiedWindows": {
+        "five_hour": {"utilization": 0.8, "status": "allowed_warning"}, "seven_day": {"utilization": 1, "status": "rejected"}}}})
+    assert [x["status"] for x in u.snapshot()["limits"]] == ["allowed", "rejected"]

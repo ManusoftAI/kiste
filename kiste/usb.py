@@ -240,9 +240,11 @@ def choose_wifi(ask: Ask, box: Box, state: dict, home: bool = True) -> None:
         return
     name = ask.choice("Which Wi-Fi? The box only sees networks with 2.4 GHz",
                       [(s, s) for s in seen[:12]] + [("", "another one")], seen[0] if seen else "") or ask.text("Name of the Wi-Fi")
+    stored = next((n for n in state["nets"] if n["ssid"] == name), {})   # only the password changes, not when it uses WireGuard
     while True:
         password = ask.secret(f"Password of {name} (goes to the box only)")
-        error = box.change(op="net_set", ssid=name, pwd=password, open=not password, home=home)
+        error = box.change(op="net_set", ssid=name, pwd=password, open=not password,
+                           home=stored.get("home", home), tunnel=stored.get("tunnel", False))
         if not error:
             return
         print(ERRORS.get(error, f"The box says: {error}"))

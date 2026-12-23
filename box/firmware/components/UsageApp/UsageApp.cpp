@@ -81,6 +81,10 @@ static bool fetch(Usage &u)
     snprintf(url, sizeof(url), "%s/api/box/usage%s", s->url, s_force ? "?refresh=1" : "");
     esp_http_client_config_t cfg = {.url = url, .timeout_ms = 20000, .buffer_size = 2048};
     esp_http_client_handle_t c = esp_http_client_init(&cfg);
+    if (!c) {   // out of memory
+        snprintf(u.error, sizeof(u.error), "%s", tr("Server not reachable"));
+        return false;
+    }
     char auth[160];
     snprintf(auth, sizeof(auth), "Bearer %s", s->token);
     esp_http_client_set_header(c, "Authorization", auth);

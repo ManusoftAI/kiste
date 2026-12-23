@@ -168,10 +168,19 @@ static void salvage(const char *id)
     }
 }
 
+// Sent, but a worn out card does not delete any more: without this list the oldest one would be sent over and over.
+static uint32_t s_stuck[64];   // the last 8 digits of their IDs
+static int s_stuck_n;
+static uint32_t id_end(const char *id) { char d[9]; strlcpy(d, id + 28, sizeof(d)); return strtoul(d, NULL, 16); }
+
 static bool is_wav(const char *name)
 {
     const char *dot = strrchr(name, '.');
-    return dot && strcasecmp(dot, ".wav") == 0 && is_id(name, (size_t)(dot - name));
+    if (!dot || strcasecmp(dot, ".wav") != 0 || !is_id(name, (size_t)(dot - name))) return false;
+    for (int i = 0; i < s_stuck_n && i < 64; i++) {
+        if (s_stuck[i] == id_end(name)) return false;
+    }
+    return true;
 }
 
 static int count_own(DIR *d)
@@ -461,6 +470,13 @@ void rq_remove(const char *id)
     storage_service_lease_t lease = {0};
     if (storage_service_acquire(&lease) != ESP_OK) return;
     remove_files(id);
+    char p[96];
+    struct stat st;
+    path_of(p, sizeof(p), id, "wav");
+    if (stat(p, &st) == 0) {
+        ESP_LOGE(TAG, "recording %s cannot be deleted, is the card worn out?", id);
+        s_stuck[s_stuck_n++ % 64] = id_end(id);
+    }
     storage_service_release(&lease);
     if (s_count > 0) s_count--;
 }

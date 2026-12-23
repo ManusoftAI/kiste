@@ -213,7 +213,7 @@ class Usage:
                 "used": None if used is None else round(float(used), 4),
                 "resets_at": w.get("resetsAt"),
                 "window_s": WINDOWS.get(key),
-                "status": w.get("status") or "allowed",
+                "status": "allowed" if (w.get("status") or "allowed").startswith("allowed") else w["status"],   # "allowed_warning"
             })
         order = list(WINDOWS)
         limits.sort(key=lambda x: order.index(x["id"]) if x["id"] in order else len(order))

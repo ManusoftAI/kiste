@@ -183,3 +183,13 @@ def test_short_recordings_stay_whole(n):
 def test_without_a_pause_pieces_are_still_short_enough():
     found = audio.pieces(np.ones(601 * 16000, np.float32))
     assert max(map(len, found)) <= 60 * 16000 and sum(map(len, found)) == 601 * 16000
+
+
+def test_m4a_joins_parts_of_different_voices(wav, tmp_path):
+    """Pocket speaks with 24 kHz. If it failed in between and Piper took over, the finished answer ended as an error."""
+    other = tmp_path / "part2.wav"
+    with wave.open(str(other), "wb") as w:
+        w.setnchannels(1), w.setsampwidth(2), w.setframerate(22050)
+        w.writeframes(bytes(2 * 22050))
+    audio.wav_to_m4a([wav, other, wav], tmp_path / "answer.m4a")
+    assert seconds(tmp_path / "answer.m4a") == pytest.approx(2.0, abs=0.15)

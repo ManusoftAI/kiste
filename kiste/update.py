@@ -40,10 +40,19 @@ def main(_args: list[str]) -> int:
         print(f"That did not work: {e}", file=sys.stderr)
         return 1
     print(git("log", "--oneline", "--no-decorate", f"{before}..HEAD") or "There is nothing new.")
-    usb.newest(ROOT / "box/dist")   # the box loads it when nobody is using it
+    unfinished = ROOT / git("rev-parse", "--git-path", "kiste-update")   # the next call goes on if something breaks off here
     if git("rev-parse", "HEAD") != before:
+        unfinished.touch()
+    if unfinished.exists():
         if subprocess.run(["uv", "sync", "--frozen", "--no-dev"], cwd=ROOT).returncode:
             return 1
         # A process of its own, so that it already is the new code which is tried out
-        return subprocess.run([sys.executable, "-m", "kiste", "restart"], cwd=ROOT).returncode
+        if code := subprocess.run([sys.executable, "-m", "kiste", "restart"], cwd=ROOT).returncode:
+            return code
+        unfinished.unlink()
+    try:
+        usb.newest(ROOT / "box/dist")   # the box loads it when nobody is using it
+    except usb.Stop as e:
+        print(e)
+        return 1
     return 0

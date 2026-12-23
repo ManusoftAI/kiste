@@ -8,6 +8,8 @@ Found a hole? Please do not open an issue. Report it with **Security → Report 
   computer with your rights. To change it: new `KISTE_TOKEN` in `.env`, restart, enter it on the box and in the shortcuts.
 - **No encryption of its own.** Server and box speak plain HTTP. In your home Wi-Fi others in the same network could listen in,
   token included. On the way use WireGuard, it is built into the box. Never open the port to the internet.
+- **Server names ending in `.local`** are asked for in the Wi-Fi the box is in, without the tunnel, so that a laptop works on the hotspot of your
+  phone. In a Wi-Fi with strangers one of them could answer to that name and get token and recording. Enter the IP address instead if you go there.
 - **Firmware updates** come from your own server, are checked for transmission errors but not signed. Who controls the server or the
   network between them controls the box.
 - **The box in the wrong hands:** tokens, Wi-Fi passwords and the WireGuard key are stored in its flash without encryption, recordings

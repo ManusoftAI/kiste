@@ -67,7 +67,7 @@ def talk(monkeypatch, tmp_path, fake, *answers, **env):
 def test_the_box_gets_everything(monkeypatch, tmp_path):
     got = talk(monkeypatch, tmp_path, FakeBox(deaf=2), "1", "secret123")
     assert [g["op"] for g in got] == ["state", "net_set", "server_set", "lang_set", "finish"]
-    assert got[1] == {"op": "net_set", "ssid": "Home net", "pwd": "secret123", "open": False, "home": True}
+    assert got[1] == {"op": "net_set", "ssid": "Home net", "pwd": "secret123", "open": False, "home": True, "tunnel": False}
     assert (got[2]["url"], got[2]["token"], got[2]["index"], got[3]["lang"]) == ("http://192.168.1.2:10041", "tok", 0, "de")
 
 
@@ -106,6 +106,7 @@ def test_a_second_server_is_added_and_nobody_waits_for_a_report(monkeypatch, tmp
     monkeypatch.setattr(usb, "needs_server", lambda *_: None)
     monkeypatch.setattr(usb, "wait_until_it_reports", lambda *_: pytest.fail("waits"))
     monkeypatch.setattr("builtins.input", lambda _: "")
+    monkeypatch.setenv("KISTE_LANGUAGE", "de")
     assert usb.main(["--settings"]) == 0 and "number 2" in capsys.readouterr().out
     added = next(g for g in fake.got if g["op"] == "server_set")
     assert (added["index"], added["name"]) == (1, "MacBook")
@@ -319,3 +320,11 @@ def test_own_data_is_found_in_a_firmware(tmp_path):
         assert any(place in x for x in tool.found(tmp_path, [file])), place
     file.write_bytes(b"de en Home harmless")
     assert tool.found(tmp_path, [file]) == []
+
+
+@pytest.mark.parametrize("known", [{"home": False, "tunnel": True}, {"home": True, "tunnel": False}])
+def test_a_new_password_changes_nothing_else(monkeypatch, tmp_path, known):
+    """The Wi-Fi lost its "only through WireGuard", and the box would have sent token and recordings openly there."""
+    fake = FakeBox(answer=lambda r: {"nets": [{"ssid": "Cafe", **known}], "seen": ["Cafe"], "servers": []} if r["op"] == "state" else {"ok": True})
+    got = next(g for g in talk(monkeypatch, tmp_path, fake, "y", "1", "new password") if g["op"] == "net_set")
+    assert (got["pwd"], got["home"], got["tunnel"]) == ("new password", known["home"], known["tunnel"])

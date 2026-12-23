@@ -34,15 +34,16 @@ def wav_to_m4a(srcs: list[Path], dst: Path) -> None:
                     st = out.add_stream("aac", rate=ins.rate)
                     st.bit_rate = 64000
                     st.layout = "mono"
-                    resampler = av.AudioResampler(format="fltp", layout="mono", rate=ins.rate)
+                # one for each part: another voice may have stepped in, with another rate
+                resampler = av.AudioResampler(format="fltp", layout="mono", rate=st.rate)
                 for frame in inp.decode(ins):
                     frame.pts = None
                     for f in resampler.resample(frame):
                         for pkt in st.encode(f):
                             out.mux(pkt)
-        for f in resampler.resample(None):
-            for pkt in st.encode(f):
-                out.mux(pkt)
+                for f in resampler.resample(None):
+                    for pkt in st.encode(f):
+                        out.mux(pkt)
         for pkt in st.encode(None):
             out.mux(pkt)
     tmp.replace(dst)  # parts are polled while being written: never serve a half-written file

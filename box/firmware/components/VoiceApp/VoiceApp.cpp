@@ -639,7 +639,7 @@ void VoiceApp::buttonTask(void *arg)
         int64_t t = esp_timer_get_time();
 
         if (open_pending && box_power_screen() != BOX_SCREEN_OFF && _instance &&
-            esp_lv_adapter_lock(100) == ESP_OK) {
+            esp_lv_adapter_lock(20) == ESP_OK) {
             _instance->openSelf();
             esp_lv_adapter_unlock();
             open_pending = false;
@@ -691,10 +691,9 @@ void VoiceApp::buttonTask(void *arg)
                 } else {
                     self->keyDown();   // first of all: drawing (long text) and updates sometimes hold the LVGL lock for long
                     box_power_wake();
-                    if (esp_lv_adapter_lock(-1) == ESP_OK) {
-                        self->openSelf();   // the key always belongs to the voice app: open it from everywhere
-                        esp_lv_adapter_unlock();
-                    }
+                    // The key always belongs to the voice app: open it from everywhere. Above, as soon as the display is free:
+                    // waiting for it here made a short press look like a long one, and the recording ended at once
+                    open_pending = true;
                 }
             } else if (self) {
                 self->keyUp();

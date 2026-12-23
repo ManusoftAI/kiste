@@ -319,6 +319,7 @@ class Kiste:
             s = re.sub(r"\b\d\d\.\d\d\.(?= )", "<date>", s)
             s = re.sub(r"\bVoice [A-Z][a-z]{2} \d\d,", "Voice <date>,", s)   # the same in English
             s = re.sub(r"\b\d\d:\d\d(:\d\d)?\b", "<clock>", s)
+            s = re.sub(r"\bTZ=NOON[+-]\d+", "TZ=<noon>", s)
             if len(s) > 1000:   # long prompts: any change shows, but the record stays readable
                 return f"{s[:60]} … sha256:{hashlib.sha256(s.encode()).hexdigest()}"
             return s

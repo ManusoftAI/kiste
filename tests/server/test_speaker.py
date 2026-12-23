@@ -131,3 +131,16 @@ def test_the_server_never_sees_half_a_profile(lab, monkeypatch):
         m.setattr(type(speaker.PROFILE), "write_text", full_disk)
         speaker.enroll(files)
     assert speaker.PROFILE.read_text() == before and REAL_SCORE(files[0])[0] > 0.9
+
+
+def test_enroll_leaves_out_who_was_refused(lab, monkeypatch, tmp_path):
+    """Refused recordings stay until the kids mode is ready. Enough of them, and the profile moved towards the other voice."""
+    monkeypatch.setattr(speaker, "DATA", tmp_path)
+    for name, job in {"new": {}, "me": {"who": "owner", "speaker": {"ok": True}}, "short": {"who": "short", "speaker": {"ok": True}},
+                      "guest": {"who": "reject", "speaker": {"ok": False}}, "kid": {"who": "kids"},
+                      "log": {"who": "owner", "speaker": {"ok": False}}, "broken": None}.items():
+        d = tmp_path / "jobs" / name
+        d.mkdir(parents=True)
+        (d / "input.wav").touch()
+        (d / "job.json").write_text("{" if job is None else json.dumps(job))
+    assert [p.parent.name for p in speaker.own_recordings()] == ["me", "new", "short"]

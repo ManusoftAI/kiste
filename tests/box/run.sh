@@ -7,7 +7,7 @@ CJSON="$HERE/../../box/firmware/managed_components/espressif__cjson/cJSON"
 [ -f "$CJSON/cJSON.c" ] || { echo "cJSON is missing: run box/idf.sh reconfigure once" >&2; exit 1; }
 OUT="$(mktemp -d)"
 trap 'rm -r -- "$OUT"' EXIT
-SAN=(-g -O1 -fsanitize=address,undefined -fno-sanitize-recover=undefined -Wall -Wno-unused -Wno-format -Wno-unused-result)
+SAN=(-g -O1 -fsanitize=address,undefined -fno-sanitize-recover=undefined -Wall -Wno-unused -Wno-format -Wno-unused-result -Werror=implicit-function-declaration)
 INC=(-I"$HERE/stubs" -I"$HERE" -I"$CJSON" -I"$C/VoiceApp" -I"$C/box_power/include" -I"$C/box_service/include"
      -I"$C/box_config/include" -I"$C/UsageApp" -I"$C/../main")
 FLAGS=(-std=gnu17 "${SAN[@]}" -D_GNU_SOURCE -DRQ_ROOT='"sdcard"' -DSDLOG_ROOT='"sdcard"' -DBOX_STATUS_REPORT=0 "${INC[@]}")

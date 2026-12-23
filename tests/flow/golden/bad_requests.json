@@ -139,7 +139,7 @@
   ],
   [
    "/api/box/firmware",
-   404,
+   200,
    "application/json",
    {
     "error": "no firmware built",

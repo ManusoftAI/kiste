@@ -157,7 +157,11 @@ def interruption_survives_a_failed_recording(k):
     assert "Wichtiger Rest" in prompts(k)[2] and "Wichtiger Rest" not in prompts(k)[3]
 
 
-@scenario()
+# Where it is midday now: right after midnight "20 minutes ago" was yesterday, and the note for the model has the date, too
+NOON = f"NOON{time.gmtime().tm_hour - 12:+d}"
+
+
+@scenario(TZ=NOON)
 def recorded_offline_and_sent_later(k):
     now = int(time.time())
     k.ask("Gerade eben", recorded_at=now - 60)
@@ -378,7 +382,7 @@ def missed_answers_are_listed(k):
 
 # ---------------------------------------------------------------- another language
 
-@scenario(KISTE_LANGUAGE="en")
+@scenario(KISTE_LANGUAGE="en", TZ=NOON)
 def in_english(k):
     k.reply("One moment.", {"tool": "Read"}, "It is 14:30, Dr. Miller comes on January 9 at 9 am. That costs $5.")
     j = k.ask("What time is it?")

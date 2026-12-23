@@ -425,7 +425,7 @@ def test_update_keeps_own_work(place, monkeypatch, capsys):
     git(origin, "commit", "-qm", "one")
     git(place.home, "clone", "-q", str(origin), str(mine))
     monkeypatch.setattr(update, "ROOT", mine)
-    monkeypatch.setattr(update.usb, "newest", lambda dist: done.clear())
+    monkeypatch.setattr(update.usb, "newest", lambda dist: True)
     monkeypatch.setattr(update.subprocess, "run",
                         lambda cmd, **k: real(cmd, **k) if cmd[0] == "git" else done.append(cmd) or subprocess.CompletedProcess(cmd, 0))
     assert update.main([]) == 0 and "nothing new" in capsys.readouterr().out and not done
@@ -439,3 +439,43 @@ def test_update_keeps_own_work(place, monkeypatch, capsys):
     assert update.main([]) == 1 and "not committed" in capsys.readouterr().out
     git(mine, "checkout", "a")
     assert update.main([]) == 0 and (mine / "a").read_text() == "2" and (mine / "b").exists() and done[-1][-1] == "restart"
+
+
+@pytest.mark.parametrize("answer,ok,text", [((200, ["qwen", "llama:latest"]), True, "llama at"), ((200, ["qwen"]), False, "for example qwen"),
+                                            ((401, []), False, "does not list")])
+def test_doctor_asks_for_the_models(place, monkeypatch, answer, ok, text):
+    """It took the answer for the list itself and was always red."""
+    monkeypatch.setattr(setup, "models_at", lambda *_: answer)
+    s = settings(place, KISTE_BRAIN="openai-compatible", KISTE_OPENAI_COMPATIBLE_MODEL="llama")
+    if ok:
+        assert text in doctor.look_at_brain(s)
+    else:
+        with pytest.raises(doctor.Wrong, match=text):
+            doctor.look_at_brain(s)
+
+
+def test_update_is_finished_the_next_time(place, monkeypatch, capsys):
+    """The new code was there, but its packages and the restart were missing, and a second call said: nothing new."""
+    for who in ("AUTHOR", "COMMITTER"):
+        monkeypatch.setenv(f"GIT_{who}_NAME", "t")
+        monkeypatch.setenv(f"GIT_{who}_EMAIL", "t@localhost")
+    real, done, uv = subprocess.run, [], [1, 0]
+    git = lambda where, *a: real(["git", "-C", str(where), *a], check=True, capture_output=True)
+    origin, mine = place.home / "origin", place.home / "mine"
+    origin.mkdir()
+    git(origin, "init", "-q", "-b", "main")
+    git(origin, "commit", "-q", "--allow-empty", "-m", "one")
+    git(place.home, "clone", "-q", str(origin), str(mine))
+    git(origin, "commit", "-q", "--allow-empty", "-m", "two")
+    monkeypatch.setattr(update, "ROOT", mine)
+    monkeypatch.setattr(update.usb, "newest", lambda _: (_ for _ in ()).throw(update.usb.Stop("the download is damaged")))
+
+    def run(cmd, **k):
+        if cmd[0] == "git":
+            return real(cmd, **k)
+        done.append(cmd[-1])
+        return subprocess.CompletedProcess(cmd, uv.pop(0) if cmd[0] == "uv" else 0)
+    monkeypatch.setattr(update.subprocess, "run", run)
+    assert update.main([]) == 1 and done == ["--no-dev"]
+    assert update.main([]) == 1 and done == ["--no-dev", "--no-dev", "restart"] and "damaged" in capsys.readouterr().out
+    assert update.main([]) == 1 and len(done) == 3

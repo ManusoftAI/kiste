@@ -125,8 +125,8 @@ Only the device itself shows whether display, touch, sound, sleep, real Wi-Fi an
 `kiste box` takes the firmware you have built, otherwise the published one, which `install/release.sh` makes: without your settings, and
 searched for them afterwards. `box/build.sh` runs the tests, builds, and puts the update into `box/dist`, where the box finds it. `box/build.sh push` tells the box
 to look now. `box/branch.sh` does the same from a Git worktree. First settings can be built in, for a box you
-cannot reach otherwise. They are in `.env` or `config/box.env`, and the box only takes them while it has none of its own: `BOX_SERVER_URL` and `BOX_SERVER_NAME`,
-`BOX_HOME_SSID` (which of its networks is home), `BOX_HOTSPOT_MATCH` and `BOX_HOTSPOT_PASS` (hotspot of your phone, part of its name is enough), `BOX_LANG`, and WireGuard
+cannot reach otherwise. They are in `.env`, for `box/branch.sh` also in `config/box.env`, and the box only takes them while it has none of its own: `BOX_SERVER_URL` and `BOX_SERVER_NAME`,
+`BOX_HOME_SSID` (which of its networks is home), `BOX_HOTSPOT_MATCH` and `BOX_HOTSPOT_PASS` (hotspot of your phone, its whole name), `BOX_LANG`, and WireGuard
 from `box/wireguard-box.conf`. Never pass on such a firmware.
 
 A version that does not start is replaced by the one before, and the box waits for a newer one. `POST /ota` tries it again anyway.

@@ -46,7 +46,7 @@ def look_at_brain(s: Settings) -> str:
     cli = {"claude-code": "claude", "codex": "codex"}.get(brain)
     if brain == "openai-compatible":
         url, model = s.str("openai_compatible.url", "https://api.openai.com/v1"), s.str("openai_compatible.model")
-        models = models_at(url, s.str("openai_compatible.key"), 10)
+        _, models = models_at(url, s.str("openai_compatible.key"), 10)
         if not models:
             raise Wrong(f"{url} does not list any models. Does it run, is the key right (KISTE_OPENAI_COMPATIBLE_KEY in .env)?")
         if model not in models and f"{model}:latest" not in models:

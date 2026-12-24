@@ -16,7 +16,7 @@ if [ ! -e "$OUT/lv.a" ]; then   # LVGL itself: only once
   ar rcs "$OUT/lv.a" "$OUT"/lvgl/*.o
 fi
 mkdir -p "$OUT/o"
-cc_all "$OUT/o" "$CJ/cJSON.c" "$C"/box_ui/*.c "$C"/box_ui/{assets,fonts}/*.c "$C/box_config/box_lang.c" "$C/UsageApp/tiles_view.c" "$C/ServerApp/server_view.c" "$C/MeetingApp/meeting_view.c" "$C/MeetingApp/meeting_list_view.c" \
+cc_all "$OUT/o" "$CJ/cJSON.c" "$C"/box_ui/*.c "$C"/box_ui/{assets,fonts}/*.c "$C/box_config/box_lang.c" "$C/UsageApp/tiles_view.c" "$C/ServerApp/server_view.c" "$C/MeetingApp/meeting_view.c" "$C/MeetingApp/meeting_list_view.c" "$C/MeetingApp/meeting_page_view.c" \
   "$C"/Settings/assets/{wifi_1,wifi_4,logo}.c "$C"/VoiceApp/fonts/ui_font_{16,20,24,28,40}.c
 cd "$OUT"
 docker run --rm --user "$(id -u):$(id -g)" --entrypoint /bin/bash -v "$HERE:$HERE:ro" -v "$F:$F:ro" -v "$M:$M:ro" -v "$OUT:$OUT" \

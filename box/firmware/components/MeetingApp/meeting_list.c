@@ -8,7 +8,7 @@ static ml_state_t state_of(const char *s)
 {
     static const struct { const char *name; ml_state_t state; } ALL[] = {
         {"arriving", ML_SENDING}, {"waiting", ML_WAITING}, {"writing", ML_WRITING}, {"failed", ML_FAILED},
-        {"silent", ML_SILENT}, {"names", ML_NAMES},
+        {"silent", ML_SILENT}, {"names", ML_NAMES}, {"gone", ML_GONE},
     };
     for (size_t i = 0; s && i < sizeof(ALL) / sizeof(ALL[0]); i++) if (strcmp(ALL[i].name, s) == 0) return ALL[i].state;
     return ML_READY;   // a newer server may know more states, they all come after this one
@@ -31,6 +31,12 @@ int ml_parse(const char *json, ml_item_t *out, int max)
         ml_item_t *i = &out[n++];
         memset(i, 0, sizeof(*i));
         strcpy(i->id, id);
+        const char *title = cJSON_GetStringValue(cJSON_GetObjectItem(m, "title"));
+        size_t len = title ? strlen(title) : 0;
+        if (len >= sizeof(i->title)) {   // not in the middle of a letter
+            for (len = sizeof(i->title) - 1; len && ((unsigned char)title[len] & 0xC0) == 0x80; len--) {}
+        }
+        if (len) memcpy(i->title, title, len);
         i->t = (int64_t)number(m, "t", 0);
         i->seconds = (int)number(m, "s", 0);
         i->days = (int)number(m, "days", -1);
@@ -59,12 +65,12 @@ int ml_merge(const mf_card_t *card, int cards, const ml_item_t *server, int serv
         for (int k = 0; k < servers && card[i].sent; k++) {
             if (strcmp(server[k].id, card[i].id) == 0) it = server[k];
         }
-        out[n++] = it;
+        if (it.state != ML_GONE) out[n++] = it;
     }
     for (int k = 0; k < servers && n < max; k++) {
         bool here = false;
         for (int i = 0; i < cards && !here; i++) here = strcmp(server[k].id, card[i].id) == 0;
-        if (!here) out[n++] = server[k];
+        if (!here && server[k].state != ML_GONE) out[n++] = server[k];
     }
     qsort(out, (size_t)n, sizeof(*out), newer);
     return n;

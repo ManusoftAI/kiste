@@ -139,6 +139,9 @@ bool VoiceApp::run(void)
     lv_obj_set_width(_hint, 432);
     lv_obj_set_style_text_align(_hint, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     _place = label(screen, ui_font(20), UI_DIM, "");
+    lv_obj_set_size(_place, 290, lv_font_get_line_height(ui_font(20)));   // not under the sound in the corner
+    lv_label_set_long_mode(_place, LV_LABEL_LONG_DOT);
+    lv_obj_set_style_text_align(_place, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     lv_obj_align(_place, LV_ALIGN_TOP_MID, 0, 8);
 
     // Text of the conversation: recognised question (grey) + answer, can be scrolled
@@ -198,6 +201,7 @@ void VoiceApp::drop_recording(void)
     const key_action_t act = key_app_closed(&_key, rec);
     portEXIT_CRITICAL(&s_key_lock);
     do_key(act);
+    ve_talk_about(nullptr, nullptr);
 }
 
 bool VoiceApp::close(void)
@@ -391,6 +395,16 @@ void VoiceApp::refresh(bool force)
         hint = tr("Will be sent when the Kiste\nis awake and connected");
         break;
     }
+    const int place = cfg_server_place(cfg_server_id());
+    static char about[128];
+    const bool topic = ve_about(about, sizeof(about) - 8);
+    const char *where = place == PLACE_HOME || !cfg_server()->url[0] ? "" : ui_place_symbol(place);
+    if (topic && where[0]) {
+        strlcat(about, "  ", sizeof(about));
+        strlcat(about, where, sizeof(about));
+    }
+    if (strcmp(lv_label_get_text(_place), topic ? about : where) != 0) lv_label_set_text(_place, topic ? about : where);
+    if (topic && st.state == VE_IDLE) hint = tr("Ask about it, or say what\nshould happen with it");
     // When idle, add what is waiting (answers for the owner only as a number, never the content) and the battery
     static char hint_buf[256];
     strlcpy(hint_buf, hint, sizeof(hint_buf));
@@ -400,8 +414,6 @@ void VoiceApp::refresh(bool force)
     };
     char line[64];
     // Not the first server, or one of the company: add who you are talking to. The symbol is always there
-    const int place = cfg_server_place(cfg_server_id());
-    lv_label_set_text(_place, place == PLACE_HOME || !cfg_server()->url[0] ? "" : ui_place_symbol(place));
     if ((cfg_server() != cfg_server_home() || place == PLACE_WORK) && (st.state == VE_IDLE || st.state == VE_RECORDING || st.state == VE_DONE)) {
         snprintf(line, sizeof(line), tr("Server: %s"), cfg_server()->name);
         add(line);
@@ -603,6 +615,13 @@ void VoiceApp::startButton()
     };
     gpio_config(&cfg);
     xTaskCreate(buttonTask, "mv_key", 4096, nullptr, 5, nullptr);
+}
+
+void VoiceApp::openAbout(const char *about, const char *title)
+{
+    if (!_instance) return;
+    ve_talk_about(about, title);
+    _instance->openSelf();
 }
 
 void VoiceApp::openSelf()

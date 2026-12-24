@@ -3,6 +3,7 @@
 // record (24 kHz, mean of both microphones) -> upload to the server, /api/ask -> get the answer part by part
 // with /next, show the text and (if not muted) play the sound.
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -53,6 +54,10 @@ bool ve_use_server(int id);
 // Answers that come meanwhile are announced afterwards. false = not now: a question or answer is running
 bool ve_set_aside(bool on);
 bool ve_aside(void);
+// From now on the questions are about something from an app ("meetings:<id>"): a conversation of its own at the server.
+// title is shown meanwhile. Ends with NULL, or by itself 10 min after the last word: a later question means something else
+void ve_talk_about(const char *about, const char *title);
+bool ve_about(char *title, size_t n);   // false = about nothing special
 bool ve_online(void);             // Wi-Fi is there, and the tunnel if the server needs it
 void ve_keep_awake(bool on);      // something else is being sent: no deep sleep
 void ve_set_muted(bool muted);

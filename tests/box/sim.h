@@ -4,7 +4,7 @@
 #include "cJSON.h"
 
 typedef struct {
-    char id[40], created[40], who[12], cut[40];
+    char id[40], created[40], who[12], cut[40], about[64];
     char device[16];                  // which box asked
     int heard, parts, posts;          // posts: uploaded this many times (same ID = repetition)
     int srv;                          // server 1 or 2

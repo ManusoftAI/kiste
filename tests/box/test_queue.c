@@ -22,6 +22,7 @@ static void rec(const char *id, int64_t t, int secs)
     rq_item_t m = {.recorded_at = t, .cut_heard = 3};
     strcpy(m.id, id);
     strcpy(m.cut, "cut-" "id");
+    strcpy(m.about, "meetings:0123456789012345678901234567890123456789");
     CHECK(rq_rec_begin(&m));
     for (int s = 0; s < secs; s++) {
         for (int i = 0; i < RQ_RATE; i++) s_buf[i] = (int16_t)(s * 7 + i);
@@ -50,6 +51,7 @@ int main(void)
     rec(ID(1), 2000, 40);
     CHECK(exists(ID(1) ".part") && rq_rec_end(true) && rq_count() == 1 && !exists(ID(1) ".part"));
     CHECK(rq_open(ID(1), &it) && it.samples == 40 * RQ_RATE && it.recorded_at == 2000 && it.cut_heard == 3 && !strcmp(it.cut, "cut-id"));
+    CHECK(!strcmp(it.about, "meetings:0123456789012345678901234567890123456789"));
     static int16_t got[RQ_RATE];
     bool same = true;
     for (int s = 0; s < 40; s++) {

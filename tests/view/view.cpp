@@ -13,6 +13,7 @@ const char *cfg_lang(void) { const char *l = getenv("KISTE_LANG"); return l ? l 
 #include "server_view.h"
 #include "meeting_view.h"
 #include "meeting_list_view.h"
+#include "meeting_page_view.h"
 #include "swipe.h"
 }
 #include "touch_queue.h"
@@ -48,6 +49,7 @@ int main(){
  // --- meeting: a tap starts it, only holding the button for 2 s ends it
  static int starts,stops,lists; r=fresh();meeting_view_create(r,[]{starts++;},[]{stops++;},[]{lists++;});meeting_view_t m={};m.battery=82;m.note=tr("Records until you stop it, also without Wi-Fi");
  auto finger=[&](int ms,int y=264){touch_put(&q,true,240,y,T);for(int k=0;k<ms;k+=100){T+=100;lv_indev_read(in);meeting_view_set(&m);}touch_put(&q,false,0,0,T);T+=60;lv_indev_read(in);T+=300;lv_indev_read(in);meeting_view_set(&m);};
+ auto tap=[&](int y){touch_put(&q,true,240,y,T);T+=80;lv_indev_read(in);touch_put(&q,false,0,0,T);T+=60;lv_indev_read(in);T+=300;lv_indev_read(in);};
  meeting_view_set(&m);shot("m1.ppm");finger(100);bool ok=starts==1&&!stops;
  m.recording=true;m.seconds=3845;m.level=60;m.note=tr("Hold for 2 seconds to stop");finger(100);finger(1500);finger(100,440);ok=ok&&starts==1&&!stops&&!lists;
  touch_put(&q,true,240,264,T);for(int k=0;k<14;k++){T+=100;lv_indev_read(in);meeting_view_set(&m);}shot("m2.ppm");for(int k=0;k<8;k++){T+=100;lv_indev_read(in);meeting_view_set(&m);}ok=ok&&stops==1;
@@ -55,11 +57,12 @@ int main(){
  m.recording=true;m.dark=true;meeting_view_set(&m);finger(2500);shot("m3.ppm",700);ok=ok&&stops==1;
  m.recording=m.dark=false;m.saved=true;m.note=tr("It is on the microSD card and goes to the server when there is Wi-Fi.");meeting_view_set(&m);shot("m5.ppm");m.saved=false;m.bad=true;m.note=tr("Ended because the battery is almost empty. The recording is saved.");meeting_view_set(&m);shot("m4.ppm");
 finger(100,440);ok=ok&&lists==1&&starts==1;
- r=fresh();meeting_list_view_create(r);meeting_list_view_set(nullptr,0,tr("No recordings yet"));shot("l1.ppm",500);
+ r=fresh();static int opened_row,talks;opened_row=-1;meeting_list_view_create(r,[](int i){opened_row=i;});meeting_list_view_set(nullptr,0,tr("No recordings yet"));shot("l1.ppm",500);
  {static meeting_row_t w[8]={};struct{const char*s,*sym;uint32_t c;}st[]={{tr("On the microSD card"),LV_SYMBOL_SD_CARD,UI_DIM},{tr("On its way to the server …"),LV_SYMBOL_UPLOAD,UI_DIM},{tr("Waits to be written down"),LV_SYMBOL_REFRESH,UI_DIM},{tr("Is being written down …"),LV_SYMBOL_EDIT,UI_DIM},{"",LV_SYMBOL_OK,UI_WARN},{tr("Could not be written down"),LV_SYMBOL_WARNING,UI_BAD},{tr("Nobody spoke"),LV_SYMBOL_MUTE,UI_DIM},{tr("Written down"),LV_SYMBOL_OK,UI_OK}};
- for(int k=0;k<8;k++){char day[24];snprintf(day,sizeof day,tr("%s, %d %s"),tr_day(k%7),24,tr_month((k+4)%12));snprintf(w[k].when,sizeof w[k].when,"%s  %d:%02d",day,13,36+k);snprintf(w[k].length,sizeof w[k].length,"%s",k%2?"1:02:05":"4:26");snprintf(w[k].state,sizeof w[k].state,"%s",st[k].s);w[k].symbol=st[k].sym;w[k].color=st[k].c;}
+ for(int k=0;k<8;k++){char day[24];snprintf(day,sizeof day,tr("%s, %d %s"),tr_day(k%7),24,tr_month((k+4)%12));char when[40];snprintf(when,sizeof when,"%s  %d:%02d",day,13,36+k);const char*ti=k==7?tr("Record a conversation"):k==4?"Budget 2027 / Dachrinne / Rinnenhalter":"";snprintf(w[k].title,sizeof w[k].title,"%s",ti[0]?ti:when);snprintf(w[k].length,sizeof w[k].length,"%s",k%2?"1:02:05":"4:26");if(ti[0])snprintf(w[k].state,sizeof w[k].state,"%s · %s",when,st[k].s);else snprintf(w[k].state,sizeof w[k].state,"%s",st[k].s);w[k].symbol=st[k].sym;w[k].color=st[k].c;}
  snprintf(w[4].state,sizeof w[4].state,tr("%s, sound for %d days"),tr("Speakers open"),2);
- meeting_list_view_set(w,8,tr("No connection to the server, the list may be old."));shot("l2.ppm");lv_obj_scroll_to_y(lv_obj_get_child(r,1),4000,LV_ANIM_OFF);shot("l3.ppm");meeting_list_view_set(w,7,"");shot("l4.ppm");}
+ meeting_list_view_set(w,8,tr("No connection to the server, the list may be old."));shot("l2.ppm");lv_obj_scroll_to_y(lv_obj_get_child(r,1),4000,LV_ANIM_OFF);shot("l3.ppm");meeting_list_view_set(w,7,"");shot("l4.ppm");lv_obj_scroll_to_y(lv_obj_get_child(r,1),0,LV_ANIM_OFF);lv_obj_update_layout(r);tap(66+88+40);ok=ok&&opened_row==1;}
+ r=fresh();meeting_page_view_create(r,[]{talks++;});{meeting_page_t p={};p.title="Budget 2027, Dachrinne und Lieferzeit der Rinnenhalter";p.when="13:36  ·  1:02:05";p.state=tr("Speakers open");p.color=UI_WARN;p.talk=true;p.note=tr("Ask about it, have it summarised or filed, say who speaker 2 is, or have it deleted.");meeting_page_view_set(&p);shot("p1.ppm");tap(310);ok=ok&&talks==1;p.title=tr("Meeting");p.talk=false;p.state=tr("Is being written down …");p.color=UI_DIM;p.note=tr("Only with a connection to the server.");meeting_page_view_set(&p);shot("p2.ppm");tap(310);ok=ok&&talks==1;}
  char mt[16];meeting_time(mt,16,59);ok=ok&&!strcmp(mt,"0:59");meeting_time(mt,16,7325);ok=ok&&!strcmp(mt,"2:02:05");
  printf("meeting: starts %d, stops %d %s\n",starts,stops,ok?"ok":"WRONG");bad|=!ok;
  return bad;}

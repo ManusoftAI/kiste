@@ -25,7 +25,7 @@ static const char *TAG = "meeting";
 #define LOOK_MS (10 * 1000)
 #define LIST_MS (5 * 1000)                   // while the list is open
 #define ASK_MS (5 * 60 * 1000)               // may something be deleted from the card?
-#define LIST_BYTES (12 * 1024)
+#define LIST_BYTES (24 * 1024)
 #define RETRY_MS (30 * 1000)                 // the server did not answer
 #define REFUSED_MS (60 * 60 * 1000)          // it does not want it (too old for meetings): trying more often is no use
 

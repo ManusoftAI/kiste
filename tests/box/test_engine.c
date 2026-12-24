@@ -1284,6 +1284,29 @@ STORY(meeting_in_peace)
     CHECK(!S->no_restart, "no updates any more after the meeting");
 }
 
+static void about_on(void) { ve_talk_about("meetings:1", "Budget"); }
+static void about_off(void) { ve_talk_about(NULL, NULL); }
+static void about_shown(void) { char t[20]; CHECK(ve_about(t, sizeof(t)) && !strcmp(t, "Budget"), "title %s", t); }
+static void about_over(void) { char t[20]; CHECK(!ve_about(t, sizeof(t)) && !t[0], "still about %s", t); }
+DECL(talks_about_a_meeting);   // until the app is left, or ten minutes after the last word
+STORY(talks_about_a_meeting)
+{
+    sim_at(5, about_on);
+    speak(10, 2);
+    sim_at(500, about_shown);
+    speak(600, 2);
+    sim_at(700, about_off);
+    sim_at(701, about_over);
+    speak(710, 2);
+    sim_at(800, about_on);
+    sim_at(1390, about_shown);
+    sim_at(1410, about_over);
+    speak(1420, 2);
+    sim_run(1600);
+    CHECK(S->jobs_n == 4, "%d jobs", S->jobs_n);
+    for (int i = 0; i < 4; i++) CHECK(!strcmp(S->jobs[i].about, i < 2 ? "meetings:1" : ""), "question %d about %s", i, S->jobs[i].about);
+}
+
 DECL(meeting_waits_for_the_answer);
 STORY(meeting_waits_for_the_answer)
 {
@@ -1331,7 +1354,7 @@ int main(int argc, char **argv)
         T(server_list_while_reading), T(server_in_use_removed), T(mac_without_tunnel), T(second_question_ok), T(second_question_slow), T(second_question_laggy), T(second_question_stuck),
         T(second_question_server_gone), T(second_question_no_wifi), T(second_question_lossy),
         T(card_fails_in_a_long_recording), T(other_box_asks), T(part_without_an_address), T(wav_with_a_wrong_length),
-        T(meeting_in_peace), T(meeting_waits_for_the_answer),
+        T(meeting_in_peace), T(talks_about_a_meeting), T(meeting_waits_for_the_answer),
     };
     // An error in a story has to be counted. Once it was not, and every run was "ok".
     sim_reset();

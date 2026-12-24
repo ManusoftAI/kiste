@@ -277,6 +277,8 @@ static void serve(esp_http_client_handle_t c)
             time_t t = sim_time(NULL);
             strftime(j->created, sizeof(j->created), "%Y-%m-%dT%H:%M:%S+00:00", gmtime(&t));
             strlcpy(j->who, S->who, sizeof(j->who));
+            const char *about = field(c->req, "about");
+            if (about) snprintf(j->about, sizeof(j->about), "%.*s", (int)strcspn(about, "\r"), about);
             if (cut) snprintf(j->cut, sizeof(j->cut), "%.36s", cut), j->heard = atoi(heard);
             j->at = S->now;
             j->delay = S->delay;

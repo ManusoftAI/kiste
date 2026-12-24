@@ -88,15 +88,15 @@ static bool write_meta(const rq_item_t *m)
     path_of(p, sizeof(p), m->id, "json");
     FILE *f = fopen(p, "w");
     if (!f) return false;
-    fprintf(f, "{\"t\":%lld,\"cut\":\"%s\",\"heard\":%d,\"srv\":%d}\n", (long long)m->recorded_at, m->cut,
-            m->cut_heard, m->server ? m->server : 1);
+    fprintf(f, "{\"t\":%lld,\"cut\":\"%s\",\"heard\":%d,\"srv\":%d,\"about\":\"%s\"}\n", (long long)m->recorded_at, m->cut,
+            m->cut_heard, m->server ? m->server : 1, m->about);
     return fclose(f) == 0;
 }
 
 static void read_meta(rq_item_t *m)
 {
     m->server = 1;   // not given: from the time when there was only one server
-    char p[96], buf[160] = {0};
+    char p[96], buf[256] = {0};
     path_of(p, sizeof(p), m->id, "json");
     FILE *f = fopen(p, "r");
     if (!f) return;
@@ -108,6 +108,8 @@ static void read_meta(rq_item_t *m)
     const cJSON *heard = cJSON_GetObjectItem(j, "heard");
     if (cJSON_IsNumber(t)) m->recorded_at = (int64_t)t->valuedouble;
     if (cut) strlcpy(m->cut, cut, sizeof(m->cut));
+    const char *about = cJSON_GetStringValue(cJSON_GetObjectItem(j, "about"));
+    if (about) strlcpy(m->about, about, sizeof(m->about));
     if (cJSON_IsNumber(heard)) m->cut_heard = heard->valueint;
     const cJSON *srv = cJSON_GetObjectItem(j, "srv");
     if (cJSON_IsNumber(srv)) m->server = srv->valueint;

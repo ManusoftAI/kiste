@@ -105,17 +105,24 @@ static void test_list(void)   // "long" is sent, "now" is not, "being" is being 
 
     CHECK(ml_parse("", server, ML_MAX) == -1 && ml_parse("{\"error\":\"x\"}", server, ML_MAX) == -1);
     CHECK(ml_parse("{\"meetings\":[]}", server, ML_MAX) == 0);
-    const int n = ml_parse("{\"meetings\":[{\"id\":\"other\",\"t\":1798000900,\"s\":60,\"state\":\"names\",\"days\":2,\"done\":true},"
+    const int n = ml_parse("{\"meetings\":[{\"id\":\"other\",\"t\":1798000900,\"s\":60,\"state\":\"names\",\"days\":2,\"title\":\"Größe\",\"done\":true},"
                            "{\"id\":\"long\",\"t\":1798000000,\"s\":7202,\"state\":\"writing\",\"days\":7,\"done\":false},{\"id\":5},"
                            "{\"id\":\"0123456789012345678901234567890123456789\"},{\"id\":\"odd\",\"state\":\"filed\"}]}", server, ML_MAX);
     CHECK(n == 3 && server[0].state == ML_NAMES && server[0].days == 2 && server[0].done && !server[1].done);
-    CHECK(server[2].state == ML_READY && server[2].days == -1);
+    CHECK(server[2].state == ML_READY && server[2].days == -1 && !strcmp(server[0].title, "Größe") && !server[1].title[0]);
+    char big[300] = "{\"meetings\":[{\"id\":\"x\",\"title\":\"a";
+    for (int i = 0; i < 60; i++) strcat(big, "ö");
+    strcat(big, "\"}]}");
+    static ml_item_t cut[1];
+    CHECK(ml_parse(big, cut, 1) == 1 && strlen(cut[0].title) == 95 && !strcmp(cut[0].title + 93, "ö"));
     int m = ml_merge(card, 2, server, n, "", out, ML_MAX);
     CHECK(m == 4 && !strcmp(out[0].id, "other") && !strcmp(out[1].id, "being") && !strcmp(out[2].id, "long") && !strcmp(out[3].id, "odd"));
     CHECK(out[1].state == ML_CARD && out[2].state == ML_WRITING);
     m = ml_merge(card, 2, server, 0, "being", out, ML_MAX);   // no connection: only the card
     CHECK(m == 2 && out[0].state == ML_SENDING && out[1].state == ML_CARD);
     CHECK(ml_merge(card, 2, server, n, "", out, 2) == 2);
+    static ml_item_t gone[2] = {{.id = "long", .state = ML_GONE, .done = true}, {.id = "old", .state = ML_GONE, .done = true}};
+    CHECK(ml_merge(card, 2, gone, 2, "", out, ML_MAX) == 1 && !strcmp(out[0].id, "being"));   // deleted at the server
 
     CHECK(!mf_delete("being") && !mf_delete("") && !mf_delete("..") && !mf_delete("a/b") && !mf_delete("missing"));
     CHECK(read_piece("being", 0, 0).head && mf_delete("long") && access(ROOT "long", F_OK) != 0);

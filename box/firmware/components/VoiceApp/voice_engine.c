@@ -147,12 +147,48 @@ static void text_copy(char *dst, const char *src, size_t size)
 
 // ------------------------------------------------------------------ Status
 
+// Under s_lock
+static char s_about[sizeof(((rq_item_t *)0)->about)], s_about_title[96];
+static int64_t s_about_at;   // last sign of life of this conversation
+#define ABOUT_US (10LL * 60 * 1000000)
+
+void ve_talk_about(const char *about, const char *title)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    strlcpy(s_about, about ? about : "", sizeof(s_about));
+    strlcpy(s_about_title, title ? title : "", sizeof(s_about_title));
+    s_about_at = esp_timer_get_time();
+    s_st.seq++;
+    xSemaphoreGive(s_lock);
+}
+
+static bool about_now(void)   // under s_lock
+{
+    const ve_state_t s = s_st.state;
+    const bool over = s == VE_IDLE || s == VE_DONE || s == VE_ERROR || s == VE_SAVED;
+    if (s_about[0] && over && esp_timer_get_time() - s_about_at > ABOUT_US) {
+        s_about[0] = 0;
+        s_st.seq++;
+    }
+    return s_about[0];
+}
+
+bool ve_about(char *title, size_t n)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    const bool yes = about_now();
+    strlcpy(title, yes ? s_about_title : "", n);
+    xSemaphoreGive(s_lock);
+    return yes;
+}
+
 static void st_set(ve_state_t state)
 {
     if (state == VE_DONE) s_done_at = esp_timer_get_time();
     xSemaphoreTake(s_lock, portMAX_DELAY);
     s_st.state = state;
     s_st.seq++;
+    s_about_at = esp_timer_get_time();
     xSemaphoreGive(s_lock);
 }
 
@@ -162,6 +198,7 @@ static void st_error(const char *msg)
     strlcpy(s_st.error, msg, sizeof(s_st.error));
     s_st.state = VE_ERROR;
     s_st.seq++;
+    s_about_at = esp_timer_get_time();
     xSemaphoreGive(s_lock);
     ESP_LOGW(TAG, "%s", msg);
 }
@@ -483,6 +520,8 @@ static bool record(void)
     s_st.answer[0] = 0;
     s_st.error[0] = 0;
     s_st.late = s_st.hidden = false;
+    static char about[sizeof(s_about)];
+    strlcpy(about, about_now() ? s_about : "", sizeof(about));
     xSemaphoreGive(s_lock);
     // An answer to a saved question that is shown but not read out yet stays first in the gong list:
     // if the new question gets out, it is read out before, otherwise shown again later.
@@ -496,6 +535,7 @@ static bool record(void)
     s_rec_meta.recorded_at = now > 1767225600 ? (int64_t)now : 0;   // the clock is set (RTC/NTP)
     strlcpy(s_rec_meta.cut, s_cut, sizeof(s_rec_meta.cut));
     s_rec_meta.cut_heard = s_cut_heard;
+    strlcpy(s_rec_meta.about, about, sizeof(s_rec_meta.about));
     s_rec_meta.server = cfg_server_id();
     const int64_t t_sd = esp_timer_get_time();
     s_rec_sd = s_rq_ready && rq_rec_begin(&s_rec_meta);   // before the start is complete: RAM only
@@ -1120,14 +1160,18 @@ static bool upload(char *job_id, char *created, const rq_item_t *m, bool from_fi
     snprintf(url, sizeof(url), "%s/api/ask?wait=0", box_server_url());
     int64_t t0 = esp_timer_get_time();
     static const char *B = "----kiste7f3a";
-    char head[900];
-    char extra[300] = "";
+    static char head[1100], extra[500];   // only the voice task sends
+    extra[0] = 0;
     int el = 0;
     if (m->cut[0]) {   // interrupted while being read out: the server tells the model what was not heard
         el += snprintf(extra + el, sizeof(extra) - el,
                        "--%s\r\nContent-Disposition: form-data; name=\"interrupted\"\r\n\r\n%s\r\n"
                        "--%s\r\nContent-Disposition: form-data; name=\"heard\"\r\n\r\n%d\r\n",
                        B, m->cut, B, m->cut_heard);
+    }
+    if (m->about[0]) {
+        el += snprintf(extra + el, sizeof(extra) - el,
+                       "--%s\r\nContent-Disposition: form-data; name=\"about\"\r\n\r\n%s\r\n", B, m->about);
     }
     if (m->recorded_at > 0) {   // for old recordings the server tells the model when they were made
         snprintf(extra + el, sizeof(extra) - el,

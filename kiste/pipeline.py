@@ -7,7 +7,7 @@ import threading
 import time
 from contextlib import closing
 from datetime import datetime
-from typing import Optional
+from typing import Optional, Sequence
 
 from .commands import command
 from .contracts import BrainError, Done, Say, Turn
@@ -21,6 +21,10 @@ from .voices import FOREIGN, VoiceCheck
 log = logging.getLogger("kiste.pipeline")
 
 LATE_AFTER_S = 120   # from this delay on, the brain is told when the question was recorded
+# The box sends what it has saved in one go. All of it becomes one question with one answer: whoever comes home would otherwise
+# have to tap through the answers one by one, no longer knowing what each belongs to.
+GATHER_S = 8         # no further recording for this long: that was all (weak Wi-Fi needs 5 s for a long one)
+GATHER_MAX_S = 60
 MAX_TRIES = 3   # a question during which the server died this often is not tried again: it may be the reason
 
 
@@ -35,6 +39,7 @@ class Pipeline:
         self.jobs, self.stt, self.voice, self.lang, self.voices = jobs, stt, voice, lang, voices
         self.owner, self.kids, self.interruptions = owner, kids, interruptions
         self.queue: "queue.Queue[str]" = queue.Queue()
+        self._next: Optional[str] = None   # taken from the queue while gathering, but not part of it
         self._last = time.monotonic()   # when the last question was finished
 
     def idle_s(self) -> float:
@@ -57,27 +62,126 @@ class Pipeline:
 
     def work(self) -> None:
         while True:
-            job_id = self.queue.get()
+            job_id, self._next = self._next or self.queue.get(), None
+            ids = [job_id]
             try:
-                self.process(job_id)
+                self._gather(ids)
+                for i in ids:   # before anything else: also a recording that brings down the speech recognition counts
+                    if (job := self.jobs.load(i)) and not is_done(job):
+                        self.jobs.update(i, tries=job.get("tries", 0) + 1)
+                if len(ids) == 1 and not self._late(self.jobs.load(job_id)):
+                    self.process(job_id)
+                else:
+                    self.process_late(ids)
             except Exception:   # e.g. disk full while saving: the only worker must not die of it
                 log.exception("job %s: processing aborted", job_id)
-                try:
-                    self.jobs.update(job_id, status="error", error=self.lang.FAILED)
-                except Exception:
-                    log.exception("job %s: could not save the error", job_id)
+                for i in ids:
+                    try:
+                        if not is_done(self.jobs.load(i) or {}):
+                            self.jobs.update(i, status="error", error=self.lang.FAILED)
+                    except Exception:
+                        log.exception("job %s: could not save the error", i)
             finally:
                 self._last = time.monotonic()
-                self.queue.task_done()
+                for _ in ids:
+                    self.queue.task_done()
+
+    # ------------------------------------------------------------------ recordings that were sent late
+
+    @staticmethod
+    def _late(job: Optional[dict]) -> bool:
+        """It waited on the box. Counted until it arrived: waiting here for other questions is not being offline."""
+        at = (job or {}).get("recorded_at")
+        return bool(at) and datetime.fromisoformat(job["created"]).timestamp() - at >= LATE_AFTER_S
+
+    def _gather(self, ids: list[str]) -> None:
+        """Adds what else the same box is sending late. Ends at once when somebody asks who is waiting for the answer."""
+        first = self.jobs.load(ids[0])
+        if not self._late(first) or is_done(first):
+            return
+        end = time.monotonic() + GATHER_MAX_S
+        while (left := min(GATHER_S, end - time.monotonic())) > 0:
+            try:
+                job_id = self.queue.get(timeout=left)
+            except queue.Empty:
+                return
+            job = self.jobs.load(job_id)
+            if not self._late(job) or any(job.get(k) != first.get(k) for k in ("source", "device")):
+                self._next = job_id
+                return
+            ids.append(job_id)
+
+    def process_late(self, ids: list[str]) -> None:
+        """The owner's questions together, in one answer that belongs to the first of them. Commands and other voices on their own.
+        What could not be understood is only mentioned: as an answer of its own it would hold up the others on the box."""
+        waiting = sorted((j for j in map(self.jobs.load, ids) if j and not is_done(j)), key=lambda j: j["recorded_at"])
+        asked: list[dict] = []
+        missed: list[dict] = []
+        for job in waiting:
+            kind = self._sort(job["id"])
+            job = self.jobs.load(job["id"])
+            if kind == "alone":   # e.g. "new conversation": what was said before still belongs to the old one
+                self._answer_together(asked, missed)
+                asked, missed = [], []
+                self.process(job["id"])
+            elif kind == "other":
+                self.process(job["id"])
+            else:
+                (asked if kind == "asked" else missed).append(job)
+        self._answer_together(asked, missed)
+
+    def _sort(self, job_id: str) -> str:
+        who = self.voices.classify(job_id)
+        job = self.jobs.load(job_id)
+        if who in ("reject", "unclear"):
+            return "alone" if (job.get("speaker") or {}).get("not_learned") else "missed"
+        if job.get("lesson") or job.get("new"):
+            return "alone"
+        profile = self.kids if who == "kids" else self.owner
+        try:
+            text = self._words(job, profile, dict(job.get("timings") or {}))
+        except Exception:
+            log.exception("job %s: not transcribed", job_id)
+            return "missed"
+        if not text:
+            return "missed"
+        if profile.foreign:
+            return "other"
+        return "alone" if command(text, self.lang) or self.lang.NEW_PHRASE.match(text) else "asked"
+
+    def _answer_together(self, asked: list[dict], missed: list[dict]) -> None:
+        if not asked and not missed:
+            return
+        for job in missed:
+            if job["who"] in FOREIGN and self.kids.brain_ready():
+                self.jobs.drop_recording(job["id"])   # could be a child
+            self._keep_cut(job)
+        first, *others = [*asked, *missed]
+        try:
+            if asked:
+                self.process(first["id"], asked[1:], missed)
+            else:
+                self._fixed(first["id"], self._missed_recordings(missed), dict(first.get("timings") or {}))
+        finally:
+            for job in others:   # the box passes over them: done, and nothing to say
+                self.jobs.update(job["id"], status="done", answer="", answered_in=first["id"])
+        log.info("job %s answers %d recordings sent late, %d not understood", first["id"], len(others) + 1, len(missed))
+
+    def _missed_recordings(self, missed: list[dict]) -> str:
+        return self.lang.missed_recordings([self._recorded(j) for j in missed], datetime.now().astimezone().date())
+
+    @staticmethod
+    def _recorded(job: dict) -> datetime:
+        return datetime.fromtimestamp(job["recorded_at"]).astimezone()
 
     # ------------------------------------------------------------------ one question
 
-    def process(self, job_id: str) -> None:
+    def process(self, job_id: str, more: Sequence[dict] = (), missed: Sequence[dict] = ()) -> None:
+        """`more`: further questions, sent late, for the same answer. `missed`: recordings to mention at its end."""
         job = self.jobs.load(job_id)
         if not job or is_done(job):
             return
         started = time.monotonic()
-        self.jobs.update(job_id, tries=job.get("tries", 0) + 1)
         who = "owner"
         reader = entry = None
         timings: dict = {}
@@ -126,10 +230,16 @@ class Pipeline:
                 self.jobs.update(job_id, answer=" ".join(said))
                 reader.say(piece)
 
-            prompt = text if profile.foreign else self._with_notes(job, who, text)
+            if more:
+                text = "\n".join([text, *(j["transcript"] for j in more)])
+                prompt = self._late_questions([job, *more])
+            else:
+                prompt = text if profile.foreign else self._with_notes(job, who, text)
             if profile.diary:
                 entry = profile.diary.question(text)
             session = self._ask(profile, prompt, fresh, say)
+            if missed:
+                say(self._missed_recordings(missed))
             answer = " ".join(said)
             if entry is not None:
                 if not answer.strip():
@@ -162,7 +272,8 @@ class Pipeline:
                 profile.diary.answer(entry, (" ".join(said) + f" {self.lang.CUT_OFF}").strip())
             if reader is None and not profile.foreign:   # failed before the brain was asked: pass the note on
                 self._keep_cut(job)
-            self._report(job_id, profile, e, reader, bool(said), timings)
+            self._report(job_id, profile, e, reader, bool(said), timings,
+                         self._missed_recordings(missed) if missed else "")
 
     def _listen(self, job: dict) -> str:
         text = self.stt.transcribe(self.jobs.dir(job["id"]) / job["input"], self.lang.CODE)
@@ -249,10 +360,10 @@ class Pipeline:
         self.jobs.update(job["id"], status="error", error=message, answer=message, audio=audio.name, timings=timings)
 
     def _report(self, job_id: str, profile: Profile, e: Exception, reader: Optional[Reader], said: bool,
-                timings: dict) -> None:
+                timings: dict, also: str = "") -> None:
         """Say what went wrong in one plain sentence. Details go to the log, and to job.json only for the owner: they
         can contain paths or account data."""
-        message, audio = self.spoken_error(profile, e), None
+        message, audio = f"{self.spoken_error(profile, e)} {also}".strip(), None
         try:
             if reader is not None:
                 if said:   # the user hears (or will hear) the beginning as parts: the error is one more part
@@ -280,17 +391,21 @@ class Pipeline:
         waiting = self.interruptions.take()   # an earlier interruption whose recording had failed
         if missed := self._missed(job.get("cut")) or self._missed(waiting):
             notes.append(self.lang.interrupted_note(self.owner.called, missed))
-        if late := self.late_note(job.get("recorded_at")):
-            notes.append(late)
+        if self._late(job):
+            notes.append(self.lang.late_note(self.owner.called, self._recorded(job), datetime.now().astimezone().date()))
         if who == "short" and self.voices.mode == "on":
             notes.insert(0, self.lang.UNVERIFIED)
         return "\n".join([*notes, text])
 
-    def late_note(self, recorded_at: Optional[int]) -> str:
-        if not recorded_at or time.time() - recorded_at < LATE_AFTER_S:
-            return ""
-        return self.lang.late_note(self.owner.called, datetime.fromtimestamp(recorded_at).astimezone(),
-                                   datetime.now().astimezone().date())
+    def _late_questions(self, asked: list[dict]) -> str:
+        notes = []
+        cuts = [self._missed(self.interruptions.take()), *(self._missed(j.get("cut")) for j in asked)]
+        if cut := next(filter(None, reversed(cuts)), ""):
+            notes.append(self.lang.interrupted_note(self.owner.called, cut))
+        unchecked = self.voices.mode == "on"
+        questions = [(self._recorded(j), (self.lang.UNVERIFIED + " " if unchecked and j["who"] == "short" else "") + j["transcript"])
+                     for j in asked]
+        return "\n".join([*notes, self.lang.late_questions(self.owner.called, questions, datetime.now().astimezone().date())])
 
     def _missed(self, cut: Optional[dict]) -> str:
         """The part of an interrupted answer that was not heard."""

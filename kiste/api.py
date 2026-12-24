@@ -35,6 +35,8 @@ def public(job: dict, request: Optional[Request] = None) -> dict:
     out = {k: job.get(k) for k in (
         "id", "status", "created", "updated", "transcript", "answer", "error",
         "session_id", "timings", "source", "speaker", "who")}
+    if job.get("answered_in"):   # sent late together with others: the answer is there, this one has none
+        out["answered_in"] = job["answered_in"]
     out["done"] = is_done(job)
     # plain string so an iOS Shortcut can compare it without Boolean quirks
     out["ready"] = "yes" if out["done"] else "no"

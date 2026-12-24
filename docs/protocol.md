@@ -21,7 +21,7 @@ appears in the log of the server). Errors are `{"error": "…"}` with a fitting 
 | `new=1` | start a new conversation |
 | `source` | what is asking, e.g. `kitchen`. The voice check learns one voiceprint per source. `box` shortens some answers, see below |
 | `device` | a name for this very device, if several share the server. See `GET /api/jobs` |
-| `recorded_at` | Unix time of the recording, if it was made earlier |
+| `recorded_at` | Unix time of the recording, if it was made earlier. Several of a device that arrive more than two minutes late, one right after the other, get one answer together, see `answered_in` |
 | `interrupted`, `heard` | the user talked into an answer: id of that job, and how many of its parts were heard completely. The model is told what was missed |
 
 **`POST /api/say?wait=<seconds>`** takes the audio (with its `Content-Type`) or `{"text": "…", "new": "1"}` as the body, and `id`,
@@ -43,6 +43,8 @@ stored and the voice is checked.
   and is voiced as well.
 - `ready` is `done` as "yes" or "no", for clients that have trouble with booleans. When it is done there is `audio_url`.
 - `session_id`: the conversation of the language model this belongs to, once it has answered.
+- `answered_in`: only there if the question was answered together with others: the id of the job with the answer. This one is `done` with an
+  empty `answer` and no parts, there is nothing to play.
 - `timings`: seconds each step took, `speaker`: how well the voice fits. Both are for looking at, they can change.
 - `who`: `owner`, `short` (too short to check, in the middle of the owner's conversation), `kids`, `reject`, `unclear`. **If you
   store answers for later, only play those of `owner` and `short` after somebody else has spoken.** Without a voice check

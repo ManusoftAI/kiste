@@ -238,6 +238,45 @@ STORY(several_without_wifi_in_order)
     CHECK(S->jobs[0].samples < S->jobs[1].samples && S->jobs[1].samples < S->jobs[2].samples, "wrong order");
     CHECK(strstr(S->trace, "play:1.1 play:1.2 play:2.1 play:2.2 play:3.1 play:3.2 play:4.1 play:4.2") != NULL, "reading out");
 }
+static void one_answer(void) { S->parts = 2; }
+static int s_carrier;
+static void carrier_watch(void)   // the next upload gets the parts, or none
+{
+    S->parts = S->jobs_n == s_carrier - 1 ? 2 : 0;
+    if (S->jobs_n < 4) sim_at((double)S->now / 1e6 + 0.01, carrier_watch);
+}
+// The server answers what was sent late together: one job has the answer, the others are done and have nothing to say
+static void together(int carrier)
+{
+    sim_at(5, net_off);
+    for (int i = 0; i < 4; i++) speak(10 + 30 * i, 2);
+    sim_at(320, net_on);
+    s_carrier = carrier;
+    sim_at(320, carrier_watch);
+    sim_at(420, tap);
+}
+static void check_one(int carrier)
+{
+    char want[60];
+    snprintf(want, sizeof(want), "gong play:%d.1 play:%d.2 ", carrier, carrier);
+    CHECK(S->jobs_n == 4 && strstr(S->trace, want), "%d jobs, %s", S->jobs_n, S->trace);
+    CHECK(!strstr(strstr(S->trace, "gong") + 4, "gong"), "one gong is enough: %s", S->trace);
+    CHECK(s_late_n == 0 && !s_st.late && s_st.state == VE_DONE, "%d left, state %d", s_late_n, s_st.state);
+}
+DECL(saved_ones_answered_together);
+STORY(saved_ones_answered_together) { together(1); sim_run(600); check_one(1); }
+DECL(answer_with_a_later_one);
+STORY(answer_with_a_later_one) { together(3); sim_run(600); check_one(3); }
+DECL(new_question_after_answered_together);
+STORY(new_question_after_answered_together)
+{
+    together(1);
+    sim_at(395, one_answer);
+    speak(400, 2);   // before the tap: the waiting answer first, then the new one, nothing in between
+    sim_run(600);
+    CHECK(strstr(S->trace, "play:1.1 play:1.2 play:5.1 play:5.2"), "%s", S->trace);
+    CHECK(s_late_n == 0 && s_st.state == VE_DONE && shown("Part 5.2"), "%d left, %s", s_late_n, s_st.answer);
+}
 static int s_flips;
 static void sample(void)
 {

@@ -86,7 +86,8 @@ def test_long_poll_returns_as_soon_as_a_part_is_ready(api):
 
 @pytest.mark.parametrize("fields,ok", [({"recorded_at": int(time.time()) - 900}, True), ({"recorded_at": 5}, False),
                                        ({"recorded_at": int(time.time()) + 9000}, False)])
-def test_recorded_at_only_if_plausible(api, fields, ok):
+def test_recorded_at_only_if_plausible(api, fields, ok, monkeypatch):
+    monkeypatch.setattr("kiste.pipeline.GATHER_S", 0.1)
     upload(api, **fields)
     assert ("offline" in api.w.calls[0][1]) == ok
 

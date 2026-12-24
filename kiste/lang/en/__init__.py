@@ -87,11 +87,33 @@ UNVERIFIED = ("[Kiste: very short recording, voice not checked. If this is the c
               "step that is hard to undo, do not carry it out but ask for confirmation in a full sentence.]")
 
 
+def _clock(when, today) -> str:
+    return f"{when:%H:%M}" + ("" if when.date() == today else f" on {when:%B} {when.day}")
+
+
+_LATE = "The answer is heard later, so no announcements and no interim updates. Answer in a way that fits now."
+
+
 def late_note(name, when, today) -> str:
     """The recording waited on the box until it was online again."""
-    day = "" if when.date() == today else f" on {when:%B} {when.day}"
-    return (f"[Kiste: {name} recorded this question at {when:%H:%M}{day}; the box was offline and could only send it "
-            f"now. Answer in a way that fits now, and mention the delay only if it matters for the answer.]")
+    return (f"[Kiste: {name} recorded this message at {_clock(when, today)}; the box was offline and could only send it "
+            f"now. {_LATE} Say in the first sentence what it was about, such as \"About the shopping: …\".]")
+
+
+def late_questions(name, questions, today) -> str:
+    """Several of them, for one answer."""
+    said = "\n".join(f"{_clock(when, today)}: {text}" for when, text in questions)
+    return (f"[Kiste: {name} recorded {len(questions)} messages on the way; the box was offline and could only send them now. "
+            f"Take care of all of them and give one single answer. {_LATE} For each message first say briefly what it was about, "
+            f"then the result in one or two sentences. If messages belong together or one corrects another, treat them as one. "
+            f"Ask only what you cannot do without, all of it at the very end.]\n{said}")
+
+
+def missed_recordings(times, today) -> str:
+    clocks = list(dict.fromkeys(_clock(t, today) for t in times))
+    many = {2: "two", 3: "three", 4: "four"}.get(len(times), str(len(times)))
+    where = f"from {' and '.join(clocks)}" if len(clocks) < 3 else "from the way"
+    return f"I could not understand {'one recording' if len(times) == 1 else many + ' recordings'} {where}."
 
 
 def interrupted_note(name, missed) -> str:

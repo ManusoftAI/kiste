@@ -230,7 +230,7 @@ static cJSON *job_json(int i, bool brief)
     snprintf(b, sizeof(b), "Question %d", i + 1);
     add_text(o, "transcript", b);
     snprintf(b, sizeof(b), "Answer %d", i + 1);
-    if (job_done(j)) add_text(o, "answer", b);
+    if (job_done(j) && j->parts) add_text(o, "answer", b);   // no parts: answered together with another one
     return o;
 }
 static void reply(esp_http_client_handle_t c, cJSON *o)

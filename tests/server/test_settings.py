@@ -89,6 +89,7 @@ def test_language_is_complete(lang):
     assert registry.language(Settings({"KISTE_LANGUAGE": lang.CODE})) is lang
     now = datetime(2026, 1, 9, 14, 30)
     for text in (lang.owner_prompt("Alex", True), lang.owner_prompt("Alex", False), lang.TALK_ONLY, lang.diary_hint("Alex", "/d"), lang.about_the_kiste("Alex", "/k"), lang.late_note("Alex", now, now.date()),
+                 lang.late_questions("Alex", [(now, "q1"), (now, "q2")], now.date()), lang.missed_recordings([now], now.date()), lang.missed_recordings([now] * 9, None),
                  lang.interrupted_note("Alex", "rest"), lang.CONVERSATION_TITLE.format(now=now)):
         assert text and "{" not in text and "None" not in text
     assert len(lang.owner_prompt("Alex", True)) > len(lang.owner_prompt("Alex", False)) and "rest" in lang.interrupted_note("Alex", "rest")

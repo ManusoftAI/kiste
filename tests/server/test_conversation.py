@@ -96,9 +96,9 @@ def test_run_claude_crash_keeps_reason(tmp_path):
 
 
 def test_late_note(w):
-    now = time.time()
-    assert w.pipeline.late_note(None) == w.pipeline.late_note(int(now) - 60) == ""
-    assert "offline" in w.pipeline.late_note(int(now) - 600)
+    for ago, late in ((None, False), (60, False), (600, True)):
+        w.ask(**({"recorded_at": int(time.time()) - ago} if ago else {}))
+        assert ("offline" in w.calls[0][1]) == late
 
 
 @pytest.mark.parametrize("text,want", [

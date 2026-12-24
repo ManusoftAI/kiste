@@ -171,6 +171,21 @@ def recorded_offline_and_sent_later(k):
     assert ["offline" in p for p in prompts(k)] == [False, True, True, False]
 
 
+@scenario(TZ=NOON, KISTE_VOICE_NUMBERS_AS_WORDS="false")   # the time in words would be different in every record
+def several_recorded_on_the_way(k):
+    """Sent one after the other as soon as the box is online: one answer, and two that nobody understands do not hold it up."""
+    now = int(time.time())
+    k.reply("Der Einkauf ist notiert. Die Rezepte auch.")
+    first, *others = [k.ask(text, pitch, wait=0, device="a", recorded_at=now - ago) for text, pitch, ago in (
+        ("Einkauf planen", OWNER, 3000), ("", STRANGER, 1800), ("", STRANGER, 1800), ("Zwei Rezepte", OWNER, 1760))]
+    first = k.wait_status(first, "done")
+    assert k.listen(first)[-1].startswith("Zwei Aufnahmen von ") and len(prompts(k)) == 1
+    assert "Einkauf planen" in prompts(k)[0] and "Zwei Rezepte" in prompts(k)[0]
+    for j in others:
+        j = k.wait_status(j, "done")
+        assert j["answered_in"] == first["id"] and k.listen(j) == []
+
+
 @scenario()
 def upload_is_repeated(k):
     job_id, wav = str(uuid.uuid4()), k.audio("Nur einmal")

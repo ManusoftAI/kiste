@@ -38,7 +38,7 @@
     "--effort",
     "medium",
     "--",
-    "[Kiste: Alex interrupted the reading of your last answer with this new message. Not heard any more: «It is <clock>, Dr. Miller comes on January 9 at 9 am. That costs $5.» If it held something important (a result, a question), work it in briefly, otherwise ignore it.]\n[Kiste: Alex recorded this question at <clock>; the box was offline and could only send it now. Answer in a way that fits now, and mention the delay only if it matters for the answer.]\nAnd tomorrow?"
+    "[Kiste: Alex interrupted the reading of your last answer with this new message. Not heard any more: «It is <clock>, Dr. Miller comes on January 9 at 9 am. That costs $5.» If it held something important (a result, a question), work it in briefly, otherwise ignore it.]\n[Kiste: Alex recorded this message at <clock>; the box was offline and could only send it now. The answer is heard later, so no announcements and no interim updates. Answer in a way that fits now. Say in the first sentence what it was about, such as \"About the shopping: …\".]\nAnd tomorrow?"
    ],
    "cwd": "<brain>",
    "secrets": [],

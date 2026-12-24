@@ -1,0 +1,331 @@
+{
+ "agent": [
+  {
+   "argv": [
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--permission-mode",
+    "auto",
+    "--append-system-prompt",
+    "Alex spricht gerade per Sprache mit dir (kleine Sprachbox na … sha256:832b6a685cdc954a37a5ac400d07590a2b1052018908160c8cad7f18fb272a61",
+    "--session-id",
+    "<id5>",
+    "--name",
+    "Sprache <date> <clock>",
+    "--effort",
+    "medium",
+    "--",
+    "[Kiste: Alex hat unterwegs 2 Nachrichten aufgenommen; die Kiste war offline und konnte sie erst jetzt senden. Erledige alle und gib eine einzige gemeinsame Antwort. Die Antwort wird erst später angehört, also keine Ankündigungen und keine Zwischenstände. Antworte so, wie es jetzt passt. Sag bei jeder Nachricht zuerst kurz, worum es ging, dann in ein bis zwei Sätzen das Ergebnis. Gehören Nachrichten zusammen oder berichtigt eine die andere, fass sie zusammen. Rückfragen nur, wenn es ohne sie nicht geht, gesammelt am Schluss.]\n<clock> Uhr: Einkauf planen\n<clock> Uhr: Zwei Rezepte"
+   ],
+   "cwd": "<brain>",
+   "secrets": [],
+   "who": "claude"
+  }
+ ],
+ "files": {
+  "jobs/<id1>/answer.m4a": "file",
+  "jobs/<id1>/input.wav": "file",
+  "jobs/<id1>/job.json": {
+   "answer": "Der Einkauf ist notiert. Die Rezepte auch. Zwei Aufnahmen von <clock> Uhr konnte ich nicht verstehen.",
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "device": "a",
+   "id": "<id1>",
+   "input": "input.wav",
+   "new": false,
+   "part_texts": [
+    "Der Einkauf ist notiert. Die Rezepte auch.",
+    "Zwei Aufnahmen von <clock> Uhr konnte ich nicht verstehen."
+   ],
+   "parts": [
+    "part1.m4a",
+    "part2.m4a"
+   ],
+   "recorded_at": "<volatile>",
+   "session_id": "<id5>",
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": true,
+    "score": 0.85,
+    "seconds": 2.0,
+    "short": false
+   },
+   "status": "done",
+   "timings": [
+    "claude",
+    "first_audio",
+    "speaker",
+    "stt",
+    "tts"
+   ],
+   "transcript": "Einkauf planen",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "owner"
+  },
+  "jobs/<id1>/part1.m4a": "file",
+  "jobs/<id1>/part1.mp3": "file",
+  "jobs/<id1>/part1.wav": "file",
+  "jobs/<id1>/part2.m4a": "file",
+  "jobs/<id1>/part2.mp3": "file",
+  "jobs/<id1>/part2.wav": "file",
+  "jobs/<id2>/job.json": {
+   "answer": "",
+   "answered_in": "<id1>",
+   "created": "<volatile>",
+   "device": "a",
+   "id": "<id2>",
+   "input": "input.wav",
+   "new": false,
+   "recorded_at": "<volatile>",
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": false,
+    "score": 0.1,
+    "seconds": 2.0,
+    "short": false
+   },
+   "status": "done",
+   "timings": [
+    "speaker",
+    "stt"
+   ],
+   "transcript": "",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "kids"
+  },
+  "jobs/<id3>/job.json": {
+   "answer": "",
+   "answered_in": "<id1>",
+   "created": "<volatile>",
+   "device": "a",
+   "id": "<id3>",
+   "input": "input.wav",
+   "new": false,
+   "recorded_at": "<volatile>",
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": false,
+    "score": 0.1,
+    "seconds": 2.0,
+    "short": false
+   },
+   "status": "done",
+   "timings": [
+    "speaker",
+    "stt"
+   ],
+   "transcript": "",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "kids"
+  },
+  "jobs/<id4>/input.wav": "file",
+  "jobs/<id4>/job.json": {
+   "answer": "",
+   "answered_in": "<id1>",
+   "created": "<volatile>",
+   "device": "a",
+   "id": "<id4>",
+   "input": "input.wav",
+   "new": false,
+   "recorded_at": "<volatile>",
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": true,
+    "score": 0.85,
+    "seconds": 2.0,
+    "short": false
+   },
+   "status": "done",
+   "timings": [
+    "speaker",
+    "stt"
+   ],
+   "transcript": "Zwei Rezepte",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "owner"
+  },
+  "state.json": {
+   "last_used": "<volatile>",
+   "session_id": "<id5>"
+  },
+  "voices.json": {
+   "foreign": "<volatile>",
+   "owner": "<volatile>"
+  }
+ },
+ "log": [
+  [
+   "ask 'Einkauf planen'",
+   200,
+   {
+    "done": false,
+    "id": "<id1>",
+    "source": "box",
+    "who": "owner"
+   }
+  ],
+  [
+   "ask ''",
+   200,
+   {
+    "done": false,
+    "id": "<id2>",
+    "source": "box",
+    "who": "kids"
+   }
+  ],
+  [
+   "ask ''",
+   200,
+   {
+    "done": false,
+    "id": "<id3>",
+    "source": "box",
+    "who": "kids"
+   }
+  ],
+  [
+   "ask 'Zwei Rezepte'",
+   200,
+   {
+    "done": false,
+    "id": "<id4>",
+    "source": "box",
+    "who": "owner"
+   }
+  ],
+  [
+   "next after=0",
+   {
+    "answer": null,
+    "more": "yes",
+    "part": 1,
+    "ready": "yes",
+    "status": "done",
+    "text": "Der Einkauf ist notiert. Die Rezepte auch.",
+    "transcript": "Einkauf planen",
+    "url": "<server>/api/jobs/<id1>/parts/1"
+   }
+  ],
+  [
+   "part 1",
+   200,
+   "audio/mpeg",
+   true
+  ],
+  [
+   "next after=1",
+   {
+    "answer": null,
+    "more": "no",
+    "part": 2,
+    "ready": "yes",
+    "status": "done",
+    "text": "Zwei Aufnahmen von <clock> Uhr konnte ich nicht verstehen.",
+    "transcript": "Einkauf planen",
+    "url": "<server>/api/jobs/<id1>/parts/2"
+   }
+  ],
+  [
+   "part 2",
+   200,
+   "audio/mpeg",
+   true
+  ],
+  [
+   "next after=0",
+   {
+    "answer": null,
+    "more": "no",
+    "part": 0,
+    "ready": "no",
+    "status": "done",
+    "text": "",
+    "transcript": null,
+    "url": ""
+   }
+  ],
+  [
+   "next after=0",
+   {
+    "answer": null,
+    "more": "no",
+    "part": 0,
+    "ready": "no",
+    "status": "done",
+    "text": "",
+    "transcript": null,
+    "url": ""
+   }
+  ],
+  [
+   "next after=0",
+   {
+    "answer": null,
+    "more": "no",
+    "part": 0,
+    "ready": "no",
+    "status": "done",
+    "text": "",
+    "transcript": "Zwei Rezepte",
+    "url": ""
+   }
+  ]
+ ],
+ "models": [
+  {
+   "lib": "parakeet",
+   "model": "nemo-parakeet-tdt-0.6b-v3"
+  },
+  {
+   "lib": "piper",
+   "model": "de_DE-thorsten-medium.onnx"
+  }
+ ],
+ "stt": [
+  {
+   "lib": "parakeet",
+   "sample_rate": 16000
+  },
+  {
+   "lib": "parakeet",
+   "sample_rate": 16000
+  },
+  {
+   "lib": "parakeet",
+   "sample_rate": 16000
+  },
+  {
+   "lib": "parakeet",
+   "sample_rate": 16000
+  }
+ ],
+ "tts": [
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Der Einkauf ist notiert. Die Rezepte auch.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Zwei Aufnahmen von <clock> Uhr konnte ich nicht verstehen.",
+   "voice": [
+    "azelma"
+   ]
+  }
+ ]
+}

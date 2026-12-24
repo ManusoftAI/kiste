@@ -93,12 +93,33 @@ UNVERIFIED = ("[Kiste: sehr kurze Aufnahme, Stimme nicht geprüft. Ist das die Z
               "es in einem ganzen Satz zu bestätigen.]")
 
 
+def _clock(when, today) -> str:
+    return f"{when:%H:%M} Uhr" + ("" if when.date() == today else f" am {when:%d.%m.}")
+
+
+_LATE = "Die Antwort wird erst später angehört, also keine Ankündigungen und keine Zwischenstände. Antworte so, wie es jetzt passt."
+
+
 def late_note(name, when, today) -> str:
     """The recording waited on the box until it was online again."""
-    day = "" if when.date() == today else f" am {when:%d.%m.}"
-    return (f"[Kiste: {name} hat diese Frage um {when:%H:%M} Uhr{day} aufgenommen; die Kiste war offline und "
-            f"konnte sie erst jetzt senden. Antworte so, wie es jetzt passt, und erwähne die Verspätung nur, wenn "
-            f"sie für die Antwort wichtig ist.]")
+    return (f"[Kiste: {name} hat diese Nachricht um {_clock(when, today)} aufgenommen; die Kiste war offline und "
+            f"konnte sie erst jetzt senden. {_LATE} Sag im ersten Satz kurz, worum es ging, etwa „Zum Einkauf: …“.]")
+
+
+def late_questions(name, questions, today) -> str:
+    """Several of them, for one answer."""
+    said = "\n".join(f"{_clock(when, today)}: {text}" for when, text in questions)
+    return (f"[Kiste: {name} hat unterwegs {len(questions)} Nachrichten aufgenommen; die Kiste war offline und konnte sie erst "
+            f"jetzt senden. Erledige alle und gib eine einzige gemeinsame Antwort. {_LATE} Sag bei jeder Nachricht zuerst kurz, "
+            f"worum es ging, dann in ein bis zwei Sätzen das Ergebnis. Gehören Nachrichten zusammen oder berichtigt eine die "
+            f"andere, fass sie zusammen. Rückfragen nur, wenn es ohne sie nicht geht, gesammelt am Schluss.]\n{said}")
+
+
+def missed_recordings(times, today) -> str:
+    clocks = list(dict.fromkeys(_clock(t, today) for t in times))
+    many = {2: "Zwei", 3: "Drei", 4: "Vier"}.get(len(times), str(len(times)))
+    count = "Eine Aufnahme" if len(times) == 1 else f"{many} Aufnahmen"
+    return f"{count} von {' und '.join(clocks) if len(clocks) < 3 else 'unterwegs'} konnte ich nicht verstehen."
 
 
 def interrupted_note(name, missed) -> str:
@@ -151,6 +172,8 @@ def owner_prompt(name, tools) -> str:
 Die Nachricht kommt aus einer Spracherkennung und kann Hörfehler enthalten, besonders bei Namen; deute sie sinnvoll \
 und frag nur nach, wenn es wirklich unklar ist. Deine Antwort wird vorgelesen:
 - kurz, normalerweise ein bis vier Sätze, gesprochenes Deutsch, du-Form
+- beginnt eine Nachricht mit "Ich erinnere mich ...", ist das meist ein verhörtes "Erinnere mich ...", also die Bitte um eine \
+Erinnerung. Nur wenn klar etwas aus der Vergangenheit erzählt wird, ist es keine
 - du heißt Kiste. Die Erkennung verhört den Namen oft, ein unpassendes erstes Wort wie "Piste", "Christe" oder "Küste" meint dich
 - kein Markdown, keine Listen, Tabellen, Überschriften, Emojis, Links, Dateipfade oder Code
 - Daten, Uhrzeiten und Beträge so, wie man sie ausspricht

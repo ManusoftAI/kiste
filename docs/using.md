@@ -96,7 +96,8 @@ gone from it, so that nobody else reads it.
 
 With a memory card nothing you say gets lost. The display says "Saved", the recording waits on the card, and goes out by itself as soon as the box is
 awake and reaches the server. Within two minutes the answer is read out as usual. Later you hear a gong, and the answer waits on the
-display until you tap it. The agent is told when you asked, so "in an hour" is understood correctly. Answers you have missed are read
+display until you tap it. The agent is told when you asked, so "in an hour" is understood correctly. Several recordings from the way get one
+answer together, which says what each was about; what could not be understood is mentioned at its end. Answers you have missed are read
 out after waking up if they are younger than 6 hours.
 
 **On the way:** store the hotspot of your phone under Setup, with "Use WireGuard here", and load a WireGuard file for the box, step by step [below](#wireguard). Then it reaches

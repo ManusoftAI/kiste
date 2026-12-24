@@ -75,6 +75,7 @@ box or phone ──recording──▶ api.py ─▶ voices.py ─▶ pipeline.py
 | "Learn my voice", the five sentences | `kiste/lesson.py`, `kiste/lang/<code>` | `tests/server/test_lesson.py` |
 | who is answered, voice check, kids mode | `kiste/voices.py`, `speaker.py`, `kiste/profiles.py` | `tests/server/test_voices.py`, `tests/server/test_speaker.py` |
 | the way of a question, errors, order | `kiste/pipeline.py`, `kiste/jobs.py` | `tests/server/test_robust.py`, `tests/flow` |
+| recordings the box sends late, one answer for all | `process_late` in `kiste/pipeline.py` | `tests/server/test_late.py` |
 | a call of the HTTP interface | `kiste/api.py` and `docs/protocol.md` | `tests/server/test_api.py` |
 | Claude Code, Codex, other models | `kiste/adapters/brain/` | `tests/server/test_brains.py` |
 | speech recognition, voices | `kiste/adapters/stt/`, `kiste/adapters/tts/` | `tests/server/test_audio.py`, `tests/server/test_parakeet.py` |

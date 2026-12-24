@@ -49,13 +49,22 @@ class Meetings:
 
     def topic(self, key: str) -> Topic:
         d = self.store.find(key)
-        t = read(d / "transcript.json") if d else {}
+        if not d:
+            raise LookupError(self.texts.GONE)
+        t = read(d / "transcript.json")
+        state = self.store.state(d, t)
+        command = f"cd {self.host.root} && .venv/bin/python -m {__name__}"
+        if state in ("silent", "failed"):   # nothing to talk about, but it can be deleted
+            about = self.texts.empty(self.host.owner, self.store.title(d) or self.texts.UNTITLED, self.store.when(d), state == "failed")
+            if self.host.acts:
+                about += self.texts.only_delete(command, d.name)
+            return Topic(about, self.host.memory(self.store.talk(d)))
         if not t:
-            raise LookupError(self.texts.NOT_YET if d else self.texts.GONE)
+            raise LookupError(self.texts.NOT_YET)
         about = self.texts.about(self.host.owner, self.store.title(d) or self.texts.UNTITLED, self.store.when(d),
                                  clock(t.get("seconds", 0)), t.get("speakers") or [])
         if self.host.acts:
-            about += self.texts.with_files(d, f"cd {self.host.root} && .venv/bin/python -m {__name__}", d.name)
+            about += self.texts.with_files(d, command, d.name)
         else:
             files = [f.read_text(encoding="utf-8") for f in (d / "minutes.md", d / "transcript.md") if f.exists()]
             about += self.texts.with_text("\n\n".join(files), ENOUGH)

@@ -34,6 +34,20 @@ Kommt es darauf an, sag dazu, dass du nicht sicher bist
 worum dich {owner or 'der Benutzer'} jetzt in diesem Gespräch bittet"""
 
     @staticmethod
+    def empty(owner, title, when, failed) -> str:
+        why = "Das Aufschreiben ist mehrmals gescheitert" if failed else "Darin hat niemand gesprochen, oder es war nicht zu verstehen"
+        return f"""\
+
+In diesem Gespräch geht es um ein aufgenommenes Meeting: "{title}", {when}. {why}, es gibt also kein Transkript und kein \
+Protokoll. Sag das, wenn nach dem Inhalt gefragt wird, und erfinde nichts. Meistens will {owner or 'der Benutzer'} es löschen."""
+
+    @staticmethod
+    def only_delete(command, key) -> str:
+        return f"""
+- zum Löschen führ diesen Befehl aus, fass die Dateien nie selbst an:
+  {command} delete {key}             (alles, endgültig: frag vorher einmal nach)"""
+
+    @staticmethod
     def with_files(folder, command, key) -> str:
         return f"""
 - die Dateien liegen in {folder}: minutes.md (Titel und Protokoll, kann fehlen) und transcript.md (wer wann was gesagt hat). \

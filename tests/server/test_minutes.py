@@ -168,6 +168,21 @@ def test_not_written_down_yet(m):
     assert ask(m)["error"] == de.Texts.NOT_YET
 
 
+@pytest.mark.parametrize("why", ["silent", "failed"])
+def test_one_without_content_can_be_deleted(m, why):
+    """There is nothing to talk about, but it must be possible to get rid of it by voice."""
+    if why == "silent":
+        store.write(m.dir / "transcript.json", json.dumps({"seconds": 9, "said": [], "speakers": []}))
+    else:
+        (m.dir / "transcript.json").unlink()
+        (m.dir / "tries").write_text(str(store.MAX_TRIES))
+    assert m.store.overview()[0]["state"] == why
+    assert ask(m, "Lösch das")["status"] == "done"
+    told = m.turns[-1].instructions
+    assert f"delete {m.dir.name}" in told and "transcript.md" not in told
+    assert ("gescheitert" in told) == (why == "failed")
+
+
 def test_only_the_owner_hears_of_it(m):
     job = m.ask(voice=(0.1, 3.0), about=ABOUT)
     assert job["status"] == "error" and not m.calls and job["answer"] == m.lang.UNKNOWN_VOICE

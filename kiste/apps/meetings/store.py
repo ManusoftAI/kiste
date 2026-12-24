@@ -140,7 +140,7 @@ class Store:
         arrived = (d / "end.json").stat().st_mtime
         return max(0, int((arrived + KEEP_DAYS * 86400 - time.time() + 86399) // 86400))
 
-    def _state(self, d: Path, t: dict) -> str:
+    def state(self, d: Path, t: dict) -> str:
         """gone, arriving, waiting, writing, failed, silent (nobody spoke), names (it is open who spoke) or ready."""
         if not (d / "end.json").exists():
             return "arriving"
@@ -159,7 +159,7 @@ class Store:
                     gone.append({"id": d.name, "t": 0, "s": 0, "state": "gone", "days": -1, "done": True})
                     continue
                 t, end = read(d / "transcript.json"), read(d / "end.json")
-                state = self._state(d, t)
+                state = self.state(d, t)
                 out.append({"id": d.name, "t": read(d / "meta.json").get("t") or 0,
                             "s": round(end["ms"] / 1000) if end.get("ms") else t.get("seconds", 0), "state": state,
                             "days": self._days_left(d) if state != "arriving" and any(d.glob("*.opus")) else -1,

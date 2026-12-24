@@ -33,6 +33,20 @@ matters, say that you are not sure
 what {owner or 'the user'} asks you to now, in this conversation"""
 
     @staticmethod
+    def empty(owner, title, when, failed) -> str:
+        why = "Writing it down has failed several times" if failed else "Nobody spoke in it, or it could not be understood"
+        return f"""\
+
+This conversation is about a recorded meeting: "{title}", {when}. {why}, so there is no transcript and there are no minutes. \
+Say so if asked what it was about, and invent nothing. Most likely {owner or 'the user'} wants to delete it."""
+
+    @staticmethod
+    def only_delete(command, key) -> str:
+        return f"""
+- to delete it, run this command, never touch the files yourself:
+  {command} delete {key}             (all of it, for good: ask once before)"""
+
+    @staticmethod
     def with_files(folder, command, key) -> str:
         return f"""
 - the files are in {folder}: minutes.md (title and minutes, may be missing) and transcript.md (who said what, with the \

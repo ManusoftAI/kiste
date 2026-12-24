@@ -111,16 +111,18 @@ class Store:
         write(d / "about.json", json.dumps({**read(d / "about.json"), **values}, ensure_ascii=False))
 
     def name(self, d: Path, number: int, name: str) -> None:
-        """Speaker `number` (from 1) is `name`, everywhere it is written. The same name twice is the same person."""
+        """Speaker `number` (from 1) is `name`, everywhere it is written. The same name twice is the same person: once it
+        gets its real name, all of them do. With the name it has already it stays unknown, and nobody has to ask again."""
         name, t = re.sub(r"[\s*#]+", " ", name).strip()[:40], read(d / "transcript.json")
         old = t.get("speakers") or []
         if not name or not 1 <= number <= len(old):
             raise ValueError(f"no name, or no speaker {number}")
-        new = [name if k == number - 1 else n for k, n in enumerate(old)]
+        same = [n == old[number - 1] and number - 1 in t.get("unnamed", []) for n in old]
+        new = [name if k == number - 1 or same[k] else n for k, n in enumerate(old)]
         t |= {"speakers": new, "unnamed": [k for k in t.get("unnamed", []) if k != number - 1]}
         write(d / "transcript.md", readable(t))
         write(d / "transcript.json", json.dumps(t, ensure_ascii=False, indent=1))
-        if old.count(old[number - 1]) > 1:   # which of the two is meant in the minutes?
+        if old[number - 1] in new and new != old:   # which of the two is meant in the minutes?
             return
         if (d / "minutes.md").exists():
             write(d / "minutes.md", rename((d / "minutes.md").read_text(encoding="utf-8"), old, new))

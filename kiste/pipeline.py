@@ -16,7 +16,7 @@ from .conversation import Interruptions
 from .jobs import Jobs, is_done
 from .lesson import Lesson
 from .profiles import Profile
-from .speech import Reader, Voice
+from .speech import PLAY, Reader, Voice
 from .voices import FOREIGN, VoiceCheck
 
 log = logging.getLogger("kiste.pipeline")
@@ -186,7 +186,7 @@ class Pipeline:
             return
         started = time.monotonic()
         who = "owner"
-        reader = entry = None
+        reader = entry = play = None
         timings: dict = {}
         said: list[str] = []
         profile = self.owner
@@ -209,7 +209,7 @@ class Pipeline:
             if job.get("lesson") and not profile.foreign:
                 return self._lesson(job, text, timings)
             if job.get("about"):
-                profile = self._about(job["about"])
+                profile, play = self._about(job["about"])
             fresh, wish = bool(job.get("new")), command(text, self.lang)
             if profile.foreign and wish != "new":
                 wish = None   # the rest is only for the owner
@@ -230,10 +230,10 @@ class Pipeline:
 
             self.jobs.update(job_id, status="thinking", parts=[])   # a requeued job starts its parts over
             t = time.monotonic()
-            reader = Reader(self.jobs, self.voice, job_id)
+            reader = Reader(self.jobs, self.voice, job_id, play)
 
             def say(piece: str) -> None:   # interim updates are voiced (and shown) while the brain works on
-                said.append(piece.strip())
+                said.append((PLAY.sub("♪", piece) if play else piece).strip())
                 self.jobs.update(job_id, answer=" ".join(said))
                 reader.say(piece)
 
@@ -284,13 +284,14 @@ class Pipeline:
             self._report(job_id, profile, e, reader, bool(said), timings,
                          self._missed_recordings(missed) if missed else "")
 
-    def _about(self, about: str) -> Profile:
-        """The owner in a conversation of its own, started in an app: with its memory, and told what it is about."""
+    def _about(self, about: str) -> tuple[Profile, object]:
+        """The owner in a conversation of its own, started in an app: with its memory, and told what it is about. And what
+        plays the sounds of the app."""
         try:
             topic = self.topic(about)
         except LookupError as e:
             raise Spoken(str(e.args[0]) if e.args else self.owner.failed)
-        return replace(self.owner, memory=topic.memory, instructions=self.owner.instructions + topic.instructions + "\n")
+        return replace(self.owner, memory=topic.memory, instructions=self.owner.instructions + topic.instructions + "\n"), topic.play
 
     def _listen(self, job: dict) -> str:
         text = self.stt.transcribe(self.jobs.dir(job["id"]) / job["input"], self.lang.CODE)

@@ -113,7 +113,8 @@ If others can use it as well, send it to us: into `kiste/lang/<code>/` instead o
 
 An app is a folder in `kiste/apps/` with a function `create(host)`. It gets a `Host` with everything it may use: its own folder in
 `data/`, the ears, the voiceprint, the language model without tools, a memory. It gives back `start()`, `routes()` for its
-calls below `/api/box/<name>`, and `topic(key)` for conversations about something (`about=<name>:<key>` in `/api/ask`). The contract is
+calls below `/api/box/<name>`, and `topic(key)` for conversations about something (`about=<name>:<key>` in `/api/ask`). With `play` in the
+topic, `[[play <key>]]` in an answer becomes a sound of the app. The contract is
 [`kiste/apps/__init__.py`](../kiste/apps/__init__.py), `kiste/apps/meetings/` the example. The rest of the server knows no app by name, a test
 watches that. Texts of an app are in the app, in every language it knows, otherwise English.
 

@@ -2,16 +2,19 @@
 
 store.py       the files of a meeting, its state, tidying up
 transcript.py  who said what, with speakers.py
+samples.py     what each of them sounded like, to give them their names
 minutes.py     title and minutes
 lang/          everything in the languages of the user
 __main__.py    commands for the brain: name a speaker, delete a meeting ..."""
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi import HTTPException, Request
 
 from kiste.apps import Host, Topic
 
-from . import lang
+from . import lang, samples
 from .minutes import Minutes
 from .store import Store, clock, read
 from .transcript import Transcripts
@@ -64,11 +67,30 @@ class Meetings:
         about = self.texts.about(self.host.owner, self.store.title(d) or self.texts.UNTITLED, self.store.when(d),
                                  clock(t.get("seconds", 0)), t.get("speakers") or [])
         if self.host.acts:
-            about += self.texts.with_files(d, command, d.name)
+            about += self.texts.with_files(d, command, d.name) + self._voices(d, t)
         else:
             files = [f.read_text(encoding="utf-8") for f in (d / "minutes.md", d / "transcript.md") if f.exists()]
             about += self.texts.with_text("\n\n".join(files), ENOUGH)
-        return Topic(about, self.host.memory(self.store.talk(d)))
+        return Topic(about, self.host.memory(self.store.talk(d)), lambda key, path: self._play(d, key, path))
+
+    def _voices(self, d: Path, t: dict) -> str:
+        """How to find out together who spoke. Whoever spoke most comes first."""
+        if not samples.there(d):
+            return self.texts.NO_SOUND
+        names, open_ = t.get("speakers") or [], t.get("unnamed") or []
+        spoke = [sum(s["end"] - s["start"] for s in t["said"] if s["speaker"] == k) for k in range(len(names))]
+        rows = [self.texts.voice(k + 1, names[k], clock(spoke[k]), len(samples.times(t, k)), k in open_)
+                for k in sorted(range(len(names)), key=lambda k: -spoke[k])]
+        return self.texts.voices("\n".join(rows), self.host.owner)
+
+    def _play(self, d: Path, key: str, path: Path) -> str:
+        """`2` = what speaker 2 sounds like, `2 3` = the third example of it."""
+        speaker, _, example = key.partition(" ")
+        names = read(d / "transcript.json").get("speakers") or []
+        if not (speaker.isdecimal() and 1 <= int(speaker) <= len(names) and (example or "1").isdecimal()
+                and samples.save(d, int(speaker) - 1, int(example or 1), path)):
+            raise LookupError(self.texts.NO_SAMPLE)
+        return names[int(speaker) - 1]
 
 
 def create(host: Host) -> Meetings:

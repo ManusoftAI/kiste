@@ -24,6 +24,9 @@ _MARKDOWN = [
 ]
 
 
+PLAY = re.compile(r"\[\[\s*play\s+([^\[\]]{1,40}?)\s*\]\]")   # a sound in the middle of an answer, see apps.Topic.play
+
+
 def speakable(text: str) -> str:
     for rx, rep in _MARKDOWN:
         text = rx.sub(rep, text)
@@ -139,36 +142,55 @@ class Reader:
     """Voices text pieces in order on its own thread while the brain keeps working: part1.m4a, part2.m4a …
     appear in the job (field `parts`) as soon as each is ready; finish() then writes answer.m4a with all of it."""
 
-    def __init__(self, jobs, voice: Voice, job_id: str):
+    def __init__(self, jobs, voice: Voice, job_id: str, play=None):
+        """play: see apps.Topic"""
+        self.play = play
         self.jobs, self.voice, self.job_id, self.dir = jobs, voice, job_id, jobs.dir(job_id)
         self.wavs: list[Path] = []
         self.parts: list[str] = []
         self.texts: list[str] = []                 # spoken text of each part, the box shows it
         self.first_audio: Optional[float] = None   # time.monotonic() when part 1 was ready
-        self._q: "queue.Queue[Optional[str]]" = queue.Queue()
+        self._q: "queue.Queue[Optional[tuple[str, bool]]]" = queue.Queue()
         self._thread = threading.Thread(target=self._run, daemon=True)
         self._thread.start()
 
     def say(self, text: str) -> None:
-        text = speakable(text)
-        if text:
-            self._q.put(text)
+        for n, piece in enumerate(PLAY.split(text) if self.play else [text]):   # every second one is the key of a sound
+            if n % 2:
+                self._q.put((piece, True))
+            elif piece := speakable(piece).lstrip(".,;:!? " if n else ""):   # the full stop behind a sound
+                self._q.put((piece, False))
 
     def _run(self) -> None:
-        while (text := self._q.get()) is not None:
+        while (item := self._q.get()) is not None:
+            text, sound = item
+            if sound:
+                try:
+                    self._part(lambda wav: self.play(text, wav))
+                    continue
+                except LookupError as e:
+                    text = str(e.args[0]) if e.args else ""
+                except Exception:
+                    log.exception("job %s: playing %s failed", self.job_id, text)
+                    continue
             for chunk in chunk_answer(text, self.voice.lang):
                 try:   # one by one: if one fails, the rest of the answer still comes
-                    n = len(self.parts) + 1
-                    wav = self.voice.wav(chunk, self.dir / f"part{n}.wav")
-                    audio.wav_to_m4a([wav], self.dir / f"part{n}.m4a")
-                    self.wavs.append(wav)
-                    self.parts.append(f"part{n}.m4a")
-                    self.texts.append(chunk)
-                    self.jobs.update(self.job_id, parts=list(self.parts), part_texts=list(self.texts))
-                    if self.first_audio is None:
-                        self.first_audio = time.monotonic()
+                    self._part(lambda wav: self.voice.wav(chunk, wav) and chunk)
                 except Exception:
                     log.exception("job %s: voicing a part failed", self.job_id)
+
+    def _part(self, make) -> None:
+        """make(file) writes the sound and returns its text."""
+        n = len(self.parts) + 1
+        wav = self.dir / f"part{n}.wav"
+        text = make(wav)
+        audio.wav_to_m4a([wav], self.dir / f"part{n}.m4a")
+        self.wavs.append(wav)
+        self.parts.append(f"part{n}.m4a")
+        self.texts.append(text)
+        self.jobs.update(self.job_id, parts=list(self.parts), part_texts=list(self.texts))
+        if self.first_audio is None:
+            self.first_audio = time.monotonic()
 
     def finish(self) -> Optional[Path]:
         self._q.put(None)

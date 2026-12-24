@@ -39,6 +39,8 @@ class Topic:
     """What a conversation is about that was started in an app."""
     instructions: str                            # added to those of the owner
     memory: object                               # from Host.memory
+    play: Optional[Callable[[str, Path], str]] = None   # for [[play <key>]] in an answer: writes that sound to a WAV file.
+                                                 # -> what the display shows meanwhile. LookupError(text to say) if there is none
 
 
 @runtime_checkable

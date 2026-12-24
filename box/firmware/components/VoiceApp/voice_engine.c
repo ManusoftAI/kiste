@@ -235,8 +235,25 @@ bool ve_get_paused(void) { return s_st.paused; }
 
 void ve_set_foreground_cb(void (*cb)(void)) { s_fg_cb = cb; }
 
+static volatile bool s_aside;   // the microphone belongs to the meeting app
+bool ve_aside(void) { return s_aside; }
+
+bool ve_set_aside(bool on)
+{
+    if (on && ve_in_use()) return false;
+    s_aside = on;
+    if (on && ve_recording()) {   // the key was pressed at the same moment: the question goes first
+        s_aside = false;
+        return false;
+    }
+    box_service_no_restart(on);
+    if (!on && s_ev) xEventGroupSetBits(s_ev, EV_CHECK);   // what has come in the meantime?
+    return true;
+}
+
 void ve_start_recording(void)
 {
+    if (s_aside) return;
     s_press_at = esp_timer_get_time();
     xEventGroupClearBits(s_ev, EV_STOP);   // from now on EV_STOP means: released after this press
     xEventGroupSetBits(s_ev, EV_START);
@@ -247,7 +264,7 @@ void ve_cancel(void) { xEventGroupSetBits(s_ev, EV_CANCEL); }
 // Interrupt if the key was pressed again or cancelled
 static bool interrupted(void)
 {
-    return xEventGroupGetBits(s_ev) & (EV_START | EV_CANCEL);
+    return s_aside || (xEventGroupGetBits(s_ev) & (EV_START | EV_CANCEL));
 }
 
 // Pause between two attempts: a key press ends it at once
@@ -1769,6 +1786,7 @@ void ve_read_late(void)
 
 bool ve_hold_awake(void)
 {
+    if (s_aside) return true;
     if (s_st.paused && s_st.state == VE_SPEAKING && esp_timer_get_time() - s_paused_at < PAUSE_AWAKE_US) return true;
     if (s_st.state != VE_THINKING && rq_count() == 0 && (s_late_n == 0 || s_foreign)) {   // answers held back: waiting does not help
         s_hold_since = 0;
@@ -2234,7 +2252,7 @@ static void setup_closed(void)
 bool ve_use_server(int id)
 {
     // A recording belongs to the server it was spoken for. On the card it waits there for that server.
-    if (!s_ev || ve_recording() || (s_st.state == VE_SENDING && !s_rec_sd)) return false;
+    if (!s_ev || s_aside || ve_recording() || (s_st.state == VE_SENDING && !s_rec_sd)) return false;
     s_want = id;
     xEventGroupSetBits(s_ev, EV_SWITCH | EV_CANCEL);
     return true;
@@ -2263,6 +2281,12 @@ static void engine_task(void *arg)
             xEventGroupClearBits(s_ev, EV_SWITCH);
             switch_server();
             next_check = xTaskGetTickCount() + pdMS_TO_TICKS(1000);
+            continue;
+        }
+        if (s_aside) {
+            xEventGroupClearBits(s_ev, EV_START | EV_STOP | EV_CHECK | EV_JINGLE | EV_READ);
+            battery_check();
+            next_check = xTaskGetTickCount() + pdMS_TO_TICKS(2000);
             continue;
         }
         if (s_fg_pending && box_power_screen() != BOX_SCREEN_OFF && s_fg_cb) {

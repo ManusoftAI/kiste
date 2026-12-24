@@ -193,14 +193,16 @@ void box_service_set_ota_start_cb(void (*cb)(void)) { s_ota_start_cb = cb; }
 // Do not load or restart in the middle of a conversation: the restart would cut off recording or answer
 static bool (*s_busy_cb)(void);
 void box_service_set_busy_cb(bool (*cb)(void)) { s_busy_cb = cb; }
-static bool busy(void) { return box_setup_active() || (s_busy_cb && s_busy_cb()); }
+static volatile bool s_no_restart;
+void box_service_no_restart(bool on) { s_no_restart = on; }
+static bool busy(void) { return s_no_restart || box_setup_active() || (s_busy_cb && s_busy_cb()); }
 // Longer than the longest recording (MAX_REC_SD_S), but not forever: an answer may stay paused for hours
 #define QUIET_WAIT_S (15 * 60)
 static void wait_until_quiet(int max_s)
 {
     if (!busy()) return;
     ESP_LOGI(TAG, "update waits until the conversation or the setup is over");
-    for (int i = 0; i < max_s && busy(); i++) vTaskDelay(pdMS_TO_TICKS(1000));
+    for (int i = 0; i < max_s && busy(); i += !s_no_restart) vTaskDelay(pdMS_TO_TICKS(1000));
 }
 
 // A download that broke off goes on where it stopped at the next attempt (Range), as long as it is the same

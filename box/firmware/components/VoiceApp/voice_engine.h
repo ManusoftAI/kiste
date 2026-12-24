@@ -49,6 +49,10 @@ void ve_cancel(void);
 // Another server (number from box_config). Waiting or reading out ends, nothing gets lost.
 // false = not now: a recording is running
 bool ve_use_server(int id);
+// Something else needs the microphone for long (meeting): no recording, no gong, no deep sleep, no update until false.
+// Answers that come meanwhile are announced afterwards. false = not now: a question or answer is running
+bool ve_set_aside(bool on);
+bool ve_aside(void);
 void ve_set_muted(bool muted);
 bool ve_get_muted(void);
 void ve_get_status(ve_status_t *out);   // ~4.8 KB: never copy it to a small task stack

@@ -44,6 +44,8 @@ void box_wg_notify(void);           // look at the tunnel again now
 void box_service_set_ota_start_cb(void (*cb)(void));
 /** true = in a conversation: updates wait for so long (begin and restart). */
 void box_service_set_busy_cb(bool (*cb)(void));
+/** While true they wait without a limit: a meeting can take hours. */
+void box_service_no_restart(bool on);
 
 #ifdef __cplusplus
 }

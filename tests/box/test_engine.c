@@ -1253,6 +1253,51 @@ STORY(shorten_umlauts)
     }
 }
 
+// ---- meeting: the microphone belongs to somebody else
+static void meeting_on(void) { CHECK(ve_set_aside(true), "the meeting cannot start, state %d", s_st.state); }
+static void meeting_off(void) { ve_set_aside(false); }
+static void meeting_refused(void) { CHECK(!ve_set_aside(true) && !ve_aside(), "meeting in the middle of a question"); }
+static void meeting_runs(void)
+{
+    CHECK(ve_hold_awake(), "deep sleep in the middle of a meeting");
+    CHECK(S->no_restart, "an update would restart the box in the middle of a meeting");
+    CHECK(!ve_recording() && times("pling") == 1, "a question in the middle of a meeting");
+}
+
+static void meeting_was_quiet(void) { HEARD("pling plong "); meeting_off(); }
+
+DECL(meeting_in_peace);   // the key does nothing, the saved question gets out and is announced only afterwards
+STORY(meeting_in_peace)
+{
+    net_off();
+    speak(10, 3);
+    sim_at(60, dark);
+    sim_at(70, meeting_on);
+    sim_at(80, net_on);
+    sim_at(100, press);
+    sim_at(101, release);
+    sim_at(102, meeting_runs);
+    sim_at(4000, meeting_runs);   // over an hour: longer than the box stays awake for anything else
+    sim_at(4001, meeting_was_quiet);
+    sim_run(4100);
+    CHECK(times("gong") == 1, "the saved question got lost");
+    CHECK(!S->no_restart, "no updates any more after the meeting");
+}
+
+DECL(meeting_waits_for_the_answer);
+STORY(meeting_waits_for_the_answer)
+{
+    slow();
+    speak(10, 3);
+    sim_at(11, meeting_refused);   // recording
+    sim_at(20, meeting_refused);   // waiting for the answer
+    sim_at(120, meeting_on);
+    sim_at(130, meeting_off);
+    speak(140, 3);
+    sim_run(250);
+    HEARD("pling plong play:1.1 play:1.2 pling plong play:2.1 play:2.2 ");
+}
+
 static void cleanup_dir(void)
 {
     char cmd[96];
@@ -1286,6 +1331,7 @@ int main(int argc, char **argv)
         T(server_list_while_reading), T(server_in_use_removed), T(mac_without_tunnel), T(second_question_ok), T(second_question_slow), T(second_question_laggy), T(second_question_stuck),
         T(second_question_server_gone), T(second_question_no_wifi), T(second_question_lossy),
         T(card_fails_in_a_long_recording), T(other_box_asks), T(part_without_an_address), T(wav_with_a_wrong_length),
+        T(meeting_in_peace), T(meeting_waits_for_the_answer),
     };
     // An error in a story has to be counted. Once it was not, and every run was "ok".
     sim_reset();

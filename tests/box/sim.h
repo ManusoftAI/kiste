@@ -19,6 +19,7 @@ typedef struct {   // survives a simulated restart (shared memory)
     void (*setup_closed)(void);
     bool wlan, tunnel_wanted, tunnel_up, server_up, board_late;
     int lose_next;                    // this many answers to "is there a part?" get lost
+    bool no_restart;                  // updates have to wait, however long it takes
     int log_reads;                    // how often the log was read for sending
     int lose_replies;                 // this many answers to uploads get lost
     int screen;                       // box_screen_t

@@ -173,6 +173,7 @@ const char *box_device(void) { return "a1b2c3"; }
 bool box_ota_busy(void) { return false; }
 void box_service_set_ota_start_cb(void (*cb)(void)) {}
 void box_service_set_busy_cb(bool (*cb)(void)) {}
+void box_service_no_restart(bool on) { S->no_restart = on; }
 uint32_t box_boot_id(void) { return 1; }
 bool box_sdlog_active(void) { return false; }
 size_t box_sdlog_next(uint32_t *b, uint32_t *p, char *o, size_t m) { return 0; }

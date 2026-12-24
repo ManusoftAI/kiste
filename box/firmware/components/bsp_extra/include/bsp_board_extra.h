@@ -63,6 +63,7 @@ typedef enum {
     BSP_EXTRA_AUDIO_OWNER_NONE = 0,
     BSP_EXTRA_AUDIO_OWNER_DIAGNOSTICS,
     BSP_EXTRA_AUDIO_OWNER_VOICE,   // Kiste: voice app
+    BSP_EXTRA_AUDIO_OWNER_MEETING, // Kiste: meeting app
     BSP_EXTRA_AUDIO_OWNER_MAX,
 } bsp_extra_audio_owner_t;
 
@@ -173,6 +174,9 @@ esp_err_t bsp_extra_codec_set_voice_fs(uint32_t rate, uint32_t bits_cfg,
                                        uint8_t record_channels,
                                        uint16_t record_tdm_slot_mask,
                                        uint16_t record_mic_gain_mask);
+
+/** Kiste: another gain than CODEC_DEFAULT_ADC_VOLUME, until the next bsp_extra_codec_set_voice_fs(). */
+esp_err_t bsp_extra_codec_set_mic_gain(uint16_t mic_gain_mask, float db);
 
 /**
  * @brief Return whether the active-high ES8311 PA GPIO is currently asserted.

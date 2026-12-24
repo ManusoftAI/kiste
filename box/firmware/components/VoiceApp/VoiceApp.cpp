@@ -652,7 +652,9 @@ void VoiceApp::buttonTask(void *arg)
             home_at = t;
         } else if (hl != home_stable && t - home_at >= 30000) {
             home_stable = hl;
-            if (hl == 0) {
+            if (hl == 0 && ve_aside()) {
+                box_power_wake();   // a meeting is being recorded: only look at it
+            } else if (hl == 0) {
                 const bool dark = box_power_screen() == BOX_SCREEN_OFF;
                 box_power_wake();
                 VoiceApp *self = _instance;
@@ -680,7 +682,9 @@ void VoiceApp::buttonTask(void *arg)
         } else if (lvl != stable && t - sampled_at >= 30000) {
             stable = lvl;
             VoiceApp *self = _instance;
-            if (self && lvl == 0) {
+            if (lvl == 0 && ve_aside()) {
+                box_power_wake();
+            } else if (self && lvl == 0) {
                 // Display off: stay dark, feedback only by sound (pling/plong). Otherwise as usual:
                 // display on and voice app to the front. A press always records, also while an answer is
                 // read out or waited for (follow-up); the interrupted answer does not get lost.

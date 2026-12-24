@@ -59,6 +59,8 @@ const char *bsp_extra_audio_owner_name(bsp_extra_audio_owner_t owner)
         return "Diagnostics";
     case BSP_EXTRA_AUDIO_OWNER_VOICE:
         return "Voice";
+    case BSP_EXTRA_AUDIO_OWNER_MEETING:
+        return "Meeting";
     case BSP_EXTRA_AUDIO_OWNER_MAX:
     default:
         return "Invalid";
@@ -197,6 +199,12 @@ esp_err_t bsp_extra_codec_set_fs(uint32_t rate, uint32_t bits_cfg, i2s_slot_mode
     ESP_LOGI(TAG, "Board Manager playback ready: %lu Hz/%lu-bit/%dch",
              (unsigned long)rate, (unsigned long)bits_cfg, (int)ch);
     return ESP_OK;
+}
+
+esp_err_t bsp_extra_codec_set_mic_gain(uint16_t mic_gain_mask, float db)
+{
+    ESP_RETURN_ON_FALSE(record_dev_handle, ESP_ERR_INVALID_STATE, TAG, "Capture codec is not initialized");
+    return esp_codec_dev_set_in_channel_gain(record_dev_handle, mic_gain_mask, db) == ESP_CODEC_DEV_OK ? ESP_OK : ESP_FAIL;
 }
 
 esp_err_t bsp_extra_codec_set_voice_fs(uint32_t rate, uint32_t bits_cfg,

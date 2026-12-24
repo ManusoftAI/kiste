@@ -10,7 +10,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 COMP = ROOT / "box/firmware/components"
 UI = [p for d in ("Settings", "VoiceApp", "UsageApp") for p in (COMP / d).rglob("*.[ch]pp")]
-UI += [*(COMP / "ServerApp").glob("*.c*"), *(COMP / "box_config/lang").glob("*.h"), COMP / "UsageApp/usage_text.h"]
+UI += [*(COMP / "ServerApp").glob("*.c*"), *(COMP / "MeetingApp").glob("*.c*"), *(COMP / "box_config/lang").glob("*.h"), COMP / "UsageApp/usage_text.h"]
 UI += [COMP / "VoiceApp/voice_engine.c", COMP / "VoiceApp/voice_engine.h", ROOT / "box/firmware/main/main.cpp"]
 
 
@@ -248,3 +248,5 @@ def test_an_update_waits_longer_than_a_recording_can_take():
     service = (folder / "box_service/box_service.c").read_text()
     minutes = int(re.search(r"define QUIET_WAIT_S \((\d+) \* 60\)", service)[1])
     assert minutes * 60 > longest and re.findall(r"^ +wait_until_quiet\((\w+)\);", service, re.M) == ["QUIET_WAIT_S"] * 2
+    # a meeting can take hours: while it runs the waiting does not end
+    assert re.search(r"busy\(void\) \{ return s_no_restart \|\|", service) and "busy(); i += !s_no_restart)" in service

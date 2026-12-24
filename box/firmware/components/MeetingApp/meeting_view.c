@@ -131,7 +131,7 @@ void meeting_view_create(lv_obj_t *screen, void (*start)(void), void (*stop)(voi
     lv_obj_t *dot = round_shape(s_dark_group, 26, RED);
     lv_obj_remove_flag(dot, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_align(dot, LV_ALIGN_LEFT_MID, 40, 0);
-    s_dark_time = text(s_dark_group, ui_font(40), 0xD0D0D0, "");
+    s_dark_time = text(s_dark_group, ui_font(40), 0xFFFFFF, "");
     lv_obj_align(s_dark_time, LV_ALIGN_LEFT_MID, 86, 0);
 }
 

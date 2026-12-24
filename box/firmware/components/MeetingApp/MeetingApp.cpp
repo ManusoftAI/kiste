@@ -17,6 +17,8 @@ LV_IMG_DECLARE(img_app_voice);
 
 namespace esp_brookesia::apps {
 
+#define DARK_PERCENT 50   // almost everything is black: must be readable from across the table and hardly costs battery
+
 static lv_timer_t *s_timer;
 
 static const char *note_text(const meet_status_t &st)
@@ -59,6 +61,10 @@ static void refresh(lv_timer_t *)
     v.working = st.state == MEET_STARTING || st.state == MEET_SAVING;
     v.saved = st.state == MEET_IDLE && st.note == MEET_OK && st.seconds;
     v.dark = box_power_screen() == BOX_SCREEN_DIM;
+    static bool was_dark;
+    const bool dark = v.dark && v.recording;
+    if (dark && !was_dark) box_power_dim_level(DARK_PERCENT);
+    was_dark = dark;
     v.seconds = st.seconds;
     v.level = st.level;
     v.battery = pct;

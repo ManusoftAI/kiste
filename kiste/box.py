@@ -13,7 +13,7 @@ from .settings import timezone_rule
 
 LOG_KEEP_DAYS = 14
 PING_WAIT = "1000" if sys.platform == "darwin" else "1"   # one second: macOS counts in ms
-_NOISE = re.compile(r"Failed to acquire LVGL lock|^\s*$")
+_BUSY = "Failed to acquire LVGL lock"   # normal while the display draws, up to ten a second: only their number is kept
 
 
 def clean(value: str) -> str:
@@ -67,7 +67,10 @@ class Box:
         if pos + len(body) <= self._log_end.get(key, -1):
             return False
         self._log_end[key] = pos + len(body)
-        lines = [x for x in body.decode("utf-8", "replace").splitlines() if not _NOISE.search(x)]
+        text = body.decode("utf-8", "replace").splitlines()
+        lines = [x for x in text if x.strip() and _BUSY not in x]
+        if busy := sum(_BUSY in x for x in text):   # many in a short time: something holds on to the display
+            lines.append(f"(display busy: {busy} times)")
         now = datetime.now().astimezone()
         self.log_dir.mkdir(parents=True, exist_ok=True)
         path = self.log_dir / f"{now:%Y-%m-%d}.log"

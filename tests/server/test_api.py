@@ -227,6 +227,9 @@ def test_box_status_and_log(api):
     for _ in range(2):   # the answer got lost: the same piece once more
         api.post(f"/api/box/log?boot={boot}&pos=0", content=b"Zeile 1\n")
     assert next(api.w.box.log_dir.glob("*.log")).read_text().count("Zeile 1") == 1
+    api.post(f"/api/box/log?boot={boot}&pos=100", content=b"E (1) adapter: Failed to acquire LVGL lock\n" * 3 + b"Zeile 2\n")
+    text = next(api.w.box.log_dir.glob("*.log")).read_text()
+    assert "Zeile 2\n(display busy: 3 times)\n" in text and "LVGL" not in text
     assert api.post("/api/box/log", content=b"x" * 70000).status_code == 413
 
 

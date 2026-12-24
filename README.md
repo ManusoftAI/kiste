@@ -152,3 +152,4 @@ on the box. The box knows no vendors, so a new one needs no new firmware.
 
 [AGPL-3.0-or-later](LICENSE), with an exception for Espressif's libraries in the firmware: [NOTICE.md](NOTICE.md).
 You may build, change and sell it. If you pass on a changed version or offer it as a service, its source has to be open too.
+The name, the logo and the pictures are not included: [use your own](NOTICE.md#name-logo-and-pictures) for your own product.

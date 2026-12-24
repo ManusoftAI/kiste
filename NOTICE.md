@@ -14,6 +14,19 @@ libraries that Espressif Systems publishes for its chips under the "Espressif MI
 result. Those libraries may only be used on Espressif products. Their own licenses keep applying to them, and you do not
 have to provide their source code.
 
+## Name, logo and pictures
+
+The license above covers the program: code, texts, built-in designs and the icons of the user interface. It does not cover:
+
+- the names "Kiste" and "ManusoftAI" as product names, and their logos (among them the start picture
+  `box/firmware/main/assets/img_boot_kiste.png`)
+- the pictures and the video in `docs/` (`banner.webp`, `designs.webp`, `kiste.webp`, `kiste.mp4`, `photos.webp`)
+
+Copyright (C) 2026 Manuel Trunk (ManusoftAI), all rights reserved. You may pass them on unchanged as part of an unmodified
+copy of this project, keep them in a fork you use to contribute, and show them when you write about Kiste. For your own
+product or a changed version that you publish, use your own name, logo and pictures. You may say that it is based on Kiste.
+No trademark rights are granted (section 7(e) of the license). Versions up to 0.1.1 were published without this section.
+
 ## Parts by others
 
 - `box/firmware` started from Waveshare's factory firmware for the ESP32-S3-Touch-AMOLED-2.16, Copyright 2026 Waveshare,

@@ -1081,7 +1081,8 @@ static void battery_tell(void)
 // PART_LOST = did not arrive (again later), PART_BROKEN = the server does not have it or it is broken
 typedef enum { PART_PLAYED, PART_LOST, PART_BROKEN } part_result_t;
 
-static part_result_t play_url(const char *url)
+// *gong: sound it right before the answer, not before the download, which may take a minute. Afterwards false if it has
+static part_result_t play_url(const char *url, bool *gong)
 {
     size_t len = 0;
     int64_t t0 = esp_timer_get_time();
@@ -1089,6 +1090,8 @@ static part_result_t play_url(const char *url)
     uint8_t *data = download(url, "mp3", &len, &refused);   // MP3: ~10x smaller than WAV
     if (!data) return refused ? PART_BROKEN : PART_LOST;
     ESP_LOGI(TAG, "part loaded: %u KB in %d ms", (unsigned)(len / 1024), (int)((esp_timer_get_time() - t0) / 1000));
+    if (*gong) play_gong();
+    *gong = false;
     VE_TRACE("play:%s", strrchr(url, '=') ? strrchr(url, '=') + 1 : url);
     bool ok = memcmp(data, "RIFF", 4) == 0 ? play_wav(data, len) : play_mp3(data, len);
     free(data);
@@ -1406,10 +1409,10 @@ static fa_result_t fetch_answer(const char *job_id, int start_after, bool *serve
             // Muted, it is read: display bright and on for the full time (dimmed, it would go off right afterwards)
             if (muted && !is_dark) box_power_wake();
             if (!muted && purl && *purl) {
-                if (gong) play_gong();
-                const part_result_t pr = play_url(purl);
+                const part_result_t pr = play_url(purl, &gong);
+                s_gong = gong;   // still to come
                 played = pr == PART_PLAYED;
-                last_sound = esp_timer_get_time();
+                if (played) last_sound = esp_timer_get_time();
                 if (pr == PART_LOST && !interrupted()) {
                     // Do not skip it silently: once more now, otherwise check_missed catches up from here
                     // If it does not come in three attempts (server reachable otherwise), go on without it: it would hold up

@@ -1301,6 +1301,23 @@ STORY(meeting_in_peace)
     CHECK(sim_wifi_ps_now() == WIFI_PS_NONE, "power saving stays on after the meeting");
 }
 // Not switched with every question any more, see wifi_ps()
+// The gong says "here is the answer": it sounded before the download, and then nothing came for a minute
+static void parts_stuck(void) { S->parts_down = true; }
+static void parts_come(void) { S->parts_down = false; }
+static void no_gong_yet(void) { CHECK(times("gong") == 0, "gong, but the answer is not there yet"); }
+DECL(gong_only_with_the_answer);
+STORY(gong_only_with_the_answer)
+{
+    S->delay = 30000000;
+    speak(10, 3);
+    sim_at(20, dark);
+    sim_at(21, parts_stuck);
+    sim_at(80, no_gong_yet);
+    sim_at(81, parts_come);
+    sim_run(200);
+    CHECK(heard_all(1), "the answer is missing: %s", S->trace);
+    CHECK(times("gong") == 1 && strstr(S->trace, "gong play:1.1"), "the gong belongs right before the answer: %s", S->trace);
+}
 DECL(wifi_power_saving_stays_off);
 STORY(wifi_power_saving_stays_off)
 {
@@ -1446,7 +1463,7 @@ int main(int argc, char **argv)
         T(server_list_while_reading), T(server_in_use_removed), T(mac_without_tunnel), T(second_question_ok), T(second_question_slow), T(second_question_laggy), T(second_question_stuck),
         T(second_question_server_gone), T(second_question_no_wifi), T(second_question_lossy),
         T(card_fails_in_a_long_recording), T(other_box_asks), T(part_without_an_address), T(wav_with_a_wrong_length),
-        T(meeting_in_peace), T(wifi_power_saving_stays_off), T(talks_about_a_meeting), T(every_topic_starts_empty), T(gong_of_an_app), T(nobody_is_there), T(meeting_waits_for_the_answer),
+        T(meeting_in_peace), T(wifi_power_saving_stays_off), T(gong_only_with_the_answer), T(talks_about_a_meeting), T(every_topic_starts_empty), T(gong_of_an_app), T(nobody_is_there), T(meeting_waits_for_the_answer),
     };
     // An error in a story has to be counted. Once it was not, and every run was "ok".
     sim_reset();

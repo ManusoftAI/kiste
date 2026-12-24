@@ -33,3 +33,20 @@ def test_nothing_else_can_be_written(api, path):
 
 def test_only_with_the_token(api):
     assert api.post(f"{BASE}/000.opus", content=b"x", headers={"Authorization": "Bearer wrong"}).status_code == 401
+
+
+def test_a_box_sees_its_own_meetings(api):
+    for n, device in enumerate(("kiste-1", "kiste-2", "")):
+        api.post(f"/api/box/meetings/2026122{n}-1/meta.json?device={device}", content=b'{"t":%d}' % (100 + n))
+    def seen(device):
+        return [m["id"] for m in api.get(f"/api/box/meetings?device={device}").json()["meetings"]]
+    assert seen("kiste-1") == ["20261222-1", "20261220-1"] and seen("kiste-2") == ["20261222-1", "20261221-1"]
+    assert len(seen("")) == 3
+    assert api.get("/api/box/meetings", headers={"Authorization": "Bearer wrong"}).status_code == 401
+
+
+def test_the_list_fits_into_the_box(api):
+    for n in range(50):
+        api.post(f"/api/box/meetings/20261224-1336{n:02}-88d1/meta.json", content=b'{"t":%d}' % (1798115768 + n))
+    r = api.get("/api/box/meetings")
+    assert len(r.json()["meetings"]) == 40 and r.json()["meetings"][0]["t"] == 1798115817 and len(r.content) < 8000

@@ -91,7 +91,8 @@ For a device that updates itself like the box:
 | `GET /api/box/firmware.bin` | the file |
 | `POST /api/box/status?bat=…&mv=…&charging=…&rssi=…` | battery and signal, once a minute |
 | `POST /api/box/log?boot=…&pos=…` | new log lines as the body, at most 64 KB. The same `boot` and `pos` again is no duplicate |
-| `POST /api/box/meetings/{meeting}/{name}` | one file of a recorded meeting as the body, at most 10 MB: first `meta.json`, then `000.opus`, `001.opus` … with five minutes each, at the end `end.json`. The same file again replaces it |
+| `GET /api/box/meetings?device=…` | `{"meetings": [{"id", "t", "s", "state", "days", "done"}]}`, newest first, at most 40, those of other devices left out. `t` start (Unix time, 0 = unknown), `s` seconds, `state` `arriving`, `waiting`, `writing`, `failed`, `silent`, `names` (it is open who spoke) or `ready`, `days` until the recording is deleted (-1 = it is gone), `done` true: written down as a whole, your copy is no longer needed |
+| `POST /api/box/meetings/{meeting}/{name}?device=…` | one file of a recorded meeting as the body, at most 10 MB: first `meta.json`, then `000.opus`, `001.opus` … with five minutes each, at the end `end.json`. The same file again replaces it |
 
 ## Calls to the box
 

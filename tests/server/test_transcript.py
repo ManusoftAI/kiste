@@ -1,12 +1,13 @@
 """From the pieces of a meeting to who said what."""
 import json
+import os
 import time
 
 import numpy as np
 import pytest
 
 import speaker
-from kiste import speakers, transcript
+from kiste import meetings, speakers
 from kiste.transcript import clock, paragraphs
 
 from test_api import api  # noqa: F401 (fixture)
@@ -143,7 +144,7 @@ def test_unknown_voice_is_not_the_owner(meeting, monkeypatch):
 
 def test_gives_up_after_some_failures(meeting, monkeypatch):
     monkeypatch.setattr(meeting.transcripts, "_sound", lambda _d: 1 / 0)
-    for n in range(transcript.MAX_TRIES):
+    for n in range(meetings.MAX_TRIES):
         assert meeting.transcripts.waiting(), n
         with pytest.raises(ZeroDivisionError):
             meeting.transcripts.make(meeting.dir)
@@ -169,3 +170,72 @@ def test_starts_when_the_last_file_has_arrived(meeting, api):   # noqa: F811
             break
         time.sleep(0.05)
     assert json.loads((meeting.dir / "transcript.json").read_text())["said"]
+
+
+def state(w):
+    found = w.server.meetings.overview()
+    return found[0]["state"] if found else None
+
+
+def test_every_state_on_the_list(meeting, monkeypatch):
+    m, d = meeting.server.meetings, meeting.dir
+    (d / "end.json").unlink()
+    assert state(meeting) == "arriving" and m.overview()[0]["days"] == -1
+    (d / "end.json").write_text('{"ms":360000,"why":"stopped"}')
+    assert state(meeting) == "waiting" and not m.overview()[0]["done"]
+    m.writing = d.name
+    assert state(meeting) == "writing"
+    m.writing = ""
+    (d / "tries").write_text("5")
+    assert state(meeting) == "failed"
+    meeting.transcripts.make(d)
+    assert m.overview() == [{"id": d.name, "t": 1798115768, "s": 360, "state": "names", "days": 7, "done": True}]
+    t = json.loads((d / "transcript.json").read_text())
+    (d / "transcript.json").write_text(json.dumps({**t, "unnamed": []}))
+    assert state(meeting) == "ready"
+    (d / "transcript.json").write_text(json.dumps({**t, "said": []}))
+    assert state(meeting) == "silent"
+
+
+def age(d, days):
+    then = time.time() - days * 86400
+    os.utime(d / "end.json", (then, then))
+
+
+def test_the_recording_goes_after_a_week_the_transcript_stays(meeting):
+    d, purge = meeting.dir, meeting.server.meetings.purge
+    age(d, 8)
+    purge()
+    assert (d / "000.opus").exists(), "no transcript yet"
+    meeting.transcripts.make(d)
+    age(d, 6.5)
+    purge()
+    assert (d / "000.opus").exists() and meeting.server.meetings.overview()[0]["days"] == 1
+    age(d, 7.1)
+    purge()
+    assert sorted(p.name for p in d.iterdir()) == ["end.json", "meta.json", "transcript.json", "transcript.md"]
+    assert meeting.server.meetings.overview()[0]["days"] == -1 and meeting.server.meetings.overview()[0]["done"]
+
+
+@pytest.mark.parametrize("why", ["broken piece", "too short"])
+def test_nothing_is_deleted_that_is_not_written_down(meeting, why):
+    d = meeting.dir
+    if why == "broken piece":
+        meeting.sound["001.opus"] = None
+    else:
+        (d / "end.json").write_text('{"ms":400000,"why":"stopped"}')
+    meeting.transcripts.make(d)
+    age(d, 30)
+    meeting.server.meetings.purge()
+    assert (d / "000.opus").exists() and not meeting.server.meetings.overview()[0]["done"]
+
+
+def test_silence_disappears_after_a_week(meeting):
+    meeting.sound.update({"000.opus": talk((None, 300)), "001.opus": talk((None, 60))})
+    meeting.transcripts.make(meeting.dir)
+    age(meeting.dir, 6)
+    meeting.server.meetings.purge()
+    assert meeting.dir.exists()
+    age(meeting.dir, 8)
+    meeting.server.meetings.purge()
+    assert not meeting.dir.exists() and meeting.server.meetings.folder.exists()

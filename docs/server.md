@@ -33,7 +33,7 @@ Recordings of up to 10 minutes are cut in pauses and recognised piece by piece; 
 What the box has recorded arrives in `data/meetings/<id>/`. As soon as it is complete and nobody waits for an answer, the
 server writes `transcript.md` (and `transcript.json`) next to it: who said what, with the time. Nothing leaves the computer.
 Your voice is recognised if the server has learned it, the others are "Speaker 2" and so on, and their voiceprints are not
-kept. Two hours take about 20 to 40 minutes on an i5-7500T. People who talk at the same time end up as fragments.
+kept. After 7 days the recording is deleted, the transcript stays; if a piece could not be read, everything stays. Two hours take about 20 to 40 minutes on an i5-7500T. People who talk at the same time end up as fragments.
 
 ## Speech output
 

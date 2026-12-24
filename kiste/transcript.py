@@ -16,11 +16,11 @@ from pathlib import Path
 import numpy as np
 
 from . import speakers
+from .meetings import MAX_TRIES, Meetings, read, tries
 
 log = logging.getLogger("kiste.transcript")
 
 RATE = 16000
-MAX_TRIES = 5      # a restart of the server counts, too
 NOISE_S = 0.3      # shorter is no word
 JOIN_S = 2         # the same person goes on after a pause
 LONGEST_S = 60     # then a new paragraph, for the time next to it
@@ -45,10 +45,10 @@ def clock(seconds: float) -> str:
 
 
 class Transcripts:
-    def __init__(self, folder: Path, stt, language: str, speaker_name: str, owner: str, owner_min: float, models: Path,
+    def __init__(self, meetings: Meetings, stt, language: str, speaker_name: str, owner: str, owner_min: float, models: Path,
                  busy):
         """busy(): somebody is waiting for an answer. Without a name the owner gets a number like everybody."""
-        self.folder, self.stt, self.language, self.models, self.busy = folder, stt, language, models, busy
+        self.meetings, self.stt, self.language, self.models, self.busy = meetings, stt, language, models, busy
         self.speaker_name, self.owner, self.owner_min = speaker_name, owner, owner_min
         self._news = threading.Event()
 
@@ -62,19 +62,18 @@ class Transcripts:
         while True:
             for d in self.waiting():
                 try:
+                    self.meetings.writing = d.name
                     self.make(d)
                 except Exception:
                     log.exception("meeting %s: no transcript", d.name)
+                finally:
+                    self.meetings.writing = ""
+            self.meetings.purge()
             self._news.wait(3600)
             self._news.clear()
 
     def waiting(self) -> list[Path]:
-        def tries(d: Path) -> int:
-            try:
-                return int((d / "tries").read_text())
-            except (OSError, ValueError):
-                return 0
-        return [d for d in sorted(self.folder.glob("*")) if (d / "end.json").exists()
+        return [d for d in sorted(self.meetings.folder.glob("*")) if (d / "end.json").exists()
                 and not (d / "transcript.json").exists() and tries(d) < MAX_TRIES]
 
     def _patient(self) -> None:
@@ -82,8 +81,8 @@ class Transcripts:
             time.sleep(0.5)
 
     def make(self, d: Path) -> dict:
-        t0, tries = time.monotonic(), d / "tries"
-        tries.write_text(str(int(tries.read_text()) + 1 if tries.exists() else 1))
+        t0 = time.monotonic()
+        (d / "tries").write_text(str(tries(d) + 1))
         samples, broken = self._sound(d)
         turns, prints = speakers.turns(samples, speakers.network(self.models), self._voiceprint, self._patient)
         names = self._names(prints)
@@ -93,14 +92,11 @@ class Transcripts:
             text = self._words(samples[max(0, int((start - MARGIN_S) * RATE)):int((end + MARGIN_S) * RATE)])
             if text:
                 said.append({"start": round(start, 1), "end": round(end, 1), "speaker": who, "text": text})
-        try:
-            began = json.loads((d / "meta.json").read_text()).get("t") or 0
-        except (OSError, ValueError):
-            began = 0
-        out = {"started": began, "seconds": round(len(samples) / RATE), "broken": broken, "speakers": names, "said": said}
+        out = {"started": read(d / "meta.json").get("t") or 0, "seconds": round(len(samples) / RATE), "broken": broken,
+               "speakers": names, "unnamed": [k for k, name in enumerate(names) if name != self.owner], "said": said}
         self._write(d / "transcript.md", self.readable(out))
         self._write(d / "transcript.json", json.dumps(out, ensure_ascii=False, indent=1))   # last: now it is done
-        tries.unlink(missing_ok=True)
+        (d / "tries").unlink(missing_ok=True)
         log.info("meeting %s: %d s, %d speakers, %d paragraphs, took %d s", d.name, out["seconds"], len(names), len(said),
                  time.monotonic() - t0)
         return out

@@ -44,7 +44,7 @@ class Server:
                                  Interruptions(s.data / "pending-cut.json"), self.voices.lesson, self._switch_kids)
         self.meetings = Meetings(s.data)
         self.transcripts = Transcripts(
-            self.meetings.folder, self.stt, self.lang.CODE, self.lang.SPEAKER, s.str("owner.name"),
+            self.meetings, self.stt, self.lang.CODE, self.lang.SPEAKER, s.str("owner.name"),
             self.voices.owner_min, s.models,
             lambda: self.pipeline.idle_s() == 0)
         self.box = Box(s.data, s.path("firmware_dir", s.root / "box/dist"),

@@ -64,7 +64,7 @@ else, for example ["Set up a second brain for me"](second-brain.md).
 | *pling*, rising | it records |
 | *plong*, falling | recording finished |
 | a short *tock* | too short, or dropped |
-| gong | an answer comes, after a while in the dark |
+| gong | an answer comes, after a while in the dark, or [a meeting](#meetings) is written down |
 | three falling notes | in the dark: that was all of the answer |
 | three rising notes | the box has started |
 | four notes | an update is being loaded; four rising ones: it is installed |
@@ -80,7 +80,7 @@ else, for example ["Set up a second brain for me"](second-brain.md).
 ## The screens
 
 The **start screen** has the button to talk, the quota of your language model, the server in use and the settings. Press the left key to
-go back. Apps of your own get tiles on a page behind it, swipe left. At the top: date, WireGuard, Wi-Fi, battery. The clock follows the time zone of
+go back. [Meetings](#meetings) and apps of your own have tiles on a page behind it, swipe left. At the top: date, WireGuard, Wi-Fi, battery. The clock follows the time zone of
 the first server.
 
 - **Quota** shows how much of your limits is used and when they start again, or the money spent. Tap it for details.
@@ -103,6 +103,44 @@ out after waking up if they are younger than 6 hours.
 **On the way:** store the hotspot of your phone under Setup, with "Use WireGuard here", and load a WireGuard file for the box, step by step [below](#wireguard). Then it reaches
 the server at home from everywhere. It only uses the tunnel for a server in your home network, and never sends token or recording to a
 stranger's device that happens to have the same address.
+
+## Meetings
+
+The box records a conversation at a table, for hours if need be. The server turns it into a transcript with speakers and minutes, and you talk
+about it like about anything else. You need a memory card in the box. For title and minutes by themselves: Claude Code or a model that can only talk, see
+[the server](server.md#meetings).
+
+**Ask everybody first.** In many countries, Germany among them, recording people without their consent is a crime. The box does not remind you.
+
+**Record.** Swipe left on the start screen, tap **Meeting**, then the button. It records at once and until you stop it: hold the button for 2 seconds. Put
+the box in the middle of the table; who sits close and speaks one after the other is understood best. After 20 seconds only a red dot and the time are
+left, after a minute the display goes off, any key shows it again. Meanwhile there are no questions and no gong. It works without Wi-Fi, starts with at least
+10 % battery, and saves and ends by itself at 5 %.
+
+**Wait for the gong.** When there is Wi-Fi, the recording goes to the server, which needs some minutes to write it down, for an hour about 10 to 20. The box sleeps
+meanwhile, wakes up now and then without light to ask, and sounds the gong when transcript, title and minutes are there. Look at the box, and that meeting is
+on the display. Between 22:00 and 8:00 and with the sound off there is no gong: then you see it the next time you use the box. After several
+hours, or with a battery below 15 %, it no longer wakes up by itself.
+
+**Look.** *Recordings* in the app lists the ones of this box with their state: on the card, on its way, being written down, speakers open, written down.
+
+**Talk about it.** Tap a recording, then **Talk about it**. It listens at once, tap the display when you are done. It is a conversation of its own and
+answers only your voice, once the server [has learned it](server.md#whose-voice). It ends when you leave it with the left key, which leads back to the recording.
+
+| You say | What happens |
+|---|---|
+| "What did we decide?", "Who wanted to call the plumber?" | it looks it up and says how sure it is |
+| "Name the speakers" | it plays a few seconds of each voice and asks who that is. "Another one", "that is me", "the same as before" and "I do not know" work, too |
+| "Speaker 2 is Anna" | the name is changed everywhere |
+| "File it with my notes", "Mail me the minutes" | whatever your agent can reach. A model that can only talk cannot do this |
+| "Call it Budget 2027" | another title |
+| "Delete it" | it asks once, then recording, transcript and minutes are gone, on the server and on the card |
+
+**What is kept.** The card is cleared as soon as everything is written down. The server deletes the sound after 7 days, so name the speakers before that. Transcript
+and minutes stay until you delete them. If nobody spoke, all of it goes after 7 days. Voiceprints of the others are never stored.
+
+**What it cannot do.** It hears from a distance: words can be wrong, and so can who said them, above all when people talk at the same time. Two similar voices may
+become one, which cannot be separated afterwards. Read the minutes before you rely on them.
 
 ## Setup page
 

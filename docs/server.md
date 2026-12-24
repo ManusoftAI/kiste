@@ -39,7 +39,7 @@ After that the language model gets the transcript and writes `minutes.md` with a
 for this: what somebody says in a meeting must never get anything done. Claude Code and models that can only talk do this. Codex
 cannot be run without its tools, so with it there are no minutes by themselves, ask for them.
 
-On the box a meeting can be talked about: `about=meetings:<id>`, see [protocol.md](protocol.md). It is a conversation of its own, only
+How to record and what to say: [using the Kiste](using.md#meetings). On the box a meeting can be talked about: `about=meetings:<id>`, see [protocol.md](protocol.md). It is a conversation of its own, only
 with the owner. A model with tools can put the minutes where you keep your notes or send them, as far as it can reach that.
 Say "name the speakers", and it plays a few seconds of each voice and asks who that is, as long as the recording is there.
 Names, title and deleting go through `python -m kiste.apps.meetings`, you can use it as well. Deleted is the folder of the meeting,

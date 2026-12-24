@@ -43,6 +43,7 @@ No settings file, no app, no exact wording:
 - **Works:** with Claude Code or Codex it reads and changes files, searches the web and uses what you have connected there, such as your calendar.
 - **Records without a connection.** The memory card keeps what you say until the server can be reached again.
 - **One key, no wake word.** Nothing is recorded before you press. Also with a dark display, also out of deep sleep.
+- **Writes the minutes:** it records a meeting, writes down who said what, and you [talk about it](docs/using.md#meetings): decisions, tasks, who is who.
 - **Runs at home:** speech recognition and voices on your computer, WireGuard in the box for the way home.
 - **Changes itself:** ask the agent for another voice, a new design or a new app. [It knows where to start](AGENTS.md).
 - Several servers, five designs, a quota display, updates over Wi-Fi. All of it: [docs/using.md](docs/using.md).

@@ -64,6 +64,19 @@ def test_minutes_without_tools(m):
     assert len(m.read) == 1
 
 
+def test_done_only_with_title_and_minutes(m, api):   # noqa: F811
+    """The box sounds its gong then, and deletes its copy."""
+    app = m.app
+    api.w.server.apps["meetings"].store, api.w.server.apps["meetings"].minutes = app.store, app.minutes
+    done = lambda: [x["done"] for x in api.get("/api/box/meetings").json()["meetings"]]   # noqa: E731
+    assert done() == [False] and app.store.overview()[0]["done"], "written down, but the minutes are still missing"
+    app.worker.round()
+    assert done() == [True]
+    (m.dir / "minutes.md").unlink()
+    app.minutes.host = type("Host", (), {"think": None})()
+    assert done() == [True], "there will never be any"
+
+
 def test_no_minutes_of_silence_and_none_by_a_brain_that_cannot_let_go_of_its_tools(m, w):
     add(m, "20261224-1", said=[])
     assert [d.name for d in m.app.minutes.waiting()] == [KEY]

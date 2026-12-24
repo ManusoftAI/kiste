@@ -37,7 +37,9 @@ class Meetings:
     def routes(self, app, protected) -> None:
         @app.get("/api/box/meetings", dependencies=protected)
         def box_meetings(device: str = "") -> dict:
-            return {"meetings": self.store.overview(device)}
+            # Then the box sounds its gong: title and minutes belong to it, if there will be any
+            writing = {d.name for d in self.minutes.waiting()}
+            return {"meetings": [m | {"done": m["done"] and m["id"] not in writing} for m in self.store.overview(device)]}
 
         @app.post("/api/box/meetings/{meeting}/{name}", dependencies=protected)
         async def box_meeting(request: Request, meeting: str, name: str, device: str = "") -> dict:

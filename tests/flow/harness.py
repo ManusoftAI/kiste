@@ -84,6 +84,10 @@ def tone_wav(pitch: float, seconds: float, quiet: bool = False) -> bytes:
     return buf.getvalue()
 
 
+# As long as the server allows. In a fresh environment Python first compiles the libraries, which alone takes 20 s on GitHub.
+WAIT_S = 50
+
+
 class Pocket(threading.Thread):
     """Fake Pocket TTS: a WAV with a placeholder length in its header, like the real service."""
 
@@ -212,7 +216,7 @@ class Kiste:
         (self.ctl / "heard" / hashlib.sha256(pcm).hexdigest()).write_text(says)
         return wav
 
-    def upload(self, wav: bytes, wait: float = 20, query: str = "", **fields):
+    def upload(self, wav: bytes, wait: float = WAIT_S, query: str = "", **fields):
         b = uuid.uuid4().hex
         body = b"".join(f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
                         for k, v in fields.items())
@@ -221,7 +225,7 @@ class Kiste:
         return self.request("POST", f"/api/ask?wait={wait}{query}", body,
                             {"Content-Type": f"multipart/form-data; boundary={b}"})
 
-    def ask(self, says: str, pitch: float = OWNER, seconds: float = 2.0, wait: float = 20, **fields) -> dict:
+    def ask(self, says: str, pitch: float = OWNER, seconds: float = 2.0, wait: float = WAIT_S, **fields) -> dict:
         """Speak to the box. Everything the box gets back lands in the log."""
         status, _ctype, job = self.upload(self.audio(says, pitch, seconds), wait, source="box", **fields)
         if wait:
@@ -230,7 +234,7 @@ class Kiste:
             self.see(f"ask {says!r}", status, {k: job[k] for k in ("id", "who", "done", "source")})
         return job
 
-    def say(self, text: str, wait: float = 20, query: str = "", **fields) -> dict:
+    def say(self, text: str, wait: float = WAIT_S, query: str = "", **fields) -> dict:
         body = json.dumps({"text": text, **fields}).encode()
         status, _ctype, job = self.request("POST", f"/api/say?wait={wait}{query}", body,
                                            {"Content-Type": "application/json"})
@@ -253,7 +257,7 @@ class Kiste:
                 return texts
 
     def wait_status(self, job: dict, *states: str) -> dict:
-        for _ in range(1000):
+        for _ in range(WAIT_S * 50):
             j = self.get(f"/api/jobs/{job['id']}")[2]
             if j["status"] in states:
                 return j

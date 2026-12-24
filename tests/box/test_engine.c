@@ -760,6 +760,67 @@ STORY(waits_for_a_long_answer)
     CHECK(heard_all(1), "the answer is missing");
     CHECK(!ve_hold_awake(), "sleep afterwards");
 }
+// The answer to the question "is there a part?" got lost in a gap of the Wi-Fi: ask again soon, not after 35 s
+static void lose_next(void) { S->lose_next = 1; }
+static void check_soon(void) { CHECK(times("play:1.1") == 1, "still waiting for a lost answer"); }
+DECL(lost_while_waiting);
+STORY(lost_while_waiting)
+{
+    lose_next();
+    speak(10, 3);
+    sim_at(27, check_soon);
+    sim_run(60);
+    HEARD("pling plong play:1.1 play:1.2 ");
+}
+// The log shares the Wi-Fi with question and answer: it has time until nobody waits any more
+static void log_now(void) { static uint64_t pos; static char b[64]; log_upload(cfg_server(), &pos, b, sizeof(b)); }
+static void log_waits(void) { const int n = S->log_reads; log_now(); CHECK(S->log_reads == n, "log in the way, state %d", s_st.state); }
+static void log_goes(void) { const int n = S->log_reads; log_now(); CHECK(S->log_reads == n + 1, "log not sent, state %d", s_st.state); }
+DECL(log_after_the_answer);
+STORY(log_after_the_answer)
+{
+    S->rate = 15000;   // the upload takes ~6 s
+    S->delay = 10000000;
+    log_goes();
+    speak(10, 3);
+    sim_at(11, log_waits);
+    sim_at(15, log_waits);
+    sim_at(25, log_waits);
+    sim_run(60);
+    CHECK(heard_all(1), "answer missing");
+    log_goes();
+}
+static void check_log_queue(void) { CHECK(rq_count() == 1, "not sending"); log_waits(); }
+DECL(log_after_the_saved_ones);
+STORY(log_after_the_saved_ones)
+{
+    S->rate = 15000;
+    sim_at(9, net_off);
+    speak(10, 3);
+    sim_at(60, net_on);
+    sim_at(64, check_log_queue);
+    sim_run(200);
+    log_goes();
+}
+// When may the idle picture cover the voice app?
+static void rests(void) { CHECK(ve_resting(), "nothing to see, state %d", s_st.state); }
+static void busy(void) { CHECK(!ve_resting(), "covered, state %d", s_st.state); }
+DECL(idle_picture);
+STORY(idle_picture)
+{
+    S->delay = 10000000;
+    rests();
+    speak(10, 3);
+    sim_at(11, busy);
+    sim_at(20, busy);      // waiting: "Thinking ..." stays
+    sim_run(60);
+    rests();               // read out
+    ve_set_muted(true);
+    busy();                // muted, it is read on the display
+    sim_at(61, dark);
+    sim_run(62);
+    rests();
+}
 DECL(answer_never_comes);
 STORY(answer_never_comes)
 {
@@ -1214,7 +1275,7 @@ int main(int argc, char **argv)
         T(note_answer_waiting), T(note_only_with_a_waiting_answer), T(note_restart), T(battery_warning_once),
         T(battery_warning_restart), T(battery_warning_interrupted), T(battery_muted_only_text), T(battery_on_the_cable),
         T(kept_does_not_expire), T(pressed_by_accident), T(server_does_not_say), T(text_disappears),
-        T(woken_by_the_key), T(dark_read_out), T(late_answer_stays_with_display_off), T(stay_awake), T(waits_for_a_long_answer), T(answer_never_comes), T(time_stamps),
+        T(woken_by_the_key), T(dark_read_out), T(late_answer_stays_with_display_off), T(stay_awake), T(waits_for_a_long_answer), T(answer_never_comes), T(lost_while_waiting), T(log_after_the_answer), T(log_after_the_saved_ones), T(idle_picture), T(time_stamps),
         T(shorten_umlauts), T(too_short_while_sending), T(pause_while_fetching), T(refused_does_not_block),
         T(overloaded_is_not_refused), T(stuck_while_uploading), T(part_breaks_off), T(part_does_not_arrive),
         T(only_the_rest_comes_later), T(part_broken_on_the_server), T(job_gone), T(very_long_texts),

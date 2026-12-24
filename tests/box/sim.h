@@ -18,6 +18,8 @@ typedef struct {   // survives a simulated restart (shared memory)
     int next_server;                  // after the setup, 0 = unchanged
     void (*setup_closed)(void);
     bool wlan, tunnel_wanted, tunnel_up, server_up, board_late;
+    int lose_next;                    // this many answers to "is there a part?" get lost
+    int log_reads;                    // how often the log was read for sending
     int lose_replies;                 // this many answers to uploads get lost
     int screen;                       // box_screen_t
     char who[12];                     // the server sorts the next recording like this

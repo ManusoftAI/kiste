@@ -60,6 +60,7 @@ int ve_held(void);                      // see ve_status_t.held, without a copy
 bool ve_answer_started(void);           // only the state, without a copy
 bool ve_busy(void);               // recording, sending or reading out (keeps the display on)
 bool ve_in_use(void);             // and waiting for the answer: no update, no restart now
+bool ve_resting(void);            // nothing on the display that somebody waits for or reads: the idle picture may cover it
 bool ve_recording(void);          // is recording or about to start
 void ve_toggle_pause(void);       // pause reading out / go on at the same place
 bool ve_get_paused(void);

@@ -60,6 +60,8 @@ static const char *TAG = "voice";
 #define BAT_LOW_PCT 15                   // warn from here on (like the red symbol on the start screen)
 #define BAT_OK_PCT 25                    // only above this (or on the cable) the next warning counts again
 
+#define NEXT_WAIT_S 7                    // so long the server holds back "no part yet". If the answer gets lost in a gap of
+#define NEXT_LOST_MS 10000               // the Wi-Fi, the box only notices after NEXT_LOST_MS: both were 25 and 35 s
 #define ANSWER_WAIT_S (15 * 60)          // the box does not wait longer (on battery it falls asleep earlier, the answer is fetched later)
 #ifndef BOX_STATUS_REPORT
 #define BOX_STATUS_REPORT 1              // battery report to the server (0 = off)
@@ -197,6 +199,13 @@ bool ve_recording(void)
 bool ve_in_use(void)
 {
     return ve_busy() || s_st.state == VE_THINKING || s_st.state == VE_SPEAKING || ve_recording();   // also while paused
+}
+
+bool ve_resting(void)
+{
+    const ve_state_t st = s_st.state;
+    if (st != VE_IDLE && st != VE_DONE && st != VE_ERROR && st != VE_SAVED) return false;
+    return !(s_st.muted && s_st.answer[0] && !s_st.hidden);   // muted, the answer is read on the display
 }
 
 void ve_set_muted(bool muted)
@@ -1251,9 +1260,9 @@ static fa_result_t fetch_answer(const char *job_id, int start_after, bool *serve
             break;
         }
         char url[200];
-        // Long poll: the server answers as soon as there is something, after 25 s at the latest
-        snprintf(url, sizeof(url), "%s/api/jobs/%s/next?after=%d&wait=25", box_server_url(), job_id, after);
-        const int status = http_get(url, buf, cap, 10000, 35000);
+        // Long poll: the server answers as soon as there is something, after NEXT_WAIT_S at the latest
+        snprintf(url, sizeof(url), "%s/api/jobs/%s/next?after=%d&wait=%d", box_server_url(), job_id, after, NEXT_WAIT_S);
+        const int status = http_get(url, buf, cap, 10000, NEXT_LOST_MS);
         if (interrupted()) continue;   // above: FA_INTERRUPTED
         if (status == 404) {
             res = FA_GONE;
@@ -1596,10 +1605,13 @@ static void saved_offline(void)
     ESP_LOGW(TAG, "recording %s saved, %d in the queue", s_rec_meta.id, rq_count());
 }
 
+static volatile bool s_queue_out;   // saved recordings are being sent: the log waits
+
 // Send saved recordings (oldest first) as long as there is a network and nobody presses the key.
 // The answers come later through check_missed: gong + display instead of reading out.
 static void send_queue(void)
 {
+    s_queue_out = true;
     while (rq_count() > 0 && network_up() && !interrupted()) {
         rq_item_t it;
         if (!rq_open_oldest(&it)) break;
@@ -1617,6 +1629,7 @@ static void send_queue(void)
         late_add(job, created);
         ESP_LOGI(TAG, "saved recording sent now: job %s, %lu ms", job, (unsigned long)(it.samples / 16));
     }
+    s_queue_out = false;
 }
 
 // GET /api/jobs/<id>: done? Recognised text and answer for the display. false = not reachable/missing
@@ -1964,6 +1977,40 @@ static bool post_status_req(const cfg_server_t *s, const char *url, const char *
     return ok;
 }
 
+// Upload the log: with microSD from there (also what is left of earlier starts, up to 128 KB a minute), otherwise
+// from the ring buffer (at most 48 KB, all of it). boot = start counter, pos = byte in the log of this start.
+// Not while somebody waits: it shares the Wi-Fi with the question and the answer. Nothing is lost, next minute again.
+static void log_upload(const cfg_server_t *home, uint64_t *log_pos, char *buf, size_t chunk)
+{
+    char url[320];
+    for (int i = 0; i < 16 && !ve_in_use() && !s_queue_out; i++) {
+        uint32_t boot = box_boot_id();
+        uint64_t from = *log_pos;
+        uint32_t sd_pos = 0;
+        size_t n;
+        const bool sd = box_sdlog_active();
+        if (sd) {
+            n = box_sdlog_next(&boot, &sd_pos, buf, chunk);
+            from = sd_pos;
+        } else {
+            if (i >= 6) break;
+            n = box_log_read_since(log_pos, buf, chunk);
+        }
+        if (n == 0) break;
+        snprintf(url, sizeof(url), "%s/api/box/log?device=%s&boot=%08lx&pos=%llu&uptime=%lld&version=%s", home->url,
+                 box_device(), (unsigned long)boot, (unsigned long long)from, esp_timer_get_time() / 1000000, box_version());
+        if (!post_status_req(home, url, buf, n)) {   // did not arrive: again next minute
+            if (!sd) *log_pos = from;
+            break;
+        }
+        if (sd) {
+            box_sdlog_sent(boot, sd_pos + (uint32_t)n);
+            if (boot == box_boot_id() && sd_pos + n > *log_pos) *log_pos = sd_pos + n;   // in case the card fails
+        }
+        if (n < chunk && (!sd || boot == box_boot_id())) break;
+    }
+}
+
 // Reports battery, state and access point every minute (server: data/box-battery.csv), also while the box
 // waits, and uploads the new log lines (server: data/box-log/). So the log survives switching the box
 // off and on; /lastlog only survives software restarts.
@@ -1990,34 +2037,7 @@ static void __attribute__((unused)) status_task(void *arg)
                  ap.bssid[0], ap.bssid[1], ap.bssid[2], ap.bssid[3], ap.bssid[4], ap.bssid[5], ap.primary);
         post_status_req(home, url, NULL, 0);
         if (!buf) continue;
-        // Upload the log: with microSD from there (also what is left of earlier starts, up to 128 KB a minute), otherwise
-        // from the ring buffer (at most 48 KB, all of it). boot = start counter, pos = byte in the log of this start.
-        for (int i = 0; i < 16; i++) {
-            uint32_t boot = box_boot_id();
-            uint64_t from = log_pos;
-            uint32_t sd_pos = 0;
-            size_t n;
-            const bool sd = box_sdlog_active();
-            if (sd) {
-                n = box_sdlog_next(&boot, &sd_pos, buf, chunk);
-                from = sd_pos;
-            } else {
-                if (i >= 6) break;
-                n = box_log_read_since(&log_pos, buf, chunk);
-            }
-            if (n == 0) break;
-            snprintf(url, sizeof(url), "%s/api/box/log?device=%s&boot=%08lx&pos=%llu&uptime=%lld&version=%s", home->url,
-                     box_device(), (unsigned long)boot, (unsigned long long)from, esp_timer_get_time() / 1000000, box_version());
-            if (!post_status_req(home, url, buf, n)) {   // did not arrive: again next minute
-                if (!sd) log_pos = from;
-                break;
-            }
-            if (sd) {
-                box_sdlog_sent(boot, sd_pos + (uint32_t)n);
-                if (boot == box_boot_id() && sd_pos + n > log_pos) log_pos = sd_pos + n;   // in case the card fails
-            }
-            if (n < chunk && (!sd || boot == box_boot_id())) break;
-        }
+        log_upload(home, &log_pos, buf, chunk);
     }
 }
 
@@ -2425,6 +2445,6 @@ void ve_init(void)
 #endif
 #if BOX_STATUS_REPORT
     // only HTTP, so its stack is in PSRAM (internal RAM is scarce)
-    xTaskCreatePinnedToCoreWithCaps(status_task, "box_status", 6144, NULL, 2, NULL, 1, MALLOC_CAP_SPIRAM);
+    xTaskCreatePinnedToCoreWithCaps(status_task, "box_status", 6656, NULL, 2, NULL, 1, MALLOC_CAP_SPIRAM);
 #endif
 }

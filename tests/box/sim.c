@@ -177,7 +177,7 @@ uint32_t box_boot_id(void) { return 1; }
 bool box_sdlog_active(void) { return false; }
 size_t box_sdlog_next(uint32_t *b, uint32_t *p, char *o, size_t m) { return 0; }
 void box_sdlog_sent(uint32_t b, uint32_t e) {}
-size_t box_log_read_since(uint64_t *p, char *o, size_t m) { return 0; }
+size_t box_log_read_since(uint64_t *p, char *o, size_t m) { S->log_reads++; return 0; }
 
 // ---------------------------------------------------------------- falscher Server
 struct sim_http {
@@ -185,6 +185,7 @@ struct sim_http {
     int method, timeout, status;
     int64_t sent, busy;               // request is out; the send buffer is full until
     bool served;
+    bool lost;       // the answer got lost, see lose_next
     char *req, *res;
     size_t req_n, res_n, pos, cut, from;   // cut: the connection breaks off here, from: Range
 };
@@ -318,6 +319,13 @@ static void serve(esp_http_client_handle_t c)
             if (S->lose_parts > 0) S->lose_parts--, c->cut = c->from + (c->res_n - c->from) / 2;
         } else if (strncmp(rest, "/next", 5) == 0) {
             int after = 0, wait = 0;
+            if (c->lost || S->lose_next > 0) {   // lost in a gap: on this connection nothing comes any more
+                if (!c->lost) S->lose_next--;
+                c->lost = true;
+                sim_advance((int64_t)c->timeout * 1000);
+                c->status = -1;
+                return;
+            }
             sscanf(rest, "/next?after=%d&wait=%d", &after, &wait);
             // long poll in pieces of c->timeout, like select() in the real client
             int64_t give_up = S->now + (int64_t)c->timeout * 1000;

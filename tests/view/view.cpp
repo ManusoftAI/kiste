@@ -45,14 +45,14 @@ int main(){
   if(mode&&(opened||kinds[TOUCH_LEFT]!=50))bad=1;printf("%s: 50 fast swipes -> app opened %d, left %d, taps %d\n",mode?"new":"old",opened,kinds[TOUCH_LEFT],kinds[TOUCH_TAP]);}
  opened=0;for(int n=0;n<50;n++){touch_put(&q,true,200,150,T);T+=80;touch_put(&q,false,0,0,T);T+=60;lv_indev_read(in);T+=300;}if(opened!=50)bad=1;printf("new: 50 taps -> opened %d\n",opened);
  // --- meeting: a tap starts it, only holding the button for 2 s ends it
- static int starts,stops; r=fresh();meeting_view_create(r,[]{starts++;},[]{stops++;});meeting_view_t m={};m.battery=82;m.note=tr("Records until you stop it, also without Wi-Fi");
- auto finger=[&](int ms){touch_put(&q,true,240,264,T);for(int k=0;k<ms;k+=100){T+=100;lv_indev_read(in);meeting_view_set(&m);}touch_put(&q,false,0,0,T);T+=60;lv_indev_read(in);T+=300;lv_indev_read(in);meeting_view_set(&m);};
- meeting_view_set(&m);shot("m1.ppm");finger(100);bool ok=starts==1&&!stops;
- m.recording=true;m.seconds=3845;m.level=60;m.note=tr("Hold for 2 seconds to stop");finger(100);finger(1500);ok=ok&&starts==1&&!stops;
+ static int starts,stops,leaves; r=fresh();meeting_view_create(r,[]{starts++;},[]{stops++;},[]{leaves++;});meeting_view_t m={};m.battery=82;m.note=tr("Records until you stop it, also without Wi-Fi");
+ auto finger=[&](int ms,int x=240,int y=264){touch_put(&q,true,x,y,T);for(int k=0;k<ms;k+=100){T+=100;lv_indev_read(in);meeting_view_set(&m);}touch_put(&q,false,0,0,T);T+=60;lv_indev_read(in);T+=300;lv_indev_read(in);meeting_view_set(&m);};
+ meeting_view_set(&m);shot("m1.ppm");finger(100);bool ok=starts==1&&!stops;finger(100,40,40);ok=ok&&leaves==1&&starts==1;
+ m.recording=true;m.seconds=3845;m.level=60;m.note=tr("Hold for 2 seconds to stop");finger(100);finger(1500);finger(100,40,40);ok=ok&&starts==1&&!stops&&leaves==1;
  touch_put(&q,true,240,264,T);for(int k=0;k<14;k++){T+=100;lv_indev_read(in);meeting_view_set(&m);}shot("m2.ppm");for(int k=0;k<8;k++){T+=100;lv_indev_read(in);meeting_view_set(&m);}ok=ok&&stops==1;
  m.recording=false;touch_put(&q,false,0,0,T);T+=60;lv_indev_read(in);T+=300;lv_indev_read(in);ok=ok&&starts==1&&stops==1;
  m.recording=true;m.dark=true;meeting_view_set(&m);finger(2500);shot("m3.ppm",700);ok=ok&&stops==1;
- m.recording=m.dark=false;m.bad=true;m.note=tr("Ended because the battery is almost empty. The recording is saved.");meeting_view_set(&m);shot("m4.ppm");
+ m.recording=m.dark=false;m.saved=true;m.note=tr("It is on the microSD card. Start begins a new recording.");meeting_view_set(&m);shot("m5.ppm");m.saved=false;m.bad=true;m.note=tr("Ended because the battery is almost empty. The recording is saved.");meeting_view_set(&m);shot("m4.ppm");
  char mt[16];meeting_time(mt,16,59);ok=ok&&!strcmp(mt,"0:59");meeting_time(mt,16,7325);ok=ok&&!strcmp(mt,"2:02:05");
  printf("meeting: starts %d, stops %d %s\n",starts,stops,ok?"ok":"WRONG");bad|=!ok;
  return bad;}

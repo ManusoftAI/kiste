@@ -10,6 +10,7 @@ extern "C" {
 
 typedef struct {
     bool recording, working;   // working: starting or saving, nothing to tap
+    bool saved;                // just ended well: says so in large letters
     bool dark;                 // the display is dimmed: only a red dot and the time
     uint32_t seconds;
     int level, battery;        // 0..100, battery -1 = unknown
@@ -19,7 +20,7 @@ typedef struct {
 
 #define MEETING_HOLD_MS 2000   // so long the button has to be held to stop: nobody ends a meeting by accident
 
-void meeting_view_create(lv_obj_t *screen, void (*start)(void), void (*stop)(void));
+void meeting_view_create(lv_obj_t *screen, void (*start)(void), void (*stop)(void), void (*leave)(void));
 void meeting_view_set(const meeting_view_t *v);   // every 100 ms, it also counts how long the button is held
 void meeting_time(char *out, size_t n, uint32_t seconds);   // 4:05 or 1:04:05
 

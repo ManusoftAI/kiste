@@ -11,6 +11,7 @@
 #endif
 #define ESP_UTILS_LOG_TAG "MeetingApp"
 #include "esp_lib_utils.h"
+#include "esp_log.h"
 
 LV_IMG_DECLARE(img_app_voice);
 
@@ -33,7 +34,7 @@ static const char *note_text(const meet_status_t &st)
     case MEET_CARD: return st.seconds ? tr("Ended because the microSD card failed. What came before is saved.")
                                       : tr("The microSD card cannot be written.");
     case MEET_AUDIO: return tr("The microphone does not work right now.");
-    default: return st.seconds ? tr("Saved on the microSD card") : tr("Records until you stop it, also without Wi-Fi");
+    default: return st.seconds ? tr("It is on the microSD card. Start begins a new recording.") : tr("Records until you stop it, also without Wi-Fi");
     }
 }
 
@@ -50,6 +51,7 @@ static void refresh(lv_timer_t *)
     meeting_view_t v = {};
     v.recording = st.state == MEET_RECORDING;
     v.working = st.state == MEET_STARTING || st.state == MEET_SAVING;
+    v.saved = st.state == MEET_IDLE && st.note == MEET_OK && st.seconds;
     v.dark = box_power_screen() == BOX_SCREEN_DIM;
     v.seconds = st.seconds;
     v.level = st.level;
@@ -75,7 +77,8 @@ void MeetingApp::tileStatus(char *out, size_t n)
 bool MeetingApp::run(void)
 {
     close();
-    meeting_view_create(lv_screen_active(), [] { meeting_start(); }, meeting_stop);
+    meeting_view_create(lv_screen_active(), [] { meeting_start(); }, meeting_stop,
+                        [] { lv_async_call([](void *) { requestInstance()->back(); }, nullptr); });   // not while its own button is at work
     s_timer = lv_timer_create(refresh, 100, nullptr);
     refresh(nullptr);
     return s_timer != nullptr;
@@ -85,6 +88,7 @@ bool MeetingApp::back(void)
 {
     meet_status_t st;
     meeting_get(&st);
+    ESP_LOGI("meeting", "back, state %d", st.state);
     if (st.state != MEET_IDLE) return true;   // nobody would see that it goes on
     ESP_UTILS_CHECK_FALSE_RETURN(notifyCoreClosed(), false, "Notify core closed failed");
     return true;

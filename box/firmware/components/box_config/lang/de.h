@@ -31,7 +31,7 @@
 {"Stop", "Stopp"},
 {"Hold for 2 seconds to stop", "Zum Beenden 2 Sekunden halten"},
 {"Records until you stop it, also without Wi-Fi", "Nimmt auf, bis du stoppst, auch ohne WLAN"},
-{"Saved on the microSD card", "Auf der microSD-Karte gespeichert"},
+{"It is on the microSD card. Start begins a new recording.", "Liegt auf der microSD-Karte. Mit Start beginnt eine neue Aufnahme."},
 {"The Kiste is still busy with a question. Try again in a moment.", "Die Kiste ist noch mit einer Frage beschäftigt. Versuch es gleich noch einmal."},
 {"An update or the setup is running. Try again afterwards.", "Gerade läuft ein Update oder die Einrichtung. Versuch es danach noch einmal."},
 {"Ended because the battery is almost empty. The recording is saved.", "Beendet, weil der Akku fast leer ist. Die Aufnahme ist gespeichert."},

@@ -1,0 +1,173 @@
+// Meetings on the microSD (meeting_file.c): the pages are read back by the rules of Ogg.
+// test_meeting <packets> <id>: write the Opus packets of a file (2 bytes length each) as a meeting, to listen to it
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/resource.h>
+#include <sys/wait.h>
+#include <signal.h>
+#include <unistd.h>
+#include "meeting_file.h"
+
+static int s_fail;
+#define CHECK(c) do { if (!(c)) { s_fail++; printf("  FAILED line %d: %s\n", __LINE__, #c); } } while (0)
+#define ROOT "sdcard/kiste/meetings/"
+
+static uint32_t crc(const uint8_t *p, size_t n)
+{
+    uint32_t c = 0;
+    for (size_t i = 0; i < n; i++) {
+        c ^= (uint32_t)(i >= 22 && i < 26 ? 0 : p[i]) << 24;   // its own field counts as 0
+        for (int k = 0; k < 8; k++) c = c >> 31 ? c << 1 ^ 0x04c11db7u : c << 1;
+    }
+    return c;
+}
+static uint64_t num(const uint8_t *p, int n) { uint64_t v = 0; while (n--) v = v << 8 | p[n]; return v; }
+
+typedef struct { int packets, wrong; bool head, ended, broken; uint64_t granule; uint32_t serial; } piece_t;
+
+// The packets are numbered in their first bytes: from = expected number of the first one
+static piece_t read_piece(const char *id, int n, int from)
+{
+    static uint8_t d[4 << 20];
+    char p[160];
+    snprintf(p, sizeof(p), ROOT "%s/%03d.opus", id, n);
+    piece_t r = {0};
+    FILE *f = fopen(p, "rb");
+    if (!f) { r.broken = true; return r; }
+    const size_t len = fread(d, 1, sizeof(d), f);
+    fclose(f);
+    static uint8_t pkt[4096];
+    size_t have = 0;
+    int all = 0;
+    uint32_t seq = 0;
+    for (size_t at = 0; at < len;) {
+        const uint8_t *h = d + at;
+        if (len - at < 27 || memcmp(h, "OggS", 4) != 0) { r.broken = true; break; }
+        size_t body = 0;
+        for (int i = 0; i < h[26]; i++) body += h[27 + i];
+        const size_t size = 27u + h[26] + body;
+        if (size > len - at) { r.broken = true; break; }
+        CHECK(num(h + 22, 4) == crc(h, size));
+        CHECK(num(h + 18, 4) == seq++);
+        CHECK((h[5] & 2) == (at == 0 ? 2 : 0) && !r.ended);
+        r.serial = (uint32_t)num(h + 14, 4);
+        const uint8_t *b = h + 27 + h[26];
+        for (int i = 0; i < h[26]; i++) {
+            memcpy(pkt + have, b, h[27 + i]);
+            b += h[27 + i];
+            have += h[27 + i];
+            if (h[27 + i] == 255) continue;
+            if (all == 0) r.head = have == 19 && memcmp(pkt, "OpusHead\1\1", 10) == 0 && num(pkt + 12, 4) == MF_RATE;
+            else if (all == 1) r.head = r.head && memcmp(pkt, "OpusTags", 8) == 0;
+            else if (num(pkt, 4) != (uint64_t)(from + r.packets++)) r.wrong++;
+            all++;
+            have = 0;
+        }
+        r.granule = num(h + 6, 8);
+        r.ended = h[5] & 4;
+        at += size;
+    }
+    CHECK(r.granule == (uint64_t)r.packets * 960);
+    return r;
+}
+
+static bool push(int number, size_t len)
+{
+    uint8_t p[MF_MAX_PACKET];
+    memset(p, 0x5a, sizeof(p));
+    for (int i = 0; i < 4; i++) p[i] = (uint8_t)(number >> 8 * i);
+    return mf_packet(p, len);
+}
+
+static bool has(const char *id, const char *name, const char *want)
+{
+    char p[160], text[160] = "";
+    snprintf(p, sizeof(p), ROOT "%s/%s", id, name);
+    FILE *f = fopen(p, "r");
+    if (!f) return false;
+    (void)!fread(text, 1, sizeof(text) - 1, f);
+    fclose(f);
+    return strstr(text, want) != NULL;
+}
+
+int main(int argc, char **argv)
+{
+    char dir[] = "/tmp/kiste-meeting-XXXXXX";
+    if (argc == 3) {
+        FILE *f = fopen(argv[1], "rb");
+        mkdir("sdcard", 0775);
+        if (!f || !mf_begin(argv[2], 1, 1)) return 1;
+        uint8_t l[2], p[MF_MAX_PACKET];
+        while (fread(l, 1, 2, f) == 2) {
+            const size_t n = l[0] | l[1] << 8;
+            if (n > sizeof(p) || fread(p, 1, n, f) != n || !mf_packet(p, n)) return 1;
+        }
+        return mf_end("test") ? 0 : 1;
+    }
+    if (!mkdtemp(dir) || chdir(dir) != 0) return 2;
+    mkdir("sdcard", 0775);
+
+    // Two hours and a bit: 25 pieces, nothing missing, nothing twice
+    const int n = 2 * 3600 * 50 + 77;
+    CHECK(mf_begin("long", 1798000000, 2));
+    for (int i = 0; i < n; i++) if (!push(i, 60 + (size_t)i * 7 % 90)) { CHECK(!"push"); break; }
+    CHECK(mf_packets() == (uint32_t)n && mf_end("stopped"));
+    int seen = 0;
+    uint32_t serial = 0;
+    for (int k = 0; k < 25; k++) {
+        const piece_t p = read_piece("long", k, seen);
+        CHECK(p.head && p.ended && !p.broken && !p.wrong && p.serial != serial);
+        CHECK(p.packets == (k < 24 ? MF_PIECE_PACKETS : 77));
+        serial = p.serial;
+        seen += p.packets;
+    }
+    CHECK(seen == n && read_piece("long", 25, 0).broken);
+    CHECK(has("long", "meta.json", "\"t\":1798000000,\"srv\":2,\"piece_s\":300}"));
+    CHECK(has("long", "end.json", "{\"ms\":7201540,\"why\":\"stopped\"}"));
+
+    // Every size of packet, also those that need several entries or do not fit into the page any more
+    CHECK(mf_begin("sizes", 0, 1));
+    for (int i = 0; i < 3000; i++) CHECK(push(i, i % 3 == 0 ? 1275 : i % 3 == 1 ? 255 : 4 + (size_t)i % 1200));
+    CHECK(mf_end("stopped"));
+    piece_t p = read_piece("sizes", 0, 0);
+    CHECK(p.packets == 3000 && !p.wrong && p.ended && !p.broken);
+    CHECK(!push(0, 100));                       // over: nothing goes in any more
+    CHECK(!mf_begin("sizes", 0, 1));            // never over a meeting that is there
+
+    // Power gone after 63 s: everything up to the last sync is there, and it can be told that it broke off
+    fflush(NULL);
+    if (fork() == 0) {
+        bool ok = mf_begin("crash", 5, 1);
+        for (int i = 0; i < 63 * 50; i++) ok = push(i, 100) && ok;
+        _exit(ok ? 0 : 1);
+    }
+    CHECK(wait(NULL) > 0);
+    p = read_piece("crash", 0, 0);
+    CHECK(p.packets >= 60 * 50 && !p.wrong && p.head && !p.ended);
+    CHECK(has("crash", "meta.json", "\"t\":5") && !has("crash", "end.json", ""));
+
+    // Card full: it says so, and what fits stays readable
+    signal(SIGXFSZ, SIG_IGN);
+    CHECK(mf_begin("full", 5, 1));
+    struct rlimit was, tight;
+    getrlimit(RLIMIT_FSIZE, &was);
+    tight = was;
+    tight.rlim_cur = 100000;
+    setrlimit(RLIMIT_FSIZE, &tight);
+    int i = 0;
+    while (i < 5000 && push(i, 100)) i++;
+    CHECK(i > 700 && i < 1300 && !mf_end("card"));
+    setrlimit(RLIMIT_FSIZE, &was);
+    p = read_piece("full", 0, 0);
+    CHECK(p.packets > 700 && !p.wrong && p.head);
+    CHECK(has("full", "end.json", "card"));
+
+    char cmd[80];
+    snprintf(cmd, sizeof(cmd), "rm -r -- '%s'", dir);
+    if (system(cmd) != 0) return 2;
+    printf(s_fail ? "meeting: %d FAILED\n" : "meeting: all good\n", s_fail);
+    return s_fail != 0;
+}

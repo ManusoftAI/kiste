@@ -26,6 +26,7 @@ static lv_obj_t *line(const lv_font_t *font, int y)
 
 void idle_view_create(lv_obj_t *parent)
 {
+    if (s_view) lv_obj_delete(s_view);   // another design
     s_view = lv_obj_create(parent);
     lv_obj_remove_style_all(s_view);
     lv_obj_set_size(s_view, 480, 480);
@@ -64,13 +65,12 @@ bool idle_view_visible(void) { return s_view && !lv_obj_has_flag(s_view, LV_OBJ_
 
 void idle_view_show(bool show)
 {
-    if (!s_view || show == idle_view_visible()) return;
-    if (show) {
-        lv_obj_remove_flag(s_view, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_move_foreground(s_view);
-    } else {
-        lv_obj_add_flag(s_view, LV_OBJ_FLAG_HIDDEN);
-    }
+    if (!s_view) return;
+    // Above everything in the layer, also what came to the front in the meantime
+    if (show && lv_obj_get_index(s_view) != (int32_t)lv_obj_get_child_count(lv_obj_get_parent(s_view)) - 1) lv_obj_move_foreground(s_view);
+    if (show == idle_view_visible()) return;
+    if (show) lv_obj_remove_flag(s_view, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(s_view, LV_OBJ_FLAG_HIDDEN);
 }
 
 void idle_view_tick(void)

@@ -425,8 +425,9 @@ static void timer_cb(lv_timer_t *)
     }
     server_check();
     // Visible when no app is open
-    bool app_open = s_ctx && s_ctx->getManager().getActiveApp() != nullptr;
-    bool show = !app_open;
+    const App *app = s_ctx ? s_ctx->getManager().getActiveApp() : nullptr;
+    const bool show = app == nullptr;
+    const bool was_idle = idle_view_visible();
     page_show();
     bool hidden = lv_obj_has_flag(s_root, LV_OBJ_FLAG_HIDDEN);
     if (show && hidden) {
@@ -439,21 +440,25 @@ static void timer_cb(lv_timer_t *)
     }
     // Status bar and gesture bar are in the same system layer and
     // like to slip to the front again: Start C always stays on top
-    if (show) {
+    if (show && !was_idle) {
         lv_obj_t *top = lv_obj_get_parent(s_root);
         if (lv_obj_get_index(s_root) != (int32_t)lv_obj_get_child_count(top) - 1) {
             lv_obj_move_foreground(s_root);
         }
     }
-    // Dimmed: idle picture. When woken by finger it goes only after the release, otherwise the finger would hit a button
+    // Dimmed: idle picture, also after an answer, when the voice app is still open. Other apps stay readable.
+    // When woken by finger it goes only after the release, otherwise the finger would hit a button
     bool pressed = false;
     for (lv_indev_t *i = lv_indev_get_next(nullptr); i; i = lv_indev_get_next(i)) {
         if (lv_indev_get_state(i) == LV_INDEV_STATE_PRESSED) pressed = true;
     }
-    const bool was_idle = idle_view_visible();
-    idle_view_show(show && (box_power_screen() == BOX_SCREEN_DIM || (idle_view_visible() && pressed)));
-    if (!was_idle && idle_view_visible()) box_power_dim_level(20);   // almost everything black: may be brighter than apps
-    if (!show) return;
+    const bool may = show || (app == s_voice && ve_resting());
+    idle_view_show(may && (box_power_screen() == BOX_SCREEN_DIM || (was_idle && pressed)));
+    if (!was_idle && idle_view_visible()) {
+        box_power_dim_level(20);   // almost everything black: may be brighter than apps
+        update_clock();
+    }
+    if (!show && !idle_view_visible()) return;
     idle_view_tick();
     static uint32_t n = 0;
     if (++n % 10 == 0) {                               // every second
@@ -461,6 +466,7 @@ static void timer_cb(lv_timer_t *)
         if (box_power_screen() == BOX_SCREEN_ON) tiles_tick();
         server_icon();
     }
+    if (!show) return;
     if (n % 600 == 0) usage_request_refresh();         // ask again every minute
     if (n % 300 == 0) update_usage(true);              // refresh the times left
     else update_usage(false);
@@ -667,7 +673,7 @@ static void draw(void)
     tiles_create(s_root);
     s_shown_page = 0;   // page_show() turns to the right one
     header_place();
-    idle_view_create(s_root);
+    idle_view_create(s_layer);   // beside the start screen, not in it: also covers the voice app
 
     server_check();
     update_clock();

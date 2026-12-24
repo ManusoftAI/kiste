@@ -88,8 +88,8 @@ the first server.
   stay with the server they belong to. Updates always come from the first one.
 - **Settings:** Wi-Fi, Server (the same list), Setup, Sound (volume), Display (brightness, [design](designs.md)), Battery, Storage, About.
 
-After 20 seconds of rest the display shows a dark idle picture, after a minute it goes off, after two the box sleeps deeply. On the cable it takes
-twice as long. While an answer is open it stays awake for up to 5 more minutes. When the display goes off, the text of the last conversation is
+After 20 seconds of rest the display shows a dark idle picture, also after an answer (muted, the text stays, so that you can read it). After a
+minute it goes off, after two the box sleeps deeply. On the cable it takes twice as long. While an answer is open it stays awake for up to 5 more minutes. When the display goes off, the text of the last conversation is
 gone from it, so that nobody else reads it.
 
 ## Without a connection

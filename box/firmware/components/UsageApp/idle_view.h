@@ -1,5 +1,5 @@
 #pragma once
-// Idle picture: "kiste" on black with time and battery while the start screen is dimmed. Only LVGL.
+// Idle picture: "kiste" on black with time and battery while the start screen or the voice app is dimmed. Only LVGL.
 #include <stdbool.h>
 #include "lvgl.h"
 

@@ -21,6 +21,7 @@ extern "C" {
 #include "box_lang.h"
 #include "box_ui.h"
 #include "tiles_view.h"
+#include "idle_view.h"
 }
 using namespace esp_brookesia;
 
@@ -63,6 +64,8 @@ bool ve_get_muted(void) { return false; }
 void ve_get_status(ve_status_t *out) { *out = now_st; }
 static bool has_new;
 bool ve_has_new(void) { return has_new; }
+static bool rests = true;
+bool ve_resting(void) { return rests; }
 int ve_held(void) { return 0; }
 bool ve_busy(void) { return false; }
 bool ve_answer_started(void) { return now_st.answer[0]; }
@@ -147,6 +150,46 @@ static bool touches(systems::phone::Phone &phone, apps::VoiceApp *voice)
     const bool gone = cancelled == 1 && sent == 0 && voice->_key.state == KEY_IDLE;
     fprintf(stderr, "left while recording: dropped %d%s\n", cancelled, gone ? "" : "  WRONG");
     ok &= gone;
+    // Dimmed after reading out: the idle picture also covers the voice app, and the first touch only takes it away
+    auto idle = [&](const char *what, bool want) {
+        const bool good = idle_view_visible() == want;
+        fprintf(stderr, "%s: idle picture %d%s\n", what, idle_view_visible(), good ? "" : "  WRONG");
+        ok &= good;
+    };
+    phone.manager.active = voice; voice->_key = {}; now_st = {}; now_st.state = VE_DONE; has_new = false; started = 0;
+    voice->run();
+    run_for(300);
+    idle("voice app, bright", false);
+    resting = true;
+    rests = false;
+    run_for(300);
+    idle("voice app, dimmed while waiting", false);
+    rests = true;
+    run_for(300);
+    idle("voice app, dimmed", true);
+    ok &= still("touch", "idle");
+    resting = false;   // the touch switches the light on
+    finger = {240, 300, true};
+    run_for(300);
+    idle("finger still down", true);
+    finger.down = false;
+    run_for(300);
+    idle("released", false);
+    ok &= started == 0;
+    if (started) fprintf(stderr, "the touch reached the button below  WRONG\n");
+    phone.manager.active = nullptr;
+    voice->close();
+    lv_obj_clean(lv_screen_active());
+    static systems::base::App other("", nullptr, true, false, false);
+    phone.manager.active = &other;   // settings and others stay readable
+    resting = true;
+    run_for(300);
+    idle("another app, dimmed", false);
+    phone.manager.active = nullptr;
+    run_for(300);
+    idle("start screen, dimmed", true);
+    resting = false;
+    run_for(300);
     return ok;
 }
 

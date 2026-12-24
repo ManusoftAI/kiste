@@ -43,7 +43,7 @@ def main(args: list[str]) -> int:
     except ValueError as e:
         print(e, file=sys.stderr)
         return 1
-    print("ok")
+    print("deleted for good. Its empty folder stays for a while as a note for the box" if args[0] == "delete" else "ok")
     return 0
 
 

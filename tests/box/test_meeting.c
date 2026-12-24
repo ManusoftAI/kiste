@@ -124,6 +124,12 @@ static void test_list(void)   // "long" is sent, "now" is not, "being" is being 
     static ml_item_t gone[2] = {{.id = "long", .state = ML_GONE, .done = true}, {.id = "old", .state = ML_GONE, .done = true}};
     CHECK(ml_merge(card, 2, gone, 2, "", out, ML_MAX) == 1 && !strcmp(out[0].id, "being"));   // deleted at the server
 
+    // When the box wakes up to look: soon after a short one, later and later, and never at night
+    CHECK(ml_alarm(0, 60, 12 * 60) == 192 && ml_alarm(0, 3600, 12 * 60) == 900 && ml_alarm(1, 3600, 12 * 60) == 300);
+    CHECK(ml_alarm(7, 60, 12 * 60) == 7200 && ml_alarm(8, 60, 12 * 60) == 0 && ml_alarm(-1, 60, 12 * 60) == 0);
+    CHECK(ml_alarm(0, 3600, 21 * 60 + 50) == 0 && ml_alarm(0, 60, 21 * 60 + 50) == 193 - 1 && ml_alarm(0, 60, 23 * 60 + 58) == 0);
+    CHECK(ml_alarm(0, 60, 7 * 60 + 58) == 192 && ml_alarm(0, 60, -1) == 192 && ml_night(0) && !ml_night(8 * 60) && !ml_night(-1));
+
     CHECK(!mf_delete("being") && !mf_delete("") && !mf_delete("..") && !mf_delete("a/b") && !mf_delete("missing"));
     CHECK(read_piece("being", 0, 0).head && mf_delete("long") && access(ROOT "long", F_OK) != 0);
     CHECK(mf_list(2, card, ML_MAX) == 1 && !strcmp(card[0].id, "being"));

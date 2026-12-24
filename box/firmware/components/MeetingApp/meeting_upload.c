@@ -4,8 +4,12 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
+#include "box_battery.h"
 #include "box_config.h"
+#include "box_power.h"
 #include "box_service.h"
+#include "esp_attr.h"
 #include "esp_heap_caps.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
@@ -24,7 +28,8 @@ static const char *TAG = "meeting";
 #define CHUNK 8192
 #define LOOK_MS (10 * 1000)
 #define LIST_MS (5 * 1000)                   // while the list is open
-#define ASK_MS (5 * 60 * 1000)               // may something be deleted from the card?
+#define ASK_MS (60 * 1000)                   // is it written down? Then it can be deleted from the card
+#define ALARM_MIN_PCT 15                     // battery
 #define LIST_BYTES (24 * 1024)
 #define RETRY_MS (30 * 1000)                 // the server did not answer
 #define REFUSED_MS (60 * 60 * 1000)          // it does not want it (too old for meetings): trying more often is no use
@@ -39,6 +44,53 @@ static struct { mf_card_t card[ML_MAX]; ml_item_t server[ML_MAX], list[ML_MAX]; 
 static int s_servers, s_items;
 static unsigned s_version;
 static bool s_online;
+
+// Over deep sleep: what the server is still writing down, and what is finished and nobody has seen yet
+static RTC_DATA_ATTR struct {
+    bool waiting;
+    int seconds;     // of the longest one
+    int tries;       // how often the box woke up for it in vain
+    bool news;
+    ml_item_t item;
+} s_rtc;
+
+static int minute_of_day(void)
+{
+    const time_t now = time(NULL);
+    struct tm tm;
+    localtime_r(&now, &tm);
+    return tm.tm_year + 1900 < 2025 ? -1 : tm.tm_hour * 60 + tm.tm_min;
+}
+
+int meeting_alarm(void)
+{
+    int pct = -1, mv;
+    bool charging = false;
+    if (!s_rtc.waiting || ve_get_muted()) return 0;
+    if (box_battery_get(&pct, &mv, &charging) && !charging && pct >= 0 && pct < ALARM_MIN_PCT) return 0;
+    return ml_alarm(s_rtc.tries, s_rtc.seconds, minute_of_day());
+}
+
+bool meeting_news(ml_item_t *out, bool take)
+{
+    if (!s_rtc.news || !s_lock || xSemaphoreTake(s_lock, 0) != pdTRUE) return false;
+    if (out) *out = s_rtc.item;
+    if (take) s_rtc.news = false;
+    xSemaphoreGive(s_lock);
+    return true;
+}
+
+static void finished(const ml_item_t *m)
+{
+    if (s_list_open && box_power_screen() != BOX_SCREEN_OFF) return;   // somebody is looking at it
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    s_rtc.item = *m;
+    s_rtc.news = true;
+    xSemaphoreGive(s_lock);
+    const bool night = ml_night(minute_of_day());
+    ESP_LOGI(TAG, "%s is ready%s", m->id, night ? ", no gong at night" : ve_get_muted() ? ", no gong while muted" : ": gong");
+    if (!night) ve_gong();
+}
 
 meet_upload_t meeting_upload_state(void) { return s_state; }
 
@@ -130,7 +182,7 @@ static bool fetch(const char *url, char *buf, int cap)
 }
 
 // Reads the card (card: it is ours, not lent to a computer) and asks the server (ask), deletes from the card what the server has in writing.
-// Returns whether something that was sent is still on the card.
+// Returns whether the server is still at something that was sent.
 static bool update_list(int server, bool card, bool ask, const char *sending)
 {
     int cards = card ? mf_list(server, s_l->card, ML_MAX) : 0;
@@ -144,20 +196,35 @@ static bool update_list(int server, bool card, bool ask, const char *sending)
         if (online) s_servers = n;
     }
     free(buf);
-    bool left = false;
+    bool waiting = false;
+    int longest = 0;
+    const ml_item_t *ready = NULL;
     for (int i = 0; i < cards; i++) {
-        bool gone = false;
+        bool gone = false, failed = false;
         for (int k = 0; online && s_l->card[i].sent && k < s_servers; k++) {
-            if (!s_l->server[k].done || strcmp(s_l->server[k].id, s_l->card[i].id) != 0) continue;
+            if (strcmp(s_l->server[k].id, s_l->card[i].id) != 0) continue;
+            failed = s_l->server[k].state == ML_FAILED;
+            if (!s_l->server[k].done) continue;
             gone = mf_delete(s_l->card[i].id);
+            const ml_state_t st = s_l->server[k].state;
+            if (gone && (st == ML_NAMES || st == ML_READY) && (!ready || s_l->server[k].t > ready->t)) ready = &s_l->server[k];
             ESP_LOGI(TAG, "%s is written down, %s", s_l->card[i].id, gone ? "deleted from the card" : "cannot be deleted");
         }
         if (gone) s_l->card[i--] = s_l->card[--cards];
-        else left = left || s_l->card[i].sent;
+        else if (s_l->card[i].sent && !failed) {
+            waiting = true;
+            if (s_l->card[i].seconds > longest) longest = s_l->card[i].seconds;
+        }
+    }
+    if (online && card) {   // otherwise nobody knows
+        s_rtc.waiting = waiting;
+        s_rtc.seconds = longest;
+        if (ready) finished(ready);
+        if (!waiting) s_rtc.tries = 0;
     }
     static ml_item_t *next;
     if (!next) next = heap_caps_malloc(sizeof(*next) * ML_MAX, MALLOC_CAP_SPIRAM);
-    if (!next) return left;
+    if (!next) return waiting;
     memset(next, 0, sizeof(*next) * ML_MAX);
     const int n = ml_merge(s_l->card, cards, s_l->server, s_servers, sending, next, ML_MAX);
     xSemaphoreTake(s_lock, portMAX_DELAY);
@@ -169,17 +236,22 @@ static bool update_list(int server, bool card, bool ask, const char *sending)
         s_version++;
     }
     xSemaphoreGive(s_lock);
-    return left;
+    return waiting;
 }
 
 static void send_all(int server, int64_t *again)
 {
     static mf_file_t f;
     int status = 200;
+    bool sent = false;
     while (status == 200 && !must_wait() && server == cfg_server_id()) {
         s_new = false;
         if (!mf_todo(server, &f)) {
             if (!s_new) s_state = MEET_ALL_SENT;   // otherwise one has ended while looking
+            if (sent) {   // update_list looks closer, but it may not get there any more
+                s_rtc.waiting = true;
+                s_rtc.tries = 0;
+            }
             break;
         }
         s_state = MEET_SENDING;
@@ -190,6 +262,7 @@ static void send_all(int server, int64_t *again)
             ESP_LOGE(TAG, "the card does not take the note that %s has arrived", f.name);
             status = 400;
         }
+        sent = status == 200;
     }
     ve_keep_awake(false);
     if (s_state == MEET_SENDING) s_state = MEET_WAITING;
@@ -216,8 +289,9 @@ static void upload_task(void *arg)
         const bool card = storage_service_acquire(&lease) == ESP_OK;
         if (send && card) send_all(server, &send_at);
         if (ask || s_list_open) {   // without a card the server still has its list
-            const bool left = update_list(server, card, ask && !must_wait(), "");
-            ask_at = left ? now + ASK_MS : INT64_MAX;   // nothing to delete: the next one that is sent asks again
+            const bool waiting = update_list(server, card, ask && !must_wait(), "");
+            ask_at = waiting ? now + ASK_MS : INT64_MAX;   // the next one that is sent asks again
+            if (ask && s_online && s_state != MEET_WAITING) box_power_alone_done();
         }
         if (send && card) ask_at = now + ASK_MS;
         if (card) storage_service_release(&lease);
@@ -227,6 +301,7 @@ static void upload_task(void *arg)
 bool meeting_upload_start(void)
 {
     if (s_task) return true;
+    if (box_power_alone()) ESP_LOGI(TAG, "woken by the alarm to look for a meeting, time %d", ++s_rtc.tries);
     s_lock = xSemaphoreCreateMutex();
     s_l = heap_caps_calloc(1, sizeof(*s_l), MALLOC_CAP_SPIRAM);
     // HTTP and the card, no flash access: the stack can live in PSRAM, internal memory is scarce

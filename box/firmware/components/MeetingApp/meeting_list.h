@@ -27,6 +27,11 @@ int ml_parse(const char *json, ml_item_t *out, int max);   // answer of /api/box
 int ml_merge(const mf_card_t *card, int cards, const ml_item_t *server, int servers, const char *sending, ml_item_t *out,
              int max);
 
+// The box sleeps while the server writes a meeting down. In how many seconds should it wake up and look? 0 = not any more, or
+// it would be night then. tries: how often it has looked in vain, seconds: length of the recording, minute: of the day, -1 = no clock
+int ml_alarm(int tries, int seconds, int minute);
+bool ml_night(int minute);   // no gong
+
 #ifdef __cplusplus
 }
 #endif

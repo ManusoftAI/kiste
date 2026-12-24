@@ -81,6 +81,10 @@ static bool (*s_hold_cb)(void);   // true = no deep sleep yet (queue, at most 5 
 static i2c_master_dev_handle_t s_axp;
 static bool s_usb;
 static bool s_woke_by_key;
+static bool s_start_dark;          // woken by the side key or by itself
+static volatile bool s_alone, s_alone_done;   // see box_power_alone
+static int (*s_alarm_cb)(void);    // see box_power_set_alarm_cb
+#define ALONE_US (60LL * 1000000)  // without Wi-Fi or server: then back to sleep
 static int s_charge_ma = -1;       // charging current as set in the AXP2101 (read back after setting)
 static bool s_keep_dark;           // an answer came while the box was dark (gong): stay dark while reading out until somebody uses it
 static void (*s_home_cb)(void);    // BOOT key: start screen (StartScreen)
@@ -230,6 +234,7 @@ static void screen_off(void)
 static void screen_on(void)
 {
     int was = s_screen;
+    s_alone = false;
     if (was == BOX_SCREEN_OFF) {
         esp_lv_adapter_resume();
         if (esp_lv_adapter_lock(1000) == ESP_OK) {
@@ -400,7 +405,10 @@ static void deep_sleep(void)
     if (gpio_get_level(KEY_GPIO) == 0 || gpio_get_level(HOME_GPIO) == 0) {
         return;   // key pressed: would wake up again at once
     }
-    ESP_LOGW(TAG, "deep sleep, the side key wakes me up");
+    const int alarm = s_alarm_cb ? s_alarm_cb() : 0;
+    if (alarm > 0) esp_sleep_enable_timer_wakeup((uint64_t)alarm * 1000000);
+    ESP_LOGW(TAG, "deep sleep, the side key wakes me up%s", alarm > 0 ? ", or the alarm" : "");
+    if (alarm > 0) ESP_LOGI(TAG, "alarm in %d s", alarm);
     axp_write(AXP_SLEEP_STEP, SLEEP_STEP_START);
     static esp_timer_handle_t s_wd;
     const esp_timer_create_args_t wd_args = {.callback = sleep_watchdog, .name = "sleep_wd"};
@@ -496,6 +504,8 @@ static void power_task(void *arg)
             // Update over Wi-Fi: stay awake (no deep sleep), but do not switch the display on just for it.
             // If it is on, it stays on and shows the progress bar.
             if (s_screen == BOX_SCREEN_ON) touch_activity();
+        } else if (s_alone) {
+            if ((s_alone_done || now > ALONE_US) && !(s_hold_cb && s_hold_cb())) deep_sleep();
         } else {
             int f = s_usb ? USB_FACTOR : 1;
             int64_t idle_ms = (now - s_last_activity_us) / 1000;
@@ -525,6 +535,31 @@ void box_power_set_off_cb(void (*cb)(void))
 void box_power_set_hold_cb(bool (*cb)(void))
 {
     s_hold_cb = cb;
+}
+
+void box_power_set_alarm_cb(int (*cb)(void))
+{
+    s_alarm_cb = cb;
+}
+
+bool box_power_alone(void)
+{
+    return s_alone;
+}
+
+void box_power_alone_done(void)
+{
+    s_alone_done = true;
+}
+
+void box_power_somebody(void)
+{
+    s_alone = false;
+}
+
+bool box_power_starts_dark(void)
+{
+    return s_start_dark;
 }
 
 void box_power_set_busy_cb(bool (*cb)(void))
@@ -588,7 +623,10 @@ void box_power_release_sleep_holds(void)
     // Only the side key counts as "woken by key" (start dark + record); BOOT starts normally
     s_woke_by_key = (esp_sleep_get_wakeup_causes() & BIT(ESP_SLEEP_WAKEUP_EXT1)) != 0 &&
                     (esp_sleep_get_ext1_wakeup_status() & (1ULL << KEY_GPIO)) != 0;
-    if (s_woke_by_key) {
+    s_alone = !(esp_sleep_get_wakeup_causes() & BIT(ESP_SLEEP_WAKEUP_EXT1)) &&
+              (esp_sleep_get_wakeup_causes() & BIT(ESP_SLEEP_WAKEUP_TIMER)) != 0;
+    s_start_dark = s_woke_by_key || s_alone;
+    if (s_start_dark) {
         s_screen = BOX_SCREEN_OFF;   // already for the early start by key: counts as dark
         s_keep_dark = true;
     }
@@ -601,6 +639,8 @@ void box_power_start(void)
     }
     if (s_woke_by_key) {
         ESP_LOGI(TAG, "woken from deep sleep (side key): stays dark");
+    } else if (s_start_dark) {
+        ESP_LOGI(TAG, "woken from deep sleep by the alarm: stays dark");
     } else if (esp_reset_reason() == ESP_RST_DEEPSLEEP) {
         ESP_LOGI(TAG, "woken from deep sleep (BOOT key)");
     }
@@ -610,9 +650,9 @@ void box_power_start(void)
     bsp_display_get_handles(&s_panel, &s_io);
     s_user_brightness = bsp_display_brightness_get();
     if (s_user_brightness < 20) {
-        s_user_brightness = s_woke_by_key ? 70 : 100;   // started dark: default brightness for later
+        s_user_brightness = s_start_dark ? 70 : 100;   // started dark: default brightness for later
     }
-    if (s_woke_by_key) {
+    if (s_start_dark) {
         s_screen = BOX_SCREEN_ON;   // screen_off() does panel off + LVGL pause
         screen_off();               // do not even show the display
         s_keep_dark = true;         // recording/answer run in the dark

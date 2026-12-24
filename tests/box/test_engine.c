@@ -1330,6 +1330,47 @@ STORY(every_topic_starts_empty)
     CHECK(S->jobs_n == 3 && !strcmp(S->jobs[2].about, "meetings:2"), "%d jobs", S->jobs_n);
 }
 
+static void gong(void) { ve_gong(); }
+static void nobody(void) { S->alone = true; }
+static void somebody(void) { S->alone = false; S->screen = BOX_SCREEN_ON; }
+static void only_the_gong(void) { HEARD("pling plong gong "); }
+static void stays_awake(void) { CHECK(ve_hold_awake(), "asleep before the gong"); }
+static void may_sleep(void) { CHECK(!ve_hold_awake(), "stays awake although nobody is there"); }
+DECL(gong_of_an_app);   // after the answer, not into it, and not while muted
+STORY(gong_of_an_app)
+{
+    speak(10, 3);
+    sim_at(16, gong);
+    sim_at(16.1, stays_awake);
+    sim_run(100);
+    HEARD("pling plong play:1.1 play:1.2 gong ");
+    ve_set_muted(true);
+    gong();
+    CHECK(times("gong") == 1 && !(xEventGroupGetBits(s_ev) & EV_GONG), "gong although muted");
+}
+
+DECL(alone_a);
+STORY(alone_a)
+{
+    sim_at(9, slow);
+    speak(10, 3);
+    sim_run(20);
+}
+DECL(alone_b);
+STORY(alone_b)
+{
+    nobody();
+    S->screen = BOX_SCREEN_OFF;
+    sim_at(5, may_sleep);
+    sim_at(60, gong);
+    sim_at(200, may_sleep);
+    sim_at(209, only_the_gong);
+    sim_at(210, somebody);
+    sim_run(400);
+    CHECK(times("play:1.1") == 1 && times("play:1.2") == 1, "the answer that was missed has to come when somebody is there");
+}
+static void nobody_is_there(void) { alone_a(); S->now += 120000000; alone_b(); }
+
 DECL(meeting_waits_for_the_answer);
 STORY(meeting_waits_for_the_answer)
 {
@@ -1377,7 +1418,7 @@ int main(int argc, char **argv)
         T(server_list_while_reading), T(server_in_use_removed), T(mac_without_tunnel), T(second_question_ok), T(second_question_slow), T(second_question_laggy), T(second_question_stuck),
         T(second_question_server_gone), T(second_question_no_wifi), T(second_question_lossy),
         T(card_fails_in_a_long_recording), T(other_box_asks), T(part_without_an_address), T(wav_with_a_wrong_length),
-        T(meeting_in_peace), T(talks_about_a_meeting), T(every_topic_starts_empty), T(meeting_waits_for_the_answer),
+        T(meeting_in_peace), T(talks_about_a_meeting), T(every_topic_starts_empty), T(gong_of_an_app), T(nobody_is_there), T(meeting_waits_for_the_answer),
     };
     // An error in a story has to be counted. Once it was not, and every run was "ok".
     sim_reset();

@@ -7,6 +7,7 @@ namespace esp_brookesia::apps {
 class MeetingApp: public systems::phone::App {
 public:
     static MeetingApp *requestInstance();
+    static void ready(void);   // the start screen is up: from now on it may open by itself after the gong
     static void tileStatus(char *out, size_t n);
 
 protected:

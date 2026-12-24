@@ -18,6 +18,10 @@ meet_upload_t meeting_upload_state(void);
 void meeting_list_open(bool open);
 unsigned meeting_list_get(unsigned have, ml_item_t *out, int *n, bool *online);   // out: ML_MAX entries
 
+// The box sleeps while the server writes a meeting down, wakes up to look, and sounds the gong when it is done.
+int meeting_alarm(void);                        // for box_power_set_alarm_cb
+bool meeting_news(ml_item_t *out, bool take);   // one that is done and that nobody has seen yet. take: now it was seen
+
 #ifdef __cplusplus
 }
 #endif

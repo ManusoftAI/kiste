@@ -120,6 +120,9 @@ watches that. Texts of an app are in the app, in every language it knows, otherw
 
 ## An app for the box
 
+`MeetingApp` shows how an app gets something from its server part while the box sleeps: `box_power_set_alarm_cb()` wakes it up in the dark,
+`box_power_alone()` says that nobody is there, `ve_gong()` tells the user, `box_power_alone_done()` lets it sleep again.
+
 An app is an ESP-IDF component with a class derived from Brookesia's `systems::phone::App`. `ServerApp` is small and a good model.
 
 1. Copy the folder `box/firmware/components/ServerApp`, rename it and the class.

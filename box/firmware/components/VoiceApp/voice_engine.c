@@ -55,6 +55,7 @@ static const char *TAG = "voice";
 #define EV_SWITCH (1 << 8)               // change to another server (s_want)
 #define EV_CHECK BIT3                    // look for missed answers
 #define EV_JINGLE BIT4                   // play a system sound (start/update), see ve_play_jingle
+#define EV_GONG (1 << 9)                 // something of an app is ready, see ve_gong
 #define EV_READ BIT5                     // read out the answer to a saved question (tapped)
 
 #define BAT_LOW_PCT 15                   // warn from here on (like the red symbol on the start screen)
@@ -303,10 +304,12 @@ bool ve_set_aside(bool on)
 void ve_start_recording(void)
 {
     if (s_aside) return;
+    box_power_somebody();
     s_press_at = esp_timer_get_time();
     xEventGroupClearBits(s_ev, EV_STOP);   // from now on EV_STOP means: released after this press
     xEventGroupSetBits(s_ev, EV_START);
 }
+void ve_gong(void) { if (!s_st.muted) xEventGroupSetBits(s_ev, EV_GONG); }
 void ve_stop_and_send(void) { xEventGroupSetBits(s_ev, EV_STOP); }
 void ve_cancel(void) { xEventGroupSetBits(s_ev, EV_CANCEL); }
 
@@ -1839,7 +1842,8 @@ void ve_keep_awake(bool on) { s_keep_awake = on; }
 
 bool ve_hold_awake(void)
 {
-    if (s_aside || s_keep_awake) return true;
+    if (s_aside || s_keep_awake || (xEventGroupGetBits(s_ev) & EV_GONG)) return true;
+    if (box_power_alone()) return false;   // what else is waiting has time until somebody is there
     if (s_st.paused && s_st.state == VE_SPEAKING && esp_timer_get_time() - s_paused_at < PAUSE_AWAKE_US) return true;
     if (s_st.state != VE_THINKING && rq_count() == 0 && (s_late_n == 0 || s_foreign)) {   // answers held back: waiting does not help
         s_hold_since = 0;
@@ -2325,7 +2329,7 @@ static void engine_task(void *arg)
         const int32_t left = (int32_t)(next_check - xTaskGetTickCount());   // safe against overflow
         TickType_t until = left > 0 ? (TickType_t)left : 0;
         if (s_fg_pending && until > pdMS_TO_TICKS(500)) until = pdMS_TO_TICKS(500);
-        EventBits_t got = xEventGroupWaitBits(s_ev, EV_START | EV_CHECK | EV_JINGLE | EV_READ | EV_SWITCH, pdFALSE, pdFALSE,
+        EventBits_t got = xEventGroupWaitBits(s_ev, EV_START | EV_CHECK | EV_JINGLE | EV_GONG | EV_READ | EV_SWITCH, pdFALSE, pdFALSE,
                                               until);
         // Cancel without a recording: do not leave it set, otherwise everything counts as interrupted when idle
         // and missed answers never come
@@ -2337,7 +2341,7 @@ static void engine_task(void *arg)
             continue;
         }
         if (s_aside) {
-            xEventGroupClearBits(s_ev, EV_START | EV_STOP | EV_CHECK | EV_JINGLE | EV_READ);
+            xEventGroupClearBits(s_ev, EV_START | EV_STOP | EV_CHECK | EV_JINGLE | EV_GONG | EV_READ);
             battery_check();
             next_check = xTaskGetTickCount() + pdMS_TO_TICKS(2000);
             continue;
@@ -2369,6 +2373,12 @@ static void engine_task(void *arg)
             if (s_jingle_done) xSemaphoreGive(s_jingle_done);
             continue;
         }
+        if ((got & EV_GONG) && !(got & EV_START)) {
+            play_gong();
+            audio_close();
+            xEventGroupClearBits(s_ev, EV_GONG);   // only now: until then the box stays awake
+            continue;
+        }
         if ((got & EV_READ) && !(got & EV_START)) {
             xEventGroupClearBits(s_ev, EV_READ);
             read_late();
@@ -2380,6 +2390,10 @@ static void engine_task(void *arg)
             // and read out the answer as usual. Later there is only gong + display (send_queue, check_missed).
             if (s_resend_live && (rq_count() == 0 || esp_timer_get_time() - s_rec_end > RESEND_LIVE_US)) {
                 s_resend_live = false;
+            }
+            if (box_power_alone()) {   // nobody is there: an answer would be read out to an empty room
+                next_check = xTaskGetTickCount() + pdMS_TO_TICKS(2000);
+                continue;
             }
             // Muted and dark there would be neither sound nor gong: then rather show it later
             const bool unheard = s_st.muted && box_power_screen() == BOX_SCREEN_OFF;
@@ -2480,6 +2494,9 @@ void ve_board_ready(void)
     if (s_ev) xEventGroupSetBits(s_ev, EV_CHECK);   // wake the engine: read the queue
 }
 
+// Not in the middle of a conversation, and not when the box only woke up for a moment by itself
+static bool no_update(void) { return ve_in_use() || box_power_alone(); }
+
 void ve_init(void)
 {
     if (s_ev) return;
@@ -2499,7 +2516,7 @@ void ve_init(void)
     last_load();
     if (esp_audio_dec_check_audio_type(ESP_AUDIO_TYPE_MP3) != ESP_AUDIO_ERR_OK) esp_mp3_dec_register();
     box_setup_set_closed_cb(setup_closed);
-    box_service_set_busy_cb(ve_in_use);   // no updates in the middle of a conversation
+    box_service_set_busy_cb(no_update);
     // internal stack: I2S/codec, HTTP and MP3 decoder
     xTaskCreatePinnedToCore(engine_task, "voice", 16384, NULL, 5, NULL, 1);
 #if CONFIG_BOX_SYSTEM_SOUNDS

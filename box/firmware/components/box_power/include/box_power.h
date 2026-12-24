@@ -48,6 +48,18 @@ box_screen_t box_power_screen(void);
 /** true if the side key woke the box from deep sleep. */
 bool box_power_woke_by_key(void);
 
+/** Woken by the side key or by the alarm: nothing on the display. */
+bool box_power_starts_dark(void);
+
+/** Asked before deep sleep: in how many seconds should the box wake up by itself? 0 = not at all. */
+void box_power_set_alarm_cb(int (*cb)(void));
+
+/** The alarm woke the box, and nobody has used it since. It stays dark, reads nothing out, loads no update, and goes back to
+    sleep after a minute, or as soon as box_power_alone_done() says that there is nothing left to do. */
+bool box_power_alone(void);
+void box_power_alone_done(void);
+void box_power_somebody(void);   // somebody is there after all: from now on everything as usual
+
 #ifdef __cplusplus
 }
 #endif

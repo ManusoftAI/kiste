@@ -596,7 +596,7 @@ extern "C" void app_main(void)
     box_log_capture_start();   // Kiste: write the log from the beginning (GET /log)
     box_power_release_sleep_holds();   // before display/touch/audio: release the pins held in deep sleep
 #if BOX_HAS_VoiceApp
-    if (box_power_woke_by_key()) {
+    if (box_power_starts_dark()) {
         esp_brookesia::apps::VoiceApp::earlyStart();   // side key out of deep sleep: record while the display is still starting
     }
 #endif
@@ -638,9 +638,9 @@ extern "C" void app_main(void)
 
     // Give the SPI display one complete frame before revealing the AMOLED.
     vTaskDelay(pdMS_TO_TICKS(50));
-    // Kiste: woken from deep sleep by the side key -> stay dark (record without display)
+    // Kiste: woken from deep sleep by the side key or the alarm -> stay dark
     const esp_err_t backlight_result =
-        box_power_woke_by_key() ? bsp_display_backlight_off() : bsp_display_backlight_on();
+        box_power_starts_dark() ? bsp_display_backlight_off() : bsp_display_backlight_on();
     if (backlight_result != ESP_OK) {
         ESP_UTILS_LOGW("Turn display on failed: %s", esp_err_to_name(backlight_result));
     }
@@ -803,6 +803,12 @@ extern "C" void app_main(void)
     box_power_start();         // dim the display/switch it off, PWR key, deep sleep (before the key: releases GPIO18 from the RTC)
 #if BOX_HAS_VoiceApp
     VoiceApp::startButton();   // the side key (GPIO18) opens the voice app
+#endif
+#if BOX_HAS_MeetingApp
+    {
+        LvLockGuard gui_guard;
+        MeetingApp::ready();
+    }
 #endif
     ESP_UTILS_CHECK_ERROR_EXIT(
         ui_diagnostics_start(phone, display), "Start UI diagnostics failed"

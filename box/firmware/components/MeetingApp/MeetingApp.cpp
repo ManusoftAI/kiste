@@ -13,6 +13,7 @@
 #include "meeting_page_view.h"
 #include "meeting_upload.h"
 #include "meeting_view.h"
+#include "voice_engine.h"
 #include "VoiceApp.hpp"
 #ifdef ESP_UTILS_LOG_TAG
 #undef ESP_UTILS_LOG_TAG
@@ -120,7 +121,8 @@ static void page(const ml_item_t &m, bool online)
 
 static ml_item_t *s_items;      // what the list shows
 static int s_items_n;
-static char s_page[sizeof(ml_item_t::id)];   // the one that is open
+static ml_item_t s_page;        // the one that is open
+static bool s_direct;           // it opened by itself, after the gong: there is no list behind it
 
 static void show_screen(int screen);
 
@@ -136,10 +138,12 @@ static void refresh_list(void)
     const int n = s_items_n;
     if (s_screen == PAGE) {
         for (int i = 0; i < n; i++) {
-            if (strcmp(s_items[i].id, s_page) == 0) return page(s_items[i], online);
+            if (strcmp(s_items[i].id, s_page.id) != 0) continue;
+            s_page = s_items[i];
+            return page(s_page, online);
         }
-        show_screen(LIST);   // it has just been deleted
-        return;
+        if (online) show_screen(LIST);   // it has just been deleted
+        return;                          // otherwise it is only at the server, and that one has not answered yet
     }
     memset(rows, 0, sizeof(*rows) * (size_t)n);
     for (int i = 0; i < n; i++) row(&rows[i], s_items[i]);
@@ -149,12 +153,9 @@ static void refresh_list(void)
 static void talk(void)
 {
     char about[64], title[sizeof(ml_item_t::title)] = "";
-    for (int i = 0; i < s_items_n; i++) {
-        if (strcmp(s_items[i].id, s_page) != 0) continue;
-        if (s_items[i].title[0]) strlcpy(title, s_items[i].title, sizeof(title));
-        else when_text(title, sizeof(title), s_items[i]);
-    }
-    snprintf(about, sizeof(about), "meetings:%s", s_page);
+    if (s_page.title[0]) strlcpy(title, s_page.title, sizeof(title));
+    else when_text(title, sizeof(title), s_page);
+    snprintf(about, sizeof(about), "meetings:%s", s_page.id);
     VoiceApp::openAbout(about, title);
 }
 
@@ -234,14 +235,17 @@ static void show_screen(int which)
     meeting_list_open(which != RECORDER);
     if (which == PAGE) {
         meeting_page_view_create(screen, talk);
+        page(s_page, true);   // until the server says something else
         refresh_list();
     } else if (which == LIST) {
         meeting_list_view_create(screen, [](int i) {
             if (i >= s_items_n) return;
-            strlcpy(s_page, s_items[i].id, sizeof(s_page));
+            s_page = s_items[i];
             later(PAGE);
         });
         meeting_list_view_set(nullptr, 0, tr("One moment …"));
+        s_direct = false;
+        meeting_news(nullptr, true);   // here it can be seen
         refresh_list();
     } else {
         meeting_view_create(screen, [] { meeting_start(); }, meeting_stop,
@@ -249,10 +253,35 @@ static void show_screen(int which)
     }
 }
 
+static bool s_open_news;
+
+// After the gong: whoever comes and looks sees at once what it was about. Never over something that is in use
+static void look_for_news(lv_timer_t *timer)
+{
+    auto *app = static_cast<MeetingApp *>(lv_timer_get_user_data(timer));
+    if (s_timer || box_power_screen() != BOX_SCREEN_ON || !meeting_news(nullptr, false)) return;   // s_timer: still open, maybe behind another one
+    auto *ctx = app->getSystemContext();
+    auto *active = ctx->getManager().getActiveApp();
+    if (active && (active != VoiceApp::requestInstance() || !ve_resting())) return;
+    s_open_news = true;
+    systems::base::Context::AppEventData ev = {
+        .id = app->getId(), .type = systems::base::Context::AppEventType::START, .data = nullptr,
+    };
+    ctx->sendAppEvent(&ev);
+}
+
+void MeetingApp::ready(void)
+{
+    box_power_set_alarm_cb(meeting_alarm);
+    lv_timer_create(look_for_news, 500, requestInstance());
+}
+
 bool MeetingApp::run(void)
 {
     close();
-    show_screen(RECORDER);
+    s_direct = s_open_news && meeting_news(&s_page, true);
+    s_open_news = false;
+    show_screen(s_direct ? PAGE : RECORDER);
     s_timer = lv_timer_create(refresh, 100, this);
     refresh(nullptr);
     return s_timer != nullptr;
@@ -260,7 +289,7 @@ bool MeetingApp::run(void)
 
 bool MeetingApp::back(void)
 {
-    if (s_screen != RECORDER) {
+    if (s_screen != RECORDER && !s_direct) {
         show_screen(s_screen == PAGE ? LIST : RECORDER);
         refresh(nullptr);
         return true;

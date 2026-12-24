@@ -77,6 +77,7 @@ void ve_toggle_pause(void);       // pause reading out / go on at the same place
 bool ve_get_paused(void);
 // Called from the voice task before a missed answer is caught up: display on + open the app
 void ve_set_foreground_cb(void (*cb)(void));
+void ve_gong(void);               // something of an app is ready. Not while muted, and only after a conversation that is running
 void ve_read_late(void);          // read out the shown answer to a saved question now
 // Take a finished answer off the display (it goes off: nobody should read it there later). A shown answer
 // to a saved question that was not read out yet stays.

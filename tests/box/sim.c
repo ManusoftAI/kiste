@@ -165,6 +165,8 @@ bool box_battery_get(int *p, int *m, bool *c) { *p = S->bat; *m = 3600; *c = S->
 box_screen_t box_power_screen(void) { return (box_screen_t)S->screen; }
 void box_power_keep_dark(void) {}
 bool box_power_wake(void) { const bool off = S->screen == BOX_SCREEN_OFF; S->screen = BOX_SCREEN_ON; return off; }
+bool box_power_alone(void) { return S->alone; }
+void box_power_somebody(void) { S->alone = false; }
 int box_power_charge_ma(void) { return 0; }
 const char *box_server_url(void) { return cfg_server()->url; }
 const char *box_token(void) { return "t"; }

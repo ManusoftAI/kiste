@@ -36,7 +36,7 @@
 {"It is on the server.", "Liegt auf dem Server."},
 {"Recordings", "Aufnahmen"},
 {"Talk about it", "Besprechen"},
-{"Tap and talk: ask about it, have it summarised or filed, say who speaker 2 is, or have it deleted.", "Antippen und sprechen: Frag etwas dazu, lass es zusammenfassen oder ablegen, sag, wer Sprecher 2 ist, oder lass es löschen."},
+{"Tap and talk: ask about it, have it summarised, filed or deleted, or say \"name the speakers\".", "Antippen und sprechen: Frag etwas dazu, lass es zusammenfassen, ablegen oder löschen, oder sag „Sprecher zuordnen“."},
 {"There is nothing to read. Tap and say \"delete it\" if you do not need it.", "Es gibt nichts nachzulesen. Tippe und sag „lösch das“, wenn du es nicht brauchst."},
 {"Press the key to go on, left key: back", "Sprechtaste: weiter, linke Taste: zurück"},
 {"Only with a connection to the server.", "Nur mit Verbindung zum Server."},

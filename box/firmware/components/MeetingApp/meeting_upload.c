@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/stat.h>
 #include "box_config.h"
 #include "box_service.h"
@@ -12,6 +13,7 @@
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/idf_additions.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "meeting_file.h"
 #include "storage_service.h"
@@ -21,12 +23,22 @@ static const char *TAG = "meeting";
 
 #define CHUNK 8192
 #define LOOK_MS (10 * 1000)
+#define LIST_MS (5 * 1000)                   // while the list is open
+#define ASK_MS (5 * 60 * 1000)               // may something be deleted from the card?
+#define LIST_BYTES (12 * 1024)
 #define RETRY_MS (30 * 1000)                 // the server did not answer
 #define REFUSED_MS (60 * 60 * 1000)          // it does not want it (too old for meetings): trying more often is no use
 
 static TaskHandle_t s_task;
 static volatile meet_upload_t s_state = MEET_WAITING;   // not looked yet
-static volatile bool s_new;
+static volatile bool s_new, s_list_open;
+
+// Only the task writes the list; the display takes a copy
+static SemaphoreHandle_t s_lock;
+static struct { mf_card_t card[ML_MAX]; ml_item_t server[ML_MAX], list[ML_MAX]; } *s_l;   // in PSRAM
+static int s_servers, s_items;
+static unsigned s_version;
+static bool s_online;
 
 meet_upload_t meeting_upload_state(void) { return s_state; }
 
@@ -35,6 +47,25 @@ void meeting_upload_look(void)
     s_new = true;
     s_state = MEET_WAITING;
     if (s_task) xTaskNotifyGive(s_task);
+}
+
+void meeting_list_open(bool open)
+{
+    s_list_open = open;
+    if (open && s_task) xTaskNotifyGive(s_task);
+}
+
+unsigned meeting_list_get(unsigned have, ml_item_t *out, int *n, bool *online)
+{
+    if (!s_lock || xSemaphoreTake(s_lock, 0) != pdTRUE) return have;   // the display does not wait, there is a next time
+    const unsigned v = s_version;
+    if (v != have) {
+        memcpy(out, s_l->list, sizeof(*out) * (size_t)s_items);
+        *n = s_items;
+        *online = s_online;
+    }
+    xSemaphoreGive(s_lock);
+    return v;
 }
 
 // A question goes first, a piece that broke off is sent again afterwards
@@ -46,7 +77,7 @@ static int send_file(const mf_file_t *f)   // HTTP code, 0 = did not get through
     FILE *in = stat(f->path, &st) == 0 ? fopen(f->path, "rb") : NULL;
     char *buf = heap_caps_malloc(CHUNK, MALLOC_CAP_SPIRAM);
     char url[200], auth[160];
-    snprintf(url, sizeof(url), "%s/api/box/meetings/%s/%s", box_server_url(), f->id, f->name);
+    snprintf(url, sizeof(url), "%s/api/box/meetings/%s/%s?device=%s", box_server_url(), f->id, f->name, box_device());
     snprintf(auth, sizeof(auth), "Bearer %s", box_token());
     esp_http_client_config_t cfg = {.url = url, .method = HTTP_METHOD_POST, .timeout_ms = 10000, .buffer_size = 1024,
                                     .buffer_size_tx = 1024};
@@ -79,42 +110,126 @@ static int send_file(const mf_file_t *f)   // HTTP code, 0 = did not get through
     return status;
 }
 
+static bool fetch(const char *url, char *buf, int cap)
+{
+    char auth[160];
+    snprintf(auth, sizeof(auth), "Bearer %s", box_token());
+    esp_http_client_config_t cfg = {.url = url, .timeout_ms = 5000, .buffer_size = 1024, .buffer_size_tx = 1024};
+    esp_http_client_handle_t c = esp_http_client_init(&cfg);
+    if (!c) return false;
+    esp_http_client_set_header(c, "Authorization", auth);
+    int n = 0;
+    if (esp_http_client_open(c, 0) == ESP_OK && esp_http_client_fetch_headers(c) >= 0 &&
+        esp_http_client_get_status_code(c) == 200) {
+        n = esp_http_client_read_response(c, buf, cap - 1);
+        if (!esp_http_client_is_complete_data_received(c)) n = 0;   // half a list says nothing
+    }
+    esp_http_client_cleanup(c);
+    buf[n > 0 ? n : 0] = 0;
+    return n > 0;
+}
+
+// Reads the card (card: it is ours, not lent to a computer) and asks the server (ask), deletes from the card what the server has in writing.
+// Returns whether something that was sent is still on the card.
+static bool update_list(int server, bool card, bool ask, const char *sending)
+{
+    int cards = card ? mf_list(server, s_l->card, ML_MAX) : 0;
+    bool online = false;
+    char *buf = ask ? heap_caps_malloc(LIST_BYTES, MALLOC_CAP_SPIRAM) : NULL;
+    if (buf) {
+        char url[200];
+        snprintf(url, sizeof(url), "%s/api/box/meetings?device=%s", box_server_url(), box_device());
+        const int n = fetch(url, buf, LIST_BYTES) ? ml_parse(buf, s_l->server, ML_MAX) : -1;
+        online = n >= 0 && server == cfg_server_id();
+        if (online) s_servers = n;
+    }
+    free(buf);
+    bool left = false;
+    for (int i = 0; i < cards; i++) {
+        bool gone = false;
+        for (int k = 0; online && s_l->card[i].sent && k < s_servers; k++) {
+            if (!s_l->server[k].done || strcmp(s_l->server[k].id, s_l->card[i].id) != 0) continue;
+            gone = mf_delete(s_l->card[i].id);
+            ESP_LOGI(TAG, "%s is written down, %s", s_l->card[i].id, gone ? "deleted from the card" : "cannot be deleted");
+        }
+        if (gone) s_l->card[i--] = s_l->card[--cards];
+        else left = left || s_l->card[i].sent;
+    }
+    static ml_item_t *next;
+    if (!next) next = heap_caps_malloc(sizeof(*next) * ML_MAX, MALLOC_CAP_SPIRAM);
+    if (!next) return left;
+    memset(next, 0, sizeof(*next) * ML_MAX);
+    const int n = ml_merge(s_l->card, cards, s_l->server, s_servers, sending, next, ML_MAX);
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    if (sending[0]) online = s_online;   // only the card was read
+    if (!s_version || n != s_items || online != s_online || memcmp(next, s_l->list, sizeof(*next) * (size_t)n)) {
+        memcpy(s_l->list, next, sizeof(*next) * (size_t)n);
+        s_items = n;
+        s_online = online;
+        s_version++;
+    }
+    xSemaphoreGive(s_lock);
+    return left;
+}
+
+static void send_all(int server, int64_t *again)
+{
+    static mf_file_t f;
+    int status = 200;
+    while (status == 200 && !must_wait() && server == cfg_server_id()) {
+        s_new = false;
+        if (!mf_todo(server, &f)) {
+            if (!s_new) s_state = MEET_ALL_SENT;   // otherwise one has ended while looking
+            break;
+        }
+        s_state = MEET_SENDING;
+        if (s_list_open) update_list(server, true, false, f.id);
+        ve_keep_awake(true);   // only while it gets on: a server that is away must not empty the battery
+        status = send_file(&f);
+        if (status == 200 && !mf_sent(&f)) {   // otherwise the same one would go out over and over
+            ESP_LOGE(TAG, "the card does not take the note that %s has arrived", f.name);
+            status = 400;
+        }
+    }
+    ve_keep_awake(false);
+    if (s_state == MEET_SENDING) s_state = MEET_WAITING;
+    if (status != 200) *again = esp_timer_get_time() / 1000 + (status >= 400 && status < 500 ? REFUSED_MS : RETRY_MS);
+}
+
 static void upload_task(void *arg)
 {
-    int server = 0, wait = LOOK_MS;
+    int server = 0;
+    int64_t send_at = 0, ask_at = 0;   // ms
     for (;;) {
-        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(wait));
-        wait = LOOK_MS;
-        if (server != cfg_server_id()) s_state = MEET_WAITING;   // maybe there is something for this one
-        server = cfg_server_id();
-        storage_service_lease_t lease = {0};
-        if (s_state == MEET_ALL_SENT || must_wait() || storage_service_acquire(&lease) != ESP_OK) continue;
-        static mf_file_t f;
-        int status = 200;
-        while (status == 200 && !must_wait() && server == cfg_server_id()) {
-            s_new = false;
-            if (!mf_todo(server, &f)) {
-                if (!s_new) s_state = MEET_ALL_SENT;   // otherwise one has ended while looking
-                break;
-            }
-            s_state = MEET_SENDING;
-            ve_keep_awake(true);   // only while it gets on: a server that is away must not empty the battery
-            status = send_file(&f);
-            if (status == 200 && !mf_sent(&f)) {   // otherwise the same one would go out over and over
-                ESP_LOGE(TAG, "the card does not take the note that %s has arrived", f.name);
-                status = 400;
-            }
+        if (ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(s_list_open ? LIST_MS : LOOK_MS)) && s_new) send_at = 0;
+        const int64_t now = esp_timer_get_time() / 1000;
+        if (server != cfg_server_id()) {   // maybe there is something for this one
+            s_state = MEET_WAITING;
+            send_at = ask_at = 0;
+            s_servers = 0;
         }
-        ve_keep_awake(false);
-        storage_service_release(&lease);
-        if (s_state == MEET_SENDING) s_state = MEET_WAITING;
-        if (status != 200) wait = status >= 400 && status < 500 ? REFUSED_MS : RETRY_MS;
+        server = cfg_server_id();
+        const bool can = !must_wait(), send = can && s_state != MEET_ALL_SENT && now >= send_at;
+        const bool ask = can && (s_list_open || now >= ask_at);
+        storage_service_lease_t lease = {0};
+        if (!send && !ask && !s_list_open) continue;
+        const bool card = storage_service_acquire(&lease) == ESP_OK;
+        if (send && card) send_all(server, &send_at);
+        if (ask || s_list_open) {   // without a card the server still has its list
+            const bool left = update_list(server, card, ask && !must_wait(), "");
+            ask_at = left ? now + ASK_MS : INT64_MAX;   // nothing to delete: the next one that is sent asks again
+        }
+        if (send && card) ask_at = now + ASK_MS;
+        if (card) storage_service_release(&lease);
     }
 }
 
 bool meeting_upload_start(void)
 {
-    // HTTP and reading from the card, no flash access: the stack can live in PSRAM, internal memory is scarce
-    return s_task || xTaskCreatePinnedToCoreWithCaps(upload_task, "meet_up", 8192, NULL, 2, &s_task, 1,
-                                                     MALLOC_CAP_SPIRAM) == pdPASS;
+    if (s_task) return true;
+    s_lock = xSemaphoreCreateMutex();
+    s_l = heap_caps_calloc(1, sizeof(*s_l), MALLOC_CAP_SPIRAM);
+    // HTTP and the card, no flash access: the stack can live in PSRAM, internal memory is scarce
+    return s_lock && s_l && xTaskCreatePinnedToCoreWithCaps(upload_task, "meet_up", 8192, NULL, 2, &s_task, 1,
+                                                            MALLOC_CAP_SPIRAM) == pdPASS;
 }

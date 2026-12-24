@@ -200,21 +200,67 @@ static bool next_file(const char *dir, mf_file_t *out)
     return exists(out->path) || (out->n && write_text(dir, "end.json", "{\"why\":\"broken\"}\n"));
 }
 
+// The next folder of a meeting for this server, but never the one being recorded
+static const char *next_dir(DIR *d, int server, char *dir, size_t n)
+{
+    for (const struct dirent *e; d && (e = readdir(d));) {
+        if (e->d_name[0] == '.' || strlen(e->d_name) >= sizeof(((mf_file_t *)0)->id)) continue;
+        snprintf(dir, n, MF_DIR "/%.39s", e->d_name);
+        if ((s_open && strcmp(dir, s_dir) == 0) || number_in(dir, "meta.json", "\"srv\":", -1) != server) continue;
+        return e->d_name;
+    }
+    return NULL;
+}
+
 bool mf_todo(int server, mf_file_t *out)
 {
     DIR *d = opendir(MF_DIR);
     bool found = false;
-    const struct dirent *e;
-    while (d && !found && (e = readdir(d))) {
-        if (e->d_name[0] == '.' || strlen(e->d_name) >= sizeof(out->id)) continue;
-        char dir[80];
-        snprintf(dir, sizeof(dir), MF_DIR "/%.39s", e->d_name);
-        if ((s_open && strcmp(dir, s_dir) == 0) || number_in(dir, "meta.json", "\"srv\":", -1) != server) continue;
-        strcpy(out->id, e->d_name);
+    char dir[80];
+    for (const char *id; !found && (id = next_dir(d, server, dir, sizeof(dir)));) {
+        strcpy(out->id, id);
         found = next_file(dir, out);
     }
     if (d) closedir(d);
     return found;
+}
+
+int mf_list(int server, mf_card_t *out, int max)
+{
+    DIR *d = opendir(MF_DIR);
+    int n = 0;
+    char dir[80];
+    for (const char *id; n < max && (id = next_dir(d, server, dir, sizeof(dir)));) {
+        mf_card_t *c = &out[n++];
+        strcpy(c->id, id);
+        c->t = number_in(dir, "meta.json", "\"t\":", 0);
+        c->seconds = (int)((number_in(dir, "end.json", "\"ms\":", 0) + 500) / 1000);
+        c->sent = number_in(dir, "sent", "n=", 0) == -1;
+    }
+    if (d) closedir(d);
+    return n;
+}
+
+bool mf_delete(const char *id)
+{
+    char dir[80], p[112];
+    if (!id[0] || strchr(id, '/') || strchr(id, '.') || strlen(id) >= sizeof(((mf_file_t *)0)->id)) return false;
+    snprintf(dir, sizeof(dir), MF_DIR "/%s", id);
+    if ((s_open && strcmp(dir, s_dir) == 0) || number_in(dir, "sent", "n=", 0) != -1) return false;
+    bool ok = true;
+    for (int k = 0; k < 1000; k++) {
+        snprintf(p, sizeof(p), "%s/%03d.opus", dir, k);
+        if (!exists(p)) break;
+        ok = unlink(p) == 0 && ok;
+    }
+    if (!ok) return false;
+    // "sent" last: if the power goes in between, it is still known that nothing here is missing on the server
+    static const char *const REST[] = {"end.json", "meta.json", "sent"};
+    for (int k = 0; k < 3; k++) {
+        snprintf(p, sizeof(p), "%s/%s", dir, REST[k]);
+        unlink(p);
+    }
+    return rmdir(dir) == 0;
 }
 
 bool mf_sent(const mf_file_t *f)

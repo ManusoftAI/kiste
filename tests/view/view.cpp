@@ -12,6 +12,7 @@ const char *cfg_lang(void) { const char *l = getenv("KISTE_LANG"); return l ? l 
 #include "tiles_view.h"
 #include "server_view.h"
 #include "meeting_view.h"
+#include "meeting_list_view.h"
 #include "swipe.h"
 }
 #include "touch_queue.h"
@@ -45,14 +46,20 @@ int main(){
   if(mode&&(opened||kinds[TOUCH_LEFT]!=50))bad=1;printf("%s: 50 fast swipes -> app opened %d, left %d, taps %d\n",mode?"new":"old",opened,kinds[TOUCH_LEFT],kinds[TOUCH_TAP]);}
  opened=0;for(int n=0;n<50;n++){touch_put(&q,true,200,150,T);T+=80;touch_put(&q,false,0,0,T);T+=60;lv_indev_read(in);T+=300;}if(opened!=50)bad=1;printf("new: 50 taps -> opened %d\n",opened);
  // --- meeting: a tap starts it, only holding the button for 2 s ends it
- static int starts,stops; r=fresh();meeting_view_create(r,[]{starts++;},[]{stops++;});meeting_view_t m={};m.battery=82;m.note=tr("Records until you stop it, also without Wi-Fi");
- auto finger=[&](int ms){touch_put(&q,true,240,264,T);for(int k=0;k<ms;k+=100){T+=100;lv_indev_read(in);meeting_view_set(&m);}touch_put(&q,false,0,0,T);T+=60;lv_indev_read(in);T+=300;lv_indev_read(in);meeting_view_set(&m);};
+ static int starts,stops,lists; r=fresh();meeting_view_create(r,[]{starts++;},[]{stops++;},[]{lists++;});meeting_view_t m={};m.battery=82;m.note=tr("Records until you stop it, also without Wi-Fi");
+ auto finger=[&](int ms,int y=264){touch_put(&q,true,240,y,T);for(int k=0;k<ms;k+=100){T+=100;lv_indev_read(in);meeting_view_set(&m);}touch_put(&q,false,0,0,T);T+=60;lv_indev_read(in);T+=300;lv_indev_read(in);meeting_view_set(&m);};
  meeting_view_set(&m);shot("m1.ppm");finger(100);bool ok=starts==1&&!stops;
- m.recording=true;m.seconds=3845;m.level=60;m.note=tr("Hold for 2 seconds to stop");finger(100);finger(1500);ok=ok&&starts==1&&!stops;
+ m.recording=true;m.seconds=3845;m.level=60;m.note=tr("Hold for 2 seconds to stop");finger(100);finger(1500);finger(100,440);ok=ok&&starts==1&&!stops&&!lists;
  touch_put(&q,true,240,264,T);for(int k=0;k<14;k++){T+=100;lv_indev_read(in);meeting_view_set(&m);}shot("m2.ppm");for(int k=0;k<8;k++){T+=100;lv_indev_read(in);meeting_view_set(&m);}ok=ok&&stops==1;
  m.recording=false;touch_put(&q,false,0,0,T);T+=60;lv_indev_read(in);T+=300;lv_indev_read(in);ok=ok&&starts==1&&stops==1;
  m.recording=true;m.dark=true;meeting_view_set(&m);finger(2500);shot("m3.ppm",700);ok=ok&&stops==1;
  m.recording=m.dark=false;m.saved=true;m.note=tr("It is on the microSD card and goes to the server when there is Wi-Fi.");meeting_view_set(&m);shot("m5.ppm");m.saved=false;m.bad=true;m.note=tr("Ended because the battery is almost empty. The recording is saved.");meeting_view_set(&m);shot("m4.ppm");
+finger(100,440);ok=ok&&lists==1&&starts==1;
+ r=fresh();meeting_list_view_create(r);meeting_list_view_set(nullptr,0,tr("No recordings yet"));shot("l1.ppm",500);
+ {static meeting_row_t w[8]={};struct{const char*s,*sym;uint32_t c;}st[]={{tr("On the microSD card"),LV_SYMBOL_SD_CARD,UI_DIM},{tr("On its way to the server …"),LV_SYMBOL_UPLOAD,UI_DIM},{tr("Waits to be written down"),LV_SYMBOL_REFRESH,UI_DIM},{tr("Is being written down …"),LV_SYMBOL_EDIT,UI_DIM},{"",LV_SYMBOL_OK,UI_WARN},{tr("Could not be written down"),LV_SYMBOL_WARNING,UI_BAD},{tr("Nobody spoke"),LV_SYMBOL_MUTE,UI_DIM},{tr("Written down"),LV_SYMBOL_OK,UI_OK}};
+ for(int k=0;k<8;k++){char day[24];snprintf(day,sizeof day,tr("%s, %d %s"),tr_day(k%7),24,tr_month((k+4)%12));snprintf(w[k].when,sizeof w[k].when,"%s  %d:%02d",day,13,36+k);snprintf(w[k].length,sizeof w[k].length,"%s",k%2?"1:02:05":"4:26");snprintf(w[k].state,sizeof w[k].state,"%s",st[k].s);w[k].symbol=st[k].sym;w[k].color=st[k].c;}
+ snprintf(w[4].state,sizeof w[4].state,tr("%s, sound for %d days"),tr("Speakers open"),2);
+ meeting_list_view_set(w,8,tr("No connection to the server, the list may be old."));shot("l2.ppm");lv_obj_scroll_to_y(lv_obj_get_child(r,1),4000,LV_ANIM_OFF);shot("l3.ppm");meeting_list_view_set(w,7,"");shot("l4.ppm");}
  char mt[16];meeting_time(mt,16,59);ok=ok&&!strcmp(mt,"0:59");meeting_time(mt,16,7325);ok=ok&&!strcmp(mt,"2:02:05");
  printf("meeting: starts %d, stops %d %s\n",starts,stops,ok?"ok":"WRONG");bad|=!ok;
  return bad;}

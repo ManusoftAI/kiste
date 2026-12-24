@@ -26,6 +26,15 @@ typedef struct {
 } mf_file_t;
 bool mf_todo(int server, mf_file_t *out);                        // the next one for this server; false = all sent
 bool mf_sent(const mf_file_t *f);                                // it is there. The recording stays on the card
+// What is on the card for this server, the one being recorded left out
+typedef struct {
+    char id[40];
+    int64_t t;
+    int seconds;                                                 // 0 = it broke off, unknown
+    bool sent;                                                   // all of it
+} mf_card_t;
+int mf_list(int server, mf_card_t *out, int max);
+bool mf_delete(const char *id);                                  // only one that was sent as a whole
 uint32_t mf_packets(void);                                       // since mf_begin
 
 #ifdef __cplusplus

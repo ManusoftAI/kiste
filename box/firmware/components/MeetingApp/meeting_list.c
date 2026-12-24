@@ -1,0 +1,71 @@
+#include "meeting_list.h"
+
+#include <stdlib.h>
+#include <string.h>
+#include "cJSON.h"
+
+static ml_state_t state_of(const char *s)
+{
+    static const struct { const char *name; ml_state_t state; } ALL[] = {
+        {"arriving", ML_SENDING}, {"waiting", ML_WAITING}, {"writing", ML_WRITING}, {"failed", ML_FAILED},
+        {"silent", ML_SILENT}, {"names", ML_NAMES},
+    };
+    for (size_t i = 0; s && i < sizeof(ALL) / sizeof(ALL[0]); i++) if (strcmp(ALL[i].name, s) == 0) return ALL[i].state;
+    return ML_READY;   // a newer server may know more states, they all come after this one
+}
+
+static double number(const cJSON *o, const char *key, double otherwise)
+{
+    const cJSON *n = cJSON_GetObjectItem(o, key);
+    return cJSON_IsNumber(n) ? n->valuedouble : otherwise;
+}
+
+int ml_parse(const char *json, ml_item_t *out, int max)
+{
+    cJSON *j = cJSON_Parse(json);
+    const cJSON *all = cJSON_GetObjectItem(j, "meetings"), *m;
+    int n = cJSON_IsArray(all) ? 0 : -1;
+    cJSON_ArrayForEach(m, all) {
+        const char *id = cJSON_GetStringValue(cJSON_GetObjectItem(m, "id"));
+        if (n < 0 || n >= max || !id || !id[0] || strlen(id) >= sizeof(out->id)) continue;
+        ml_item_t *i = &out[n++];
+        memset(i, 0, sizeof(*i));
+        strcpy(i->id, id);
+        i->t = (int64_t)number(m, "t", 0);
+        i->seconds = (int)number(m, "s", 0);
+        i->days = (int)number(m, "days", -1);
+        i->state = state_of(cJSON_GetStringValue(cJSON_GetObjectItem(m, "state")));
+        i->done = cJSON_IsTrue(cJSON_GetObjectItem(m, "done"));
+    }
+    cJSON_Delete(j);
+    return n;
+}
+
+static int newer(const void *a, const void *b)
+{
+    const ml_item_t *x = a, *y = b;
+    if (x->t != y->t) return x->t < y->t ? 1 : -1;
+    return strcmp(y->id, x->id);
+}
+
+int ml_merge(const mf_card_t *card, int cards, const ml_item_t *server, int servers, const char *sending, ml_item_t *out,
+             int max)
+{
+    int n = 0;
+    for (int i = 0; i < cards && n < max; i++) {   // first of all: what is only here must not be missing
+        ml_item_t it = {.t = card[i].t, .seconds = card[i].seconds, .days = -1};
+        strcpy(it.id, card[i].id);
+        it.state = strcmp(card[i].id, sending) == 0 ? ML_SENDING : ML_CARD;
+        for (int k = 0; k < servers && card[i].sent; k++) {
+            if (strcmp(server[k].id, card[i].id) == 0) it = server[k];
+        }
+        out[n++] = it;
+    }
+    for (int k = 0; k < servers && n < max; k++) {
+        bool here = false;
+        for (int i = 0; i < cards && !here; i++) here = strcmp(server[k].id, card[i].id) == 0;
+        if (!here) out[n++] = server[k];
+    }
+    qsort(out, (size_t)n, sizeof(*out), newer);
+    return n;
+}

@@ -1,0 +1,31 @@
+#pragma once
+// The list of meetings: what is on the card and what the server knows, put together. No LVGL, no network: tests/box
+#include <stdbool.h>
+#include <stdint.h>
+#include "meeting_file.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define ML_MAX 40
+
+typedef enum { ML_CARD, ML_SENDING, ML_WAITING, ML_WRITING, ML_FAILED, ML_SILENT, ML_NAMES, ML_READY } ml_state_t;
+
+typedef struct {
+    char id[40];
+    int64_t t;          // Unix time of the start, 0 = unknown
+    int seconds;        // 0 = unknown
+    int days;           // until the server deletes the recording, -1 = it is gone or not there yet
+    ml_state_t state;
+    bool done;          // the server has all of it in writing: not needed on the card any more
+} ml_item_t;
+
+int ml_parse(const char *json, ml_item_t *out, int max);   // answer of /api/box/meetings; -1 = that is none
+// Newest first. `sending`: id of the meeting on its way, or ""
+int ml_merge(const mf_card_t *card, int cards, const ml_item_t *server, int servers, const char *sending, ml_item_t *out,
+             int max);
+
+#ifdef __cplusplus
+}
+#endif

@@ -33,7 +33,7 @@ start c-probe gcc -std=gnu17 "${SAN[@]}" -D_GNU_SOURCE -I"$C/VoiceApp" -I"$C/box
 start c-local gcc -std=gnu17 "${SAN[@]}" -D_GNU_SOURCE -I"$C/box_service/include" -o "$OUT/local" "$HERE/test_local_name.c" -lpthread
 start c-update gcc -std=gnu17 "${SAN[@]}" -I"$C/box_service/include" -o "$OUT/update" "$HERE/test_update.c"
 start c-log gcc "${FLAGS[@]}" -o "$OUT/log" "$HERE/test_log.c"
-start c-meeting gcc -std=gnu17 "${SAN[@]}" -D_GNU_SOURCE -DMF_ROOT='"sdcard"' -I"$C/MeetingApp" -o "$OUT/meeting" "$HERE/test_meeting.c" "$C/MeetingApp/meeting_file.c"
+start c-meeting gcc -std=gnu17 "${SAN[@]}" -D_GNU_SOURCE -DMF_ROOT='"sdcard"' -I"$C/MeetingApp" -I"$CJSON" -o "$OUT/meeting" "$HERE/test_meeting.c" "$C/MeetingApp/meeting_file.c" "$C/MeetingApp/meeting_list.c" "$CJSON/cJSON.c" -lm
 start c-config gcc "${FLAGS[@]}" -o "$OUT/config" "$HERE/test_config.c" "$CJSON/cJSON.c" -lm
 start c-design gcc -std=gnu17 "${SAN[@]}" -D_GNU_SOURCE -I"$HERE/stubs" -I"$CJSON" -I"$C/box_ui/include" -o "$OUT/design" "$HERE/test_design.c" "$CJSON/cJSON.c" -lm
 finish

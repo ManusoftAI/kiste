@@ -10,6 +10,7 @@
 #include <signal.h>
 #include <unistd.h>
 #include "meeting_file.h"
+#include "meeting_list.h"
 
 static int s_fail;
 #define CHECK(c) do { if (!(c)) { s_fail++; printf("  FAILED line %d: %s\n", __LINE__, #c); } } while (0)
@@ -93,6 +94,34 @@ static bool has(const char *id, const char *name, const char *want)
     return strstr(text, want) != NULL;
 }
 
+static void test_list(void)   // "long" is sent, "now" is not, "being" is being recorded
+{
+    static mf_card_t card[ML_MAX];
+    static ml_item_t server[ML_MAX], out[ML_MAX];
+    CHECK(mf_list(9, card, ML_MAX) == 0);
+    CHECK(mf_list(2, card, ML_MAX) == 1 && !strcmp(card[0].id, "long") && card[0].t == 1798000000 && card[0].seconds == 7202 && card[0].sent);
+    CHECK(mf_begin("being", 1798000500, 2) && mf_list(2, card, ML_MAX) == 1 && !mf_delete("being") && mf_end("stopped"));
+    CHECK(mf_list(2, card, 1) == 1 && mf_list(2, card, ML_MAX) == 2);
+
+    CHECK(ml_parse("", server, ML_MAX) == -1 && ml_parse("{\"error\":\"x\"}", server, ML_MAX) == -1);
+    CHECK(ml_parse("{\"meetings\":[]}", server, ML_MAX) == 0);
+    const int n = ml_parse("{\"meetings\":[{\"id\":\"other\",\"t\":1798000900,\"s\":60,\"state\":\"names\",\"days\":2,\"done\":true},"
+                           "{\"id\":\"long\",\"t\":1798000000,\"s\":7202,\"state\":\"writing\",\"days\":7,\"done\":false},{\"id\":5},"
+                           "{\"id\":\"0123456789012345678901234567890123456789\"},{\"id\":\"odd\",\"state\":\"filed\"}]}", server, ML_MAX);
+    CHECK(n == 3 && server[0].state == ML_NAMES && server[0].days == 2 && server[0].done && !server[1].done);
+    CHECK(server[2].state == ML_READY && server[2].days == -1);
+    int m = ml_merge(card, 2, server, n, "", out, ML_MAX);
+    CHECK(m == 4 && !strcmp(out[0].id, "other") && !strcmp(out[1].id, "being") && !strcmp(out[2].id, "long") && !strcmp(out[3].id, "odd"));
+    CHECK(out[1].state == ML_CARD && out[2].state == ML_WRITING);
+    m = ml_merge(card, 2, server, 0, "being", out, ML_MAX);   // no connection: only the card
+    CHECK(m == 2 && out[0].state == ML_SENDING && out[1].state == ML_CARD);
+    CHECK(ml_merge(card, 2, server, n, "", out, 2) == 2);
+
+    CHECK(!mf_delete("being") && !mf_delete("") && !mf_delete("..") && !mf_delete("a/b") && !mf_delete("missing"));
+    CHECK(read_piece("being", 0, 0).head && mf_delete("long") && access(ROOT "long", F_OK) != 0);
+    CHECK(mf_list(2, card, ML_MAX) == 1 && !strcmp(card[0].id, "being"));
+}
+
 int main(int argc, char **argv)
 {
     char dir[] = "/tmp/kiste-meeting-XXXXXX";
@@ -150,6 +179,7 @@ int main(int argc, char **argv)
     CHECK(read_piece("long", 24, 24 * MF_PIECE_PACKETS).packets == 77);   // still on the card
     CHECK(mf_begin("now", 5, 7) && push(0, 100) && !mf_todo(7, &f));
     CHECK(mf_end("stopped") && mf_todo(7, &f) && !strcmp(f.id, "now"));
+    test_list();
 
     // Power gone after 63 s: everything up to the last sync is there, and it can be told that it broke off
     fflush(NULL);

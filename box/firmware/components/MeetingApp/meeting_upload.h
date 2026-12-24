@@ -1,6 +1,7 @@
 #pragma once
 // Brings the meetings from the microSD to the server they were recorded for, when nothing else is going on.
 #include <stdbool.h>
+#include "meeting_list.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -11,6 +12,11 @@ typedef enum { MEET_ALL_SENT, MEET_WAITING, MEET_SENDING } meet_upload_t;
 bool meeting_upload_start(void);          // once
 void meeting_upload_look(void);           // there is a new meeting
 meet_upload_t meeting_upload_state(void);
+
+// The list of meetings is kept up to date while it is open. Returns its version (0 = not read yet), and copies it into
+// out if that is another one than `have`. *online: the server has answered the last time.
+void meeting_list_open(bool open);
+unsigned meeting_list_get(unsigned have, ml_item_t *out, int *n, bool *online);   // out: ML_MAX entries
 
 #ifdef __cplusplus
 }

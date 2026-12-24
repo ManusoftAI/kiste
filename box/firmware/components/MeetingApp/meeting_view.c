@@ -9,9 +9,9 @@
 #define BUTTON 176
 #define SHIFT_MS 5000  // the dark picture moves a bit, against burn-in
 
-static lv_obj_t *s_title, *s_time, *s_level, *s_ring, *s_button, *s_symbol, *s_word, *s_note, *s_battery;
+static lv_obj_t *s_title, *s_time, *s_level, *s_ring, *s_button, *s_symbol, *s_word, *s_note, *s_battery, *s_list;
 static lv_obj_t *s_dark, *s_dark_group, *s_dark_time;
-static void (*s_start)(void), (*s_stop)(void);
+static void (*s_start)(void), (*s_stop)(void), (*s_open_list)(void);
 static bool s_recording, s_working, s_held, s_sent;
 static uint32_t s_down, s_blink;
 
@@ -69,10 +69,13 @@ static void button_cb(lv_event_t *e)
     }
 }
 
-void meeting_view_create(lv_obj_t *screen, void (*start)(void), void (*stop)(void))
+static void list_cb(lv_event_t *e) { if (!s_recording && !s_working) s_open_list(); }
+
+void meeting_view_create(lv_obj_t *screen, void (*start)(void), void (*stop)(void), void (*list)(void))
 {
     s_start = start;
     s_stop = stop;
+    s_open_list = list;
     s_recording = s_working = s_held = s_sent = false;
     ui_set_background(screen);
     lv_obj_remove_flag(screen, LV_OBJ_FLAG_SCROLLABLE);
@@ -116,6 +119,16 @@ void meeting_view_create(lv_obj_t *screen, void (*start)(void), void (*stop)(voi
     lv_obj_set_width(s_note, 432);
     lv_obj_align(s_note, LV_ALIGN_TOP_MID, 0, 388);
 
+    s_list = lv_obj_create(screen);
+    lv_obj_set_size(s_list, 240, 50);
+    lv_obj_align(s_list, LV_ALIGN_TOP_MID, 0, 418);
+    ui_card(s_list, 25);
+    lv_obj_remove_flag(s_list, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(s_list, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_bg_color(s_list, lv_color_hex(UI_PRESSED), LV_STATE_PRESSED);
+    lv_obj_add_event_cb(s_list, list_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_center(text(s_list, ui_font(20), UI_FG, tr("Recordings")));
+
     s_dark = lv_obj_create(screen);   // can be tapped: the first touch only wakes
     lv_obj_remove_style_all(s_dark);
     lv_obj_set_size(s_dark, 480, 480);
@@ -156,6 +169,9 @@ void meeting_view_set(const meeting_view_t *v)
     show(s_time, v->recording || v->working || v->seconds);
     show(s_level, v->recording);
     show(s_ring, v->recording);
+    const bool idle = !v->recording && !v->working;
+    show(s_list, idle);
+    lv_obj_set_y(s_note, idle ? 362 : 388);   // makes room for the button
     set_text(s_title, v->recording ? tr("Recording") : v->saved ? tr("Saved") : tr("Meeting"));
     set_text(s_time, s);
     if (lv_bar_get_value(s_level) != v->level) lv_bar_set_value(s_level, v->level, LV_ANIM_OFF);

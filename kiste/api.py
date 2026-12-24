@@ -159,6 +159,7 @@ def create_app(server: Server) -> FastAPI:
         heard: Optional[int] = Form(default=None),
         recorded_at: Optional[int] = Form(default=None),
         device: Optional[str] = Form(default=None),
+        about: Optional[str] = Form(default=None),
         wait: float = Query(default=25),
         new_q: Optional[str] = Query(default=None, alias="new"),
     ):
@@ -174,6 +175,8 @@ def create_app(server: Server) -> FastAPI:
         text = (text or "").strip()
         if not audio and not text:
             raise HTTPException(400, "send audio or text")
+        if about and not re.fullmatch(r"[a-z_]{1,20}:[\w-]{1,60}", about):
+            raise HTTPException(400, "about must be app:key")
         job = {"id": job_id, "status": "queued", "created": now_iso(), "source": source or "", "new": yes(new or new_q)}
         if interrupted and re.fullmatch(r"[0-9a-f-]{36}", interrupted):   # box: this answer was cut short
             job["cut"] = {"job": interrupted, "heard": max(0, int(heard or 0))}
@@ -181,6 +184,8 @@ def create_app(server: Server) -> FastAPI:
             job["recorded_at"] = int(recorded_at)
         if name := re.sub(r"[^\w-]", "", device or "")[:40]:   # several boxes: whose question was it?
             job["device"] = name
+        if about:   # a conversation of its own, started in an app
+            job["about"] = about
         if audio:
             ext = Path(audio.filename or "").suffix.lower() or ".m4a"
             if not re.fullmatch(r"\.[a-z0-9]{1,5}", ext):
@@ -327,20 +332,8 @@ def create_app(server: Server) -> FastAPI:
         boot = f"{device[:6]}-{boot}" if device else boot   # every box counts its starts itself
         return {"ok": True} if box.log(body, boot, pos, uptime, version) else {"ok": True, "dup": True}
 
-    @app.get("/api/box/meetings", dependencies=protected)
-    def box_meetings(device: str = "") -> dict:
-        return {"meetings": server.meetings.overview(device)}
-
-    @app.post("/api/box/meetings/{meeting}/{name}", dependencies=protected)
-    async def box_meeting(request: Request, meeting: str, name: str, device: str = "") -> dict:
-        try:
-            if not await server.meetings.save(meeting, name, request.stream(), device):
-                raise HTTPException(413, "piece too large")
-        except ValueError:
-            raise HTTPException(404)
-        if name == "end.json":
-            server.transcripts.look()
-        return {"ok": True}
+    for part in server.apps.values():
+        part.routes(app, protected)
 
     @app.exception_handler(HTTPException)
     async def http_error(_request: Request, exc: HTTPException):

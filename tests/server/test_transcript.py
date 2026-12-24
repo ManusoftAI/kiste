@@ -2,13 +2,15 @@
 import json
 import os
 import time
+from dataclasses import replace
 
 import numpy as np
 import pytest
 
 import speaker
-from kiste import meetings, speakers
-from kiste.transcript import clock, paragraphs
+from kiste.apps.meetings import speakers, store
+from kiste.apps.meetings.store import clock
+from kiste.apps.meetings.transcript import paragraphs
 
 from test_api import api  # noqa: F401 (fixture)
 
@@ -109,13 +111,14 @@ def meeting(w, monkeypatch):
     monkeypatch.setattr(speakers, "network", lambda _models: fake_network)
     monkeypatch.setattr(speaker, "embed", fake_print)
     monkeypatch.setattr(speaker, "load_profile", lambda: {"box": np.eye(8, dtype=np.float32)[1]})
-    d = w.server.meetings.folder / "20261224-133608-88d1"
+    d = w.server.apps["meetings"].store.folder / "20261224-133608-88d1"
     d.mkdir(parents=True)
     for name in sound:
         (d / name).write_bytes(b"x")
     (d / "meta.json").write_text('{"t":1798115768,"srv":1,"piece_s":300}')
     (d / "end.json").write_text("{}")
-    w.dir, w.sound, w.transcripts = d, sound, w.server.transcripts
+    w.dir, w.sound, w.transcripts = d, sound, w.server.apps["meetings"].transcripts
+    w.store = w.server.apps["meetings"].store
     return w
 
 
@@ -144,7 +147,7 @@ def test_unknown_voice_is_not_the_owner(meeting, monkeypatch):
 
 def test_gives_up_after_some_failures(meeting, monkeypatch):
     monkeypatch.setattr(meeting.transcripts, "_sound", lambda _d: 1 / 0)
-    for n in range(meetings.MAX_TRIES):
+    for n in range(store.MAX_TRIES):
         assert meeting.transcripts.waiting(), n
         with pytest.raises(ZeroDivisionError):
             meeting.transcripts.make(meeting.dir)
@@ -153,7 +156,8 @@ def test_gives_up_after_some_failures(meeting, monkeypatch):
 
 def test_questions_go_first(meeting):
     busy = [True, True]
-    meeting.transcripts.busy = lambda: bool(busy) and busy.pop()
+    host = replace(meeting.transcripts.host, busy=lambda: bool(busy) and busy.pop())
+    meeting.transcripts.host = host
     meeting.transcripts.make(meeting.dir)
     assert not busy
 
@@ -161,7 +165,7 @@ def test_questions_go_first(meeting):
 def test_starts_when_the_last_file_has_arrived(meeting, api):   # noqa: F811
     server = api.w.server
     (meeting.dir / "end.json").unlink()
-    server.transcripts.start()
+    server.apps["meetings"].start()
     time.sleep(0.2)
     assert not (meeting.dir / "transcript.json").exists()
     assert api.post(f"/api/box/meetings/{meeting.dir.name}/end.json", content=b"{}").status_code == 200
@@ -173,12 +177,12 @@ def test_starts_when_the_last_file_has_arrived(meeting, api):   # noqa: F811
 
 
 def state(w):
-    found = w.server.meetings.overview()
+    found = w.server.apps["meetings"].store.overview()
     return found[0]["state"] if found else None
 
 
 def test_every_state_on_the_list(meeting, monkeypatch):
-    m, d = meeting.server.meetings, meeting.dir
+    m, d = meeting.store, meeting.dir
     (d / "end.json").unlink()
     assert state(meeting) == "arriving" and m.overview()[0]["days"] == -1
     (d / "end.json").write_text('{"ms":360000,"why":"stopped"}')
@@ -189,7 +193,7 @@ def test_every_state_on_the_list(meeting, monkeypatch):
     (d / "tries").write_text("5")
     assert state(meeting) == "failed"
     meeting.transcripts.make(d)
-    assert m.overview() == [{"id": d.name, "t": 1798115768, "s": 360, "state": "names", "days": 7, "done": True}]
+    assert m.overview() == [{"id": d.name, "t": 1798115768, "s": 360, "state": "names", "days": 7, "title": "", "done": True}]
     t = json.loads((d / "transcript.json").read_text())
     (d / "transcript.json").write_text(json.dumps({**t, "unnamed": []}))
     assert state(meeting) == "ready"
@@ -203,18 +207,18 @@ def age(d, days):
 
 
 def test_the_recording_goes_after_a_week_the_transcript_stays(meeting):
-    d, purge = meeting.dir, meeting.server.meetings.purge
+    d, purge = meeting.dir, meeting.store.purge
     age(d, 8)
     purge()
     assert (d / "000.opus").exists(), "no transcript yet"
     meeting.transcripts.make(d)
     age(d, 6.5)
     purge()
-    assert (d / "000.opus").exists() and meeting.server.meetings.overview()[0]["days"] == 1
+    assert (d / "000.opus").exists() and meeting.store.overview()[0]["days"] == 1
     age(d, 7.1)
     purge()
     assert sorted(p.name for p in d.iterdir()) == ["end.json", "meta.json", "transcript.json", "transcript.md"]
-    assert meeting.server.meetings.overview()[0]["days"] == -1 and meeting.server.meetings.overview()[0]["done"]
+    assert meeting.store.overview()[0]["days"] == -1 and meeting.store.overview()[0]["done"]
 
 
 @pytest.mark.parametrize("why", ["broken piece", "too short"])
@@ -226,16 +230,16 @@ def test_nothing_is_deleted_that_is_not_written_down(meeting, why):
         (d / "end.json").write_text('{"ms":400000,"why":"stopped"}')
     meeting.transcripts.make(d)
     age(d, 30)
-    meeting.server.meetings.purge()
-    assert (d / "000.opus").exists() and not meeting.server.meetings.overview()[0]["done"]
+    meeting.store.purge()
+    assert (d / "000.opus").exists() and not meeting.store.overview()[0]["done"]
 
 
 def test_silence_disappears_after_a_week(meeting):
     meeting.sound.update({"000.opus": talk((None, 300)), "001.opus": talk((None, 60))})
     meeting.transcripts.make(meeting.dir)
     age(meeting.dir, 6)
-    meeting.server.meetings.purge()
+    meeting.store.purge()
     assert meeting.dir.exists()
     age(meeting.dir, 8)
-    meeting.server.meetings.purge()
-    assert not meeting.dir.exists() and meeting.server.meetings.folder.exists()
+    meeting.store.purge()
+    assert not meeting.dir.exists() and meeting.store.folder.exists()

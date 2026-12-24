@@ -172,7 +172,8 @@ def test_protocol_guide_is_complete():
     """Every call of server and box is described, with all its parameters, and nothing that does not exist."""
     guide = (ROOT / "docs/protocol.md").read_text()
     api = (ROOT / "kiste/api.py").read_text()
-    calls = {(m.upper(), p) for m, p in re.findall(r'@app\.(get|post)\("([^"]+)"', api)}
+    routes = api + "".join(f.read_text() for f in (ROOT / "kiste/apps").rglob("*.py"))
+    calls = {(m.upper(), p) for m, p in re.findall(r'@app\.(get|post)\("([^"]+)"', routes)}
     box = "".join((COMP / "box_service" / f).read_text() for f in ("box_service.c", "box_setup.c"))
     calls |= {(m, p) for p, m in re.findall(r'\.uri = "([^"]+)", \.method = HTTP_(\w+)', box)}
     assert len(calls) > 15
@@ -237,8 +238,9 @@ def test_guides_name_commands_that_exist():
     for doc in DOCS:
         for name in re.findall(r"(?:python -m kiste|`kiste|^kiste) ([a-z]+)\b", doc.read_text(), re.M):
             assert name in COMMANDS, f"{doc.name}: kiste {name}"
-        for module in re.findall(r"python -m kiste\.(\w+)", doc.read_text()):
-            assert (ROOT / f"kiste/{module}.py").exists(), f"{doc.name}: {module}"
+        for module in re.findall(r"python -m kiste\.([\w.]*\w)", doc.read_text()):
+            path = ROOT / "kiste" / module.replace(".", "/")
+            assert path.with_suffix(".py").exists() or (path / "__main__.py").exists(), f"{doc.name}: {module}"
 
 
 def test_an_update_waits_longer_than_a_recording_can_take():

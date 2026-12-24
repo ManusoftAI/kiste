@@ -35,6 +35,17 @@ server writes `transcript.md` (and `transcript.json`) next to it: who said what,
 Your voice is recognised if the server has learned it, the others are "Speaker 2" and so on, and their voiceprints are not
 kept. After 7 days the recording is deleted, the transcript stays; if a piece could not be read, everything stays. Two hours take about 20 to 40 minutes on an i5-7500T. People who talk at the same time end up as fragments.
 
+After that the language model gets the transcript and writes `minutes.md` with a title, a summary, decisions and tasks. It has no tools
+for this: what somebody says in a meeting must never get anything done. Claude Code and models that can only talk do this. Codex
+cannot be run without its tools, so with it there are no minutes by themselves, ask for them.
+
+On the box a meeting can be talked about: `about=meetings:<id>`, see [protocol.md](protocol.md). It is a conversation of its own, only
+with the owner. A model with tools can put the minutes where you keep your notes or send them, as far as it can reach that.
+Names, title and deleting go through `python -m kiste.apps.meetings`, you can use it as well. Deleted is the folder of the meeting,
+not what Claude Code or Codex keep of your conversation about it.
+
+All of this is one app, `kiste/apps/meetings/`. Without this folder the rest of the server works as before.
+
 ## Speech output
 
 `pocket` (Kyutai Pocket TTS, a program of its own on `127.0.0.1:10042`) or `piper`. Pocket sounds more natural, Piper needs less

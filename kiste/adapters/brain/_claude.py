@@ -27,12 +27,13 @@ def error(message: str) -> BrainError:
 
 
 def run(cmd: list[str], cwd: str, timeout: float, usage: "Usage", env: Optional[dict] = None,
-        on_kill: Optional[Callable[[], None]] = None, session: Optional[str] = None) -> Iterator[Event]:
+        on_kill: Optional[Callable[[], None]] = None, session: Optional[str] = None,
+        text: Optional[str] = None) -> Iterator[Event]:
     """Run `claude -p --output-format stream-json`. Every text it writes, also before tool calls, is yielded as it
     arrives. `on_kill` runs first when the program has to be stopped."""
     texts: list[str] = []
     result = None
-    with AgentProcess(cmd, cwd, timeout, env, on_kill) as agent:
+    with AgentProcess(cmd, cwd, timeout, env, on_kill, text) as agent:
         for ev in agent:
             if ev.get("type") == "rate_limit_event":
                 usage.record(ev)

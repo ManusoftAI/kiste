@@ -7,7 +7,6 @@ from .numbers import numbers_to_words  # noqa: F401 - part of the contract
 CODE = "en"
 PRONUNCIATION = Path(__file__).with_name("pronunciation.txt")
 SOMEONE = "The user"
-SPEAKER = "Speaker {n}"
 
 # ------------------------------------------------------------------ fixed answers
 

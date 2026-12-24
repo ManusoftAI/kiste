@@ -30,6 +30,7 @@ class VoiceCheck:
         self.jobs, self.file, self.mode = jobs, file, mode
         self.owner_min, self.short_reply_min = owner_min, short_reply_min
         self.owner_memory, self.kids_ready, self.kids_idle_min = owner_memory, kids_ready, kids_idle_min
+        self.talked_at = 0.0   # the owner got an answer in a conversation that is not in owner_memory
         self.lesson = None   # kiste/lesson.py, set by the server
         self._lock = threading.Lock()
 
@@ -91,7 +92,7 @@ class VoiceCheck:
     def _decide(self, score, secs: float, short: bool, new: bool) -> str:
         last, now = self._last(), time.time()
         owner_at, foreign_at = last.get("owner", 0), last.get("foreign", 0)
-        owner_fresh = now - max(owner_at, self.owner_memory.last_used) < self.short_reply_min * 60
+        owner_fresh = now - max(owner_at, self.owner_memory.last_used, self.talked_at) < self.short_reply_min * 60
         kids = "kids" if self.kids_ready() else "reject"
         if score is not None and (not short or (secs >= SHORT_SECS and not SURELY_FOREIGN <= score < self.owner_min)):
             owner = score >= self.owner_min

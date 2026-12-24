@@ -9,6 +9,7 @@ timeout   seconds
 """
 import logging
 import subprocess
+import tempfile
 import uuid
 from pathlib import Path
 
@@ -69,6 +70,14 @@ class ClaudeCode:
     def ask(self, turn):
         session = turn.session or str(uuid.uuid4())
         return _claude.run(self.command(turn, session), self.folder, self.timeout, self._usage, session=session)
+
+    def read(self, turn):
+        cmd = [self.binary, "-p", "--output-format", "stream-json", "--verbose", "--tools", "", "--strict-mcp-config",
+               "--setting-sources", "", "--disable-slash-commands", "--no-session-persistence",
+               "--system-prompt", turn.instructions]
+        if self.model:
+            cmd += ["--model", self.model]
+        return _claude.run(cmd, tempfile.gettempdir(), self.timeout, self._usage, text=turn.text)
 
     def usage(self, refresh=False):
         return self._usage.snapshot(refresh)

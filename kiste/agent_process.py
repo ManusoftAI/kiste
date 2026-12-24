@@ -22,21 +22,29 @@ from typing import Callable, Iterator, Optional
 
 class AgentProcess:
     def __init__(self, cmd: list[str], folder: str, timeout: float, env: Optional[dict] = None,
-                 on_kill: Optional[Callable[[], None]] = None):
-        """`on_kill` runs first when the program has to be stopped, e.g. to stop its container."""
-        self.cmd, self.folder, self.timeout, self.env, self.on_kill = cmd, folder, timeout, env, on_kill
+                 on_kill: Optional[Callable[[], None]] = None, text: Optional[str] = None):
+        """`text` is its input, for what is too long for the command line. `on_kill` runs first when the program has to be stopped, e.g. to stop its container."""
+        self.cmd, self.folder, self.timeout, self.env, self.on_kill, self.text = cmd, folder, timeout, env, on_kill, text
         self.timed_out = threading.Event()
         self.code: Optional[int] = None
         self.stderr = ""
 
     def __enter__(self) -> "AgentProcess":
         self._err = tempfile.TemporaryFile("w+")
+        given = subprocess.DEVNULL
         try:
+            if self.text is not None:
+                given = tempfile.TemporaryFile("w+", encoding="utf-8")
+                given.write(self.text)
+                given.seek(0)
             self._proc = subprocess.Popen(self.cmd, cwd=self.folder, stdout=subprocess.PIPE, stderr=self._err, text=True,
-                                          stdin=subprocess.DEVNULL, env=self.env, start_new_session=True)
+                                          stdin=given, env=self.env, start_new_session=True)
         except BaseException:
             self._err.close()
             raise
+        finally:
+            if given is not subprocess.DEVNULL:
+                given.close()   # the program has its own
         self._killer = threading.Timer(self.timeout, self._too_late)
         self._killer.start()
         return self

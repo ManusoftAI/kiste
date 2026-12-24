@@ -61,6 +61,7 @@ box or phone ──recording──▶ api.py ─▶ voices.py ─▶ pipeline.py
   model still thinks. If the generator is closed, the program behind it has to die, `agent_process.py` does that.
 - **Everything exchangeable is an adapter** with a contract in `contracts.py`: brain, ears (`stt`), voice (`tts`), language. `registry.py` finds them by name, first in
   `extensions/`, then in `kiste/adapters`. `server.py` is the only file that knows all parts.
+- **Apps** (`kiste/apps/<name>/`, on the box a component of its own) can be left out. They use the server only through `Host`, the server knows none by name.
 - **Two profiles:** the owner, and the kids mode for other voices, with a model that is locked in.
 - **The box** knows servers, networks and designs, but nothing about models or vendors. Its heart is `voice_engine.c`, a state machine in a task of its own.
 
@@ -77,6 +78,7 @@ box or phone ──recording──▶ api.py ─▶ voices.py ─▶ pipeline.py
 | the way of a question, errors, order | `kiste/pipeline.py`, `kiste/jobs.py` | `tests/server/test_robust.py`, `tests/flow` |
 | recordings the box sends late, one answer for all | `process_late` in `kiste/pipeline.py` | `tests/server/test_late.py` |
 | a call of the HTTP interface | `kiste/api.py` and `docs/protocol.md` | `tests/server/test_api.py` |
+| recorded meetings: transcript, minutes, talking about them | `kiste/apps/meetings/`, on the box `MeetingApp` | `tests/server/test_meetings.py`, `test_transcript.py`, `test_minutes.py`, `tests/box/test_meeting.c` |
 | Claude Code, Codex, other models | `kiste/adapters/brain/` | `tests/server/test_brains.py` |
 | speech recognition, voices | `kiste/adapters/stt/`, `kiste/adapters/tts/` | `tests/server/test_audio.py`, `tests/server/test_parakeet.py` |
 | the quota tile | `usage()` of the brain | `tests/server/test_usage.py` |

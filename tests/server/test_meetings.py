@@ -15,8 +15,8 @@ def test_pieces_arrive_whole_and_may_come_twice(api):
 
 
 def test_too_large_leaves_what_was_there(api, monkeypatch):
-    from kiste import meetings
-    monkeypatch.setattr(meetings, "MAX_PIECE", 100)
+    from kiste.apps.meetings import store
+    monkeypatch.setattr(store, "MAX_PIECE", 100)
     assert api.post(f"{BASE}/001.opus", content=b"x" * 100).status_code == 200
     assert api.post(f"{BASE}/001.opus", content=b"y" * 101).status_code == 413
     files = list((api.w.server.settings.data / "meetings/20261224-133608-88d1").iterdir())

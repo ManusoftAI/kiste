@@ -22,6 +22,7 @@ appears in the log of the server). Errors are `{"error": "…"}` with a fitting 
 | `source` | what is asking, e.g. `kitchen`. The voice check learns one voiceprint per source. `box` shortens some answers, see below |
 | `device` | a name for this very device, if several share the server. See `GET /api/jobs` |
 | `recorded_at` | Unix time of the recording, if it was made earlier. Several of a device that arrive more than two minutes late, one right after the other, get one answer together, see `answered_in` |
+| `about` | `app:key`, a conversation of its own about something: `meetings:<id>` for a recorded meeting. It has its own memory, and only the owner is answered |
 | `interrupted`, `heard` | the user talked into an answer: id of that job, and how many of its parts were heard completely. The model is told what was missed |
 
 **`POST /api/say?wait=<seconds>`** takes the audio (with its `Content-Type`) or `{"text": "…", "new": "1"}` as the body, and `id`,
@@ -91,7 +92,7 @@ For a device that updates itself like the box:
 | `GET /api/box/firmware.bin` | the file |
 | `POST /api/box/status?bat=…&mv=…&charging=…&rssi=…` | battery and signal, once a minute |
 | `POST /api/box/log?boot=…&pos=…` | new log lines as the body, at most 64 KB. The same `boot` and `pos` again is no duplicate |
-| `GET /api/box/meetings?device=…` | `{"meetings": [{"id", "t", "s", "state", "days", "done"}]}`, newest first, at most 40, those of other devices left out. `t` start (Unix time, 0 = unknown), `s` seconds, `state` `arriving`, `waiting`, `writing`, `failed`, `silent`, `names` (it is open who spoke) or `ready`, `days` until the recording is deleted (-1 = it is gone), `done` true: written down as a whole, your copy is no longer needed |
+| `GET /api/box/meetings?device=…` | `{"meetings": [{"id", "t", "s", "state", "days", "title", "done"}]}`, newest first, at most 40, those of other devices left out. `t` start (Unix time, 0 = unknown), `s` seconds, `state` `arriving`, `waiting`, `writing`, `failed`, `silent`, `names` (it is open who spoke), `ready` or `gone` (deleted: with `device` they stand at the end, delete your copy and do not show it), `title` empty until there are minutes, `days` until the recording is deleted (-1 = it is gone), `done` true: written down as a whole, your copy is no longer needed |
 | `POST /api/box/meetings/{meeting}/{name}?device=…` | one file of a recorded meeting as the body, at most 10 MB: first `meta.json`, then `000.opus`, `001.opus` … with five minutes each, at the end `end.json`. The same file again replaces it |
 
 ## Calls to the box

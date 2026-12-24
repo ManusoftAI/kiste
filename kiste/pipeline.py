@@ -6,6 +6,7 @@ import queue
 import threading
 import time
 from contextlib import closing
+from dataclasses import replace
 from datetime import datetime
 from typing import Optional, Sequence
 
@@ -34,7 +35,9 @@ class Spoken(RuntimeError):
 
 class Pipeline:
     def __init__(self, jobs: Jobs, stt, voice: Voice, lang, voices: VoiceCheck, owner: Profile, kids: Profile,
-                 interruptions: Interruptions, lesson: Lesson, switch_kids):
+                 interruptions: Interruptions, lesson: Lesson, switch_kids, topic=None):
+        """topic("app:key") -> apps.Topic, or LookupError with what to say."""
+        self.topic = topic
         self.lesson, self.switch_kids = lesson, switch_kids
         self.jobs, self.stt, self.voice, self.lang, self.voices = jobs, stt, voice, lang, voices
         self.owner, self.kids, self.interruptions = owner, kids, interruptions
@@ -135,7 +138,7 @@ class Pipeline:
         job = self.jobs.load(job_id)
         if who in ("reject", "unclear"):
             return "alone" if (job.get("speaker") or {}).get("not_learned") else "missed"
-        if job.get("lesson") or job.get("new"):
+        if job.get("lesson") or job.get("new") or job.get("about"):
             return "alone"
         profile = self.kids if who == "kids" else self.owner
         try:
@@ -193,6 +196,8 @@ class Pipeline:
             timings = dict(job.get("timings") or {})
             if who in ("reject", "unclear"):
                 return self._refuse(job, who, timings)
+            if who == "kids" and job.get("about"):   # only the owner's business
+                return self._refuse(job, who, timings)
             if who == "kids":
                 profile = self.kids
                 self._keep_cut(job)   # a child interrupted the owner's answer: the owner's next question gets the note
@@ -203,6 +208,8 @@ class Pipeline:
                 raise Spoken(profile.not_understood)
             if job.get("lesson") and not profile.foreign:
                 return self._lesson(job, text, timings)
+            if job.get("about"):
+                profile = self._about(job["about"])
             fresh, wish = bool(job.get("new")), command(text, self.lang)
             if profile.foreign and wish != "new":
                 wish = None   # the rest is only for the owner
@@ -247,6 +254,8 @@ class Pipeline:
                 profile.diary.answer(entry, answer)
                 entry = None
             profile.memory.remember(text, answer, session)
+            if job.get("about"):
+                self.voices.talked_at = time.time()
             timings["claude"] = round(time.monotonic() - t, 1)
             self.jobs.update(job_id, status="speaking", answer=answer, timings=timings,
                              **({} if profile.foreign else {"session_id": session}))
@@ -274,6 +283,14 @@ class Pipeline:
                 self._keep_cut(job)
             self._report(job_id, profile, e, reader, bool(said), timings,
                          self._missed_recordings(missed) if missed else "")
+
+    def _about(self, about: str) -> Profile:
+        """The owner in a conversation of its own, started in an app: with its memory, and told what it is about."""
+        try:
+            topic = self.topic(about)
+        except LookupError as e:
+            raise Spoken(str(e.args[0]) if e.args else self.owner.failed)
+        return replace(self.owner, memory=topic.memory, instructions=self.owner.instructions + topic.instructions + "\n")
 
     def _listen(self, job: dict) -> str:
         text = self.stt.transcribe(self.jobs.dir(job["id"]) / job["input"], self.lang.CODE)
@@ -389,7 +406,7 @@ class Pipeline:
     def _with_notes(self, job: dict, who: str, text: str) -> str:
         notes = []
         waiting = self.interruptions.take()   # an earlier interruption whose recording had failed
-        if missed := self._missed(job.get("cut")) or self._missed(waiting):
+        if missed := self._missed(job.get("cut"), job.get("about")) or self._missed(waiting, job.get("about")):
             notes.append(self.lang.interrupted_note(self.owner.called, missed))
         if self._late(job):
             notes.append(self.lang.late_note(self.owner.called, self._recorded(job), datetime.now().astimezone().date()))
@@ -407,10 +424,10 @@ class Pipeline:
                      for j in asked]
         return "\n".join([*notes, self.lang.late_questions(self.owner.called, questions, datetime.now().astimezone().date())])
 
-    def _missed(self, cut: Optional[dict]) -> str:
+    def _missed(self, cut: Optional[dict], about: Optional[str] = None) -> str:
         """The part of an interrupted answer that was not heard."""
         old = self.jobs.load((cut or {}).get("job") or "") if cut else None
-        if not old or old.get("who") in FOREIGN:   # not the owner's conversation
+        if not old or old.get("who") in FOREIGN or old.get("about") != about:   # not this conversation
             return ""
         missed = " ".join(t.strip() for t in (old.get("part_texts") or [])[int(cut.get("heard") or 0):] if t.strip())
         return missed[:1500] + " …" if len(missed) > 1500 else missed

@@ -109,6 +109,14 @@ change the list in `box/fonts.sh` and run it.
 
 If others can use it as well, send it to us: into `kiste/lang/<code>/` instead of `extensions/`.
 
+## An app on the server
+
+An app is a folder in `kiste/apps/` with a function `create(host)`. It gets a `Host` with everything it may use: its own folder in
+`data/`, the ears, the voiceprint, the language model without tools, a memory. It gives back `start()`, `routes()` for its
+calls below `/api/box/<name>`, and `topic(key)` for conversations about something (`about=<name>:<key>` in `/api/ask`). The contract is
+[`kiste/apps/__init__.py`](../kiste/apps/__init__.py), `kiste/apps/meetings/` the example. The rest of the server knows no app by name, a test
+watches that. Texts of an app are in the app, in every language it knows, otherwise English.
+
 ## An app for the box
 
 An app is an ESP-IDF component with a class derived from Brookesia's `systems::phone::App`. `ServerApp` is small and a good model.

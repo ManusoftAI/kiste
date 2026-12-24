@@ -3,24 +3,24 @@ from __future__ import annotations
 
 import logging
 import threading
+from pathlib import Path
 
-from . import registry, restart
+from . import apps, registry, restart
 from .box import Box
-from .contracts import usage_shape
+from .contracts import BrainError, Say, Turn, usage_shape
 from .conversation import HistoryMemory, Interruptions, SessionMemory
 from .jobs import Jobs
 from .lesson import Lesson
 from .lexicon import Lexicon
-from .meetings import Meetings
 from .pipeline import Pipeline
 from .profiles import Diary, KidsSwitch, Profile
 from .settings import ROOT, Settings
 from .speech import Voice
-from .transcript import Transcripts
 from .voices import FOREIGN, VoiceCheck
 
 log = logging.getLogger("kiste")
 
+APP_IDLE_MIN = 12 * 60   # a conversation about something, e.g. a meeting: it goes on later the same day
 KIDS_IDLE_MIN = 10   # questions within this time belong to the same conversation
 
 
@@ -41,12 +41,9 @@ class Server:
             s.float("speaker.short_reply_min", 10), self.owner.memory, self.kids.brain_ready, KIDS_IDLE_MIN)
         self.voices.lesson = Lesson(self.lang, self.voices.owner_min, self._voice_learned)
         self.pipeline = Pipeline(self.jobs, self.stt, self.voice, self.lang, self.voices, self.owner, self.kids,
-                                 Interruptions(s.data / "pending-cut.json"), self.voices.lesson, self._switch_kids)
-        self.meetings = Meetings(s.data)
-        self.transcripts = Transcripts(
-            self.meetings, self.stt, self.lang.CODE, self.lang.SPEAKER, s.str("owner.name"),
-            self.voices.owner_min, s.models,
-            lambda: self.pipeline.idle_s() == 0)
+                                 Interruptions(s.data / "pending-cut.json"), self.voices.lesson, self._switch_kids, self._topic)
+        self._memories: dict[Path, object] = {}
+        self.apps = apps.load(self._host)
         self.box = Box(s.data, s.path("firmware_dir", s.root / "box/dist"),
                        {k.lower().replace(":", ""): v for k, v in s.table("access_points").items()})
         if unknown := s.unknown():
@@ -100,6 +97,53 @@ class Server:
                        self.lang.KIDS_NOT_UNDERSTOOD, foreign=True, diary=diary,
                        enabled=self.kids_switch.on())
 
+    # ------------------------------------------------------------------ apps, see kiste/apps
+
+    def _host(self, name: str) -> apps.Host:
+        s, brain = self.settings, self.owner.brain
+        return apps.Host(
+            data=s.data / name, root=ROOT, models=s.models, language=self.lang.CODE, owner=s.str("owner.name"),
+            acts=brain.capabilities.tools, transcribe=lambda path: self.stt.transcribe(path, self.lang.CODE),
+            voiceprint=self._voiceprint, like_owner=self._like_owner, owner_min=self.voices.owner_min,
+            busy=lambda: self.pipeline.idle_s() == 0, think=self._think if self._reader() else None,
+            memory=self._app_memory)
+
+    def _topic(self, about: str) -> apps.Topic:
+        name, _, key = about.partition(":")
+        if name not in self.apps:
+            raise LookupError(self.lang.FAILED)
+        return self.apps[name].topic(key)
+
+    def _app_memory(self, file: Path):
+        if file not in self._memories:   # one that lives in RAM has to be the same for every question
+            self._memories[file] = self._memory(self.owner.brain, file, APP_IDLE_MIN)
+        return self._memories[file]
+
+    def _reader(self):
+        """The brain without its tools. One that has none anyway is asked as always."""
+        brain = self.owner.brain
+        can = brain.capabilities
+        return getattr(brain, "read", None) or (None if can.tools or can.web else brain.ask)
+
+    def _think(self, instructions: str, text: str) -> str:
+        if not self.owner.could_run():
+            raise BrainError("failed", "the brain is not set up")
+        return "\n".join(e.text for e in self._reader()(Turn(text, instructions)) if isinstance(e, Say))
+
+    @staticmethod
+    def _voiceprint(samples):
+        import speaker
+        return speaker.embed(samples)
+
+    @staticmethod
+    def _like_owner(voiceprint):
+        import speaker
+        try:
+            learned = speaker.load_profile() or {}
+        except (OSError, ValueError, KeyError, AttributeError):
+            return None
+        return max((float(voiceprint @ c) for c in learned.values()), default=None)
+
     def _voice_check(self) -> str:
         """Not set: on as soon as a voice was learned by voice."""
         mode = self.settings.str("speaker.check").lower()
@@ -123,7 +167,8 @@ class Server:
         self.jobs.folder.mkdir(parents=True, exist_ok=True)
         restart.flag(self.settings).unlink(missing_ok=True)   # this is the restart it asked for
         self.pipeline.start()
-        self.transcripts.start()
+        for app in self.apps.values():
+            app.start()
         for target, args in ((self.load_models, ()), (self.box.ping_loop, ()), (restart.watch, (self,)),
                              (self.kids.diary.purge_loop, (self.jobs.folder, FOREIGN))):
             threading.Thread(target=target, args=args, daemon=True).start()

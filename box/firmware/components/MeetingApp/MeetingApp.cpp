@@ -110,9 +110,10 @@ static void page(const ml_item_t &m, bool online)
     p.title = m.title[0] ? m.title : tr("Meeting");
     p.when = line;
     p.state = state;
-    const bool written = m.state == ML_NAMES || m.state == ML_READY;
-    p.talk = written && online;
-    p.note = p.talk ? tr("Ask about it, have it summarised or filed, say who speaker 2 is, or have it deleted.")
+    const bool empty = m.state == ML_SILENT || m.state == ML_FAILED;   // nothing to read, but it can be deleted by voice
+    p.talk = online && (empty || m.state == ML_NAMES || m.state == ML_READY);
+    p.note = p.talk && empty ? tr("There is nothing to read. Say \"delete it\" if you do not need it.")
+             : p.talk ? tr("Ask about it, have it summarised or filed, say who speaker 2 is, or have it deleted.")
              : !online ? tr("Only with a connection to the server.") : "";
     meeting_page_view_set(&p);
 }
@@ -157,8 +158,23 @@ static void talk(void)
     VoiceApp::openAbout(about, title);
 }
 
-static void refresh(lv_timer_t *)
+// Another app may be opened on top of this one without closing or pausing it. Then the display belongs to that one:
+// nothing may be drawn, and nobody looks at the list. From the timer, otherwise the app is in front anyway
+static bool in_front(lv_timer_t *timer)
 {
+    static bool was;
+    auto *app = timer ? static_cast<MeetingApp *>(lv_timer_get_user_data(timer)) : nullptr;
+    const bool front = !app || app->getSystemContext()->getManager().getActiveApp() == app;
+    if (front != was) {
+        was = front;
+        meeting_list_open(front && s_screen != RECORDER);
+    }
+    return front;
+}
+
+static void refresh(lv_timer_t *timer)
+{
+    if (!in_front(timer)) return;
     if (s_screen != RECORDER) {
         refresh_list();
         return;
@@ -237,7 +253,7 @@ bool MeetingApp::run(void)
 {
     close();
     show_screen(RECORDER);
-    s_timer = lv_timer_create(refresh, 100, nullptr);
+    s_timer = lv_timer_create(refresh, 100, this);
     refresh(nullptr);
     return s_timer != nullptr;
 }

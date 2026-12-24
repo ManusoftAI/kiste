@@ -210,6 +210,7 @@ bool VoiceApp::close(void)
         lv_timer_delete(_timer);
         _timer = nullptr;
     }
+    _from = -1;
     drop_recording();   // an answer goes on to its end in the background
     _circle = _icon = _wave = _think = _state = _hint = _box = _transcript = _answer_box = _bar = _bar_wave = _bar_mic = nullptr;
     _mute_label = _corner = _corner_label = _pause = _pause_label = _place = nullptr;
@@ -398,6 +399,7 @@ void VoiceApp::refresh(bool force)
     const int place = cfg_server_place(cfg_server_id());
     static char about[128];
     const bool topic = ve_about(about, sizeof(about) - 8);
+    if (topic && st.state == VE_DONE && !st.late) hint = tr("Press the key to go on, left key: back");
     const char *where = place == PLACE_HOME || !cfg_server()->url[0] ? "" : ui_place_symbol(place);
     if (topic && where[0]) {
         strlcat(about, "  ", sizeof(about));
@@ -620,6 +622,9 @@ void VoiceApp::startButton()
 void VoiceApp::openAbout(const char *about, const char *title)
 {
     if (!_instance) return;
+    auto *ctx = _instance->getSystemContext();
+    auto *app = ctx ? ctx->getManager().getActiveApp() : nullptr;
+    if (app && app != _instance) _instance->_from = app->getId();
     ve_talk_about(about, title);
     _instance->openSelf();
 }
@@ -634,6 +639,31 @@ void VoiceApp::openSelf()
             .data = nullptr,
         };
         ctx->sendAppEvent(&ev);
+    }
+}
+
+// One step back. Runs in the task of the display: closing an app and drawing another one needs more stack than the
+// key task has, and that one must never wait for the display.
+void VoiceApp::leftKey(void *)
+{
+    using namespace systems::base;
+    VoiceApp *self = _instance;
+    auto *ctx = self->getSystemContext();
+    auto *app = ctx ? ctx->getManager().getActiveApp() : nullptr;
+    ESP_LOGI("key", "left, in app %d", app ? app->getId() : -1);
+    if (!app) {
+        box_power_go_home();   // from a page with tiles to the start page
+    } else if (app != self) {
+        ctx->sendNavigateEvent(Manager::NavigateType::BACK);
+    } else {
+        // Leaving means dropping the recording: nobody would see that it goes on. The voice app itself
+        // is only left, not closed: that keeps the last conversation
+        const int from = self->_from;
+        self->_from = -1;
+        self->drop_recording();
+        Context::AppEventData ev = {.id = from, .type = Context::AppEventType::START, .data = nullptr};
+        if (from >= 0) ctx->sendAppEvent(&ev);
+        else ctx->sendNavigateEvent(Manager::NavigateType::HOME);
     }
 }
 
@@ -653,6 +683,7 @@ void VoiceApp::buttonTask(void *arg)
         open_pending = true;
     }
     int home_stable = 1, home_sampled = 1;
+    bool left_pending = false;
     int64_t home_at = 0;
     for (;;) {
         int64_t t = esp_timer_get_time();
@@ -674,24 +705,14 @@ void VoiceApp::buttonTask(void *arg)
             if (hl == 0 && ve_aside()) {
                 box_power_wake();   // a meeting is being recorded: only look at it
             } else if (hl == 0) {
-                const bool dark = box_power_screen() == BOX_SCREEN_OFF;
+                left_pending = box_power_screen() != BOX_SCREEN_OFF;
                 box_power_wake();
-                VoiceApp *self = _instance;
-                if (!dark && self && esp_lv_adapter_lock(-1) == ESP_OK) {
-                    using Navigate = systems::base::Manager::NavigateType;
-                    auto *ctx = self->getSystemContext();
-                    auto *app = ctx ? ctx->getManager().getActiveApp() : nullptr;
-                    if (!app) {
-                        box_power_go_home();   // from a page with tiles to the start page
-                    } else {
-                        // Leaving means dropping the recording: nobody would see that it goes on. The voice app itself
-                        // is only left, not closed: that keeps the last conversation
-                        if (app == self) self->drop_recording();
-                        ctx->sendNavigateEvent(app == self ? Navigate::HOME : Navigate::BACK);
-                    }
-                    esp_lv_adapter_unlock();
-                }
             }
+        }
+        if (left_pending && _instance && esp_lv_adapter_lock(20) == ESP_OK) {
+            lv_async_call(leftKey, nullptr);
+            esp_lv_adapter_unlock();
+            left_pending = false;
         }
 
         int lvl = gpio_get_level(KEY_GPIO);

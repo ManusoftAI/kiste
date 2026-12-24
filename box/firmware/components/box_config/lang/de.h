@@ -37,6 +37,8 @@
 {"Recordings", "Aufnahmen"},
 {"Talk about it", "Besprechen"},
 {"Ask about it, have it summarised or filed, say who speaker 2 is, or have it deleted.", "Frag etwas dazu, lass es zusammenfassen oder ablegen, sag, wer Sprecher 2 ist, oder lass es löschen."},
+{"There is nothing to read. Say \"delete it\" if you do not need it.", "Es gibt nichts nachzulesen. Sag „lösch das“, wenn du es nicht brauchst."},
+{"Press the key to go on, left key: back", "Sprechtaste: weiter, linke Taste: zurück"},
 {"Only with a connection to the server.", "Nur mit Verbindung zum Server."},
 {"Ask about it, or say what\nshould happen with it", "Frag etwas dazu oder sag,\nwas damit geschehen soll"},
 {"One moment …", "Einen Moment …"},

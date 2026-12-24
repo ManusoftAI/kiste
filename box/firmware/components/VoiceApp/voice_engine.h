@@ -53,6 +53,8 @@ bool ve_use_server(int id);
 // Answers that come meanwhile are announced afterwards. false = not now: a question or answer is running
 bool ve_set_aside(bool on);
 bool ve_aside(void);
+bool ve_online(void);             // Wi-Fi is there, and the tunnel if the server needs it
+void ve_keep_awake(bool on);      // something else is being sent: no deep sleep
 void ve_set_muted(bool muted);
 bool ve_get_muted(void);
 void ve_get_status(ve_status_t *out);   // ~4.8 KB: never copy it to a small task stack

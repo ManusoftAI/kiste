@@ -137,6 +137,20 @@ int main(int argc, char **argv)
     CHECK(!push(0, 100));                       // over: nothing goes in any more
     CHECK(!mf_begin("sizes", 0, 1));            // never over a meeting that is there
 
+    // Sending: in order, only for its server, goes on after a break, and never the one being recorded
+    mf_file_t f;
+    CHECK(mf_todo(2, &f) && !strcmp(f.id, "long") && !strcmp(f.name, "meta.json"));
+    CHECK(mf_todo(2, &f) && !strcmp(f.name, "meta.json"));   // did not arrive: the same again
+    for (int k = 0; k < 27; k++) {
+        char want[16];
+        snprintf(want, sizeof(want), k == 0 ? "meta.json" : k == 26 ? "end.json" : "%03d.opus", k - 1);
+        CHECK(mf_todo(2, &f) && !strcmp(f.name, want) && access(f.path, R_OK) == 0 && mf_sent(&f));
+    }
+    CHECK(!mf_todo(2, &f) && !mf_todo(3, &f));
+    CHECK(read_piece("long", 24, 24 * MF_PIECE_PACKETS).packets == 77);   // still on the card
+    CHECK(mf_begin("now", 5, 7) && push(0, 100) && !mf_todo(7, &f));
+    CHECK(mf_end("stopped") && mf_todo(7, &f) && !strcmp(f.id, "now"));
+
     // Power gone after 63 s: everything up to the last sync is there, and it can be told that it broke off
     fflush(NULL);
     if (fork() == 0) {
@@ -148,6 +162,8 @@ int main(int argc, char **argv)
     p = read_piece("crash", 0, 0);
     CHECK(p.packets >= 60 * 50 && !p.wrong && p.head && !p.ended);
     CHECK(has("crash", "meta.json", "\"t\":5") && !has("crash", "end.json", ""));
+    for (int k = 0; k < 20 && mf_todo(1, &f); k++) mf_sent(&f);   // "sizes" and this one
+    CHECK(!mf_todo(1, &f) && has("crash", "end.json", "broken") && has("crash", "sent", "n=-1"));
 
     // Card full: it says so, and what fits stays readable
     signal(SIGXFSZ, SIG_IGN);

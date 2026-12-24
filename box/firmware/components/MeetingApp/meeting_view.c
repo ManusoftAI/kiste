@@ -9,9 +9,9 @@
 #define BUTTON 176
 #define SHIFT_MS 5000  // the dark picture moves a bit, against burn-in
 
-static lv_obj_t *s_back, *s_title, *s_time, *s_level, *s_ring, *s_button, *s_symbol, *s_word, *s_note, *s_battery;
+static lv_obj_t *s_title, *s_time, *s_level, *s_ring, *s_button, *s_symbol, *s_word, *s_note, *s_battery;
 static lv_obj_t *s_dark, *s_dark_group, *s_dark_time;
-static void (*s_start)(void), (*s_stop)(void), (*s_leave)(void);
+static void (*s_start)(void), (*s_stop)(void);
 static bool s_recording, s_working, s_held, s_sent;
 static uint32_t s_down, s_blink;
 
@@ -69,25 +69,13 @@ static void button_cb(lv_event_t *e)
     }
 }
 
-static void back_cb(lv_event_t *e)
-{
-    if (!s_recording && !s_working) s_leave();
-}
-
-void meeting_view_create(lv_obj_t *screen, void (*start)(void), void (*stop)(void), void (*leave)(void))
+void meeting_view_create(lv_obj_t *screen, void (*start)(void), void (*stop)(void))
 {
     s_start = start;
-    s_leave = leave;
     s_stop = stop;
     s_recording = s_working = s_held = s_sent = false;
     ui_set_background(screen);
     lv_obj_remove_flag(screen, LV_OBJ_FLAG_SCROLLABLE);
-    s_back = lv_obj_create(screen);   // the left key does the same, but nobody sees that
-    lv_obj_remove_style_all(s_back);
-    lv_obj_set_size(s_back, 96, 88);
-    lv_obj_add_flag(s_back, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_event_cb(s_back, back_cb, LV_EVENT_CLICKED, NULL);
-    lv_obj_align(text(s_back, ui_font(28), UI_FG, LV_SYMBOL_LEFT), LV_ALIGN_TOP_LEFT, 28, 24);
     s_title = text(screen, ui_font(28), UI_FG, tr("Meeting"));
     lv_obj_align(s_title, LV_ALIGN_TOP_MID, 0, 24);
     s_battery = text(screen, ui_font(16), UI_DIM, "");
@@ -168,7 +156,6 @@ void meeting_view_set(const meeting_view_t *v)
     show(s_time, v->recording || v->working || v->seconds);
     show(s_level, v->recording);
     show(s_ring, v->recording);
-    show(s_back, !v->recording && !v->working);
     set_text(s_title, v->recording ? tr("Recording") : v->saved ? tr("Saved") : tr("Meeting"));
     set_text(s_time, s);
     if (lv_bar_get_value(s_level) != v->level) lv_bar_set_value(s_level, v->level, LV_ANIM_OFF);

@@ -23,6 +23,7 @@
 #include "freertos/message_buffer.h"
 #include "freertos/task.h"
 #include "meeting_file.h"
+#include "meeting_upload.h"
 #include "storage_service.h"
 #include "voice_engine.h"
 
@@ -234,6 +235,7 @@ static void meeting_task(void *arg)
     if (note == MEET_BATTERY || note == MEET_CARD || note == MEET_AUDIO) box_power_wake();   // nobody stopped it: show it
     ve_set_aside(false);
     s_state = MEET_IDLE;
+    meeting_upload_look();
     vTaskDelete(NULL);
 }
 

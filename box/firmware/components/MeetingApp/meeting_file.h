@@ -19,6 +19,13 @@ extern "C" {
 bool mf_begin(const char *id, int64_t started_at, int server);   // started_at: Unix time, 0 = clock was not set
 bool mf_packet(const uint8_t *data, size_t len);                 // the next MF_PACKET_MS; false = the card fails
 bool mf_end(const char *why);                                    // also after an error: saves what it has got
+// Sending them, one file after the other. May run while a meeting is recorded: that one is left alone.
+typedef struct {
+    char id[40], name[16], path[112];
+    int n;                                                       // position in its meeting
+} mf_file_t;
+bool mf_todo(int server, mf_file_t *out);                        // the next one for this server; false = all sent
+bool mf_sent(const mf_file_t *f);                                // it is there. The recording stays on the card
 uint32_t mf_packets(void);                                       // since mf_begin
 
 #ifdef __cplusplus

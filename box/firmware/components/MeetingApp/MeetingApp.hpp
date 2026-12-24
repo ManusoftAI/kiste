@@ -11,7 +11,7 @@ public:
 
 protected:
     MeetingApp();
-    bool init(void) override { return true; }
+    bool init(void) override;
     bool run(void) override;
     bool back(void) override;
     bool close(void) override;

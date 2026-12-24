@@ -5,13 +5,13 @@
 #include "box_lang.h"
 #include "box_power.h"
 #include "meeting.h"
+#include "meeting_upload.h"
 #include "meeting_view.h"
 #ifdef ESP_UTILS_LOG_TAG
 #undef ESP_UTILS_LOG_TAG
 #endif
 #define ESP_UTILS_LOG_TAG "MeetingApp"
 #include "esp_lib_utils.h"
-#include "esp_log.h"
 
 LV_IMG_DECLARE(img_app_voice);
 
@@ -34,7 +34,13 @@ static const char *note_text(const meet_status_t &st)
     case MEET_CARD: return st.seconds ? tr("Ended because the microSD card failed. What came before is saved.")
                                       : tr("The microSD card cannot be written.");
     case MEET_AUDIO: return tr("The microphone does not work right now.");
-    default: return st.seconds ? tr("It is on the microSD card. Start begins a new recording.") : tr("Records until you stop it, also without Wi-Fi");
+    default: break;
+    }
+    if (!st.seconds) return tr("Records until you stop it, also without Wi-Fi");
+    switch (meeting_upload_state()) {
+    case MEET_SENDING: return tr("On its way to the server …");
+    case MEET_WAITING: return tr("It is on the microSD card and goes to the server when there is Wi-Fi.");
+    default: return tr("It is on the server.");
     }
 }
 
@@ -67,6 +73,8 @@ MeetingApp *MeetingApp::requestInstance()
     return instance;
 }
 
+bool MeetingApp::init(void) { return meeting_upload_start(); }
+
 MeetingApp::MeetingApp() : App(tr("Meeting"), &img_app_voice, true, false, false) {}
 
 void MeetingApp::tileStatus(char *out, size_t n)
@@ -77,8 +85,7 @@ void MeetingApp::tileStatus(char *out, size_t n)
 bool MeetingApp::run(void)
 {
     close();
-    meeting_view_create(lv_screen_active(), [] { meeting_start(); }, meeting_stop,
-                        [] { lv_async_call([](void *) { requestInstance()->back(); }, nullptr); });   // not while its own button is at work
+    meeting_view_create(lv_screen_active(), [] { meeting_start(); }, meeting_stop);
     s_timer = lv_timer_create(refresh, 100, nullptr);
     refresh(nullptr);
     return s_timer != nullptr;
@@ -88,7 +95,6 @@ bool MeetingApp::back(void)
 {
     meet_status_t st;
     meeting_get(&st);
-    ESP_LOGI("meeting", "back, state %d", st.state);
     if (st.state != MEET_IDLE) return true;   // nobody would see that it goes on
     ESP_UTILS_CHECK_FALSE_RETURN(notifyCoreClosed(), false, "Notify core closed failed");
     return true;

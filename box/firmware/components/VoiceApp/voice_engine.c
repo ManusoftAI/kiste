@@ -1051,6 +1051,7 @@ static bool online(void)
 // Wi-Fi is up and the server can be reached the right way: away from home only with the tunnel, otherwise token
 // and recording would go to a stranger's device if the network there uses the same addresses as at home.
 static bool network_up(void) { return box_server_path() && online(); }
+bool ve_online(void) { return network_up(); }
 
 // Short probe before a saved recording is visibly ("sending ...") sent late
 static bool server_reachable(void)
@@ -1784,9 +1785,12 @@ void ve_read_late(void)
     if (s_st.late && s_late_id[0]) xEventGroupSetBits(s_ev, EV_READ);
 }
 
+static volatile bool s_keep_awake;
+void ve_keep_awake(bool on) { s_keep_awake = on; }
+
 bool ve_hold_awake(void)
 {
-    if (s_aside) return true;
+    if (s_aside || s_keep_awake) return true;
     if (s_st.paused && s_st.state == VE_SPEAKING && esp_timer_get_time() - s_paused_at < PAUSE_AWAKE_US) return true;
     if (s_st.state != VE_THINKING && rq_count() == 0 && (s_late_n == 0 || s_foreign)) {   // answers held back: waiting does not help
         s_hold_since = 0;

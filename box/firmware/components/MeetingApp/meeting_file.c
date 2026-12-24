@@ -1,8 +1,9 @@
 // Meeting on the microSD, see meeting_file.h. Ogg: RFC 3533, Opus in Ogg: RFC 7845
 #include "meeting_file.h"
 
-#include <errno.h>
+#include <dirent.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -17,6 +18,7 @@
 #define PRE_SKIP 312                             // 6.5 ms the encoder looks ahead
 
 static char s_dir[80];
+static volatile bool s_open;        // s_dir is being recorded
 static FILE *s_f;
 static uint32_t s_packets;          // of the whole meeting
 static uint32_t s_seq, s_serial;    // of the piece
@@ -106,10 +108,10 @@ static bool open_piece(void)
     return page(0) && sync_file(s_f);
 }
 
-static bool write_text(const char *name, const char *text)
+static bool write_text(const char *dir, const char *name, const char *text)
 {
     char p[96];
-    snprintf(p, sizeof(p), "%s/%s", s_dir, name);
+    snprintf(p, sizeof(p), "%s/%s", dir, name);
     FILE *f = fopen(p, "w");
     if (!f) return false;
     const bool ok = fputs(text, f) >= 0 && sync_file(f);
@@ -121,14 +123,19 @@ bool mf_begin(const char *id, int64_t started_at, int server)
     mkdir(MF_ROOT "/kiste", 0775);
     mkdir(MF_DIR, 0775);
     snprintf(s_dir, sizeof(s_dir), MF_DIR "/%s", id);
-    if (mkdir(s_dir, 0775) != 0) return false;   // also if it is there already: never write over a meeting
+    s_open = true;   // before the folder can be seen by mf_todo
+    if (mkdir(s_dir, 0775) != 0) {   // also if it is there already: never write over a meeting
+        s_open = false;
+        return false;
+    }
     s_packets = 0;
     s_piece = 0;
     s_serial = (uint32_t)started_at;
     char meta[96];
     snprintf(meta, sizeof(meta), "{\"t\":%lld,\"srv\":%d,\"piece_s\":%d}\n", (long long)started_at, server,
              MF_PIECE_PACKETS / (1000 / MF_PACKET_MS));
-    return write_text("meta.json", meta) && open_piece();
+    s_open = write_text(s_dir, "meta.json", meta) && open_piece();
+    return s_open;
 }
 
 bool mf_packet(const uint8_t *data, size_t len)
@@ -152,7 +159,68 @@ bool mf_end(const char *why)
     const bool ok = close_piece();
     char text[64];
     snprintf(text, sizeof(text), "{\"ms\":%lu,\"why\":\"%s\"}\n", (unsigned long)s_packets * MF_PACKET_MS, why);
-    return write_text("end.json", text) && ok;
+    const bool end = write_text(s_dir, "end.json", text);
+    s_open = false;
+    return end && ok;
 }
 
 uint32_t mf_packets(void) { return s_packets; }
+
+// ------------------------------------------------------------------ sending
+
+static long number_in(const char *dir, const char *name, const char *key, long otherwise)
+{
+    char p[112], text[128] = "";
+    snprintf(p, sizeof(p), "%s/%s", dir, name);
+    FILE *f = fopen(p, "r");
+    if (!f) return otherwise;
+    const size_t n = fread(text, 1, sizeof(text) - 1, f);
+    fclose(f);
+    text[n] = 0;
+    const char *at = strstr(text, key);
+    return at ? strtol(at + strlen(key), NULL, 10) : otherwise;
+}
+
+static bool exists(const char *path) { struct stat st; return stat(path, &st) == 0; }
+
+// The files in their order; how many have arrived is in the file "sent", -1 = all of them
+static bool next_file(const char *dir, mf_file_t *out)
+{
+    out->n = (int)number_in(dir, "sent", "n=", 0);
+    if (out->n < 0) return false;
+    if (out->n == 0) {
+        strcpy(out->name, "meta.json");
+    } else {
+        snprintf(out->name, sizeof(out->name), "%03d.opus", out->n - 1);
+        snprintf(out->path, sizeof(out->path), "%s/%s", dir, out->name);
+        if (!exists(out->path)) strcpy(out->name, "end.json");
+    }
+    snprintf(out->path, sizeof(out->path), "%s/%s", dir, out->name);
+    // It broke off (battery empty, crash): the server has to know that nothing more comes
+    return exists(out->path) || (out->n && write_text(dir, "end.json", "{\"why\":\"broken\"}\n"));
+}
+
+bool mf_todo(int server, mf_file_t *out)
+{
+    DIR *d = opendir(MF_DIR);
+    bool found = false;
+    const struct dirent *e;
+    while (d && !found && (e = readdir(d))) {
+        if (e->d_name[0] == '.' || strlen(e->d_name) >= sizeof(out->id)) continue;
+        char dir[80];
+        snprintf(dir, sizeof(dir), MF_DIR "/%.39s", e->d_name);
+        if ((s_open && strcmp(dir, s_dir) == 0) || number_in(dir, "meta.json", "\"srv\":", -1) != server) continue;
+        strcpy(out->id, e->d_name);
+        found = next_file(dir, out);
+    }
+    if (d) closedir(d);
+    return found;
+}
+
+bool mf_sent(const mf_file_t *f)
+{
+    char dir[80], text[16];
+    snprintf(dir, sizeof(dir), MF_DIR "/%s", f->id);
+    snprintf(text, sizeof(text), "n=%d\n", strcmp(f->name, "end.json") == 0 ? -1 : f->n + 1);
+    return write_text(dir, "sent", text);
+}

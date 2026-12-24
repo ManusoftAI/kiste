@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import sys
+import threading
 import urllib.request
 from pathlib import Path
 
@@ -29,6 +30,7 @@ MODEL_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-rec
 MODEL_SHA256 = "ce2c5db3fb2c438f1d58de35577c951bc27ea0d41ef74968de4a480a1a59e39b"
 
 _extractor = None
+_loading = threading.Lock()   # the server loads it after the start, and the first question may need it at the same time
 
 
 def download() -> None:
@@ -40,18 +42,19 @@ def download() -> None:
     if hashlib.sha256(data).hexdigest() != MODEL_SHA256:
         raise RuntimeError(f"{MODEL_URL} is not the expected file")
     Path(MODEL).parent.mkdir(parents=True, exist_ok=True)
-    tmp = Path(MODEL + ".tmp")
+    tmp = Path(f"{MODEL}.{os.getpid()}.tmp")   # another program may be fetching it, too
     tmp.write_bytes(data)
     tmp.replace(MODEL)
 
 
 def extractor():
     global _extractor
-    if _extractor is None:
-        download()
-        import sherpa_onnx
-        cfg = sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=MODEL, num_threads=2)
-        _extractor = sherpa_onnx.SpeakerEmbeddingExtractor(cfg)
+    with _loading:
+        if _extractor is None:
+            download()
+            import sherpa_onnx
+            cfg = sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=MODEL, num_threads=2)
+            _extractor = sherpa_onnx.SpeakerEmbeddingExtractor(cfg)
     return _extractor
 
 

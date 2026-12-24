@@ -2,6 +2,10 @@
 import hashlib
 import io
 import json
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -116,6 +120,25 @@ def test_model_is_fetched_once_and_checked(tmp_path, monkeypatch):
     monkeypatch.setattr(speaker.urllib.request, "urlopen", None)
     speaker.download()
     assert [f.name for f in (tmp_path / "speaker").iterdir()] == ["m.onnx"]
+
+
+def test_two_who_need_the_model_at_the_same_time(tmp_path, monkeypatch):
+    """After the first start the server loads it, and the first question needs it too. One got an error: voice not recognised."""
+    fetched = []
+
+    def slow(*_a, **_k):
+        fetched.append(1)
+        time.sleep(0.2)
+        return io.BytesIO(b"model")
+    monkeypatch.setattr(speaker, "MODEL", str(tmp_path / "m.onnx"))
+    monkeypatch.setattr(speaker, "MODEL_SHA256", hashlib.sha256(b"model").hexdigest())
+    monkeypatch.setattr(speaker.urllib.request, "urlopen", slow)
+    monkeypatch.setattr(speaker, "_extractor", None)
+    monkeypatch.setitem(sys.modules, "sherpa_onnx", SimpleNamespace(
+        SpeakerEmbeddingExtractorConfig=lambda **_k: None, SpeakerEmbeddingExtractor=lambda _c: object()))
+    with ThreadPoolExecutor(2) as pool:
+        a, b = [f.result() for f in [pool.submit(speaker.extractor) for _ in range(2)]]
+    assert a is b and len(fetched) == 1 and [f.name for f in tmp_path.iterdir()] == ["m.onnx"]
 
 
 def test_the_server_never_sees_half_a_profile(lab, monkeypatch):

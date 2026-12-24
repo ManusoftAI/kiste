@@ -50,7 +50,7 @@ def phone_sends_text(k):
 @scenario()
 def phone_sends_recording(k):
     k.reply("Verstanden.")
-    status, _c, j = k.request("POST", "/api/say?wait=50&source=iphone", k.audio("Hallo vom Telefon"),
+    status, _c, j = k.request("POST", "/api/say?wait=20&source=iphone", k.audio("Hallo vom Telefon"),
                               {"Content-Type": "audio/wav"})
     k.see("say", status, j)
     assert j["transcript"] == "Hallo vom Telefon" and j["done"]

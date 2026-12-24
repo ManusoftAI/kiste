@@ -334,6 +334,8 @@ def create_app(server: Server) -> FastAPI:
                 raise HTTPException(413, "piece too large")
         except ValueError:
             raise HTTPException(404)
+        if name == "end.json":
+            server.transcripts.look()
         return {"ok": True}
 
     @app.exception_handler(HTTPException)

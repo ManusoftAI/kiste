@@ -179,6 +179,7 @@ class Language(Protocol):
     QUOTA_LABELS: dict             # five_hour, seven_day, seven_day_opus, seven_day_sonnet, spend
 
     SOMEONE: str                   # what to call the owner if owner.name is not set
+    SPEAKER: str                   # "Speaker {n}", in the transcript of a meeting
     NEW_PHRASE: object             # compiled pattern: start of a message that asks for a new conversation
     COMMANDS: dict                 # name: (patterns that all have to be found, pattern that must not), see commands.py
     MISHEARD_NAME: object          # compiled pattern: what the speech recognition makes of "Kiste" at the start; group 1 stays

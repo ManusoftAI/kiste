@@ -16,6 +16,7 @@ from .pipeline import Pipeline
 from .profiles import Diary, KidsSwitch, Profile
 from .settings import ROOT, Settings
 from .speech import Voice
+from .transcript import Transcripts
 from .voices import FOREIGN, VoiceCheck
 
 log = logging.getLogger("kiste")
@@ -42,6 +43,10 @@ class Server:
         self.pipeline = Pipeline(self.jobs, self.stt, self.voice, self.lang, self.voices, self.owner, self.kids,
                                  Interruptions(s.data / "pending-cut.json"), self.voices.lesson, self._switch_kids)
         self.meetings = Meetings(s.data)
+        self.transcripts = Transcripts(
+            self.meetings.folder, self.stt, self.lang.CODE, self.lang.SPEAKER, s.str("owner.name"),
+            self.voices.owner_min, s.models,
+            lambda: self.pipeline.idle_s() == 0)
         self.box = Box(s.data, s.path("firmware_dir", s.root / "box/dist"),
                        {k.lower().replace(":", ""): v for k, v in s.table("access_points").items()})
         if unknown := s.unknown():
@@ -118,6 +123,7 @@ class Server:
         self.jobs.folder.mkdir(parents=True, exist_ok=True)
         restart.flag(self.settings).unlink(missing_ok=True)   # this is the restart it asked for
         self.pipeline.start()
+        self.transcripts.start()
         for target, args in ((self.load_models, ()), (self.box.ping_loop, ()), (restart.watch, (self,)),
                              (self.kids.diary.purge_loop, (self.jobs.folder, FOREIGN))):
             threading.Thread(target=target, args=args, daemon=True).start()

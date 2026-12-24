@@ -28,6 +28,13 @@ The HTTP interface is described in [protocol.md](protocol.md).
 Recordings of up to 10 minutes are cut in pauses and recognised piece by piece; 8 minutes take about a minute.
 `av` is pinned below 16 because faster-whisper 1.2.1 does not work with newer ones.
 
+## Meetings
+
+What the box has recorded arrives in `data/meetings/<id>/`. As soon as it is complete and nobody waits for an answer, the
+server writes `transcript.md` (and `transcript.json`) next to it: who said what, with the time. Nothing leaves the computer.
+Your voice is recognised if the server has learned it, the others are "Speaker 2" and so on, and their voiceprints are not
+kept. Two hours take about 20 to 40 minutes on an i5-7500T. People who talk at the same time end up as fragments.
+
 ## Speech output
 
 `pocket` (Kyutai Pocket TTS, a program of its own on `127.0.0.1:10042`) or `piper`. Pocket sounds more natural, Piper needs less

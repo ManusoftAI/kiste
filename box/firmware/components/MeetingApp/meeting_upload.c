@@ -36,7 +36,7 @@ static const char *TAG = "meeting";
 
 static TaskHandle_t s_task;
 static volatile meet_upload_t s_state = MEET_WAITING;   // not looked yet
-static volatile bool s_new, s_list_open;
+static volatile bool s_new, s_list_open, s_ask;
 
 // Only the task writes the list; the display takes a copy
 static SemaphoreHandle_t s_lock;
@@ -105,6 +105,12 @@ void meeting_list_open(bool open)
 {
     s_list_open = open;
     if (open && s_task) xTaskNotifyGive(s_task);
+}
+
+void meeting_list_ask(void)
+{
+    s_ask = true;
+    if (s_task) xTaskNotifyGive(s_task);
 }
 
 unsigned meeting_list_get(unsigned have, ml_item_t *out, int *n, bool *online)
@@ -282,13 +288,15 @@ static void upload_task(void *arg)
             s_servers = 0;
         }
         server = cfg_server_id();
+        const bool open = s_list_open && box_power_screen() == BOX_SCREEN_ON;   // in the dark it would only cost battery
         const bool can = !must_wait(), send = can && s_state != MEET_ALL_SENT && now >= send_at;
-        const bool ask = can && (s_list_open || now >= ask_at);
+        const bool ask = can && (open || s_ask || now >= ask_at);
+        if (ask) s_ask = false;
         storage_service_lease_t lease = {0};
-        if (!send && !ask && !s_list_open) continue;
+        if (!send && !ask && !open) continue;
         const bool card = storage_service_acquire(&lease) == ESP_OK;
         if (send && card) send_all(server, &send_at);
-        if (ask || s_list_open) {   // without a card the server still has its list
+        if (ask || open) {   // without a card the server still has its list
             const bool waiting = update_list(server, card, ask && !must_wait(), "");
             ask_at = waiting ? now + ASK_MS : INT64_MAX;   // the next one that is sent asks again
             if (ask && s_online && s_state != MEET_WAITING) box_power_alone_done();

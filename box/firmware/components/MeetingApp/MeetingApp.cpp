@@ -175,7 +175,15 @@ static bool in_front(lv_timer_t *timer)
 
 static void refresh(lv_timer_t *timer)
 {
-    if (!in_front(timer)) return;
+    if (!in_front(timer)) {
+        // It is being talked about. An answer may have changed or deleted it: find out now, so that whoever comes back
+        // does not see the old page first
+        static ve_state_t was;
+        const ve_state_t is = ve_get_state();
+        if (is != was && is == VE_DONE && s_screen == PAGE) meeting_list_ask();
+        was = is;
+        return;
+    }
     if (s_screen != RECORDER) {
         refresh_list();
         return;

@@ -125,7 +125,7 @@ hours, or with a battery below 15 %, it no longer wakes up by itself.
 **Look.** *Recordings* in the app lists the ones of this box with their state: on the card, on its way, being written down, speakers open, written down.
 
 **Talk about it.** Tap a recording, then **Talk about it**. It listens at once, tap the display when you are done. It is a conversation of its own and
-answers only your voice, once the server [has learned it](server.md#whose-voice). It ends when you leave it with the left key, which leads back to the recording.
+answers only your voice, once the server [has learned it](server.md#whose-voice). It ends when you leave it with the left key, which leads back to the recording, or to the list if you have deleted it.
 
 | You say | What happens |
 |---|---|

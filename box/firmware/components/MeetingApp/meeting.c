@@ -14,6 +14,7 @@
 #include "bsp_board_extra.h"
 #include "encoder/esp_audio_enc.h"
 #include "encoder/impl/esp_opus_enc.h"
+#include "esp_attr.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_random.h"
@@ -169,7 +170,7 @@ static void report(int minute)
 
 static meet_note_t record(void)
 {
-    static uint8_t packet[MF_MAX_PACKET];
+    static EXT_RAM_NOINIT_ATTR uint8_t packet[MF_MAX_PACKET];
     meet_note_t note = MEET_OK;
     TaskHandle_t enc = NULL;
     const time_t now = time(NULL);

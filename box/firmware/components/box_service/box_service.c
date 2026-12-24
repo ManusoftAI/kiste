@@ -645,8 +645,11 @@ void box_service_start(void)
     cfg.max_open_sockets = 4;       // phones open many at once, the box has only 10 in total
     cfg.lru_purge_enable = true;
     httpd_handle_t srv;
-    if (httpd_start(&srv, &cfg) != ESP_OK) {
-        ESP_LOGE(TAG, "web server does not start");
+    const esp_err_t up = httpd_start(&srv, &cfg);
+    ESP_LOGI(TAG, "internal memory: %u free, largest piece %u", (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+    if (up != ESP_OK) {
+        ESP_LOGE(TAG, "web server does not start: %s", esp_err_to_name(up));
         return;
     }
     const httpd_uri_t uris[] = {

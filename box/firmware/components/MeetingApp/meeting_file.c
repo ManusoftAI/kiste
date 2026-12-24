@@ -8,6 +8,12 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#ifdef ESP_PLATFORM
+#include "esp_attr.h"
+#else
+#define EXT_RAM_NOINIT_ATTR
+#endif
+
 #ifndef MF_ROOT   // the tests on the PC (tests/box) use a folder of their own
 #define MF_ROOT "/sdcard"
 #endif
@@ -28,7 +34,7 @@ static int s_piece, s_unsynced;
 // The page being filled
 static uint8_t s_lace[255];
 static int s_laces, s_in_page;
-static uint8_t s_body[PAGE_PACKETS * 256];
+static EXT_RAM_NOINIT_ATTR uint8_t s_body[PAGE_PACKETS * 256];   // internal memory is scarce
 static size_t s_len;
 
 static uint32_t crc(uint32_t c, const uint8_t *p, size_t n)

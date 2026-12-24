@@ -327,6 +327,15 @@ def create_app(server: Server) -> FastAPI:
         boot = f"{device[:6]}-{boot}" if device else boot   # every box counts its starts itself
         return {"ok": True} if box.log(body, boot, pos, uptime, version) else {"ok": True, "dup": True}
 
+    @app.post("/api/box/meetings/{meeting}/{name}", dependencies=protected)
+    async def box_meeting(request: Request, meeting: str, name: str) -> dict:
+        try:
+            if not await server.meetings.save(meeting, name, request.stream()):
+                raise HTTPException(413, "piece too large")
+        except ValueError:
+            raise HTTPException(404)
+        return {"ok": True}
+
     @app.exception_handler(HTTPException)
     async def http_error(_request: Request, exc: HTTPException):
         return JSONResponse({"error": exc.detail}, status_code=exc.status_code)

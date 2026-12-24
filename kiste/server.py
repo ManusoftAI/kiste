@@ -11,6 +11,7 @@ from .conversation import HistoryMemory, Interruptions, SessionMemory
 from .jobs import Jobs
 from .lesson import Lesson
 from .lexicon import Lexicon
+from .meetings import Meetings
 from .pipeline import Pipeline
 from .profiles import Diary, KidsSwitch, Profile
 from .settings import ROOT, Settings
@@ -40,6 +41,7 @@ class Server:
         self.voices.lesson = Lesson(self.lang, self.voices.owner_min, self._voice_learned)
         self.pipeline = Pipeline(self.jobs, self.stt, self.voice, self.lang, self.voices, self.owner, self.kids,
                                  Interruptions(s.data / "pending-cut.json"), self.voices.lesson, self._switch_kids)
+        self.meetings = Meetings(s.data)
         self.box = Box(s.data, s.path("firmware_dir", s.root / "box/dist"),
                        {k.lower().replace(":", ""): v for k, v in s.table("access_points").items()})
         if unknown := s.unknown():

@@ -1849,6 +1849,7 @@ bool ve_hold_awake(void)
         s_hold_since = 0;
         return false;
     }
+    if (s_st.state != VE_THINKING && !network_up()) return false;   // on the way: nothing can be sent or fetched, it waits on the card
     const int64_t now = esp_timer_get_time();
     if (!s_hold_since) s_hold_since = now;
     return now - s_hold_since < HOLD_AWAKE_US;

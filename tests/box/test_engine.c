@@ -738,7 +738,7 @@ DECL(stay_awake);
 STORY(stay_awake)
 {
     CHECK(!ve_hold_awake(), "nothing open");
-    sim_at(9, net_off);
+    sim_at(9, srv_off);
     speak(10, 3);
     sim_run(60);
     CHECK(ve_hold_awake(), "the recording waits");
@@ -746,6 +746,21 @@ STORY(stay_awake)
     CHECK(ve_hold_awake(), "up to 5 min");
     sim_run(60 + 301);
     CHECK(!ve_hold_awake(), "sleep afterwards");
+}
+// On the way there is nobody to send it to: staying awake would only cost battery
+DECL(sleeps_without_wifi);
+STORY(sleeps_without_wifi)
+{
+    sim_at(9, net_off);
+    speak(10, 3);
+    sim_run(60);
+    CHECK(s_st.state == VE_SAVED && rq_count() == 1, "not saved, state %d", s_st.state);
+    CHECK(!ve_hold_awake(), "stays awake although there is no Wi-Fi");
+    sim_at(61, net_on);
+    sim_run(62);
+    CHECK(rq_count() == 0 || ve_hold_awake(), "asleep before it is sent");
+    sim_run(100);
+    CHECK(rq_count() == 0 && heard_all(1), "the answer is missing");
 }
 // Deep sleep after 2 min of rest: waiting for a long answer (the model may take up to 4 min) counts as rest
 DECL(waits_for_a_long_answer);
@@ -1407,7 +1422,7 @@ int main(int argc, char **argv)
         T(note_answer_waiting), T(note_only_with_a_waiting_answer), T(note_restart), T(battery_warning_once),
         T(battery_warning_restart), T(battery_warning_interrupted), T(battery_muted_only_text), T(battery_on_the_cable),
         T(kept_does_not_expire), T(pressed_by_accident), T(server_does_not_say), T(text_disappears),
-        T(woken_by_the_key), T(dark_read_out), T(late_answer_stays_with_display_off), T(stay_awake), T(waits_for_a_long_answer), T(answer_never_comes), T(lost_while_waiting), T(log_after_the_answer), T(log_after_the_saved_ones), T(idle_picture), T(time_stamps),
+        T(woken_by_the_key), T(dark_read_out), T(late_answer_stays_with_display_off), T(stay_awake), T(sleeps_without_wifi), T(waits_for_a_long_answer), T(answer_never_comes), T(lost_while_waiting), T(log_after_the_answer), T(log_after_the_saved_ones), T(idle_picture), T(time_stamps),
         T(shorten_umlauts), T(too_short_while_sending), T(pause_while_fetching), T(refused_does_not_block),
         T(overloaded_is_not_refused), T(stuck_while_uploading), T(part_breaks_off), T(part_does_not_arrive),
         T(only_the_rest_comes_later), T(part_broken_on_the_server), T(job_gone), T(very_long_texts),

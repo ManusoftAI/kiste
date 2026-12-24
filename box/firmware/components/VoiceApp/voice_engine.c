@@ -288,6 +288,16 @@ void ve_set_foreground_cb(void (*cb)(void)) { s_fg_cb = cb; }
 static volatile bool s_aside;   // the microphone belongs to the meeting app
 bool ve_aside(void) { return s_aside; }
 
+// Wi-Fi power saving is off as long as the box is awake, it is asleep two minutes later anyway. At one access point the
+// box sometimes got nothing for minutes although connected, another client there did (24 Dec 2026). Switching with every
+// question is the suspect, not proven.
+// Only a meeting that is being recorded saves: it takes hours and needs no network.
+static void wifi_ps(wifi_ps_type_t type)
+{
+    wifi_ps_type_t now;
+    if (esp_wifi_get_ps(&now) != ESP_OK || now != type) esp_wifi_set_ps(type);
+}
+
 bool ve_set_aside(bool on)
 {
     if (on && ve_in_use()) return false;
@@ -297,6 +307,7 @@ bool ve_set_aside(bool on)
         return false;
     }
     box_service_no_restart(on);
+    if (!box_ota_busy()) wifi_ps(on ? WIFI_PS_MIN_MODEM : WIFI_PS_NONE);
     if (!on && s_ev) xEventGroupSetBits(s_ev, EV_CHECK);   // what has come in the meantime?
     return true;
 }
@@ -452,7 +463,7 @@ static SemaphoreHandle_t s_jingle_done;
 // Wi-Fi power saving on again, unless an update is loading (that needs it off, see box_service.c)
 static void ps_idle(void)
 {
-    if (!box_ota_busy()) esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
+    if (!box_ota_busy()) wifi_ps(s_aside ? WIFI_PS_MIN_MODEM : WIFI_PS_NONE);
 }
 
 // Runs in the update task before the download: waits until the sound is over. While flash is written,
@@ -1125,7 +1136,7 @@ static bool wait_network(void)
         if (esp_timer_get_time() > 5500000LL && network_up()) {
             // Woken by the talk key, the engine asked for this before Wi-Fi was running, and it had no effect:
             // the first upload then went out with power saving on
-            esp_wifi_set_ps(WIFI_PS_NONE);
+            wifi_ps(WIFI_PS_NONE);
             return true;
         }
         if (esp_timer_get_time() > until || interrupted()) return false;
@@ -1694,7 +1705,7 @@ static void send_queue(void)
         if (!rq_open_oldest(&it)) break;
         rq_close();
         char job[40], created[40];
-        esp_wifi_set_ps(WIFI_PS_NONE);
+        wifi_ps(WIFI_PS_NONE);
         const sr_result_t sr = send_recording(job, created, &it, true);
         ps_idle();
         queued_update();
@@ -1799,7 +1810,7 @@ static void read_late(void)
     s_st.replay = true;
     xSemaphoreGive(s_lock);
     st_set(VE_THINKING);
-    esp_wifi_set_ps(WIFI_PS_NONE);
+    wifi_ps(WIFI_PS_NONE);
     bool srv_err, speaking;
     int heard;
     fa_result_t r = fetch_answer(id, 0, &srv_err, &heard, &speaking);
@@ -1987,7 +1998,7 @@ static void check_missed(void)
         } else if (s_fg_cb) {
             s_fg_cb();   // voice app to the front
         }
-        esp_wifi_set_ps(WIFI_PS_NONE);
+        wifi_ps(WIFI_PS_NONE);
         bool srv_err, speaking;
         int heard;
         fa_result_t r = fetch_answer(ids[i], from, &srv_err, &heard, &speaking);
@@ -2211,7 +2222,7 @@ static void send_and_answer(bool queued)
         st_set(VE_THINKING);
         bool speaking;
         int heard;
-        esp_wifi_set_ps(WIFI_PS_NONE);
+        wifi_ps(WIFI_PS_NONE);
         r = fetch_answer(cur.id, cur.after, &srv_err, &heard, &speaking);
         audio_close();
         if (r == FA_INTERRUPTED) {
@@ -2399,7 +2410,7 @@ static void engine_task(void *arg)
             // Muted and dark there would be neither sound nor gong: then rather show it later
             const bool unheard = s_st.muted && box_power_screen() == BOX_SCREEN_OFF;
             if (network_up() && s_resend_live && !unheard && !interrupted()) {
-                esp_wifi_set_ps(WIFI_PS_NONE);   // for the probe as well
+                wifi_ps(WIFI_PS_NONE);   // for the probe as well
                 if (!server_reachable()) {
                     ps_idle();
                     continue;   // leave "saved" on the display, once more soon
@@ -2445,7 +2456,7 @@ static void engine_task(void *arg)
         s_st.paused = false;
         s_st.replay = false;
         xSemaphoreGive(s_lock);
-        esp_wifi_set_ps(WIFI_PS_NONE);   // Power saving costs a lot of throughput and latency: off while working
+        wifi_ps(WIFI_PS_NONE);   // Power saving costs a lot of throughput and latency: off while working
         if (!record()) {
             xEventGroupClearBits(s_ev, EV_CANCEL);
             audio_close();

@@ -135,7 +135,9 @@ esp_err_t esp_netif_get_ip_info(esp_netif_t *n, esp_netif_ip_info_t *i) { i->ip.
 esp_err_t esp_wifi_sta_get_ap_info(wifi_ap_record_t *a) { return ESP_FAIL; }
 // Like the real one: Wi-Fi starts ~4.5 s after the box, with power saving on. Before that the call has no effect.
 static int s_ps = WIFI_PS_MIN_MODEM;
-void sim_wifi_ps(int type) { if (S->now - s_boot > 4500000) s_ps = type; }
+int sim_wifi_ps_changes;
+int sim_wifi_ps_now(void) { return s_ps; }
+void sim_wifi_ps(int type) { if (S->now - s_boot > 4500000) { sim_wifi_ps_changes += type != s_ps; s_ps = type; } }
 // server 1 is at home (away only with the tunnel), server 2 is a Mac in the same network
 bool box_wg_wanted(void) { return S->tunnel_wanted && S->server == 1; }
 bool box_server_path(void) { return !box_wg_wanted() || S->tunnel_up; }

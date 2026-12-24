@@ -1277,6 +1277,7 @@ static void meeting_runs(void)
     CHECK(ve_hold_awake(), "deep sleep in the middle of a meeting");
     CHECK(S->no_restart, "an update would restart the box in the middle of a meeting");
     CHECK(!ve_recording() && times("pling") == 1, "a question in the middle of a meeting");
+    CHECK(sim_wifi_ps_now() == WIFI_PS_MIN_MODEM, "Wi-Fi at full power for hours");
 }
 
 static void meeting_was_quiet(void) { HEARD("pling plong "); meeting_off(); }
@@ -1297,6 +1298,18 @@ STORY(meeting_in_peace)
     sim_run(4100);
     CHECK(times("gong") == 1, "the saved question got lost");
     CHECK(!S->no_restart, "no updates any more after the meeting");
+    CHECK(sim_wifi_ps_now() == WIFI_PS_NONE, "power saving stays on after the meeting");
+}
+// Not switched with every question any more, see wifi_ps()
+DECL(wifi_power_saving_stays_off);
+STORY(wifi_power_saving_stays_off)
+{
+    speak(10, 3);
+    speak(60, 3);
+    speak(120, 3);
+    sim_run(200);
+    CHECK(heard_all(3), "the answers are missing");
+    CHECK(sim_wifi_ps_now() == WIFI_PS_NONE && sim_wifi_ps_changes <= 1, "power saving switched %d times", sim_wifi_ps_changes);
 }
 
 static void about_on(void) { ve_talk_about("meetings:1", "Budget"); }
@@ -1433,7 +1446,7 @@ int main(int argc, char **argv)
         T(server_list_while_reading), T(server_in_use_removed), T(mac_without_tunnel), T(second_question_ok), T(second_question_slow), T(second_question_laggy), T(second_question_stuck),
         T(second_question_server_gone), T(second_question_no_wifi), T(second_question_lossy),
         T(card_fails_in_a_long_recording), T(other_box_asks), T(part_without_an_address), T(wav_with_a_wrong_length),
-        T(meeting_in_peace), T(talks_about_a_meeting), T(every_topic_starts_empty), T(gong_of_an_app), T(nobody_is_there), T(meeting_waits_for_the_answer),
+        T(meeting_in_peace), T(wifi_power_saving_stays_off), T(talks_about_a_meeting), T(every_topic_starts_empty), T(gong_of_an_app), T(nobody_is_there), T(meeting_waits_for_the_answer),
     };
     // An error in a story has to be counted. Once it was not, and every run was "ok".
     sim_reset();

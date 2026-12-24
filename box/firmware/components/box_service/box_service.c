@@ -226,7 +226,7 @@ static void do_update(const char *ver)
     s_ota_active = true;
     if (s_ota_start_cb) s_ota_start_cb();
     // Power saving off: with it an update once ran at ~3 KB/s and hung for minutes.
-    // The voice engine does not switch it on again meanwhile (box_ota_busy).
+    // A meeting does not switch it on meanwhile (box_ota_busy).
     esp_wifi_set_ps(WIFI_PS_NONE);
     esp_https_ota_handle_t h = NULL;
     esp_err_t r = ESP_FAIL;
@@ -266,7 +266,6 @@ static void do_update(const char *ver)
     }
     if (r != ESP_OK || h == NULL) {
         s_ota_active = false;
-        esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
         strlcpy(s_ota_msg, "download broke off", sizeof(s_ota_msg));
         return;
     }
@@ -277,7 +276,6 @@ static void do_update(const char *ver)
     if (locked) esp_lv_adapter_unlock();
     if (fin != ESP_OK) {
         s_ota_active = false;
-        esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
         strlcpy(s_ota_msg, "image not valid", sizeof(s_ota_msg));
         return;
     }

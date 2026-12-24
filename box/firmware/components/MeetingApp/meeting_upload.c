@@ -145,7 +145,7 @@ static int send_file(const mf_file_t *f)   // HTTP code, 0 = did not get through
         const int64_t t0 = esp_timer_get_time();
         esp_http_client_set_header(c, "Authorization", auth);
         esp_http_client_set_header(c, "Content-Type", "application/octet-stream");
-        esp_wifi_set_ps(WIFI_PS_NONE);   // with power saving it is many times slower
+        esp_wifi_set_ps(WIFI_PS_NONE);   // with power saving it is many times slower; off anyway while awake
         long left = (long)st.st_size;
         bool ok = esp_http_client_open(c, (int)left) == ESP_OK;
         while (ok && left > 0) {
@@ -159,7 +159,6 @@ static int send_file(const mf_file_t *f)   // HTTP code, 0 = did not get through
         }
         if (ok && esp_http_client_fetch_headers(c) >= 0) status = esp_http_client_get_status_code(c);
         esp_http_client_cleanup(c);
-        if (!ve_in_use() && !box_ota_busy()) esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
         ESP_LOGI(TAG, "%s/%s: %ld KB in %d ms (HTTP %d)", f->id, f->name, (long)st.st_size / 1024,
                  (int)((esp_timer_get_time() - t0) / 1000), status);
     }

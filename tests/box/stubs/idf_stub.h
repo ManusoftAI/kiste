@@ -109,7 +109,11 @@ typedef struct { uint8_t bssid[6]; int8_t rssi; uint8_t primary; } wifi_ap_recor
 esp_err_t esp_wifi_sta_get_ap_info(wifi_ap_record_t *a);
 #define WIFI_PS_NONE 0
 #define WIFI_PS_MIN_MODEM 1
+typedef int wifi_ps_type_t;
 void sim_wifi_ps(int type);
+int sim_wifi_ps_now(void);
+extern int sim_wifi_ps_changes;
+#define esp_wifi_get_ps(p) (*(p) = sim_wifi_ps_now(), ESP_OK)
 #define esp_wifi_set_ps(x) sim_wifi_ps(x)
 
 // HTTP

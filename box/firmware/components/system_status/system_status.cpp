@@ -530,6 +530,7 @@ private:
             switch (event_id) {
             case WIFI_EVENT_STA_START:
                 monitor->_wifi_started.store(true);
+                esp_wifi_set_ps(WIFI_PS_NONE);   // before connecting, see wifi_ps() in the voice engine
                 if (monitor->_wifi_enabled.load()) {
                     monitor->_wifi_reconnect_requested.store(true);
                 }

@@ -152,9 +152,21 @@ static char s_about[sizeof(((rq_item_t *)0)->about)], s_about_title[96];
 static int64_t s_about_at;   // last sign of life of this conversation
 #define ABOUT_US (10LL * 60 * 1000000)
 
+static void forget_shown(void)   // under s_lock
+{
+    if (s_st.late || (s_st.state != VE_DONE && s_st.state != VE_ERROR && s_st.state != VE_IDLE)) return;
+    s_st.transcript[0] = 0;
+    s_st.answer[0] = 0;
+    s_st.error[0] = 0;
+    s_st.replay = false;
+    s_st.state = VE_IDLE;
+    s_st.seq++;
+}
+
 void ve_talk_about(const char *about, const char *title)
 {
     xSemaphoreTake(s_lock, portMAX_DELAY);
+    if (strcmp(s_about, about ? about : "") != 0) forget_shown();   // what stands there was about something else
     strlcpy(s_about, about ? about : "", sizeof(s_about));
     strlcpy(s_about_title, title ? title : "", sizeof(s_about_title));
     s_about_at = esp_timer_get_time();
@@ -1813,14 +1825,7 @@ void ve_forget_shown(void)
 {
     // Runs in the power task with the LVGL lock: do not wait long for the engine
     if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(200)) != pdTRUE) return;
-    if (!s_st.late && (s_st.state == VE_DONE || s_st.state == VE_ERROR || s_st.state == VE_IDLE)) {
-        s_st.transcript[0] = 0;
-        s_st.answer[0] = 0;
-        s_st.error[0] = 0;
-        s_st.replay = false;
-        s_st.state = VE_IDLE;
-        s_st.seq++;
-    }
+    forget_shown();
     xSemaphoreGive(s_lock);
 }
 

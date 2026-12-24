@@ -1307,6 +1307,29 @@ STORY(talks_about_a_meeting)
     for (int i = 0; i < 4; i++) CHECK(!strcmp(S->jobs[i].about, i < 2 ? "meetings:1" : ""), "question %d about %s", i, S->jobs[i].about);
 }
 
+static void about_other(void) { ve_talk_about("meetings:2", "Roof"); }
+static bool text_there(void) { static ve_status_t st; ve_get_status(&st); return st.transcript[0] || st.answer[0]; }
+static void text_shown(void) { CHECK(text_there(), "the conversation is gone"); }
+static void text_gone(void) { CHECK(!text_there(), "still the text of the conversation before"); }
+DECL(every_topic_starts_empty);   // the last question about one meeting must not stand there with the next one
+STORY(every_topic_starts_empty)
+{
+    speak(10, 2);
+    sim_at(30, about_off);        // only left: the last conversation stays
+    sim_at(31, text_shown);
+    sim_at(32, about_on);
+    sim_at(33, text_gone);
+    speak(40, 2);
+    sim_at(60, text_shown);
+    sim_at(61, about_other);
+    sim_at(62, text_gone);
+    speak(70, 2);
+    sim_at(90, about_off);
+    sim_at(91, text_gone);
+    sim_run(100);
+    CHECK(S->jobs_n == 3 && !strcmp(S->jobs[2].about, "meetings:2"), "%d jobs", S->jobs_n);
+}
+
 DECL(meeting_waits_for_the_answer);
 STORY(meeting_waits_for_the_answer)
 {
@@ -1354,7 +1377,7 @@ int main(int argc, char **argv)
         T(server_list_while_reading), T(server_in_use_removed), T(mac_without_tunnel), T(second_question_ok), T(second_question_slow), T(second_question_laggy), T(second_question_stuck),
         T(second_question_server_gone), T(second_question_no_wifi), T(second_question_lossy),
         T(card_fails_in_a_long_recording), T(other_box_asks), T(part_without_an_address), T(wav_with_a_wrong_length),
-        T(meeting_in_peace), T(talks_about_a_meeting), T(meeting_waits_for_the_answer),
+        T(meeting_in_peace), T(talks_about_a_meeting), T(every_topic_starts_empty), T(meeting_waits_for_the_answer),
     };
     // An error in a story has to be counted. Once it was not, and every run was "ok".
     sim_reset();

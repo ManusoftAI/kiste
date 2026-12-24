@@ -112,8 +112,8 @@ static void page(const ml_item_t &m, bool online)
     p.state = state;
     const bool empty = m.state == ML_SILENT || m.state == ML_FAILED;   // nothing to read, but it can be deleted by voice
     p.talk = online && (empty || m.state == ML_NAMES || m.state == ML_READY);
-    p.note = p.talk && empty ? tr("There is nothing to read. Say \"delete it\" if you do not need it.")
-             : p.talk ? tr("Ask about it, have it summarised or filed, say who speaker 2 is, or have it deleted.")
+    p.note = p.talk && empty ? tr("There is nothing to read. Tap and say \"delete it\" if you do not need it.")
+             : p.talk ? tr("Tap and talk: ask about it, have it summarised or filed, say who speaker 2 is, or have it deleted.")
              : !online ? tr("Only with a connection to the server.") : "";
     meeting_page_view_set(&p);
 }

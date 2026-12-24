@@ -20,8 +20,8 @@ public:
     // Touch on the button of the start screen, before the app opens: starts to record at once. held = the finger is still
     // down, the recording ends with it; otherwise the next tap ends it. Only looks if an answer is there or on its way.
     static void talk(bool held);
-    // Opens the app for a conversation of its own about something, see ve_talk_about. It ends when the app is left:
-    // the left key then leads back to the app that opened it
+    // Opens the app for a conversation of its own about something, see ve_talk_about, and records the first question
+    // at once. It ends when the app is left: the left key then leads back to the app that opened it
     static void openAbout(const char *about, const char *title);
     void drop_recording(void);   // leaving the app: a recording must not go on unseen
     // Woken from deep sleep by the side key: call at the very beginning of app_main. Starts voice engine

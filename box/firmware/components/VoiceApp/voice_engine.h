@@ -55,7 +55,7 @@ bool ve_use_server(int id);
 bool ve_set_aside(bool on);
 bool ve_aside(void);
 // From now on the questions are about something from an app ("meetings:<id>"): a conversation of its own at the server.
-// title is shown meanwhile. Ends with NULL, or by itself 10 min after the last word: a later question means something else
+// title is shown meanwhile, a finished conversation about something else disappears. Ends with NULL, or by itself 10 min after the last word: a later question means something else
 void ve_talk_about(const char *about, const char *title);
 bool ve_about(char *title, size_t n);   // false = about nothing special
 bool ve_online(void);             // Wi-Fi is there, and the tunnel if the server needs it

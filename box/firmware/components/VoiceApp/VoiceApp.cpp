@@ -626,6 +626,8 @@ void VoiceApp::openAbout(const char *about, const char *title)
     auto *app = ctx ? ctx->getManager().getActiveApp() : nullptr;
     if (app && app != _instance) _instance->_from = app->getId();
     ve_talk_about(about, title);
+    _instance->keyDown();   // like a short press of the key: it records until the next tap or press
+    _instance->keyUp();
     _instance->openSelf();
 }
 

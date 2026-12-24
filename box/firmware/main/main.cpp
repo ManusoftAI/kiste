@@ -43,6 +43,9 @@
 #if BOX_HAS_ServerApp
 #include "ServerApp.hpp"
 #endif
+#if BOX_HAS_MeetingApp
+#include "MeetingApp.hpp"
+#endif
 #include "bsp_board_extra.h"
 #include "rtc_service.h"
 #include "storage_service.h"
@@ -716,6 +719,9 @@ extern "C" void app_main(void)
 #if BOX_HAS_ServerApp
         {"Server", []() -> systems::base::App * { return ServerApp::requestInstance(); }},
 #endif
+#if BOX_HAS_MeetingApp
+        {"Meeting", []() -> systems::base::App * { return MeetingApp::requestInstance(); }},
+#endif
 #if BOX_HAS_Settings
         {"Settings", []() -> systems::base::App * { return Settings::requestInstance(); }},
 #endif
@@ -738,6 +744,9 @@ extern "C" void app_main(void)
 #if BOX_HAS_ServerApp
         start_screen_add_tile(LV_SYMBOL_HOME, "Server", ServerApp::requestInstance(), nullptr, ServerApp::tileIcon);   // the first: on the start page
         Settings::setServerPage(ServerApp::show, ServerApp::hide);
+#endif
+#if BOX_HAS_MeetingApp
+        start_screen_add_tile("\xEF\x84\xB0", tr("Meeting"), MeetingApp::requestInstance(), MeetingApp::tileStatus);
 #endif
         start_screen_begin(phone, VoiceApp::requestInstance(), UsageApp::requestInstance(),
                            Settings::requestInstance());

@@ -1,6 +1,6 @@
 # The apps of the box. Names = component folders below components/.
 # Apps in BOX_DISABLED_APPS are not compiled at all (faster build, smaller image).
-set(BOX_ALL_APPS Settings VoiceApp UsageApp ServerApp)
+set(BOX_ALL_APPS Settings VoiceApp UsageApp ServerApp MeetingApp)
 set(BOX_DISABLED_APPS)
 
 # Preprocessor switches BOX_HAS_<App>=0/1 for the code that includes the apps

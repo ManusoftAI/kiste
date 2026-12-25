@@ -501,8 +501,23 @@ static void wg_task(void *arg)
     }
 }
 
+// While everything starts, the internal memory is in pieces and may have no room for the stack of the web server;
+// a few seconds later there is plenty
+static bool s_web;
+static bool web_start(void);
+static void web_retry(void)
+{
+    for (int i = 0; i < 10; i++) {
+        vTaskDelay(pdMS_TO_TICKS(3000));   // the first attempt is over by then
+        if (s_web) return;
+        s_web = web_start();
+        if (s_web) ESP_LOGI(TAG, "web server started late");
+    }
+}
+
 static void ota_task(void *arg)
 {
+    web_retry();
     for (;;) {
         bool reached = true;   // without Wi-Fi or a server there is nothing to hurry for
         if (xEventGroupWaitBits(s_net, BIT_GOT_IP, pdFALSE, pdTRUE, pdMS_TO_TICKS(60000)) & BIT_GOT_IP) {
@@ -614,6 +629,33 @@ static esp_err_t h_reboot(httpd_req_t *req)
     return ESP_OK;
 }
 
+static bool web_start(void)
+{
+    httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
+    cfg.stack_size = 8192;          // box_setup.c also tests the connection to the server in it
+    cfg.max_uri_handlers = 10;
+    cfg.max_open_sockets = 4;       // phones open many at once, the box has only 10 in total
+    cfg.lru_purge_enable = true;
+    httpd_handle_t srv;
+    const esp_err_t up = httpd_start(&srv, &cfg);
+    ESP_LOGI(TAG, "internal memory: %u free, largest piece %u", (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+    if (up != ESP_OK) {
+        ESP_LOGW(TAG, "web server does not start: %s", esp_err_to_name(up));
+        return false;
+    }
+    const httpd_uri_t uris[] = {
+        {.uri = "/info", .method = HTTP_GET, .handler = h_info},
+        {.uri = "/log", .method = HTTP_GET, .handler = h_log},
+        {.uri = "/lastlog", .method = HTTP_GET, .handler = h_lastlog},
+        {.uri = "/ota", .method = HTTP_POST, .handler = h_ota},
+        {.uri = "/reboot", .method = HTTP_POST, .handler = h_reboot},
+    };
+    for (size_t i = 0; i < sizeof(uris) / sizeof(uris[0]); i++) httpd_register_uri_handler(srv, &uris[i]);
+    box_setup_register(srv);
+    return true;
+}
+
 void box_service_start(void)
 {
     const esp_partition_t *p = esp_ota_get_running_partition();
@@ -637,26 +679,5 @@ void box_service_start(void)
     // WireGuard: X25519 needs space when it is created, so 8 KB
     xTaskCreate(wg_task, "box_wg", 8192, NULL, 3, &s_wg_task);
 
-    httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
-    cfg.stack_size = 8192;          // box_setup.c also tests the connection to the server in it
-    cfg.max_uri_handlers = 10;
-    cfg.max_open_sockets = 4;       // phones open many at once, the box has only 10 in total
-    cfg.lru_purge_enable = true;
-    httpd_handle_t srv;
-    const esp_err_t up = httpd_start(&srv, &cfg);
-    ESP_LOGI(TAG, "internal memory: %u free, largest piece %u", (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
-             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
-    if (up != ESP_OK) {
-        ESP_LOGE(TAG, "web server does not start: %s", esp_err_to_name(up));
-        return;
-    }
-    const httpd_uri_t uris[] = {
-        {.uri = "/info", .method = HTTP_GET, .handler = h_info},
-        {.uri = "/log", .method = HTTP_GET, .handler = h_log},
-        {.uri = "/lastlog", .method = HTTP_GET, .handler = h_lastlog},
-        {.uri = "/ota", .method = HTTP_POST, .handler = h_ota},
-        {.uri = "/reboot", .method = HTTP_POST, .handler = h_reboot},
-    };
-    for (size_t i = 0; i < sizeof(uris) / sizeof(uris[0]); i++) httpd_register_uri_handler(srv, &uris[i]);
-    box_setup_register(srv);
+    s_web = web_start();
 }

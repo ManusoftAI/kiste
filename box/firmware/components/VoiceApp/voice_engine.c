@@ -82,6 +82,7 @@ static ve_status_t s_st;
 static int16_t *s_pcm;                   // recording, 16 kHz mono, PSRAM (at most MAX_REC_S)
 static size_t s_pcm_len;                 // samples in it
 static bool s_rec_sd;                    // the current recording also goes to the microSD
+static bool s_card_tried;                // tried to get it from RAM onto the microSD afterwards
 static rq_item_t s_rec_meta;             // ID, time and note of the last recording
 // Answers to recordings that were sent late: not read out but announced with a gong (NVS "late2").
 // If a new question comes first, they move to the waiting list and are read out in order.
@@ -666,6 +667,7 @@ static bool record(void)
     play_tone(TONE_PLONG);   // end of the recording (also without Wi-Fi: then the display says "saved")
     s_rec_sd = s_rec_sd ? rq_rec_end(true) : rq_rec_rescue(s_pcm_len);   // rescue: the card has failed on the way
     s_rec_meta.samples = (uint32_t)(s_rec_sd ? total : s_pcm_len);
+    s_card_tried = false;
     if (s_rec_sd) {
         s_cut[0] = 0;   // the note is in the file now and goes to the server with it
         xSemaphoreTake(s_lock, portMAX_DELAY);
@@ -2319,6 +2321,21 @@ static void rq_ready_check(void)
     queued_update();
 }
 
+// If the recording ran before the card was ready (woken by the talk key), it is only in RAM and lost when the upload
+// fails. A short one can even be over before the card is there: so this is asked again on the way.
+// Tried once per recording, a card on strike must not hold up everything. true = it is on the card.
+static bool rec_to_card(void)
+{
+    rq_ready_check();
+    if (s_rec_sd || s_card_tried || !s_rq_ready || !s_pcm_len) return s_rec_sd;
+    s_card_tried = true;
+    const int64_t t0 = esp_timer_get_time();
+    s_rec_sd = rq_save(&s_rec_meta, s_pcm, s_pcm_len);
+    ESP_LOGI(TAG, "recording saved to the microSD afterwards: %s (%d ms)", s_rec_sd ? "ok" : "failed",
+             (int)((esp_timer_get_time() - t0) / 1000));
+    return s_rec_sd;
+}
+
 // Sends the last recording (s_rec_meta), older waiting ones before, and reads out the answers in
 // order. queued: it is on the microSD and stays there if the server cannot be reached.
 // Read out the waiting answers in their order. job: the new question among them, "" = none
@@ -2427,7 +2444,7 @@ static void send_and_answer(bool queued)
     char job[40], created[40];
     const sr_result_t sr = send_recording(job, created, &s_rec_meta, queued);
     if (sr != SR_SENT) {
-        if (queued && sr != SR_REFUSED) {
+        if (sr != SR_REFUSED && (queued || rec_to_card())) {
             saved_offline();
             return;
         }
@@ -2657,16 +2674,7 @@ static void engine_task(void *arg)
             if (s_st.state != VE_ERROR) st_set(VE_IDLE);
             continue;
         }
-        // If the recording ran before the card was ready (woken by the talk key): save it now,
-        // otherwise it is lost when the Wi-Fi is bad
-        rq_ready_check();
-        if (!s_rec_sd && s_rq_ready && s_pcm_len > 0) {
-            const int64_t t_sv = esp_timer_get_time();
-            s_rec_sd = rq_save(&s_rec_meta, s_pcm, s_pcm_len);
-            ESP_LOGI(TAG, "recording saved to the microSD afterwards: %s (%d ms)", s_rec_sd ? "ok" : "failed",
-                     (int)((esp_timer_get_time() - t_sv) / 1000));
-        }
-        const bool queued = s_rec_sd;   // is on the microSD: does not get lost without a network
+        rec_to_card();
         // Leave the recording state at once; without Wi-Fi (e.g. just after waking up) "waiting for Wi-Fi"
         xSemaphoreTake(s_lock, portMAX_DELAY);
         s_st.wait_net = !network_up();
@@ -2674,6 +2682,7 @@ static void engine_task(void *arg)
         s_st.seq++;
         xSemaphoreGive(s_lock);
         const bool net = wait_network();
+        const bool queued = rec_to_card();   // is on the microSD: does not get lost without a network
         xSemaphoreTake(s_lock, portMAX_DELAY);
         s_st.wait_net = false;
         s_st.seq++;

@@ -76,6 +76,26 @@ static void woken_by_the_key_run(void)
 }
 static void woken_by_the_key(void) { sim_boot(woken_by_the_key_run, true); }
 
+// A short recording right after waking up can be over before the memory card is ready. It has to get onto the card
+// later, otherwise it is lost as soon as the upload fails.
+static void woken_card_late(double server_back, int jobs)
+{
+    ve_init();
+    ve_set_foreground_cb(front);
+    srv_off();
+    speak(0.9, 2);
+    sim_at(4.3, ve_board_ready);
+    sim_at(server_back, srv_on);
+    sim_run(200);
+    CHECK(S->jobs_n == jobs, "%d jobs, the recording is lost", S->jobs_n);
+    CHECK(!times("tock"), "says that it is dropped: %s", S->trace);
+    fflush(stdout);
+    if (s_fail) _exit(1);
+}
+DECL(card_ready_after_the_recording);
+static void card_ready_after_the_recording_run(void) { woken_card_late(70, 1); }
+static void card_ready_after_the_recording(void) { sim_boot(card_ready_after_the_recording_run, true); }
+
 DECL(question);
 STORY(question)
 {
@@ -1563,6 +1583,7 @@ int main(int argc, char **argv)
         T(meeting_in_peace), T(wifi_power_saving_stays_off), T(gong_only_with_the_answer), T(next_part_loaded_while_reading), T(second_question_while_loading_ahead), T(muted_while_loading_ahead),
         T(nothing_said_goes_on_with_the_answer), T(too_short_goes_on_with_the_answer), T(tapped_goes_on_with_the_answer), T(real_question_ends_the_answer),
         T(talking_looks_for_wifi_at_once), T(talks_about_a_meeting), T(every_topic_starts_empty), T(gong_of_an_app), T(nobody_is_there), T(meeting_waits_for_the_answer),
+        T(card_ready_after_the_recording),
     };
     // An error in a story has to be counted. Once it was not, and every run was "ok".
     sim_reset();

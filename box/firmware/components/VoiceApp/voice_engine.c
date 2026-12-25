@@ -575,6 +575,7 @@ static bool record(void)
     // if the new question gets out, it is read out before, otherwise shown again later.
     s_late_id[0] = 0;
     st_set(VE_RECORDING);
+    if (!online()) box_wifi_search_now();
     // Create the file on the card before the pling: that can take some hundred ms (check the card, create
     // the file), afterwards the first words would be missing
     memset(&s_rec_meta, 0, sizeof(s_rec_meta));
@@ -1267,6 +1268,7 @@ static bool server_reachable(void)
 static bool wait_network(void)
 {
     int64_t until = esp_timer_get_time() + 15000000LL;
+    if (!online()) box_wifi_search_now();
     for (;;) {
         if (esp_timer_get_time() > 5500000LL && network_up()) {
             // Woken by the talk key, the engine asked for this before Wi-Fi was running, and it had no effect:

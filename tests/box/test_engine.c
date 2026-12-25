@@ -1361,6 +1361,17 @@ STORY(muted_while_loading_ahead)
     CHECK(times("play") == 1 && shown("Part 1.1\nPart 1.2\nPart 1.3"), "text: %s", s_st.answer);
     CHECK(s_ahead.state == AHEAD_IDLE && !s_ahead.data && !s_ahead.buf, "something is left over");
 }
+DECL(talking_looks_for_wifi_at_once);
+STORY(talking_looks_for_wifi_at_once)
+{
+    speak(10, 3);
+    sim_run(40);
+    CHECK(S->searches == 0, "%d searches although it is connected", S->searches);
+    sim_at(50, net_off);
+    speak(60, 3);
+    sim_run(100);
+    CHECK(S->searches == 2, "%d searches, wanted: at the press and after the recording", S->searches);
+}
 DECL(wifi_power_saving_stays_off);
 STORY(wifi_power_saving_stays_off)
 {
@@ -1507,7 +1518,7 @@ int main(int argc, char **argv)
         T(second_question_server_gone), T(second_question_no_wifi), T(second_question_lossy),
         T(card_fails_in_a_long_recording), T(other_box_asks), T(part_without_an_address), T(wav_with_a_wrong_length),
         T(meeting_in_peace), T(wifi_power_saving_stays_off), T(gong_only_with_the_answer), T(next_part_loaded_while_reading), T(second_question_while_loading_ahead), T(muted_while_loading_ahead),
-        T(talks_about_a_meeting), T(every_topic_starts_empty), T(gong_of_an_app), T(nobody_is_there), T(meeting_waits_for_the_answer),
+        T(talking_looks_for_wifi_at_once), T(talks_about_a_meeting), T(every_topic_starts_empty), T(gong_of_an_app), T(nobody_is_there), T(meeting_waits_for_the_answer),
     };
     // An error in a story has to be counted. Once it was not, and every run was "ok".
     sim_reset();

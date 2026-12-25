@@ -10,7 +10,7 @@ idf_component_register(
         esp_wifi
         nvs_flash
         lwip
-    PRIV_REQUIRES box_config
+    PRIV_REQUIRES box_config box_power
 )
 
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-missing-field-initializers)

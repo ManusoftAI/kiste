@@ -24,7 +24,10 @@
 #include <cctype>
 #include <cstring>
 #include <mutex>
+#include "box_battery.h"
 #include "box_config.h"
+#include "box_power.h"
+#include "wifi_retry.h"
 #include "esp_netif.h"
 // Kiste: switch "WireGuard" (Wi-Fi settings) = tunnel on/off now, in any Wi-Fi.
 // On every change to another Wi-Fi its own setting counts (box_config, new networks: on). Switching counts for the
@@ -930,6 +933,10 @@ private:
         return result;
     }
 
+public:
+    void searchWifiNow() { _wifi_search_now.store(true); }
+
+private:
     void serviceWifiReconnect()
     {
         if (_remember_pending.exchange(false)) {
@@ -937,12 +944,25 @@ private:
         }
         if (_wifi_event_connected.load()) {
             _wifi_retry_delay = 0;
+            _wifi_searching = false;
+            _wifi_search_now.store(false);
             return;
         }
         if (s_setup_hold.load()) {
             return;   // own Wi-Fi for the setup: every scan would throw the phone out
         }
         const TickType_t now = xTaskGetTickCount();
+        if (!_wifi_searching) {
+            _wifi_searching = true;
+            _wifi_search_since = now;
+        }
+        // Somebody switches the display on or talks, maybe back home: look at once, then go on with the shortest slow pause
+        const bool lit = box_power_screen() != BOX_SCREEN_OFF;
+        if (_wifi_search_now.exchange(false) || (lit && !_wifi_lit)) {
+            _wifi_retry_delay = 0;
+            _wifi_search_since = now - pdMS_TO_TICKS(1000 * wifi_retry_used(pdTICKS_TO_MS(now - _wifi_search_since) / 1000));
+        }
+        _wifi_lit = lit;
         if (!_wifi_enabled.load() || !_wifi_started.load() ||
                 _manual_wifi_configuration.load() || _wifi_connecting.load() ||
                 now - _wifi_last_attempt < _wifi_retry_delay ||
@@ -953,8 +973,10 @@ private:
         // Keep looking for a saved network when it comes back, leaving
         // progressively longer windows for the user to select another one.
         _wifi_last_attempt = now;
-        _wifi_retry_delay = _wifi_retry_delay == 0 ? pdMS_TO_TICKS(4000) :
-                            std::min<TickType_t>(2 * _wifi_retry_delay, pdMS_TO_TICKS(10000));   // Kiste: 10 instead of 30 s
+        Snapshot power = {};
+        const bool on_battery = getSnapshot(power) && power.battery_power_state == BatteryPowerState::DISCHARGING;
+        _wifi_retry_delay = pdMS_TO_TICKS(wifi_retry_ms(pdTICKS_TO_MS(_wifi_retry_delay),
+                                                        pdTICKS_TO_MS(now - _wifi_search_since) / 1000, on_battery));
         _wifi_connecting.store(true);
         // Kiste: set the saved configuration to "scan all channels, take the strongest access point"
         // (repeaters in the house); otherwise the ESP takes the first one it finds.
@@ -1258,6 +1280,10 @@ private:
     std::atomic<bool> _wifi_connecting = false;
     TickType_t _wifi_last_attempt = 0;
     TickType_t _wifi_retry_delay = 0;
+    TickType_t _wifi_search_since = 0;             // Kiste: see wifi_retry.h
+    bool _wifi_searching = false;
+    bool _wifi_lit = false;
+    std::atomic<bool> _wifi_search_now = false;
     std::atomic<bool> _remember_pending = false;   // Kiste: network into the list after GOT_IP
     std::atomic<bool> _user_pick = false;          // Kiste: network just chosen in the settings
     std::atomic<bool> _manual_wifi_configuration = false;
@@ -1353,4 +1379,5 @@ extern "C" int box_wifi_scan_names(char (*out)[33], int max)
     }
     return n;
 }
+extern "C" void box_wifi_search_now(void) { brookesia::system_status::monitor().searchWifiNow(); }
 extern "C" void box_wifi_reconnect(void) { (void)brookesia::system_status::request_wifi_connect(); }

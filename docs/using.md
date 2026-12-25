@@ -100,6 +100,9 @@ display until you tap it. The agent is told when you asked, so "in an hour" is u
 answer together, which says what each was about; what could not be understood is mentioned at its end. Answers you have missed are read
 out after waking up if they are younger than 6 hours.
 
+To save battery, the box looks for a known Wi-Fi often only in the first minute, then every 20 to 60 seconds. Back home, switch the display on or
+just talk: then it looks at once.
+
 **On the way:** store the hotspot of your phone under Setup, with "Use WireGuard here", and load a WireGuard file for the box, step by step [below](#wireguard). Then it reaches
 the server at home from everywhere. It only uses the tunnel for a server in your home network, and never sends token or recording to a
 stranger's device that happens to have the same address.

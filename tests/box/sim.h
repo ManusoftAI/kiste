@@ -26,6 +26,9 @@ typedef struct {   // survives a simulated restart (shared memory)
     bool alone;                       // the alarm woke the box, nobody is there
     char who[12];                     // the server sorts the next recording like this
     int parts;                        // parts of the answer to the next recording
+    int part_s;                       // each of them this many seconds long, 0 = 1
+    int64_t sound_at, worst_gap;      // last sound, longest silence between two sounds (us)
+    int searches;                     // the engine asked for Wi-Fi to be looked for now
     int64_t delay;
     // disturbances
     bool frozen;                      // Wi-Fi connected, but nothing gets through any more

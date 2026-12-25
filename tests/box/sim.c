@@ -1,6 +1,7 @@
 #include "sim.h"
 #include <dirent.h>
 #include <setjmp.h>
+#include <ucontext.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -57,13 +58,43 @@ void sim_at(double s, void (*fn)(void))
     s_evs[i].at = s_boot + (int64_t)(s * 1e6);
     s_evs[i].fn = fn;
 }
+// The task that loads the next part of an answer runs next to the engine, whenever that one waits, in the same simulated time
+static void (*s_load_fn)(void *);
+static ucontext_t s_main_ctx, s_load_ctx;
+static bool s_in_load, s_load_started;
+static int s_load_notes;
+static int64_t s_load_wake;                   // INT64_MAX = until it is notified
+static void load_entry(void) { s_load_fn(NULL); }
+static void load_run(void)
+{
+    if (!s_load_started) {
+        const size_t size = 1024 * 1024;
+        getcontext(&s_load_ctx);
+        s_load_ctx.uc_stack.ss_sp = malloc(size);
+        s_load_ctx.uc_stack.ss_size = size;
+        makecontext(&s_load_ctx, load_entry, 0);
+        s_load_started = true;
+    }
+    s_in_load = true;
+    swapcontext(&s_main_ctx, &s_load_ctx);
+    s_in_load = false;
+}
+static void load_sleep(int64_t until) { s_load_wake = until; swapcontext(&s_load_ctx, &s_main_ctx); }
+TaskHandle_t sim_current_task(void) { return (TaskHandle_t)(s_in_load ? 2L : 1L); }
+
 void sim_advance(int64_t us)
 {
     int64_t to = S->now + us;
+    if (s_in_load) { load_sleep(to); return; }
     for (;;) {
         int best = -1;
         for (int i = 0; i < s_evs_n; i++) {
             if (s_evs[i].fn && s_evs[i].at <= to && (best < 0 || s_evs[i].at < s_evs[best].at)) best = i;
+        }
+        if (s_load_fn && s_load_wake <= to && (best < 0 || s_load_wake < s_evs[best].at)) {
+            if (s_load_wake > S->now) S->now = s_load_wake;
+            load_run();
+            continue;
         }
         if (best < 0) break;
         if (s_evs[best].at > S->now) S->now = s_evs[best].at;
@@ -92,14 +123,29 @@ int sim_task_create(void (*fn)(void *), const char *name, TaskHandle_t *out)
 {
     if (strcmp(name, "voice") == 0) s_engine = fn;
     if (strcmp(name, "rq_writer") == 0) s_writer_fn = fn;
-    if (out) *out = (TaskHandle_t)1;
+    const bool load = strcmp(name, "voice_ahead") == 0;
+    if (load) s_load_fn = fn;
+    if (out) *out = (TaskHandle_t)(load ? 2L : 1L);
     return pdPASS;
 }
 // The writing task of the queue runs exactly once with every wake-up
 static jmp_buf s_w_out;
 static int s_w_turn;
-uint32_t sim_notify_take(void) { if (s_w_turn++) longjmp(s_w_out, 1); return 1; }
-void sim_notify(TaskHandle_t t) { s_w_turn = 0; if (s_writer_fn && !S->card_hangs && !setjmp(s_w_out)) s_writer_fn(NULL); }
+uint32_t sim_notify_take(void)
+{
+    if (s_in_load) {
+        while (!s_load_notes) load_sleep(INT64_MAX);
+        s_load_notes = 0;
+        return 1;
+    }
+    if (s_w_turn++) longjmp(s_w_out, 1);
+    return 1;
+}
+void sim_notify(TaskHandle_t t)
+{
+    if (t == (TaskHandle_t)2L) { s_load_notes++; if (s_load_wake == INT64_MAX) s_load_wake = S->now; return; }
+    s_w_turn = 0; if (s_writer_fn && !S->card_hangs && !setjmp(s_w_out)) s_writer_fn(NULL);
+}
 
 // ---------------------------------------------------------------- system, NVS (files)
 void esp_fill_random(void *b, size_t n) { for (size_t i = 0; i < n; i++) ((uint8_t *)b)[i] = (uint8_t)rand(); }
@@ -160,7 +206,14 @@ esp_err_t bsp_extra_i2s_read(void *b, size_t n, size_t *got, uint32_t to)
     sim_advance(10000);
     return ESP_OK;
 }
-esp_err_t bsp_extra_i2s_write(const void *b, size_t n, size_t *d, uint32_t to) { sim_advance((int64_t)n * 1000000 / (24000 * 4)); return ESP_OK; }
+esp_err_t bsp_extra_i2s_write(const void *b, size_t n, size_t *d, uint32_t to)
+{
+    if (S->sound_at && S->now - S->sound_at > S->worst_gap) S->worst_gap = S->now - S->sound_at;
+    sim_advance((int64_t)n * 1000000 / (24000 * 4));
+    S->sound_at = S->now;
+    return ESP_OK;
+}
+void box_wifi_search_now(void) { S->searches++; }
 esp_err_t storage_service_acquire(storage_service_lease_t *l) { return ESP_OK; }
 void storage_service_release(storage_service_lease_t *l) {}
 bool box_battery_get(int *p, int *m, bool *c) { *p = S->bat; *m = 3600; *c = S->charging; return S->bat > 0; }
@@ -308,7 +361,7 @@ static void serve(esp_http_client_handle_t c)
         sim_job_t *j = &S->jobs[i];
         if (sscanf(rest, "/parts/%d", &n) == 1) {
             if (S->part_status) { c->status = S->part_status; return; }
-            uint32_t rate = 24000, bytes = 24000 * 2;   // 1 s Ton
+            uint32_t rate = 24000, bytes = 24000 * 2 * (S->part_s ? S->part_s : 1);   // 1 s of sound
             uint16_t ch = 1, bits = 16;
             c->res = calloc(1, 44 + bytes);
             memcpy(c->res, "RIFF", 4);

@@ -1318,6 +1318,49 @@ STORY(gong_only_with_the_answer)
     CHECK(heard_all(1), "the answer is missing: %s", S->trace);
     CHECK(times("gong") == 1 && strstr(S->trace, "gong play:1.1"), "the gong belongs right before the answer: %s", S->trace);
 }
+static void sound_from_here(void) { S->sound_at = S->worst_gap = 0; }
+DECL(next_part_loaded_while_reading);   // each part takes 4 s to load, plus an outage: nobody should hear that
+STORY(next_part_loaded_while_reading)
+{
+    S->parts = 4;
+    S->part_s = 8;
+    S->rate = 96000;
+    speak(10, 3);
+    sim_at(24, sound_from_here);
+    sim_at(26, freeze);
+    sim_at(28, thaw);
+    sim_run(80);
+    HEARD("pling plong play:1.1 play:1.2 play:1.3 play:1.4 ");
+    CHECK(S->worst_gap < 500000, "%.1f s of silence in the middle of the answer", (double)S->worst_gap / 1e6);
+    CHECK(s_ahead.state == AHEAD_IDLE && !s_ahead.data && !s_ahead.buf, "something is left over");
+}
+DECL(second_question_while_loading_ahead);
+STORY(second_question_while_loading_ahead)
+{
+    S->parts = 4;
+    S->part_s = 8;
+    S->rate = 96000;
+    speak(10, 3);
+    speak(23, 3);   // part 1 is being read out, part 2 is on its way
+    sim_run(120);
+    CHECK(S->worst_ms < 400, "%d ms until the pling", S->worst_ms);
+    CHECK(!strstr(S->trace, "play:1.2") && strstr(S->trace, "play:2.1 play:2.2 play:2.3 play:2.4"), "wrong answer: %s", S->trace);
+    CHECK(!strcmp(S->jobs[1].cut, S->jobs[0].id) && S->jobs[1].heard == 0, "part %d counts as heard", S->jobs[1].heard);
+    CHECK(s_ahead.state == AHEAD_IDLE && !s_ahead.data && !s_ahead.buf, "something is left over");
+}
+static void mute(void) { ve_set_muted(true); }
+DECL(muted_while_loading_ahead);
+STORY(muted_while_loading_ahead)
+{
+    S->parts = 3;
+    S->part_s = 8;
+    S->rate = 96000;
+    speak(10, 3);
+    sim_at(23, mute);
+    sim_run(80);
+    CHECK(times("play") == 1 && shown("Part 1.1\nPart 1.2\nPart 1.3"), "text: %s", s_st.answer);
+    CHECK(s_ahead.state == AHEAD_IDLE && !s_ahead.data && !s_ahead.buf, "something is left over");
+}
 DECL(wifi_power_saving_stays_off);
 STORY(wifi_power_saving_stays_off)
 {
@@ -1463,7 +1506,8 @@ int main(int argc, char **argv)
         T(server_list_while_reading), T(server_in_use_removed), T(mac_without_tunnel), T(second_question_ok), T(second_question_slow), T(second_question_laggy), T(second_question_stuck),
         T(second_question_server_gone), T(second_question_no_wifi), T(second_question_lossy),
         T(card_fails_in_a_long_recording), T(other_box_asks), T(part_without_an_address), T(wav_with_a_wrong_length),
-        T(meeting_in_peace), T(wifi_power_saving_stays_off), T(gong_only_with_the_answer), T(talks_about_a_meeting), T(every_topic_starts_empty), T(gong_of_an_app), T(nobody_is_there), T(meeting_waits_for_the_answer),
+        T(meeting_in_peace), T(wifi_power_saving_stays_off), T(gong_only_with_the_answer), T(next_part_loaded_while_reading), T(second_question_while_loading_ahead), T(muted_while_loading_ahead),
+        T(talks_about_a_meeting), T(every_topic_starts_empty), T(gong_of_an_app), T(nobody_is_there), T(meeting_waits_for_the_answer),
     };
     // An error in a story has to be counted. Once it was not, and every run was "ok".
     sim_reset();

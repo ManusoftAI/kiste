@@ -330,6 +330,27 @@ static bool interrupted(void)
     return s_aside || (xEventGroupGetBits(s_ev) & (EV_START | EV_CANCEL));
 }
 
+// The next part of an answer, loaded by a task of its own while the current one is being read out: so a gap in the Wi-Fi
+// of some seconds is not heard. The engine asks (ahead_start) and takes it (ahead_take) or gives it up (ahead_drop).
+static struct {
+    volatile enum { AHEAD_IDLE, AHEAD_LOADING, AHEAD_DONE } state;
+    volatile bool drop;                  // nobody wants it any more: the task throws it away and becomes free again
+    volatile bool wanted;                // the engine waits for it already
+    char job[40];
+    int after;                           // the part after this one
+    int status;                          // of the message about it, like http_get
+    char *buf;                           // the message
+    uint8_t *data;                       // the sound, NULL = the engine loads it itself
+    size_t len;
+} s_ahead;
+static TaskHandle_t s_ahead_task;
+
+// Stop waiting for the server? The loading task also stops when its part is given up
+static bool cut_off(void)
+{
+    return interrupted() || (s_ahead.drop && xTaskGetCurrentTaskHandle() == s_ahead_task);
+}
+
 // Pause between two attempts: a key press ends it at once
 static void pause_ms(int ms)
 {
@@ -488,6 +509,7 @@ void ve_play_jingle(int kind)
 }
 
 static void make_uuid(char *out);
+static bool online(void);
 
 // 24 kHz -> 16 kHz (3:2) while recording, with a small low-pass (mean of neighbours): 3 samples become 2.
 // Needs the first sample of the next group of three, so it is one group behind.
@@ -692,10 +714,10 @@ static bool http_open(esp_http_client_handle_t c, int len, int budget_ms, bool b
     for (int ms = 1000;; ms = ms < 4000 ? ms * 2 : 4000) {
         const int left = (int)((end - esp_timer_get_time()) / 1000);
         if (left <= 0) return false;
-        const probe_t p = net_probe(box_server_url(), ms < left ? ms : left, breakable ? interrupted : NULL);
+        const probe_t p = net_probe(box_server_url(), ms < left ? ms : left, breakable ? cut_off : NULL);
         if (p == PROBE_TIMEOUT) continue;
         // Refused at once (no Wi-Fi, service restarting): the caller decides when to try again
-        if (p != PROBE_OK || (breakable && interrupted())) return false;
+        if (p != PROBE_OK || (breakable && cut_off())) return false;
         esp_http_client_set_timeout_ms(c, 1000);
         if (esp_http_client_open(c, len) == ESP_OK) {
             esp_http_client_set_timeout_ms(c, HTTP_SLICE_MS);
@@ -710,7 +732,7 @@ static bool http_send(esp_http_client_handle_t c, const char *data, size_t len, 
 {
     int64_t last = esp_timer_get_time();
     while (len) {
-        if (breakable && interrupted()) return false;
+        if (breakable && cut_off()) return false;
         // 0 = no room in the send buffer in this piece, nothing got out (if there is room, 8 KB always fit completely)
         const int w = esp_http_client_write(c, data, (int)len);
         if (w < 0) return false;
@@ -731,7 +753,7 @@ static int http_status(esp_http_client_handle_t c, int budget_ms, bool breakable
     const int64_t end = esp_timer_get_time() + (int64_t)budget_ms * 1000;
     int64_t r;
     while ((r = esp_http_client_fetch_headers(c)) == -ESP_ERR_HTTP_EAGAIN) {
-        if ((breakable && interrupted()) || esp_timer_get_time() > end) return 0;
+        if ((breakable && cut_off()) || esp_timer_get_time() > end) return 0;
     }
     const int st = r < 0 ? 0 : esp_http_client_get_status_code(c);
     return st > 0 ? st : 0;
@@ -750,7 +772,7 @@ static int http_body(esp_http_client_handle_t c, char *buf, int cap, bool breaka
         } else if (r != -ESP_ERR_HTTP_EAGAIN) {
             break;   // done or connection lost
         }
-        if (breakable && interrupted()) return -1;
+        if (breakable && cut_off()) return -1;
         if (esp_timer_get_time() - last > HTTP_STALL_US) return -1;
     }
     buf[n] = 0;
@@ -789,7 +811,7 @@ static uint8_t *download(const char *url, const char *format, size_t *len, bool 
     int64_t cl = -1, t0 = esp_timer_get_time();
     bool done = false;
     *refused = false;
-    for (int attempt = 0; attempt < 5 && !done && !interrupted() && esp_timer_get_time() - t0 < 45LL * 1000000; attempt++) {
+    for (int attempt = 0; attempt < 5 && !done && !cut_off() && esp_timer_get_time() - t0 < 45LL * 1000000; attempt++) {
         esp_http_client_handle_t c = http_new(full, HTTP_METHOD_GET);
         if (!c) {   // another attempt does not make it an address: go on with the next part
             *refused = true;
@@ -831,7 +853,7 @@ static uint8_t *download(const char *url, const char *format, size_t *len, bool 
             else if (status != 206) { esp_http_client_cleanup(c); break; }
         }
         int64_t last = esp_timer_get_time();
-        while (buf && !interrupted()) {
+        while (buf && !cut_off()) {
             if (cl > 0 && n >= (size_t)cl) { done = true; break; }   // all there
             if (n == cap) {                                          // without Content-Length: let it grow
                 uint8_t *nb = heap_caps_realloc(buf, cap * 2, MALLOC_CAP_SPIRAM);
@@ -857,7 +879,7 @@ static uint8_t *download(const char *url, const char *format, size_t *len, bool 
     }
     ESP_LOGI(TAG, "part: %u of %lld bytes in %d ms", (unsigned)n, (long long)cl,
              (int)((esp_timer_get_time() - t0) / 1000));
-    if (buf && (!done || n < 44 || interrupted())) {
+    if (buf && (!done || n < 44 || cut_off())) {
         free(buf);
         buf = NULL;
     }
@@ -1078,18 +1100,128 @@ static void battery_tell(void)
     bat_told(true);
 }
 
+// ------------------------------------------------------------------ loading ahead
+
+#define ANSWER_CAP (64 * 1024)   // question and answer of a long recording (8 KB were not enough: it waited forever)
+
+static int next_get(const char *job_id, int after, char *buf)
+{
+    char url[200];
+    // Long poll: the server answers as soon as there is something, after NEXT_WAIT_S at the latest
+    snprintf(url, sizeof(url), "%s/api/jobs/%s/next?after=%d&wait=%d", box_server_url(), job_id, after, NEXT_WAIT_S);
+    return http_get(url, buf, ANSWER_CAP, 10000, NEXT_LOST_MS);
+}
+
+static void ahead_load(void)
+{
+    s_ahead.buf = heap_caps_malloc(ANSWER_CAP, MALLOC_CAP_SPIRAM);
+    if (!s_ahead.buf) return;
+    while (!cut_off()) {
+        s_ahead.status = next_get(s_ahead.job, s_ahead.after, s_ahead.buf);
+        if (s_ahead.status == 200) {
+            cJSON *j = cJSON_Parse(s_ahead.buf);
+            const char *ready = cJSON_GetStringValue(cJSON_GetObjectItem(j, "ready"));
+            const char *more = cJSON_GetStringValue(cJSON_GetObjectItem(j, "more"));
+            const char *url = cJSON_GetStringValue(cJSON_GetObjectItem(j, "url"));
+            const bool is_ready = ready && strcmp(ready, "yes") == 0, has_more = more && strcmp(more, "yes") == 0;
+            bool refused = false;
+            if (is_ready && url && *url && !s_st.muted) s_ahead.data = download(url, "mp3", &s_ahead.len, &refused);
+            const bool lost = is_ready && !s_ahead.data && !refused && !s_st.muted;
+            cJSON_Delete(j);
+            if (!lost && (is_ready || !has_more)) return;
+        } else if (s_ahead.status) {
+            return;   // the engine knows what to do with it
+        }
+        if (s_ahead.wanted) return;
+        pause_ms(s_ahead.status == 200 ? 100 : 1000);
+    }
+}
+
+static void ahead_free(void)   // under s_lock
+{
+    free(s_ahead.buf);
+    free(s_ahead.data);
+    s_ahead.buf = NULL;
+    s_ahead.data = NULL;
+    s_ahead.drop = false;
+    s_ahead.state = AHEAD_IDLE;
+}
+
+static void ahead_task(void *arg)
+{
+    for (;;) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        if (s_ahead.state != AHEAD_LOADING) continue;
+        ahead_load();
+        xSemaphoreTake(s_lock, portMAX_DELAY);
+        if (s_ahead.drop) ahead_free();
+        else s_ahead.state = AHEAD_DONE;
+        xSemaphoreGive(s_lock);
+    }
+}
+
+// Never waits: if the task is still busy with something given up, the part is loaded afterwards as without it
+static void ahead_start(const char *job_id, int after)
+{
+    if (!s_ahead_task || s_ahead.state != AHEAD_IDLE) return;
+    strlcpy(s_ahead.job, job_id, sizeof(s_ahead.job));
+    s_ahead.after = after;
+    s_ahead.status = 0;
+    s_ahead.wanted = false;
+    s_ahead.state = AHEAD_LOADING;
+    xTaskNotifyGive(s_ahead_task);
+}
+
+static void ahead_drop(void)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    if (s_ahead.state == AHEAD_DONE) ahead_free();
+    else if (s_ahead.state == AHEAD_LOADING) s_ahead.drop = true;
+    xSemaphoreGive(s_lock);
+}
+
+static bool ahead_is(const char *job_id, int after)
+{
+    return s_ahead.state != AHEAD_IDLE && !s_ahead.drop && s_ahead.after == after && strcmp(s_ahead.job, job_id) == 0;
+}
+
+// The message about the part after this one, and its sound if that is there too (the caller frees it)
+static int next_part(const char *job_id, int after, char *buf, uint8_t **data, size_t *len)
+{
+    *data = NULL;
+    if (!ahead_is(job_id, after)) {
+        ahead_drop();
+        return next_get(job_id, after, buf);
+    }
+    s_ahead.wanted = true;
+    while (s_ahead.state == AHEAD_LOADING && !interrupted()) vTaskDelay(pdMS_TO_TICKS(20));
+    int status = 0;
+    if (s_ahead.state == AHEAD_DONE && s_ahead.buf) {
+        status = s_ahead.status;
+        if (status == 200) strlcpy(buf, s_ahead.buf, ANSWER_CAP);
+        *data = s_ahead.data;
+        *len = s_ahead.len;
+        s_ahead.data = NULL;
+    }
+    ahead_drop();
+    return status;
+}
+
 // PART_LOST = did not arrive (again later), PART_BROKEN = the server does not have it or it is broken
 typedef enum { PART_PLAYED, PART_LOST, PART_BROKEN } part_result_t;
 
 // *gong: sound it right before the answer, not before the download, which may take a minute. Afterwards false if it has
-static part_result_t play_url(const char *url, bool *gong)
+// data: the sound if it has been loaded ahead (freed here). next_of: load the part after number `part` of this job meanwhile
+static part_result_t play_url(const char *url, bool *gong, uint8_t *data, size_t len, const char *next_of, int part)
 {
-    size_t len = 0;
-    int64_t t0 = esp_timer_get_time();
-    bool refused;
-    uint8_t *data = download(url, "mp3", &len, &refused);   // MP3: ~10x smaller than WAV
-    if (!data) return refused ? PART_BROKEN : PART_LOST;
-    ESP_LOGI(TAG, "part loaded: %u KB in %d ms", (unsigned)(len / 1024), (int)((esp_timer_get_time() - t0) / 1000));
+    if (!data) {
+        int64_t t0 = esp_timer_get_time();
+        bool refused;
+        data = download(url, "mp3", &len, &refused);   // MP3: ~10x smaller than WAV
+        if (!data) return refused ? PART_BROKEN : PART_LOST;
+        ESP_LOGI(TAG, "part loaded: %u KB in %d ms", (unsigned)(len / 1024), (int)((esp_timer_get_time() - t0) / 1000));
+    }
+    if (next_of) ahead_start(next_of, part);
     if (*gong) play_gong();
     *gong = false;
     VE_TRACE("play:%s", strrchr(url, '=') ? strrchr(url, '=') + 1 : url);
@@ -1335,8 +1467,7 @@ static fa_result_t fetch_answer(const char *job_id, int start_after, bool *serve
     *server_error = false;
     *heard = start_after;
     *while_speaking = false;
-    const int cap = 64 * 1024;   // question and answer of a long recording (8 KB were not enough: it waited forever)
-    char *buf = heap_caps_malloc(cap, MALLOC_CAP_SPIRAM);
+    char *buf = heap_caps_malloc(ANSWER_CAP, MALLOC_CAP_SPIRAM);
     if (!buf) return FA_FAILED;
     fa_result_t res = FA_FAILED;
     // Long answers (the model looks things up first) may take time. Wi-Fi power saving stays off during the whole
@@ -1350,11 +1481,13 @@ static fa_result_t fetch_answer(const char *job_id, int start_after, bool *serve
             res = FA_INTERRUPTED;
             break;
         }
-        char url[200];
-        // Long poll: the server answers as soon as there is something, after NEXT_WAIT_S at the latest
-        snprintf(url, sizeof(url), "%s/api/jobs/%s/next?after=%d&wait=%d", box_server_url(), job_id, after, NEXT_WAIT_S);
-        const int status = http_get(url, buf, cap, 10000, NEXT_LOST_MS);
-        if (interrupted()) continue;   // above: FA_INTERRUPTED
+        uint8_t *sound;
+        size_t sound_len = 0;
+        const int status = next_part(job_id, after, buf, &sound, &sound_len);
+        if (interrupted()) {
+            free(sound);
+            continue;   // above: FA_INTERRUPTED
+        }
         if (status == 404) {
             res = FA_GONE;
             break;
@@ -1409,7 +1542,8 @@ static fa_result_t fetch_answer(const char *job_id, int start_after, bool *serve
             // Muted, it is read: display bright and on for the full time (dimmed, it would go off right afterwards)
             if (muted && !is_dark) box_power_wake();
             if (!muted && purl && *purl) {
-                const part_result_t pr = play_url(purl, &gong);
+                const part_result_t pr = play_url(purl, &gong, sound, sound_len, has_more ? job_id : NULL, after);
+                sound = NULL;
                 s_gong = gong;   // still to come
                 played = pr == PART_PLAYED;
                 if (played) last_sound = esp_timer_get_time();
@@ -1439,6 +1573,7 @@ static fa_result_t fetch_answer(const char *job_id, int start_after, bool *serve
                 *heard = after;
             }
         }
+        free(sound);   // muted meanwhile
         bool failed = st && strcmp(st, "error") == 0;
         cJSON_Delete(j);
         if (interrupted()) {   // pressed again while reading out
@@ -1450,8 +1585,11 @@ static fa_result_t fetch_answer(const char *job_id, int start_after, bool *serve
             res = FA_DONE;
             break;
         }
-        if (is_ready && s_st.state == VE_SPEAKING) st_set(VE_THINKING);   // interim update read out, go on waiting
+        // Interim update read out, go on waiting
+        const bool there = ahead_is(job_id, after) && s_ahead.state == AHEAD_DONE;
+        if (is_ready && s_st.state == VE_SPEAKING && !there) st_set(VE_THINKING);
     }
+    ahead_drop();
     free(buf);
     return res;
 }
@@ -2532,6 +2670,9 @@ void ve_init(void)
     if (esp_audio_dec_check_audio_type(ESP_AUDIO_TYPE_MP3) != ESP_AUDIO_ERR_OK) esp_mp3_dec_register();
     box_setup_set_closed_cb(setup_closed);
     box_service_set_busy_cb(no_update);
+    // Only HTTP, so its stack is in PSRAM. Below the engine, which must not run out of sound.
+    if (xTaskCreatePinnedToCoreWithCaps(ahead_task, "voice_ahead", 8192, NULL, 4, &s_ahead_task, 1, MALLOC_CAP_SPIRAM) != pdPASS)
+        s_ahead_task = NULL;
     // internal stack: I2S/codec, HTTP and MP3 decoder
     xTaskCreatePinnedToCore(engine_task, "voice", 16384, NULL, 5, NULL, 1);
 #if CONFIG_BOX_SYSTEM_SOUNDS

@@ -74,6 +74,8 @@ uint32_t sim_notify_take(void);
 #define ulTaskNotifyTake(a, b) sim_notify_take()
 void sim_notify(TaskHandle_t t);
 #define xTaskNotifyGive(t) sim_notify(t)
+TaskHandle_t sim_current_task(void);
+#define xTaskGetCurrentTaskHandle() sim_current_task()
 
 // Speicher, System
 #define MALLOC_CAP_SPIRAM 0

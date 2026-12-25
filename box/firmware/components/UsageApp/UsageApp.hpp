@@ -6,10 +6,10 @@
 namespace esp_brookesia::apps {
 
 /**
- * Quota app: shows vendor and quotas of the language model (e.g. Claude 5 hours / week).
+ * Quota app: shows vendor and quotas of the language model (e.g. 5 hours / week).
  * The data comes from the server (GET /api/box/usage) and is the same for all vendors, the app knows
  * none of them: it shows name, labels, share and reset just as the server delivers them.
- * Antippen = sofort neu abfragen.
+ * A tap asks again at once.
  */
 class UsageApp: public systems::phone::App {
 public:

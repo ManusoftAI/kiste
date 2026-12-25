@@ -137,7 +137,8 @@ CONFIG_SPIRAM_ALLOW_NOINIT_SEG_EXTERNAL_MEMORY=y
 # otherwise it takes the WireGuard interface for one of its own and reads garbage (crash)
 CONFIG_LWIP_PPP_SUPPORT=y
 
-# Roaming only on a hint from the router/repeaters (802.11k/v, BTM; rm/btm_enabled in system_status.cpp).
+# Roaming only on a hint from the router/repeaters (802.11v, BTM; btm_enabled in system_status.cpp). 802.11k is not used,
+# see there.
 # The roaming app (own scans every 30 s) stays off: with it, downloads of answers got stuck.
 CONFIG_ESP_WIFI_11KV_SUPPORT=y
 CONFIG_ESP_WIFI_RRM_SUPPORT=y

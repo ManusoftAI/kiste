@@ -252,3 +252,9 @@ def test_an_update_waits_longer_than_a_recording_can_take():
     assert minutes * 60 > longest and re.findall(r"^ +wait_until_quiet\((\w+)\);", service, re.M) == ["QUIET_WAIT_S"] * 2
     # a meeting can take hours: while it runs the waiting does not end
     assert re.search(r"busy\(void\) \{ return s_no_restart \|\|", service) and "busy(); i += !s_no_restart)" in service
+
+
+def test_box_does_not_measure_for_the_access_point():
+    """Repeaters ask for it all the time (802.11k). While the box did it, questions and answers got stuck for minutes."""
+    code = "".join(p.read_text() for p in (ROOT / "box/firmware/components").rglob("*.cpp") if "managed" not in str(p))
+    assert re.findall(r"rm_enabled = (\d)", code) and "rm_enabled = 1" not in code

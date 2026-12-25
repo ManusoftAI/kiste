@@ -472,8 +472,10 @@ public:
         // Kiste: scan all channels and take the strongest access point (repeaters in the house)
         mutable_config.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
         mutable_config.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
-        // 802.11k/v: router/repeaters may send the box to a better access point (BTM)
-        mutable_config.sta.rm_enabled = 1;
+        // 802.11v: router/repeaters may send the box to a better access point (BTM).
+        // Not 802.11k: they then ask again and again to measure all channels, even those in the 5 GHz band. While
+        // the driver does that, the box hardly gets a packet out, a question once took two minutes.
+        mutable_config.sta.rm_enabled = 0;
         mutable_config.sta.btm_enabled = 1;
         const esp_err_t result = esp_wifi_set_config(WIFI_IF_STA, &mutable_config);
         _manual_wifi_configuration.store(false);
@@ -987,10 +989,10 @@ private:
         wifi_config_t saved = {};
         if (esp_wifi_get_config(WIFI_IF_STA, &saved) == ESP_OK && saved.sta.ssid[0] &&
                 (saved.sta.scan_method != WIFI_ALL_CHANNEL_SCAN || saved.sta.sort_method != WIFI_CONNECT_AP_BY_SIGNAL ||
-                 !saved.sta.rm_enabled || !saved.sta.btm_enabled)) {
+                 saved.sta.rm_enabled || !saved.sta.btm_enabled)) {
             saved.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
             saved.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
-            saved.sta.rm_enabled = 1;
+            saved.sta.rm_enabled = 0;
             saved.sta.btm_enabled = 1;
             saved.sta.bssid_set = false;
             esp_wifi_set_config(WIFI_IF_STA, &saved);
@@ -1177,7 +1179,6 @@ private:
         cfg.sta.pmf_cfg.capable = true;
         cfg.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
         cfg.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
-        cfg.sta.rm_enabled = 1;
         cfg.sta.btm_enabled = 1;
         ESP_LOGI(TAG, "connecting to known Wi-Fi \"%s\" (%d dBm, %02x:%02x:%02x:%02x:%02x:%02x channel %d)", ssid,
                  best->rssi, best->bssid[0], best->bssid[1], best->bssid[2], best->bssid[3], best->bssid[4],

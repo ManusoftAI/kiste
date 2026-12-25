@@ -219,6 +219,15 @@ def test_film_has_the_same_texts_in_every_language():
     assert others and all(shape(o) == shape(en) for o in others)
 
 
+def test_manual_has_the_same_texts_in_every_language():
+    folder = ROOT / "docs/manual"
+    shape = lambda x: {k: shape(v) for k, v in x.items()} if isinstance(x, dict) else [shape(v) for v in x] if isinstance(x, list) else type(x)
+    texts = {p.stem: json.loads(p.read_text()) for p in (folder / "lang").glob("*.json")}
+    assert len(texts) > 1 and all(shape(t) == shape(texts["en"]) for t in texts.values())
+    pictures = {p.name for p in (folder / "pictures").iterdir()}
+    assert pictures == {p.replace("en-", f"{lang}-", 1) for lang in texts for p in pictures if p.startswith("en-")}
+
+
 def test_readme_gets_the_code_before_it_starts_an_installer():
     """The Mac section once began with a script, without saying where that comes from."""
     start = (ROOT / "README.md").read_text().split("\n## Install")[1].split("```")[1]

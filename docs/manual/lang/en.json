@@ -1,0 +1,80 @@
+{
+  "file": "Kiste-Manual",
+  "label": "USER MANUAL",
+  "slogan": "Press. Talk. Listen.",
+  "intro": "The Kiste is a small box you talk to. It passes your question to the AI on your own computer and reads the answer out to you. No commands, no menus to learn.",
+  "steps": [
+    ["Press", "Press the right key shortly, or tap the round button. Also works when the display is dark or the box is asleep."],
+    ["Talk", "Wait for the “pling” and talk the way you always do. Press again, done."],
+    ["Listen", "The answer comes sentence by sentence and stands on the display. Another question? Just press again, even in the middle."]
+  ],
+  "banner": "That was the whole manual. The next pages only show what you can say.",
+  "hold": "Prefer a walkie-talkie? Hold the key, talk, let go.",
+  "say_title": "Just say it",
+  "say_intro": "Almost everything works by voice. The exact words do not matter: “Kiste, my voice you must learn” works as well.",
+  "say": [
+    ["EVERY DAY", [
+      ["“Remember that the boiler was serviced today, 140 dollars.”", "Writes it into your notes."],
+      ["“When was the boiler serviced?”", "Finds it again months later."],
+      ["“What is still open?”", "Reads out your tasks, the urgent ones first."],
+      ["“What will the weather be like at the weekend?”", "Looks it up on the internet."]
+    ]],
+    ["THE KISTE ITSELF", [
+      ["“Learn my voice.”", "You repeat five sentences, from then on it only listens to you."],
+      ["“Kids mode on.”", "Other voices get a patient learning helper, without access to your files. Prepare it once on the computer."],
+      ["“From now on keep your answers shorter.”", "It remembers that for good."],
+      ["“You say Zoe wrong, it is Zo‑ee.”", "Right from the next answer on."],
+      ["“New conversation.”", "Forgets what you were talking about. Happens by itself after a break of 30 minutes."]
+    ]],
+    ["AFTER A MEETING", [
+      ["“What did we decide?”", "Looks it up in the transcript."],
+      ["“Name the speakers.”", "Plays a bit of each voice and asks who that is."],
+      ["“Mail me the minutes.”", "If your AI may use your mail."]
+    ]]
+  ],
+  "say_note": "<b>What you still tap:</b> the settings, such as Wi-Fi, volume and brightness, and the start of a meeting recording.<br><b>Good to know:</b> notes, files and the internet need Claude Code or Codex as the AI. Other models can only talk with you.",
+  "meeting_title": "Meetings: put it down, start, talk",
+  "meeting_intro": "The Kiste records, your computer writes it down: who said what, with a title and minutes.",
+  "meeting_steps": [
+    "<b>Start</b><br>Swipe left, “Meeting”, “Start”",
+    "<b>Stop</b><br>Hold “Stop” for two seconds",
+    "<b>Walk away</b><br>A gong tells you when all is ready"
+  ],
+  "meeting_note": "Ask everybody first: in many countries, recording people without their consent is a crime. For one hour of meeting the computer needs about 10 to 20 minutes. You need a microSD card. Please check names and decisions, from a distance the Kiste does not hear everything correctly.",
+  "sounds_title": "What the sounds say",
+  "sounds": [
+    ["Pling, rising", "It records, talk."],
+    ["Plong, falling", "Recording finished."],
+    ["A short tock", "Too short, or dropped."],
+    ["Gong", "An answer or the minutes are there."],
+    ["Three falling notes", "That was all of the answer."]
+  ],
+  "keys_title": "The three keys",
+  "keys": [
+    ["Right key", "Talk and wake up."],
+    ["Left key", "Back, or drop a recording."],
+    ["Power (PWR)", "Display on and off. Hold for four seconds: switch off."]
+  ],
+  "offline_title": "Without Wi-Fi",
+  "offline": "Just talk anyway. With a memory card nothing gets lost: the Kiste sends everything as soon as it is connected again, and comes back with the answer. Set up once, it also reaches your home from anywhere through the hotspot of your phone.",
+  "battery_title": "Battery",
+  "battery": "Charge it with USB-C, it can stay on the cable. It goes to sleep by itself, you never have to switch it off.",
+  "brain_title": "Your memory: the second brain",
+  "brain_intro": "Say “Set up a second brain for me” and answer a few short questions. From then on the Kiste remembers what you tell it. The notes are plain text files on your computer, you never have to look at them.",
+  "brain_caption": "<b>Only an example, with invented notes.</b> This is what a separate view of a second brain can look like. It is not part of the Kiste, and you do not need it: asking is enough.",
+  "privacy_title": "Who is listening?",
+  "privacy": "Nobody before you press: there is no wake word. Speech recognition and voice run on your computer, your recording stays there. Only the text goes to the AI you have chosen. Say “Learn my voice” early, otherwise the Kiste answers everybody who presses the key.",
+  "setup_title": "Set it up once",
+  "setup": "On a Mac (Apple chip) or a Linux computer that stays on:",
+  "setup_after": "Answer a few questions, connect the Kiste with a USB cable, choose the Wi-Fi, done. It then gets its updates by itself. No box yet? An iPhone is enough to start.",
+  "trouble_title": "If something is wrong",
+  "trouble": [
+    ["Nothing happens", "Press the right key, it sleeps. Otherwise charge it for ten minutes."],
+    ["“No Wi-Fi”", "Settings → Wi-Fi. It only knows 2.4 GHz."],
+    ["“Server not reachable”", "Is the computer on? Type <b>kiste doctor</b> there, it says what is missing."],
+    ["It does not know you", "Say a full sentence, not just one word."]
+  ],
+  "more": "Everything else: github.com/ManusoftAI/kiste",
+  "name": "Kiste · User manual",
+  "date": "December 2026"
+}

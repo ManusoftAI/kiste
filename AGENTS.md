@@ -91,6 +91,7 @@ box or phone ──recording──▶ api.py ─▶ voices.py ─▶ pipeline.py
 | a settings page | `box/firmware/components/Settings/ui/` | only on the box |
 | the setup page for the phone | `box/firmware/components/box_service/setup.html`, `box_config/setup_api.c` | `tests/page` |
 | texts of the box | English in the code inside `tr("…")`, others in `box/firmware/components/box_config/lang/` | `tests/server/test_static.py` |
+| the short manual for users, a PDF of at most five pages: check it whenever something changes that users see, say or hear | `docs/manual/lang/<code>.json`, every language; `docs/manual/build.sh` prints it | `tests/server/test_static.py`, `docs/manual/build.sh` |
 | battery, sleep, keys | `box/firmware/components/box_power/box_power.c`, `VoiceApp/key_logic.c` | `tests/box/test_key.c` |
 
 ## Commands
@@ -107,6 +108,7 @@ uv run python -m kiste ask "What time is it?"             ask the running server
 uv run python -m kiste restart                            restart the running server when nobody is waiting
 tests/view/view.sh                                        draw the screens, then look at ~/.cache/kiste/view/en/<design>/all2.png
 tests/view/film.sh --stills                               every design in one picture, ~/.cache/kiste/view/film/designs.png
+docs/manual/build.sh                                      the short manual as PDF, ~/.cache/kiste/manual
 box/build.sh                                              build the firmware (Docker); "push" also installs it
 ```
 

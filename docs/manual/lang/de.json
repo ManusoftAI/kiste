@@ -1,0 +1,80 @@
+{
+  "file": "Kiste-Anleitung",
+  "label": "BEDIENUNGSANLEITUNG",
+  "slogan": "Drücken. Sprechen. Zuhören.",
+  "intro": "Die Kiste ist ein kleines Gerät, mit dem du redest. Sie gibt deine Frage an die KI auf deinem eigenen Rechner weiter und liest dir die Antwort vor. Keine Befehle, keine Menüs zum Auswendiglernen.",
+  "steps": [
+    ["Drücken", "Rechte Taste kurz drücken oder den runden Knopf antippen. Geht auch, wenn das Display dunkel ist oder die Kiste schläft."],
+    ["Sprechen", "Auf das „Pling“ warten und reden, wie dir der Schnabel gewachsen ist. Noch einmal drücken, fertig."],
+    ["Zuhören", "Die Antwort kommt Satz für Satz und steht auf dem Display. Noch eine Frage? Einfach wieder drücken, auch mittendrin."]
+  ],
+  "banner": "Das war die ganze Anleitung. Auf den nächsten Seiten steht nur noch, was du alles sagen kannst.",
+  "hold": "Lieber wie ein Funkgerät? Taste halten, sprechen, loslassen.",
+  "say_title": "Sag es einfach",
+  "say_intro": "Fast alles geht per Sprache. Der genaue Wortlaut ist egal: „Kiste, meine Stimme lernen du musst“ klappt auch.",
+  "say": [
+    ["IM ALLTAG", [
+      ["„Merk dir: Die Heizung wurde heute gewartet, 140 Euro.“", "Schreibt es in deine Notizen."],
+      ["„Wann war die Heizung dran?“", "Findet es Monate später wieder."],
+      ["„Was ist noch offen?“", "Liest dir deine Aufgaben vor, Dringendes zuerst."],
+      ["„Wie wird das Wetter am Wochenende?“", "Schaut im Internet nach."]
+    ]],
+    ["DIE KISTE SELBST", [
+      ["„Lerne meine Stimme.“", "Du sprichst fünf Sätze nach, danach hört sie nur noch auf dich."],
+      ["„Kindermodus an.“", "Andere Stimmen bekommen einen geduldigen Lernhelfer, ohne Zugang zu deinen Dateien. Einmal am Rechner vorbereiten."],
+      ["„Antworte ab jetzt kürzer.“", "Merkt sie sich dauerhaft."],
+      ["„Du sprichst Zoe falsch aus, es heißt Zo‑e.“", "Ab der nächsten Antwort stimmt es."],
+      ["„Neues Gespräch.“", "Vergisst, worüber ihr gerade geredet habt. Passiert nach 30 Minuten Pause von selbst."]
+    ]],
+    ["NACH EINEM MEETING", [
+      ["„Was haben wir beschlossen?“", "Schaut in der Mitschrift nach."],
+      ["„Ordne die Sprecher zu.“", "Spielt dir jede Stimme kurz vor und fragt, wer das ist."],
+      ["„Schick mir das Protokoll per Mail.“", "Wenn deine KI an deine Mail darf."]
+    ]]
+  ],
+  "say_note": "<b>Was du noch antippst:</b> die Einstellungen, zum Beispiel WLAN, Lautstärke und Helligkeit, und den Start einer Meeting-Aufnahme.<br><b>Gut zu wissen:</b> Notizen, Dateien und Internet brauchen Claude Code oder Codex als KI. Andere Modelle können sich nur mit dir unterhalten.",
+  "meeting_title": "Meetings: hinlegen, starten, reden",
+  "meeting_intro": "Die Kiste nimmt auf, dein Rechner schreibt mit: wer was gesagt hat, dazu Titel und Protokoll.",
+  "meeting_steps": [
+    "<b>Starten</b><br>Nach links wischen, „Meeting“, „Start“",
+    "<b>Beenden</b><br>„Stopp“ zwei Sekunden halten",
+    "<b>Weggehen</b><br>Ein Gong meldet, wenn alles fertig ist"
+  ],
+  "meeting_note": "Frag vorher alle, ob das in Ordnung ist: Ohne Einverständnis aufzunehmen ist in Deutschland strafbar. Für eine Stunde Meeting braucht der Rechner etwa 10 bis 20 Minuten. Du brauchst eine microSD-Karte. Namen und Beschlüsse bitte kurz prüfen, die Kiste hört aus der Entfernung nicht alles richtig.",
+  "sounds_title": "Was die Töne sagen",
+  "sounds": [
+    ["Pling, steigend", "Sie nimmt auf, sprich."],
+    ["Plong, fallend", "Aufnahme fertig."],
+    ["Kurzes Tock", "Zu kurz oder verworfen."],
+    ["Gong", "Eine Antwort oder ein Protokoll ist da."],
+    ["Drei fallende Töne", "Das war die ganze Antwort."]
+  ],
+  "keys_title": "Die drei Tasten",
+  "keys": [
+    ["Rechte Taste", "Sprechen und aufwecken."],
+    ["Linke Taste", "Zurück, oder Aufnahme verwerfen."],
+    ["Ein/Aus (PWR)", "Display an und aus. Vier Sekunden halten: ausschalten."]
+  ],
+  "offline_title": "Ohne WLAN",
+  "offline": "Einfach trotzdem sprechen. Mit Speicherkarte geht nichts verloren: Die Kiste schickt alles los, sobald sie wieder Verbindung hat, und meldet sich mit der Antwort. Einmal eingerichtet, kommt sie unterwegs auch über den Hotspot deines Handys nach Hause.",
+  "battery_title": "Akku",
+  "battery": "Laden per USB-C, sie darf am Kabel bleiben. Schlafen legt sie sich von selbst, du musst sie nie ausschalten.",
+  "brain_title": "Dein Gedächtnis: das Second Brain",
+  "brain_intro": "Sag „Richte mir ein Second Brain ein“ und beantworte ein paar kurze Fragen. Danach merkt sich die Kiste, was du ihr erzählst. Die Notizen sind einfache Textdateien auf deinem Rechner, du musst sie nie ansehen.",
+  "brain_caption": "<b>Nur ein Beispiel, mit erfundenen Notizen.</b> So kann eine separate Ansicht auf ein Second Brain aussehen. Sie gehört nicht zur Kiste, und du brauchst sie nicht: Fragen genügt.",
+  "privacy_title": "Wer hört mit?",
+  "privacy": "Niemand, bevor du drückst: Es gibt kein Aktivierungswort. Spracherkennung und Stimme laufen auf deinem Rechner, deine Aufnahme bleibt dort. Nur der Text geht an die KI, die du ausgesucht hast. Sag früh „Lerne meine Stimme“, sonst antwortet die Kiste jedem, der drückt.",
+  "setup_title": "Einmal einrichten",
+  "setup": "Auf einem Mac (Apple-Chip) oder Linux-Rechner, der anbleibt:",
+  "setup_after": "Ein paar Fragen beantworten, die Kiste per USB-Kabel anstecken, WLAN wählen, fertig. Updates holt sie sich danach selbst. Noch keine Kiste? Ein iPhone reicht für den Anfang.",
+  "trouble_title": "Wenn etwas hakt",
+  "trouble": [
+    ["Nichts passiert", "Rechte Taste drücken, sie schläft. Sonst zehn Minuten laden."],
+    ["„Kein WLAN“", "Einstellungen → WLAN. Sie kann nur 2,4 GHz."],
+    ["„Server nicht erreichbar“", "Ist der Rechner an? Dort <b>kiste doctor</b> eingeben, das sagt, was fehlt."],
+    ["Sie erkennt dich nicht", "Einen ganzen Satz sagen, nicht nur ein Wort."]
+  ],
+  "more": "Alles Weitere: github.com/ManusoftAI/kiste",
+  "name": "Kiste · Bedienungsanleitung",
+  "date": "Dezember 2026"
+}

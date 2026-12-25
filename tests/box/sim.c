@@ -340,6 +340,8 @@ static void serve(esp_http_client_handle_t c)
             j->at = S->now;
             j->delay = S->delay;
             j->parts = S->parts;
+            if ((j->empty = S->say_nothing)) j->parts = 1, j->delay = 300000;
+            S->say_nothing = false;
             j->samples = (int)(c->req_n / 2);
         }
         S->jobs[i].posts++;
@@ -396,7 +398,8 @@ static void serve(esp_http_client_handle_t c)
             bool have = ready_parts(j) > after, more = have ? after + 1 < j->parts : !job_done(j);
             char b[120];
             cJSON *o = cJSON_CreateObject();
-            cJSON_AddStringToObject(o, "status", job_done(j) ? "done" : "thinking");
+            cJSON_AddStringToObject(o, "status", !job_done(j) ? "thinking" : j->empty ? "error" : "done");
+            if (j->empty) cJSON_AddStringToObject(o, "empty", "yes");
             snprintf(b, sizeof(b), "Question %d", i + 1);
             add_text(o, "transcript", b);
             cJSON_AddStringToObject(o, "ready", have ? "yes" : "no");

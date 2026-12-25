@@ -1361,6 +1361,49 @@ STORY(muted_while_loading_ahead)
     CHECK(times("play") == 1 && shown("Part 1.1\nPart 1.2\nPart 1.3"), "text: %s", s_st.answer);
     CHECK(s_ahead.state == AHEAD_IDLE && !s_ahead.data && !s_ahead.buf, "something is left over");
 }
+static void say_nothing(void) { S->say_nothing = true; }
+static void long_answer(void) { S->parts = 4; S->part_s = 8; speak(10, 3); }   // part 2 is read out from about 25 to 33
+DECL(nothing_said_goes_on_with_the_answer);   // pressed by accident in the middle of an answer: the rest of it was lost
+STORY(nothing_said_goes_on_with_the_answer)
+{
+    long_answer();
+    sim_at(27, say_nothing);
+    speak(28, 1.2);
+    sim_run(90);
+    HEARD("pling plong play:1.1 play:1.2 pling plong play:2.1 play:1.2 play:1.3 play:1.4 ");
+    CHECK(s_st.state == VE_DONE && !s_cut[0], "state %d, cut %s", s_st.state, s_cut);
+}
+DECL(too_short_goes_on_with_the_answer);
+STORY(too_short_goes_on_with_the_answer)
+{
+    long_answer();
+    speak(28, 0.6);
+    sim_run(90);
+    HEARD("pling plong play:1.1 play:1.2 pling tock play:1.2 play:1.3 play:1.4 ");
+    CHECK(s_st.state == VE_DONE && S->jobs_n == 1, "state %d, %d jobs", s_st.state, S->jobs_n);
+    speak(91, 3);
+    sim_run(200);
+    CHECK(!S->jobs[1].cut[0], "it was heard to the end, but counts as cut short");
+}
+DECL(tapped_goes_on_with_the_answer);
+STORY(tapped_goes_on_with_the_answer)
+{
+    long_answer();
+    sim_at(28, press_release);
+    sim_run(90);
+    HEARD("pling plong play:1.1 play:1.2 tock play:1.2 play:1.3 play:1.4 ");
+}
+DECL(real_question_ends_the_answer);
+STORY(real_question_ends_the_answer)
+{
+    long_answer();
+    speak(28, 3);
+    sim_at(33, say_nothing);   // and once more by accident while waiting for the second answer
+    speak(33.5, 1.2);
+    sim_run(200);
+    CHECK(!strstr(strstr(S->trace, "play:1.2") + 8, "play:1."), "the old answer comes back: %s", S->trace);
+    CHECK(strstr(S->trace, "play:2.4"), "answer 2 is missing");
+}
 DECL(talking_looks_for_wifi_at_once);
 STORY(talking_looks_for_wifi_at_once)
 {
@@ -1518,6 +1561,7 @@ int main(int argc, char **argv)
         T(second_question_server_gone), T(second_question_no_wifi), T(second_question_lossy),
         T(card_fails_in_a_long_recording), T(other_box_asks), T(part_without_an_address), T(wav_with_a_wrong_length),
         T(meeting_in_peace), T(wifi_power_saving_stays_off), T(gong_only_with_the_answer), T(next_part_loaded_while_reading), T(second_question_while_loading_ahead), T(muted_while_loading_ahead),
+        T(nothing_said_goes_on_with_the_answer), T(too_short_goes_on_with_the_answer), T(tapped_goes_on_with_the_answer), T(real_question_ends_the_answer),
         T(talking_looks_for_wifi_at_once), T(talks_about_a_meeting), T(every_topic_starts_empty), T(gong_of_an_app), T(nobody_is_there), T(meeting_waits_for_the_answer),
     };
     // An error in a story has to be counted. Once it was not, and every run was "ok".

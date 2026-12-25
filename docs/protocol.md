@@ -66,7 +66,8 @@ repeat:
 ```
 
 `text` is what is said in this part. With `more` = "yes" and `ready` = "no" the time was simply over: ask again. Fetch the next part
-while one is playing, then there are no gaps. Errors come as one part, so this loop is all you need.
+while one is playing, then there are no gaps. Errors come as one part, so this loop is all you need. `empty` = "yes" is only there if nothing was said in
+the recording (`text` says so): the box then goes on with the answer that was interrupted by it, after the last part that was heard.
 
 The sound itself is at `GET /api/jobs/<id>/parts/<n>`, the whole answer at `GET /api/jobs/<id>/audio` once it is done. It is m4a, or
 with `?format=wav` or `?format=mp3` that format.

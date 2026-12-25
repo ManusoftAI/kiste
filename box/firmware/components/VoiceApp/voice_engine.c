@@ -124,6 +124,13 @@ static pending_t s_pending[PENDING_MAX];
 static int s_pending_n;
 static char s_cut[40];                   // answer that was interrupted while being read out, goes along with the next recording
 static int s_cut_heard;                  // parts of it that were heard completely
+// The same answer once more, in case the key was only pressed by accident: then it goes on
+#define RESUME_US (5LL * 60 * 1000000)
+static pending_t s_back;
+static int64_t s_back_at;
+static char s_back_by[40];               // the question that interrupted it, empty = did not get to the server (yet)
+static bool s_too_short;                 // the last recording was dropped for that
+static bool s_nothing_said;              // the last fetched answer says that nothing was understood
 static volatile int64_t s_paused_at;     // deep sleep forgets the position: stay awake for a while
 #define PAUSE_AWAKE_US (30LL * 60 * 1000000)
 static volatile int64_t s_press_at;      // last key press: how long does the microphone take? (log)
@@ -561,6 +568,7 @@ static bool record(void)
     s_pcm_len = 0;
     s_ds_n = 0;
     s_hold_since = 0;
+    s_too_short = false;
     xSemaphoreTake(s_lock, portMAX_DELAY);
     s_st.rec_ms = 0;
     s_st.level = 0;
@@ -648,6 +656,7 @@ static bool record(void)
         s_rec_sd = false;
         s_rec_meta = before;
         if (cancel) return false;
+        s_too_short = true;
         play_tone(TONE_TOCK);
         st_error(tr("Too short"));
         return false;
@@ -1469,6 +1478,7 @@ static fa_result_t fetch_answer(const char *job_id, int start_after, bool *serve
     *server_error = false;
     *heard = start_after;
     *while_speaking = false;
+    s_nothing_said = false;
     char *buf = heap_caps_malloc(ANSWER_CAP, MALLOC_CAP_SPIRAM);
     if (!buf) return FA_FAILED;
     fa_result_t res = FA_FAILED;
@@ -1502,6 +1512,8 @@ static fa_result_t fetch_answer(const char *job_id, int start_after, bool *serve
             continue;
         }
         fails = 0;
+        const char *empty = cJSON_GetStringValue(cJSON_GetObjectItem(j, "empty"));
+        s_nothing_said = empty && strcmp(empty, "yes") == 0;
         const char *st = cJSON_GetStringValue(cJSON_GetObjectItem(j, "status"));
         const char *transcript = cJSON_GetStringValue(cJSON_GetObjectItem(j, "transcript"));
         const char *ready = cJSON_GetStringValue(cJSON_GetObjectItem(j, "ready"));
@@ -1603,6 +1615,13 @@ static void mark_handled(const char *created);
 static bool keep_interrupted(const char *id, const char *created, int heard, bool while_speaking)
 {
     if (while_speaking) {
+        memset(&s_back, 0, sizeof(s_back));
+        strlcpy(s_back.id, id, sizeof(s_back.id));
+        strlcpy(s_back.created, created ? created : "", sizeof(s_back.created));
+        s_back.after = heard;
+        s_back.foreign = s_pending_n && s_pending[0].foreign && strcmp(s_pending[0].id, id) == 0;
+        s_back_at = esp_timer_get_time();
+        s_back_by[0] = 0;
         strlcpy(s_cut, id, sizeof(s_cut));
         s_cut_heard = heard;
         mark_handled(created);
@@ -1624,6 +1643,21 @@ static bool keep_interrupted(const char *id, const char *created, int heard, boo
     p->after = heard;
     p->foreign = false;
     ESP_LOGI(TAG, "answer %s in the waiting list (%d)", id, s_pending_n);
+    return true;
+}
+
+// Nothing was said after the interruption: put the interrupted answer back to the front, from the part that was not heard
+// to the end. False if there is none.
+static bool resume_cut(void)
+{
+    if (!s_back.id[0] || esp_timer_get_time() - s_back_at > RESUME_US) return false;
+    if (s_pending_n == PENDING_MAX) s_pending_n--;
+    memmove(&s_pending[1], &s_pending[0], sizeof(pending_t) * (size_t)s_pending_n);
+    s_pending[0] = s_back;
+    s_pending_n++;
+    if (strcmp(s_cut, s_back.id) == 0) s_cut[0] = 0;   // not cut short after all
+    s_back.id[0] = 0;
+    ESP_LOGI(TAG, "nothing was said, the answer goes on after part %d", s_pending[0].after);
     return true;
 }
 
@@ -2287,6 +2321,72 @@ static void rq_ready_check(void)
 
 // Sends the last recording (s_rec_meta), older waiting ones before, and reads out the answers in
 // order. queued: it is on the microSD and stays there if the server cannot be reached.
+// Read out the waiting answers in their order. job: the new question among them, "" = none
+static void answer_pending(const char *job)
+{
+    fa_result_t r = FA_DONE;
+    bool srv_err = false;
+    while (s_pending_n) {
+        pending_t cur = s_pending[0];
+        bool is_new = strcmp(cur.id, job) == 0;
+        // Too old as in check_missed; those kept (gong list) do not expire
+        const int64_t t_now = time(NULL), t_cr = iso_to_epoch(cur.created);
+        if (!is_new && late_find(cur.id) < 0 && t_now > 1767225600 && t_cr && t_now - t_cr > REPLAY_MAX_AGE_S) {
+            pending_pop();
+            continue;
+        }
+        if (!is_new) reset_text();   // older answer: its own text on the display
+        st_set(VE_THINKING);
+        bool speaking;
+        int heard;
+        wifi_ps(WIFI_PS_NONE);
+        r = fetch_answer(cur.id, cur.after, &srv_err, &heard, &speaking);
+        audio_close();
+        if (r == FA_INTERRUPTED) {
+            if (!keep_interrupted(cur.id, cur.created, heard, speaking)) {
+                pending_pop();
+                late_remove(cur.id);   // stopped while reading out: counts as heard
+            }
+            break;
+        }
+        if (r == FA_FAILED) {   // check_missed (or the next question) catches up after what was heard
+            s_pending[0].after = heard;
+            break;
+        }
+        pending_pop();
+        if (r == FA_GONE) {
+            r = FA_DONE;
+            srv_err = is_new;
+        }
+        if (r == FA_DONE && unnoticed()) {
+            late_add(cur.id, cur.created);
+            xEventGroupSetBits(s_ev, EV_CHECK);   // announce soon
+        } else {
+            late_remove(cur.id);   // if it was one sent late: done
+        }
+        mark_handled(cur.created);
+        if (r == FA_DONE && s_back.id[0] && strcmp(cur.id, s_back_by) == 0) {
+            if (!s_nothing_said || !resume_cut()) s_back.id[0] = 0;
+        }
+        if (!is_new && s_pending_n) reset_text();
+    }
+    ps_idle();
+    if (r == FA_DONE) {
+        battery_tell();
+        tell_finished();
+    }
+    if (s_foreign && s_late_n) xEventGroupSetBits(s_ev, EV_CHECK);   // show soon that something is waiting for the owner
+    if (xEventGroupGetBits(s_ev) & EV_START) return;   // pressed again: record again at once
+    xEventGroupClearBits(s_ev, EV_CANCEL);
+    if (r == FA_DONE && !srv_err) {
+        st_set(VE_DONE);
+    } else if (r == FA_DONE) {
+        st_error(tr("That did not work"));
+    } else if (s_st.state != VE_ERROR) {
+        st_error(tr(VE_ERR_LATER));
+    }
+}
+
 static void send_and_answer(bool queued)
 {
     audio_close();   // no I2S during upload/waiting, the answer opens it again
@@ -2343,6 +2443,7 @@ static void send_and_answer(bool queued)
     queued_update();
     ESP_LOGI(TAG, "job %s, recording of %u ms, at the server %d ms after the release", job, (unsigned)s_st.rec_ms,
              (int)((esp_timer_get_time() - s_rec_end) / 1000));
+    if (s_back.id[0] && !s_back_by[0]) strlcpy(s_back_by, job, sizeof(s_back_by));
     // New question to the end of the waiting list: first interrupted older answers, then this one
     pending_add(job, created);
     if (s_up_foreign) pending_mark_foreign(job);
@@ -2350,64 +2451,7 @@ static void send_and_answer(bool queued)
         ESP_LOGI(TAG, "other voice: the waiting answers of the owner stay where they are");
         pending_keep_private(job);
     }
-    fa_result_t r = FA_DONE;
-    bool srv_err = false;
-    while (s_pending_n) {
-        pending_t cur = s_pending[0];
-        bool is_new = strcmp(cur.id, job) == 0;
-        // Too old as in check_missed; those kept (gong list) do not expire
-        const int64_t t_now = time(NULL), t_cr = iso_to_epoch(cur.created);
-        if (!is_new && late_find(cur.id) < 0 && t_now > 1767225600 && t_cr && t_now - t_cr > REPLAY_MAX_AGE_S) {
-            pending_pop();
-            continue;
-        }
-        if (!is_new) reset_text();   // older answer: its own text on the display
-        st_set(VE_THINKING);
-        bool speaking;
-        int heard;
-        wifi_ps(WIFI_PS_NONE);
-        r = fetch_answer(cur.id, cur.after, &srv_err, &heard, &speaking);
-        audio_close();
-        if (r == FA_INTERRUPTED) {
-            if (!keep_interrupted(cur.id, cur.created, heard, speaking)) {
-                pending_pop();
-                late_remove(cur.id);   // stopped while reading out: counts as heard
-            }
-            break;
-        }
-        if (r == FA_FAILED) {   // check_missed (or the next question) catches up after what was heard
-            s_pending[0].after = heard;
-            break;
-        }
-        pending_pop();
-        if (r == FA_GONE) {
-            r = FA_DONE;
-            srv_err = is_new;
-        }
-        if (r == FA_DONE && unnoticed()) {
-            late_add(cur.id, cur.created);
-            xEventGroupSetBits(s_ev, EV_CHECK);   // announce soon
-        } else {
-            late_remove(cur.id);   // if it was one sent late: done
-        }
-        mark_handled(cur.created);
-        if (!is_new && s_pending_n) reset_text();
-    }
-    ps_idle();
-    if (r == FA_DONE) {
-        battery_tell();
-        tell_finished();
-    }
-    if (s_foreign && s_late_n) xEventGroupSetBits(s_ev, EV_CHECK);   // show soon that something is waiting for the owner
-    if (xEventGroupGetBits(s_ev) & EV_START) return;   // pressed again: record again at once
-    xEventGroupClearBits(s_ev, EV_CANCEL);
-    if (r == FA_DONE && !srv_err) {
-        st_set(VE_DONE);
-    } else if (r == FA_DONE) {
-        st_error(tr("That did not work"));
-    } else if (s_st.state != VE_ERROR) {
-        st_error(tr(VE_ERR_LATER));
-    }
+    answer_pending(job);
 }
 
 // Between two conversations: change to the server s_want. What is open with the old one stays with it (answers in
@@ -2422,7 +2466,7 @@ static void enter_server(int from)
     const int to = cfg_server_id();
     ESP_LOGI(TAG, "server %d instead of %d: %s", to, from, cfg_server()->name);
     s_pending_n = 0;
-    s_cut[0] = s_late_id[0] = 0;
+    s_cut[0] = s_late_id[0] = s_back.id[0] = 0;
     s_resend_live = s_fg_pending = false;
     last_load();
     late_load();
@@ -2592,7 +2636,8 @@ static void engine_task(void *arg)
             s_st.late = s_st.hidden = false;
             xSemaphoreGive(s_lock);
             s_late_id[0] = 0;
-            st_error(tr("Wait for the sound, then talk"));
+            if (!s_back_by[0] && resume_cut()) answer_pending("");
+            else st_error(tr("Wait for the sound, then talk"));
             continue;
         }
         xSemaphoreTake(s_lock, portMAX_DELAY);
@@ -2603,6 +2648,11 @@ static void engine_task(void *arg)
         if (!record()) {
             xEventGroupClearBits(s_ev, EV_CANCEL);
             audio_close();
+            if (s_too_short && !s_back_by[0] && resume_cut()) {
+                reset_text();
+                answer_pending("");
+                continue;
+            }
             ps_idle();
             if (s_st.state != VE_ERROR) st_set(VE_IDLE);
             continue;

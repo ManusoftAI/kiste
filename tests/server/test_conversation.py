@@ -1,6 +1,7 @@
 """The owner's conversation: notes to the model, new conversation, errors, splitting the answer."""
 import json
 import stat
+import threading
 import time
 
 import pytest
@@ -10,6 +11,13 @@ from kiste.adapters.brain import _claude
 from kiste.contracts import BrainError, Done, Say
 from kiste.lang import de
 from kiste.pipeline import Spoken
+
+
+def until(reached, secs=5):
+    end = time.monotonic() + secs
+    while not reached():
+        assert time.monotonic() < end, "nothing happens"
+        time.sleep(0.01)
 
 
 @pytest.mark.parametrize("said,rest", [("Neues Gespräch", ""), ("Neues Gespräch. Wie spät ist es?", "Wie spät ist es?")])
@@ -122,3 +130,40 @@ def test_chunks_lose_nothing():
                                      ("# Titel", "Titel")])
 def test_speakable(md, want):
     assert speech.speakable(md).strip() == want
+
+
+def test_nothing_said_does_not_wait_for_the_question_before(w):
+    """Pressed by accident while a long answer was read out: "I did not understand anything" came 46 s later."""
+    w.gate = threading.Event()
+    threading.Thread(target=w.pipeline.work, daemon=True).start()
+    a = w.new_job(input="input.wav", who="owner")
+    w.pipeline.submit(a)
+    until(lambda: w.calls)
+    w.heard = ""
+    b = w.new_job(input="input.wav", who="short", cut={"job": a, "heard": 0})
+    w.pipeline.submit(b)
+    until(lambda: w.jobs.load(b)["status"] == "error")
+    j = w.jobs.load(b)
+    assert j["error"] == de.NOT_UNDERSTOOD and j["empty"] and j["audio"]
+    assert w.jobs.load(a)["status"] == "thinking"
+    w.heard = "Ja."   # something was said: it waits for its turn
+    c = w.new_job(input="input.wav", who="short")
+    w.pipeline.submit(c)
+    until(lambda: w.jobs.load(c).get("transcript"))
+    assert len(w.calls) == 1
+    w.gate.set()
+    until(lambda: w.jobs.load(c)["status"] == "done")
+    assert len(w.calls) == 2 and w.jobs.load(a)["status"] == "done"
+
+
+def test_answer_that_goes_on_was_not_cut_short(w):
+    a = w.ask()
+    w.jobs.update(a["id"], part_texts=["Eins.", "Zwei.", "Drei."])
+    w.heard = ""
+    w.ask(cut={"job": a["id"], "heard": 1})
+    w.pipeline.interruptions.goes_on("another", 3)
+    w.pipeline.interruptions.goes_on(a["id"], 2)
+    w.pipeline.interruptions.goes_on(a["id"], 3)
+    w.heard = "Danke."
+    w.ask()
+    assert "Drei." not in w.calls[0][1] and "Zwei." not in w.calls[0][1]

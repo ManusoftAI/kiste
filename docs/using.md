@@ -37,7 +37,7 @@ off. Then the box stays dark and tells you everything by sound. Asleep, it wakes
 Wait for the rising *pling*, then talk. The answer is read out sentence by sentence while the agent is still working, and stands on the display.
 
 - **Ask something else** at any time, also while it thinks or reads. An answer that was not finished yet comes before the new one.
-  If you talk into an answer, reading stops, and the agent is told what you did not hear.
+  If you talk into an answer, reading stops, and the agent is told what you did not hear. If you only touched the key and said nothing, the answer goes on.
 - **A new conversation** starts after 30 minutes, or when you say "New conversation" or "New topic", also right before a question.
 - **Changed your mind?** The left key drops a recording.
 - **Pause, sound off:** the two buttons next to the wave while it reads. With the sound off, answers are only shown.

@@ -10,6 +10,7 @@ typedef struct {
     int srv;                          // server 1 or 2
     int64_t at, delay;                // created, until the first part (us)
     int samples;
+    bool empty;                       // nothing was said in it
 } sim_job_t;
 
 typedef struct {   // survives a simulated restart (shared memory)
@@ -26,6 +27,7 @@ typedef struct {   // survives a simulated restart (shared memory)
     bool alone;                       // the alarm woke the box, nobody is there
     char who[12];                     // the server sorts the next recording like this
     int parts;                        // parts of the answer to the next recording
+    bool say_nothing;                 // the server hears nothing in the next recording
     int part_s;                       // each of them this many seconds long, 0 = 1
     int64_t sound_at, worst_gap;      // last sound, longest silence between two sounds (us)
     int searches;                     // the engine asked for Wi-Fi to be looked for now

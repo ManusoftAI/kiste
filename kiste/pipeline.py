@@ -42,8 +42,34 @@ class Pipeline:
         self.jobs, self.stt, self.voice, self.lang, self.voices = jobs, stt, voice, lang, voices
         self.owner, self.kids, self.interruptions = owner, kids, interruptions
         self.queue: "queue.Queue[str]" = queue.Queue()
+        self._ears = threading.Lock()      # the speech recognition is used by the worker and by submit()
         self._next: Optional[str] = None   # taken from the queue while gathering, but not part of it
         self._last = time.monotonic()   # when the last question was finished
+
+    def submit(self, job_id: str) -> None:
+        """A new question. Those wait for each other, but one in which nothing was said has nothing to wait for: it was
+        answered with "I did not understand anything" only when the question before was done, a minute later."""
+        job = self.jobs.load(job_id) or {}
+        if (job.get("who") == "short" and job.get("input") and not job.get("lesson") and not self._late(job)
+                and self.queue.unfinished_tasks):
+            threading.Thread(target=self._submit_short, args=(job_id,), daemon=True).start()
+        else:
+            self.queue.put(job_id)
+
+    def _submit_short(self, job_id: str) -> None:
+        try:
+            job = self.jobs.load(job_id)
+            timings = dict(job.get("timings") or {})
+            if not self._words(job, self.owner, timings):
+                self._keep_cut(job)
+                return self._report(job_id, self.owner, self._nothing_said(job_id), None, False, timings)
+        except Exception:
+            log.exception("job %s: not transcribed ahead", job_id)
+        self.queue.put(job_id)
+
+    def _nothing_said(self, job_id: str) -> Spoken:
+        self.jobs.update(job_id, empty=True)
+        return Spoken(self.owner.not_understood)
 
     def idle_s(self) -> float:
         """Seconds since the last question was finished, 0 while one is running or waiting, or a voice is being learned."""
@@ -205,7 +231,7 @@ class Pipeline:
             if not text and not job.get("lesson"):
                 if profile.foreign:
                     return self._fixed(job_id, profile.not_understood, timings)
-                raise Spoken(profile.not_understood)
+                raise self._nothing_said(job_id)
             if job.get("lesson") and not profile.foreign:
                 return self._lesson(job, text, timings)
             if job.get("about"):
@@ -294,7 +320,8 @@ class Pipeline:
         return replace(self.owner, memory=topic.memory, instructions=self.owner.instructions + topic.instructions + "\n"), topic.play
 
     def _listen(self, job: dict) -> str:
-        text = self.stt.transcribe(self.jobs.dir(job["id"]) / job["input"], self.lang.CODE)
+        with self._ears:
+            text = self.stt.transcribe(self.jobs.dir(job["id"]) / job["input"], self.lang.CODE)
         return self.lang.MISHEARD_NAME.sub(r"\g<1>Kiste", text, count=1)
 
     def _words(self, job: dict, profile: Profile, timings: dict) -> str:

@@ -89,14 +89,33 @@ class Interruptions:
 
     def __init__(self, file: Path):
         self.file = file
+        self._lock = threading.Lock()
+
+    def goes_on(self, job_id: str, part: int) -> None:
+        """The box fetches the rest of the answer after all, since nothing was said in between."""
+        with self._lock:
+            try:
+                cut = json.loads(self.file.read_text())
+            except (OSError, ValueError):
+                return
+            if cut.get("job") == job_id and part > int(cut.get("heard") or 0):
+                self.file.write_text(json.dumps({**cut, "heard": part}))
 
     def keep(self, cut: dict) -> None:
+        with self._lock:
+            self._keep(cut)
+
+    def take(self) -> Optional[dict]:
+        with self._lock:
+            return self._take()
+
+    def _keep(self, cut: dict) -> None:
         try:
             self.file.write_text(json.dumps({**cut, "at": time.time()}))
         except OSError:
             log.exception("could not keep the interruption")
 
-    def take(self) -> Optional[dict]:
+    def _take(self) -> Optional[dict]:
         try:
             cut = json.loads(self.file.read_text())
             self.file.unlink()

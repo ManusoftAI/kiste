@@ -122,7 +122,7 @@ def create_app(server: Server) -> FastAPI:
             return public(await wait_for(job["id"], wait), request)
         jobs.save(job)
         await anyio.to_thread.run_sync(voices.classify_upload, job["id"])
-        pipeline.queue.put(job["id"])
+        pipeline.submit(job["id"])
         return public(await wait_for(job["id"], wait), request)
 
     def known(job_id: str) -> str:
@@ -263,6 +263,8 @@ def create_app(server: Server) -> FastAPI:
             # The box reads at most 8 KB (firmware until 2026-12-22) and shows 512 bytes of the question; it takes the
             # answer from `text`. After a long recording the message did not fit and it waited forever.
             out.update(answer=None, transcript=(job.get("transcript") or "")[:500] or None)
+        if job.get("empty"):
+            out["empty"] = "yes"
         if len(parts) > after:
             n = after + 1
             out.update(ready="yes", part=n, url=f"{base}/parts/{n}",
@@ -279,6 +281,7 @@ def create_app(server: Server) -> FastAPI:
         if not 1 <= n <= len(parts):
             raise HTTPException(404, "no such part yet")
         path = jobs.dir(job_id) / parts[n - 1]
+        pipeline.interruptions.goes_on(job_id, n)
         if (alt := box_format(path, format)) is not None:
             return alt
         return FileResponse(path, media_type="audio/mp4", filename=f"part{n}.m4a")

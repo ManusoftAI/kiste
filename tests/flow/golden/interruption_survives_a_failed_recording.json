@@ -197,6 +197,7 @@
     "job": "<id1>"
    },
    "detail": "Ich habe nichts verstanden.",
+   "empty": true,
    "error": "Ich habe nichts verstanden.",
    "id": "<id3>",
    "input": "input.wav",

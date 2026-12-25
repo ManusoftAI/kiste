@@ -58,7 +58,7 @@ def test_error_comes_as_one_part(api):
     api.w.heard = ""
     j = upload(api).json()
     n = api.get(f"/api/jobs/{j['id']}/next?after=0").json()
-    assert (n["status"], n["ready"], n["more"], n["text"]) == ("error", "yes", "no", "Ich habe nichts verstanden.")
+    assert (n["status"], n["ready"], n["more"], n["text"], n["empty"]) == ("error", "yes", "no", "Ich habe nichts verstanden.", "yes")
 
 
 def test_same_id_is_one_question(api):

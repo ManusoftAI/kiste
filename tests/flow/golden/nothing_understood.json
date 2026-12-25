@@ -9,6 +9,7 @@
    "audio": "answer.m4a",
    "created": "<volatile>",
    "detail": "Ich habe nichts verstanden.",
+   "empty": true,
    "error": "Ich habe nichts verstanden.",
    "id": "<id1>",
    "input": "input.wav",
@@ -71,6 +72,7 @@
    "next after=0",
    {
     "answer": null,
+    "empty": "yes",
     "more": "no",
     "part": 1,
     "ready": "yes",

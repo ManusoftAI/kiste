@@ -151,5 +151,8 @@ on the box. The box knows no vendors, so a new one needs no new firmware.
 ## License
 
 [AGPL-3.0-or-later](LICENSE), with an exception for Espressif's libraries in the firmware: [NOTICE.md](NOTICE.md).
+
+Free for everybody, companies included, as long as you follow the AGPL: whoever passes on the Kiste, or offers a changed version over a
+network, has to offer the source code as well. If that does not fit your product, there is a [commercial license](COMMERCIAL.md).
 You may build, change and sell it. If you pass on a changed version or offer it as a service, its source has to be open too.
 The name, the logo and the pictures are not included: [use your own](NOTICE.md#name-logo-and-pictures) for your own product.

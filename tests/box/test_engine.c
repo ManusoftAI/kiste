@@ -191,8 +191,40 @@ STORY(answer_lost_same_id)
     S->lose_replies = 1;
     speak(10, 3);
     sim_run(60);
-    CHECK(S->jobs_n == 1 && S->jobs[0].posts == 2, "%d jobs, %d uploads", S->jobs_n, S->jobs[0].posts);
+    CHECK(S->jobs_n == 1 && S->jobs[0].posts == 1, "%d jobs, %d uploads", S->jobs_n, S->jobs[0].posts);
     HEARD("pling plong play:1.1 play:1.2 ");
+}
+// On the way (25.12.2026): 60 s of recording were at the server, the key was pressed before its answer came. The box sent
+// them again, 36 s through the hotspot of a phone, and the new question waited behind them.
+static void answers_late(void) { S->latency = 4000000; }
+static void answers_fast(void) { S->latency = 0; }
+static void voice_not_checked_yet(void) { S->jobs[0].who[0] = 0; }
+static void voice_checked(void) { strcpy(S->jobs[0].who, "owner"); }
+DECL(pressed_before_the_receipt);
+STORY(pressed_before_the_receipt)
+{
+    answers_late();
+    speak(10, 3);
+    speak(14.5, 3);   // the first one has arrived, its receipt is on the way
+    sim_at(15, answers_fast);
+    sim_at(15, voice_not_checked_yet);
+    sim_at(18.2, voice_checked);
+    sim_run(80);
+    CHECK(S->jobs_n == 2 && S->jobs[0].posts == 1 && S->jobs[1].posts == 1, "%d jobs, uploaded %d and %d times", S->jobs_n,
+          S->jobs[0].posts, S->jobs[1].posts);
+    CHECK(heard_all(1) && heard_all(2), "%s", S->trace);
+    CHECK(rq_count() == 0 && !s_foreign, "queue %d, foreign %d", rq_count(), s_foreign);
+}
+DECL(sent_but_never_arrived);
+STORY(sent_but_never_arrived)   // everything is written, the server does not have it: send it again
+{
+    S->rate = 30000;
+    speak(10, 3);
+    sim_at(16, freeze);   // the last piece is written, but does not get through
+    sim_at(29, thaw);
+    sim_run(90);
+    CHECK(S->jobs_n == 1 && S->jobs[0].posts == 1 && heard_all(1), "%d jobs, %s", S->jobs_n, S->trace);
+    CHECK(rq_count() == 0, "queue %d", rq_count());
 }
 DECL(waiting_then_second_question);
 STORY(waiting_then_second_question)
@@ -1583,7 +1615,7 @@ int main(int argc, char **argv)
         T(meeting_in_peace), T(wifi_power_saving_stays_off), T(gong_only_with_the_answer), T(next_part_loaded_while_reading), T(second_question_while_loading_ahead), T(muted_while_loading_ahead),
         T(nothing_said_goes_on_with_the_answer), T(too_short_goes_on_with_the_answer), T(tapped_goes_on_with_the_answer), T(real_question_ends_the_answer),
         T(talking_looks_for_wifi_at_once), T(talks_about_a_meeting), T(every_topic_starts_empty), T(gong_of_an_app), T(nobody_is_there), T(meeting_waits_for_the_answer),
-        T(card_ready_after_the_recording),
+        T(card_ready_after_the_recording), T(pressed_before_the_receipt), T(sent_but_never_arrived),
     };
     // An error in a story has to be counted. Once it was not, and every run was "ok".
     sim_reset();

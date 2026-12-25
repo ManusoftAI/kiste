@@ -17,7 +17,7 @@ appears in the log of the server). Errors are `{"error": "…"}` with a fitting 
 | Field | |
 |---|---|
 | `audio` or `text` | the question. Audio in any format ffmpeg reads, up to 10 minutes |
-| `id` | a UUID you choose. Send the same one again after a broken connection: it stays one question |
+| `id` | a UUID you choose. Send the same one again after a broken connection: it stays one question. For a long recording, ask first whether it arrived: `GET /api/jobs/<id>`, 404 = send it again |
 | `new=1` | start a new conversation |
 | `source` | what is asking, e.g. `kitchen`. The voice check learns one voiceprint per source. `box` shortens some answers, see below |
 | `device` | a name for this very device, if several share the server. See `GET /api/jobs` |

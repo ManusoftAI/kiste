@@ -1324,6 +1324,39 @@ static void who_update(const char *who)
     }
 }
 
+// Sent completely, but no answer came (key pressed, Wi-Fi gone): perhaps the server has it. Also after deep sleep.
+static RTC_DATA_ATTR char s_no_receipt[40];
+
+// Ask for this recording before it is sent once more: a minute of it takes as long again through the hotspot of a phone.
+// Job ID and "created" like upload(). false = not there, or nobody answers: send it.
+static bool already_there(const char *rec, char *job_id, char *created)
+{
+    char url[200];
+    if (snprintf(url, sizeof(url), "%s/api/jobs/%s", box_server_url(), rec) >= (int)sizeof(url)) return false;
+    const int cap = 64 * 1024;
+    char *buf = heap_caps_malloc(cap, MALLOC_CAP_SPIRAM);
+    bool there = false;
+    // It may have arrived only just now: until the voice is checked, nobody knows whose answer this is
+    for (int i = 0; buf && !there && i < 4 && !interrupted(); i++) {
+        if (i) pause_ms(500);
+        if (http_get(url, buf, cap, 3000, 5000) != 200) break;
+        cJSON *j = cJSON_Parse(buf);
+        const char *id = cJSON_GetStringValue(cJSON_GetObjectItem(j, "id"));
+        const char *cr = cJSON_GetStringValue(cJSON_GetObjectItem(j, "created"));
+        const char *who = cJSON_GetStringValue(cJSON_GetObjectItem(j, "who"));
+        if (id && who) {
+            strlcpy(job_id, id, 40);
+            strlcpy(created, cr ? cr : "", 40);
+            who_update(who);
+            there = true;
+        }
+        cJSON_Delete(j);
+    }
+    free(buf);
+    ESP_LOGI(TAG, "recording %s sent before without a receipt: %s", rec, there ? "the server has it" : "send it again");
+    return there;
+}
+
 // Uploads a recording, returns job ID and "created". from_file: from the queue (rq_open before),
 // otherwise from RAM (s_pcm). m: ID, time of the recording, note about an interruption, length.
 // *refused: the server refuses it for good (empty, too big), another attempt does not help.
@@ -1396,6 +1429,7 @@ static bool upload(char *job_id, char *created, const rq_item_t *m, bool from_fi
         const int cap = 64 * 1024;
         char *buf = status == 200 ? heap_caps_malloc(cap, MALLOC_CAP_SPIRAM) : NULL;
         const bool body = buf && http_body(c, buf, cap, brk) > 0;
+        if (sent && !body && (status == 0 || status == 200)) strlcpy(s_no_receipt, m->id, sizeof(s_no_receipt));
         const int ms = (int)((esp_timer_get_time() - t0) / 1000);
         if (body) {
             ESP_LOGI(TAG, "Upload %u KB in %d ms (HTTP %d)%s", (unsigned)(total / 1024), ms, status,
@@ -1435,6 +1469,10 @@ static sr_result_t send_recording(char *job, char *created, const rq_item_t *m, 
         if (attempt) {
             if (from_file) pause_ms(1000); else vTaskDelay(pdMS_TO_TICKS(1000));
         }
+        if (strcmp(s_no_receipt, m->id) == 0 && already_there(m->id, job, created)) {
+            sent = true;
+            break;
+        }
         if (from_file) {
             rq_item_t it;
             if (!rq_open(m->id, &it)) return SR_FAILED;
@@ -1444,6 +1482,7 @@ static sr_result_t send_recording(char *job, char *created, const rq_item_t *m, 
             sent = upload(job, created, m, false, &refused);
         }
     }
+    if (sent && strcmp(s_no_receipt, m->id) == 0) s_no_receipt[0] = 0;
     if (sent && from_file) rq_remove(m->id);
     if (refused && from_file && !rq_reject(m->id)) return SR_FAILED;
     return sent ? SR_SENT : refused ? SR_REFUSED : SR_FAILED;

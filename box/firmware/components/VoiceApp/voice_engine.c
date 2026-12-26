@@ -73,7 +73,7 @@ static const char *TAG = "voice";
 #define QUEUE_CHECK_MS (15 * 1000)       // while recordings/answers of the queue are open
 #define RESEND_LIVE_US (120LL * 1000000)  // for this long after the recording, sending it late still counts as a normal question
 #define GONG_AGAIN_US (20LL * 1000000)   // in the dark, sound the gong again if nothing was heard for this long
-#define RESEND_CHECK_MS (5 * 1000)       // how often this is tried during that time
+#define RESEND_CHECK_MS (2 * 1000)       // pause between two attempts during that time: somebody is waiting for the answer
 #define HOLD_AWAKE_US (5LL * 60 * 1000000)   // for this long the box stays out of deep sleep for it
 
 static EventGroupHandle_t s_ev;

@@ -1061,6 +1061,37 @@ static void second_question_server_gone(void) { second_question(NET_SERVER_OFF);
 static void second_question_no_wifi(void) { second_question(NET_NO_WLAN); }
 static void second_question_lossy(void) { second_question(NET_LOSSY); }
 
+// 26.12.2026: the upload broke off, Wi-Fi was there again, and the box did nothing for up to 5 s, several times in a row.
+// Whoever has just asked is waiting: whenever the connection returns, the question goes out within 3 s.
+static int64_t s_back_at;
+static void back_again(void) { s_back_at = S->now; if (s_mode == NET_SERVER_OFF) srv_on(); else net_on(); }
+static void sent_soon_run(void)
+{
+    boot();
+    sim_at(9, s_mode == NET_SERVER_OFF ? srv_off : net_off);
+    speak(10, 3);
+    sim_at(s_offset, back_again);
+    sim_run(80);
+    CHECK(S->jobs_n == 1 && heard_all(1), "back at %.1f s: %d jobs", s_offset, S->jobs_n);
+    CHECK(S->jobs_n < 1 || S->jobs[0].at - s_back_at < 3000000, "mode %d, back at %.1f s: sent %.1f s later", s_mode, s_offset,
+          (double)(S->jobs[0].at - s_back_at) / 1e6);
+    fflush(stdout);
+    if (s_fail) _exit(1);
+}
+static void sent_soon(void)
+{
+    const net_t modes[] = {NET_SERVER_OFF, NET_NO_WLAN};
+    for (int m = 0; m < 2; m++) {
+        s_mode = modes[m];
+        for (s_offset = 35; s_offset < 42; s_offset += 0.7) {
+            cleanup_dir();
+            sim_reset();
+            sim_boot(sent_soon_run, false);
+            if (S->failed_starts) return;
+        }
+    }
+}
+
 DECL(too_short_while_sending);
 STORY(too_short_while_sending)
 {
@@ -1615,7 +1646,7 @@ int main(int argc, char **argv)
         T(meeting_in_peace), T(wifi_power_saving_stays_off), T(gong_only_with_the_answer), T(next_part_loaded_while_reading), T(second_question_while_loading_ahead), T(muted_while_loading_ahead),
         T(nothing_said_goes_on_with_the_answer), T(too_short_goes_on_with_the_answer), T(tapped_goes_on_with_the_answer), T(real_question_ends_the_answer),
         T(talking_looks_for_wifi_at_once), T(talks_about_a_meeting), T(every_topic_starts_empty), T(gong_of_an_app), T(nobody_is_there), T(meeting_waits_for_the_answer),
-        T(card_ready_after_the_recording), T(pressed_before_the_receipt), T(sent_but_never_arrived),
+        T(card_ready_after_the_recording), T(pressed_before_the_receipt), T(sent_but_never_arrived), T(sent_soon),
     };
     // An error in a story has to be counted. Once it was not, and every run was "ok".
     sim_reset();

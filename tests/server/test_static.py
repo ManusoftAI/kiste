@@ -269,6 +269,18 @@ def test_box_does_not_measure_for_the_access_point():
     assert re.findall(r"rm_enabled = (\d)", code) and "rm_enabled = 1" not in code
 
 
+def test_box_goes_straight_to_the_access_point_it_found():
+    """A second look through all channels cost 2.4 s. But only the first attempt: if that access point does not answer,
+    the driver must be free to take another one. And a pinned one must never get into the saved Wi-Fi."""
+    code = (ROOT / "box/firmware/components/system_status/system_status.cpp").read_text()
+    best = code[code.index("bool connectBestKnown()"):]
+    assert "std::exchange(_quick_connect, false)" in best
+    quick = best[best.index("if (quick) {"):best.index("esp_wifi_connect()")]
+    for part in ("WIFI_FAST_SCAN", "sta.channel = best->primary", "bssid_set = true", "WIFI_STORAGE_RAM"):
+        assert part in quick, part
+    assert len(re.findall(r"_quick_connect = true;", code)) == 2   # declaration, and once there is an address
+
+
 def test_wifi_comes_before_the_microphone_when_woken():
     """With the recording first, signing in to the Wi-Fi failed again and again after deep sleep. Whoever starts the
     Wi-Fi later must cope with a driver that runs already, otherwise the clock is never set."""

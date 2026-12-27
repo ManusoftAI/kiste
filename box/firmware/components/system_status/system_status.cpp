@@ -24,6 +24,7 @@
 #include <cctype>
 #include <cstring>
 #include <mutex>
+#include <utility>
 #include "box_battery.h"
 #include "box_config.h"
 #include "box_power.h"
@@ -975,6 +976,7 @@ private:
     void serviceWifiReconnect()
     {
         if (_remember_pending.exchange(false)) {
+            _quick_connect = true;   // that worked, the next connection may take the short way again
             rememberCurrent();
         }
         if (_wifi_event_connected.load()) {
@@ -1022,7 +1024,8 @@ private:
         wifi_config_t saved = {};
         if (esp_wifi_get_config(WIFI_IF_STA, &saved) == ESP_OK && saved.sta.ssid[0] &&
                 (saved.sta.scan_method != WIFI_ALL_CHANNEL_SCAN || saved.sta.sort_method != WIFI_CONNECT_AP_BY_SIGNAL ||
-                 saved.sta.rm_enabled || !saved.sta.btm_enabled)) {
+                 saved.sta.rm_enabled || !saved.sta.btm_enabled || saved.sta.bssid_set || saved.sta.channel)) {
+            saved.sta.channel = 0;
             saved.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
             saved.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
             saved.sta.rm_enabled = 0;
@@ -1213,9 +1216,20 @@ private:
         cfg.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
         cfg.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
         cfg.sta.btm_enabled = 1;
-        ESP_LOGI(TAG, "connecting to known Wi-Fi \"%s\" (%d dBm, %02x:%02x:%02x:%02x:%02x:%02x channel %d)", ssid,
+        // The scan above has just found the strongest access point: go straight there. Otherwise the driver looks through
+        // all channels once more, 2.4 s in which a question waits. Only the channel is not enough, with the scan of all
+        // channels it is just the first one. If that access point does not answer, the next attempt lets the driver
+        // choose again, it then takes another one, too.
+        const bool quick = std::exchange(_quick_connect, false) && best->primary;
+        if (quick) {
+            cfg.sta.scan_method = WIFI_FAST_SCAN;
+            cfg.sta.channel = best->primary;
+            cfg.sta.bssid_set = true;
+            std::memcpy(cfg.sta.bssid, best->bssid, sizeof(cfg.sta.bssid));
+        }
+        ESP_LOGI(TAG, "connecting to known Wi-Fi \"%s\" (%d dBm, %02x:%02x:%02x:%02x:%02x:%02x channel %d%s)", ssid,
                  best->rssi, best->bssid[0], best->bssid[1], best->bssid[2], best->bssid[3], best->bssid[4],
-                 best->bssid[5], best->primary);
+                 best->bssid[5], best->primary, quick ? ", directly" : "");
         _connect_best_rssi = best->rssi;   // serviceRoam compares it with where the driver really ends up
         std::memcpy(_connect_best_bssid, best->bssid, sizeof(_connect_best_bssid));
         esp_wifi_set_storage(WIFI_STORAGE_RAM);
@@ -1311,6 +1325,7 @@ private:
     int _roam_ema4 = 0;
     TickType_t _roam_last = 0;
     TickType_t _roam_cooldown = 0;
+    bool _quick_connect = true;   // only the monitor task: straight to the access point found, once per connection
     int _connect_best_rssi = -127;
     uint8_t _connect_best_bssid[6] = {};
     std::atomic<bool> _wifi_connecting = false;

@@ -150,3 +150,10 @@ CONFIG_ESP_WIFI_WNM_SUPPORT=y
 # and dropped to minimum speed. SACK reports the gaps one by one, buffer of 8 packets.
 CONFIG_LWIP_TCP_SACK_OUT=y
 CONFIG_LWIP_TCP_OOSEQ_MAX_PBUFS=8
+# Right after waking up single packets get lost. The first one was sent again only after 1.5 s, the second time after 3 s
+# more, a question hung for 4 s although the Wi-Fi was fine. lwIP counts in steps of twice the timer interval and needs
+# 3 of them, or it repeats packets that are only on their way: so steps of 0.2 s and 0.6 s to begin with, not just a
+# smaller RTO. Early packets are still kept for 9 s (15 x 0.6 s).
+CONFIG_LWIP_TCP_TMR_INTERVAL=100
+CONFIG_LWIP_TCP_RTO_TIME=600
+CONFIG_LWIP_TCP_OOSEQ_TIMEOUT=15

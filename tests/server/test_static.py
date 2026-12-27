@@ -281,6 +281,15 @@ def test_box_goes_straight_to_the_access_point_it_found():
     assert len(re.findall(r"_quick_connect = true;", code)) == 2   # declaration, and once there is an address
 
 
+def test_box_repeats_lost_packets_soon():
+    """lwIP needs 3 steps of its slow timer (2 x the interval), with fewer it repeats packets that are just on their way."""
+    for name in ("sdkconfig", "sdkconfig.defaults"):
+        cfg = dict(re.findall(r"^CONFIG_LWIP_TCP_(\w+)=(\d+)$", (ROOT / "box/firmware" / name).read_text(), re.M))
+        rto, step = int(cfg["RTO_TIME"]), 2 * int(cfg["TMR_INTERVAL"])
+        assert rto <= 600 and rto // step >= 3, name
+        assert rto * int(cfg["OOSEQ_TIMEOUT"]) >= 9000, name
+
+
 def test_wifi_comes_before_the_microphone_when_woken():
     """With the recording first, signing in to the Wi-Fi failed again and again after deep sleep. Whoever starts the
     Wi-Fi later must cope with a driver that runs already, otherwise the clock is never set."""

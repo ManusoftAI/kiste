@@ -30,6 +30,7 @@
 #include "box_tune.h"
 #include "box_power.h"
 #include "wifi_retry.h"
+#include "wifi_power.h"
 #include "esp_netif.h"
 // Kiste: switch "WireGuard" (Wi-Fi settings) = tunnel on/off now, in any Wi-Fi.
 // On every change to another Wi-Fi its own setting counts (box_config, new networks: on). Switching counts for the
@@ -570,6 +571,7 @@ private:
             case WIFI_EVENT_STA_START:
                 monitor->_wifi_started.store(true);
                 esp_wifi_set_ps(WIFI_PS_NONE);   // before connecting, see wifi_ps() in the voice engine
+                monitor->setWifiPower(WIFI_POWER_NO_SIGNAL, 0);
                 if (monitor->_wifi_enabled.load()) {
                     monitor->_wifi_reconnect_requested.store(true);
                 }
@@ -723,6 +725,7 @@ private:
                     next.wifi_connected = true;
                     next.wifi_rssi = access_point.rssi;
                     std::memcpy(next.wifi_ssid, access_point.ssid, sizeof(next.wifi_ssid) - 1);
+                    setWifiPower(access_point.rssi, 0);
                     serviceRoam(access_point);
                 } else if (next.wifi_enabled) {
                     next.wifi_connected = _wifi_event_connected.load();
@@ -974,6 +977,22 @@ public:
     void searchWifiNow() { _wifi_search_now.store(true); }
 
 private:
+    // Kiste: called every second while connected, too: the driver takes over limits from the access point and may change the value
+    void setWifiPower(int rssi, int failed)
+    {
+        const bool low = wifi_power_low(_power_low.load(), rssi, failed);
+        _power_low.store(low);
+        const int want = low ? cfg_tune(TUNE_wifi_power) : WIFI_POWER_FULL;
+        int8_t now = 0;
+        if (want == _power_want.load() && esp_wifi_get_max_tx_power(&now) == ESP_OK && now == _power_is.load()) return;
+        const esp_err_t result = esp_wifi_set_max_tx_power(static_cast<int8_t>(want * 4));   // steps of 0.25 dBm
+        esp_wifi_get_max_tx_power(&now);   // the driver knows only some values and rounds down
+        _power_is.store(now);
+        if (_power_want.exchange(want) != want || result != ESP_OK) {
+            ESP_LOGI(TAG, "Wi-Fi: transmitting with %d dBm (signal %d, failed %d): %s", now / 4, rssi, failed, esp_err_to_name(result));
+        }
+    }
+
     void serviceWifiReconnect()
     {
         if (_remember_pending.exchange(false)) {
@@ -984,6 +1003,7 @@ private:
             _wifi_retry_delay = 0;
             _wifi_searching = false;
             _wifi_search_now.store(false);
+            _wifi_failed = 0;
             return;
         }
         if (s_setup_hold.load()) {
@@ -1016,10 +1036,11 @@ private:
         _wifi_retry_delay = pdMS_TO_TICKS(wifi_retry_ms(pdTICKS_TO_MS(_wifi_retry_delay),
                                                         pdTICKS_TO_MS(now - _wifi_search_since) / 1000, on_battery));
         _wifi_connecting.store(true);
+        const int failed = _wifi_failed++;   // until it works
         // Kiste: set the saved configuration to "scan all channels, take the strongest access point"
         // (repeaters in the house); otherwise the ESP takes the first one it finds.
         // Just chosen in the settings: do not overrule this attempt
-        if (!_user_pick.exchange(false) && connectBestKnown()) {
+        if (!_user_pick.exchange(false) && connectBestKnown(failed)) {
             return;
         }
         wifi_config_t saved = {};
@@ -1034,6 +1055,7 @@ private:
             saved.sta.bssid_set = false;
             esp_wifi_set_config(WIFI_IF_STA, &saved);
         }
+        setWifiPower(WIFI_POWER_NO_SIGNAL, failed);
         const esp_err_t result = esp_wifi_connect();
         if (result == ESP_OK) {
             _last_wifi_connect_error = ESP_OK;
@@ -1167,7 +1189,7 @@ private:
     // Kiste: take the best known network in sight: home Wi-Fi if there, otherwise the
     // strongest known one. Only set in RAM, the saved Wi-Fi stays.
     // false = no known network in sight, then try the saved one as before.
-    bool connectBestKnown()
+    bool connectBestKnown(int failed)
     {
         wifi_scan_config_t scan = {};
         scan.show_hidden = false;
@@ -1234,6 +1256,7 @@ private:
         esp_wifi_set_storage(WIFI_STORAGE_RAM);
         esp_wifi_set_config(WIFI_IF_STA, &cfg);
         esp_wifi_set_storage(WIFI_STORAGE_FLASH);
+        setWifiPower(best->rssi, failed);
         const esp_err_t result = esp_wifi_connect();
         if (result != ESP_OK) {
             _wifi_connecting.store(false);
@@ -1324,6 +1347,10 @@ private:
     int _roam_ema4 = 0;
     TickType_t _roam_last = 0;
     TickType_t _roam_cooldown = 0;
+    std::atomic<bool> _power_low = true;   // setWifiPower(), from the event task and the monitor task
+    std::atomic<int> _power_want = 0;
+    std::atomic<int8_t> _power_is = 0;
+    int _wifi_failed = 0;         // only the monitor task: connections in a row that did not work
     bool _quick_connect = true;   // only the monitor task: straight to the access point found, once per connection
     int _connect_best_rssi = -127;
     uint8_t _connect_best_bssid[6] = {};

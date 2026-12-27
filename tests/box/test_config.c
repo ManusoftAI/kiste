@@ -454,6 +454,7 @@ static void test_tunes(void)
     factory();
     cfg_screen_times(&dim, &dark, &sleep);
     CHECK(dim == 20 && dark == 60 && sleep == 120 && cfg_tune(TUNE_roam_below) == -72);   // as before there was a server to ask
+    CHECK(cfg_tune(TUNE_wifi_power) == 11 && tunes("{\"wifi_power\":20}") && cfg_tune(TUNE_wifi_power) == 20 && tunes("{}"));
     CHECK(!tunes("{}"));                                    // nothing to change, nothing to write
     CHECK(tunes("{\"sleep_after\":30,\"roam_below\":-65,\"new_one\":1}") && !tunes("{\"roam_below\":-65,\"sleep_after\":30}"));
     reboot();

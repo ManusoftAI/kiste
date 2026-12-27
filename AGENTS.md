@@ -21,7 +21,7 @@ You run on the computer of the server, in the working folder of the user. This f
 | notes, a memory, "a second brain" | [docs/second-brain.md](docs/second-brain.md), second part | see there |
 | a model, voice or speech recognition that is not built in, another language | a file in `extensions/`, recipes in [docs/extend.md](docs/extend.md) | restart |
 | other colours and shapes on the display | a design, one JSON file on the memory card: [docs/designs.md](docs/designs.md) | restart of the box |
-| when the box dims, goes dark or falls asleep, battery warning, quiet hours, changing between access points | `[box]` in `config/kiste.toml` | restart, then the next start of the box or 15 minutes |
+| when the box dims, goes dark or falls asleep, battery warning, quiet hours, changing between access points, transmit power | `[box]` in `config/kiste.toml` | restart, then the next start of the box or 15 minutes |
 | Wi-Fi, servers, WireGuard, language of the box | not you: Settings → Setup on the box, see [docs/using.md](docs/using.md#setup-page) | at once |
 | anything else the server does | code in `kiste/` | restart |
 | anything else the box does, a new app for it | code in `box/firmware/`, see [its guide](box/firmware/README.md) | build and update |

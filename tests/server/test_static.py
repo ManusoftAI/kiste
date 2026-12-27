@@ -285,11 +285,20 @@ def test_box_does_not_measure_for_the_access_point():
     assert re.findall(r"rm_enabled = (\d)", code) and "rm_enabled = 1" not in code
 
 
+def test_box_transmits_with_less_power_from_the_start():
+    """With full power packets of the box got lost next to the access point. Every way to a connection has to set it, also the first."""
+    code = (ROOT / "box/firmware/components/system_status/system_status.cpp").read_text()
+    start = code[code.index("case WIFI_EVENT_STA_START:"):code.index("case WIFI_EVENT_STA_CONNECTED:")]
+    assert "setWifiPower(WIFI_POWER_NO_SIGNAL, 0);" in start
+    assert len(re.findall(r"setWifiPower\([^;]+, failed\);\n +const esp_err_t result = esp_wifi_connect\(\);", code)) == code.count("= esp_wifi_connect()")
+    assert "setWifiPower(access_point.rssi, 0);" in code and code.count("esp_wifi_set_max_tx_power") == 1
+
+
 def test_box_goes_straight_to_the_access_point_it_found():
     """A second look through all channels cost 2.4 s. But only the first attempt: if that access point does not answer,
     the driver must be free to take another one. And a pinned one must never get into the saved Wi-Fi."""
     code = (ROOT / "box/firmware/components/system_status/system_status.cpp").read_text()
-    best = code[code.index("bool connectBestKnown()"):]
+    best = code[code.index("bool connectBestKnown(int failed)"):]
     assert "std::exchange(_quick_connect, false)" in best
     quick = best[best.index("if (quick) {"):best.index("esp_wifi_connect()")]
     for part in ("WIFI_FAST_SCAN", "sta.channel = best->primary", "bssid_set = true", "WIFI_STORAGE_RAM"):

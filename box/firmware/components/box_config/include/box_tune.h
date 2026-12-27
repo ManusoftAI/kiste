@@ -20,7 +20,8 @@ extern "C" {
     X(quiet_from,               22,    0,   23)  /* o'clock: no gong for a meeting from here on. The same as quiet_until = never quiet */ \
     X(quiet_until,               8,    0,   23) \
     X(roam_below,              -72,  -90,  -50)  /* dBm: with a weaker signal the box looks for a better access point */ \
-    X(roam_gain,                 8,    3,   30)  /* dB it has to be better */
+    X(roam_gain,                 8,    3,   30)  /* dB it has to be better */ \
+    X(wifi_power,               11,    2,   20)  /* dBm: transmit power where the signal is good, 20 = always full, see wifi_power.h */
 
 enum {
 #define X(name, def, min, max) TUNE_##name,

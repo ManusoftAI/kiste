@@ -33,6 +33,7 @@ start c-probe gcc -std=gnu17 "${SAN[@]}" -D_GNU_SOURCE -I"$C/VoiceApp" -I"$C/box
 start c-local gcc -std=gnu17 "${SAN[@]}" -D_GNU_SOURCE -I"$C/box_service/include" -o "$OUT/local" "$HERE/test_local_name.c" -lpthread
 start c-update gcc -std=gnu17 "${SAN[@]}" -I"$C/box_service/include" -o "$OUT/update" "$HERE/test_update.c"
 start c-wifi gcc -std=gnu17 "${SAN[@]}" -I"$C/system_status/include" -o "$OUT/wifi" "$HERE/test_wifi_retry.c"
+start c-power gcc -std=gnu17 "${SAN[@]}" -I"$C/system_status/include" -o "$OUT/power" "$HERE/test_wifi_power.c"
 start c-log gcc "${FLAGS[@]}" -o "$OUT/log" "$HERE/test_log.c"
 start c-meeting gcc -std=gnu17 "${SAN[@]}" -D_GNU_SOURCE -DMF_ROOT='"sdcard"' -I"$C/MeetingApp" -I"$CJSON" -o "$OUT/meeting" "$HERE/test_meeting.c" "$C/MeetingApp/meeting_file.c" "$C/MeetingApp/meeting_list.c" "$CJSON/cJSON.c" -lm
 start c-config gcc "${FLAGS[@]}" -o "$OUT/config" "$HERE/test_config.c" "$CJSON/cJSON.c" -lm
@@ -45,6 +46,7 @@ start probe "$OUT/probe"
 start local "$OUT/local"
 start update "$OUT/update"
 start wifi "$OUT/wifi"
+start power "$OUT/power"
 start log "$OUT/log"
 start config "$OUT/config"
 start meeting "$OUT/meeting"

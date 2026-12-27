@@ -146,7 +146,7 @@ sleep_after = 30
 Then `kiste restart`. The box asks its first server for them at every start and every 15 minutes, and remembers them, so they also count
 where it does not reach the server. What you take out has its default again. A value that does not fit is refused at the restart.
 [config.example/kiste.toml](../config.example/kiste.toml) explains all of them: dimming, going dark and falling asleep, the battery warning,
-quiet hours for the gong of a meeting, how long missed answers are read out, and when the box looks for a better access point.
+quiet hours for the gong of a meeting, how long missed answers are read out, when the box looks for a better access point, and how strongly it transmits.
 
 The shorter `sleep_after`, the longer the battery lasts, but the more often a question starts with waking up, which takes the box some seconds longer
 to answer.

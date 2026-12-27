@@ -91,6 +91,7 @@
 # quiet_until = 8             # ... until here. The same number twice: at any time
 # roam_below = -72            # dBm: with a weaker signal it looks for a better access point ...
 # roam_gain = 8               # ... which has to be this much stronger (dB)
+# wifi_power = 11             # dBm: how strongly it transmits where the signal is good. 20 = always with full power
 
 # ---- names for your access points (BSSID) in the box's radio history
 

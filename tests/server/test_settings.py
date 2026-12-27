@@ -152,7 +152,8 @@ def test_nothing_personal_in_the_server():
 
 
 def test_nobody_is_named_in_the_repository():
-    """No exception for any file, not even this one: it once held the names it was looking for."""
+    """No exception for this file: it once held the names it was looking for. Only who owns the copyright has to be named,
+    in the two texts about the license."""
     if not private_words():
         pytest.skip("no config/private-words.txt")
     names = re.compile("|".join(private_words()), re.I)
@@ -167,5 +168,5 @@ def test_nobody_is_named_in_the_repository():
         except UnicodeDecodeError:
             continue
         found += [f"{name}:{n}: {m[0]}" for n, line in enumerate(lines, 1)
-                  for m in names.finditer(line) if "Copyright (C)" not in line]
+                  for m in names.finditer(line) if "Copyright (C)" not in line and name not in ("CLA.md", "COMMERCIAL.md")]
     assert not found

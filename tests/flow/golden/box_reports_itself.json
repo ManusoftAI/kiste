@@ -3,7 +3,7 @@
  "files": {
   "box-battery.csv": [
    "time,bat,mv,charging,screen,state,rssi,uptime,version,bssid,ch,ap",
-   "<time>,80,3900,1,on,idle,-60,5,v1,34e1a9ba2aca,6,attic"
+   "<time>,80,3900,1,on,idle,-60,5,v1,020000000001,6,attic"
   ],
   "box-charger.json": "file",
   "box-log/<day>.log": [

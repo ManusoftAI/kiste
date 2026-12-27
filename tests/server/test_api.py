@@ -219,8 +219,8 @@ def test_box_firmware(api, monkeypatch):
 
 
 def test_box_status_and_log(api):
-    api.w.box.ap_names["34e1a9ba2aca"] = "eg"
-    api.post("/api/box/status?bat=80&screen=on,x%0Ay&bssid=34:e1:a9:ba:2a:ca")
+    api.w.box.ap_names["020000000001"] = "eg"
+    api.post("/api/box/status?bat=80&screen=on,x%0Ay&bssid=02:00:00:00:00:01")
     row = api.w.box.battery_log.read_text().splitlines()
     assert len(row) == 2 and row[1].count(",") == row[0].count(",") and row[1].endswith(",eg")
     boot = uuid.uuid4().hex[:8]

@@ -45,7 +45,7 @@ instructions = "owner.md"
 [kids]
 enabled = true
 [access_points]
-34e1a9ba2aca = "attic"
+020000000001 = "attic"
 """
 
 

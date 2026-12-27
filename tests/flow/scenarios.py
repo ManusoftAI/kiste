@@ -377,7 +377,7 @@ def usage_tile(k):
 @scenario()
 def box_reports_itself(k):
     k.see("status", *k.request("POST", "/api/box/status?bat=80&mv=3900&charging=1&screen=on&state=idle&rssi=-60&uptime=5"
-                                       "&version=v1&icc=200&bssid=34:e1:a9:ba:2a:ca&ch=6"))
+                                       "&version=v1&icc=200&bssid=02:00:00:00:00:01&ch=6"))
     for _ in range(2):
         k.see("log", *k.request("POST", "/api/box/log?boot=ab12&pos=0&uptime=5&version=v1", b"line 1\n\nline 2\n"))
     k.see("log too large", *k.request("POST", "/api/box/log", b"x" * 70000))

@@ -1275,20 +1275,23 @@ static bool server_reachable(void)
 }
 
 // After an early start from deep sleep the recording is done before the Wi-Fi is up: wait up to 15 s.
-// Do not ask before ~5.5 s of uptime, the network stack is only created after ~4.5 s.
+// Use the time to put it onto the card, so that it can go out as soon as there is an address. Only if the card is
+// not ready by 5.5 s of uptime, go without it.
+static bool rec_to_card(void);
 static bool wait_network(void)
 {
     int64_t until = esp_timer_get_time() + 15000000LL;
     if (!online()) box_wifi_search_now();
     for (;;) {
-        if (esp_timer_get_time() > 5500000LL && network_up()) {
+        rec_to_card();
+        if ((s_board_ready || esp_timer_get_time() > 5500000LL) && network_up()) {
             // Woken by the talk key, the engine asked for this before Wi-Fi was running, and it had no effect:
             // the first upload then went out with power saving on
             wifi_ps(WIFI_PS_NONE);
             return true;
         }
         if (esp_timer_get_time() > until || interrupted()) return false;
-        vTaskDelay(pdMS_TO_TICKS(200));
+        vTaskDelay(pdMS_TO_TICKS(50));
     }
 }
 

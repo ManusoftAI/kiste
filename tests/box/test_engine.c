@@ -96,6 +96,32 @@ DECL(card_ready_after_the_recording);
 static void card_ready_after_the_recording_run(void) { woken_card_late(70, 1); }
 static void card_ready_after_the_recording(void) { sim_boot(card_ready_after_the_recording_run, true); }
 
+// The recording waits on the card for the Wi-Fi (in the simulation there after 4.5 s) and goes out at once. If the card
+// takes longer than the Wi-Fi, the question waits for it, but not beyond 5.5 s.
+static void woken_and_sent(double board, double from, double to)
+{
+    const int64_t start = S->now;
+    ve_init();
+    ve_set_foreground_cb(front);
+    speak(0.9, 2);
+    sim_at(board, ve_board_ready);
+    sim_run(40);
+    const double at = (S->jobs[0].at - start) / 1e6;
+    CHECK(S->jobs_n == 1 && at >= from && at <= to, "%d jobs, the first one after %.2f s", S->jobs_n, at);
+    HEARD("pling plong play:1.1 play:1.2 ");
+    fflush(stdout);
+    if (s_fail) _exit(1);
+}
+DECL(woken_and_sent_at_once);
+static void woken_and_sent_at_once_run(void) { woken_and_sent(4.0, 4.5, 5.1); }
+static void woken_and_sent_at_once(void) { sim_boot(woken_and_sent_at_once_run, true); }
+DECL(woken_and_the_card_is_late);
+static void woken_and_the_card_is_late_run(void) { woken_and_sent(5.0, 5.0, 5.45); }
+static void woken_and_the_card_is_late(void) { sim_boot(woken_and_the_card_is_late_run, true); }
+DECL(woken_and_no_card);
+static void woken_and_no_card_run(void) { woken_and_sent(9.0, 5.5, 6.1); }
+static void woken_and_no_card(void) { sim_boot(woken_and_no_card_run, true); }
+
 DECL(question);
 STORY(question)
 {
@@ -1646,7 +1672,7 @@ int main(int argc, char **argv)
         T(meeting_in_peace), T(wifi_power_saving_stays_off), T(gong_only_with_the_answer), T(next_part_loaded_while_reading), T(second_question_while_loading_ahead), T(muted_while_loading_ahead),
         T(nothing_said_goes_on_with_the_answer), T(too_short_goes_on_with_the_answer), T(tapped_goes_on_with_the_answer), T(real_question_ends_the_answer),
         T(talking_looks_for_wifi_at_once), T(talks_about_a_meeting), T(every_topic_starts_empty), T(gong_of_an_app), T(nobody_is_there), T(meeting_waits_for_the_answer),
-        T(card_ready_after_the_recording), T(pressed_before_the_receipt), T(sent_but_never_arrived), T(sent_soon),
+        T(card_ready_after_the_recording), T(woken_and_sent_at_once), T(woken_and_the_card_is_late), T(woken_and_no_card), T(pressed_before_the_receipt), T(sent_but_never_arrived), T(sent_soon),
     };
     // An error in a story has to be counted. Once it was not, and every run was "ok".
     sim_reset();

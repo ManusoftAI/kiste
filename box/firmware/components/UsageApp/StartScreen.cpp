@@ -8,6 +8,7 @@
 // at lv_layer_top instead of here.
 // An app opened from here returns to the same page when it is closed.
 #include <atomic>
+#include "box_tune.h"
 #include "box_lang.h"
 #include <cstdio>
 #include <cstring>
@@ -234,8 +235,8 @@ static void update_clock(void)
     }
     if (ve_has_new()) snprintf(wait, sizeof(wait), tr("New answer"));
     if (strcmp(lv_label_get_text(s_held), wait) != 0) lv_label_set_text(s_held, wait);
-    idle_view_set(lv_label_get_text(s_clock), line, pct >= 0 && pct <= 15 && !chg, wait);
-    lv_obj_set_style_text_color(s_bat, lv_color_hex(pct >= 0 && pct <= 15 && !chg ? UI_BAD : UI_FG), 0);
+    idle_view_set(lv_label_get_text(s_clock), line, pct >= 0 && pct <= cfg_tune(TUNE_battery_warning) && !chg, wait);
+    lv_obj_set_style_text_color(s_bat, lv_color_hex(pct >= 0 && pct <= cfg_tune(TUNE_battery_warning) && !chg ? UI_BAD : UI_FG), 0);
 }
 
 // Last successful request in NVS, so that the tile is not empty after start/wake-up

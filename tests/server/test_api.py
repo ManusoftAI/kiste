@@ -216,6 +216,10 @@ def test_box_firmware(api, monkeypatch):
     assert api.get("/api/box/firmware?version=0&ip=1.2.3.4&reset=panic").json() == {**m, "tz": "EST5EDT,M3.2.0,M11.1.0"}
     assert api.get("/api/box/firmware.bin").content == b"fw"
     assert json.loads(api.w.box.state_file.read_text())["reset"] == "panic"
+    assert api.get("/api/box/firmware?version=0&config=1").json()["config"] == {}   # all defaults, also those that were set before
+    api.w.box.settings = {"sleep_after": 30}
+    assert api.get("/api/box/firmware?version=0&config=1").json() == {**m, "tz": "EST5EDT,M3.2.0,M11.1.0", "config": {"sleep_after": 30}}
+    assert "config" not in api.get("/api/box/firmware?version=0").json()   # older boxes have no room for it
 
 
 def test_box_status_and_log(api):

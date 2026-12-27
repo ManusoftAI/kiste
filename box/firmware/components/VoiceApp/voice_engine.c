@@ -10,6 +10,7 @@
 #include "box_setup.h"
 #include "rec_queue.h"
 #include "box_config.h"
+#include "box_tune.h"
 #include "box_lang.h"
 #include "assets/clip_battery_de.h"
 #include "assets/clip_battery_en.h"
@@ -58,8 +59,8 @@ static const char *TAG = "voice";
 #define EV_GONG (1 << 9)                 // something of an app is ready, see ve_gong
 #define EV_READ BIT5                     // read out the answer to a saved question (tapped)
 
-#define BAT_LOW_PCT 15                   // warn from here on (like the red symbol on the start screen)
-#define BAT_OK_PCT 25                    // only above this (or on the cable) the next warning counts again
+#define BAT_LOW_PCT cfg_tune(TUNE_battery_warning)   // warn from here on (like the red symbol on the start screen)
+#define BAT_OK_PCT (BAT_LOW_PCT + 10)    // only above this (or on the cable) the next warning counts again
 
 #define NEXT_WAIT_S 7                    // so long the server holds back "no part yet". If the answer gets lost in a gap of
 #define NEXT_LOST_MS 10000               // the Wi-Fi, the box only notices after NEXT_LOST_MS: both were 25 and 35 s
@@ -67,9 +68,9 @@ static const char *TAG = "voice";
 #ifndef BOX_STATUS_REPORT
 #define BOX_STATUS_REPORT 1              // battery report to the server (0 = off)
 #endif
-#define STATUS_EVERY_MS (60 * 1000)      // how often the box reports battery and state to the server
+#define STATUS_EVERY_S 60                // how often the box reports battery and state to the server
 #define CHECK_EVERY_MS (60 * 1000)       // how often to look for missed answers when idle
-#define REPLAY_MAX_AGE_S (6 * 3600)      // older missed answers are not read out any more
+#define REPLAY_MAX_AGE_S (cfg_tune(TUNE_late_answers) * 3600)   // older missed answers are not read out any more
 #define QUEUE_CHECK_MS (15 * 1000)       // while recordings/answers of the queue are open
 #define RESEND_LIVE_US (120LL * 1000000)  // for this long after the recording, sending it late still counts as a normal question
 #define GONG_AGAIN_US (20LL * 1000000)   // in the dark, sound the gong again if nothing was heard for this long
@@ -2319,6 +2320,14 @@ static void log_upload(const cfg_server_t *home, uint64_t *log_pos, char *buf, s
     }
 }
 
+// A box that soon falls asleep again reports more often, otherwise neither battery nor log would ever arrive
+static int status_every_s(void)
+{
+    int dim, dark, sleep;
+    cfg_screen_times(&dim, &dark, &sleep);
+    return sleep / 2 < STATUS_EVERY_S ? sleep / 2 : STATUS_EVERY_S;
+}
+
 // Reports battery, state and access point every minute (server: data/box-battery.csv), also while the box
 // waits, and uploads the new log lines (server: data/box-log/). So the log survives switching the box
 // off and on; /lastlog only survives software restarts.
@@ -2329,7 +2338,7 @@ static void __attribute__((unused)) status_task(void *arg)
     const size_t chunk = 8192;
     char *buf = heap_caps_malloc(chunk, MALLOC_CAP_SPIRAM);
     for (;;) {
-        vTaskDelay(pdMS_TO_TICKS(STATUS_EVERY_MS));
+        vTaskDelay(pdMS_TO_TICKS(1000 * status_every_s()));
         int pct = -1, mv = 0;
         bool chg = false;
         const cfg_server_t *home = cfg_server_home();

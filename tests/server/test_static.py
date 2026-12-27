@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from kiste.box import SETTINGS
+
 ROOT = Path(__file__).resolve().parents[2]
 COMP = ROOT / "box/firmware/components"
 UI = [p for d in ("Settings", "VoiceApp", "UsageApp") for p in (COMP / d).rglob("*.[ch]pp")]
@@ -261,6 +263,20 @@ def test_an_update_waits_longer_than_a_recording_can_take():
     assert minutes * 60 > longest and re.findall(r"^ +wait_until_quiet\((\w+)\);", service, re.M) == ["QUIET_WAIT_S"] * 2
     # a meeting can take hours: while it runs the waiting does not end
     assert re.search(r"busy\(void\) \{ return s_no_restart \|\|", service) and "busy(); i += !s_no_restart)" in service
+
+
+def test_box_and_server_know_the_same_settings():
+    """Names and limits in box_tune.h and kiste/box.py, the defaults in the example, and the answer fits into the buffer of the box."""
+    lines = re.findall(r"^    X\((\w+), +(-?\d+), +(-?\d+), +(-?\d+)\)",
+                       (ROOT / "box/firmware/components/box_config/include/box_tune.h").read_text(), re.M)
+    assert {name: (int(low), int(high)) for name, _, low, high in lines} == SETTINGS
+    example = (ROOT / "config.example/kiste.toml").read_text()
+    for name, default, *_ in lines:
+        assert re.search(rf"^# {name} = {default}\b", example, re.M), name
+    service = (ROOT / "box/firmware/components/box_service/box_service.c").read_text()
+    room = int(re.search(r"char buf\[(\d+)\]", service[service.index("static bool fetch_manifest"):])[1])
+    largest = {"version": "x" * 31, "size": 10**7, "sha256": "x" * 64, "tz": "x" * 47, "config": {n: -99999 for n in SETTINGS}}
+    assert len(json.dumps(largest)) < room
 
 
 def test_box_does_not_measure_for_the_access_point():

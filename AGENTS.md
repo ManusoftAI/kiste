@@ -20,6 +20,7 @@ You run on the computer of the server, in the working folder of the user. This f
 | notes, a memory, "a second brain" | [docs/second-brain.md](docs/second-brain.md), second part | see there |
 | a model, voice or speech recognition that is not built in, another language | a file in `extensions/`, recipes in [docs/extend.md](docs/extend.md) | restart |
 | other colours and shapes on the display | a design, one JSON file on the memory card: [docs/designs.md](docs/designs.md) | restart of the box |
+| when the box dims, goes dark or falls asleep, battery warning, quiet hours, changing between access points | `[box]` in `config/kiste.toml` | restart, then the next start of the box or 15 minutes |
 | Wi-Fi, servers, WireGuard, language of the box | not you: Settings → Setup on the box, see [docs/using.md](docs/using.md#setup-page) | at once |
 | anything else the server does | code in `kiste/` | restart |
 | anything else the box does, a new app for it | code in `box/firmware/`, see [its guide](box/firmware/README.md) | build and update |
@@ -92,6 +93,7 @@ box or phone ──recording──▶ api.py ─▶ voices.py ─▶ pipeline.py
 | the setup page for the phone | `box/firmware/components/box_service/setup.html`, `box_config/setup_api.c` | `tests/page` |
 | texts of the box | English in the code inside `tr("…")`, others in `box/firmware/components/box_config/lang/` | `tests/server/test_static.py` |
 | the short manual for users, a PDF of at most five pages: check it whenever something changes that users see, say or hear | `docs/manual/lang/<code>.json`, every language; `docs/manual/build.sh` prints it | `tests/server/test_static.py`, `docs/manual/build.sh` |
+| a value of the box that can be changed without new firmware | `box_config/include/box_tune.h`, `SETTINGS` in `kiste/box.py`, `config.example/kiste.toml` | `tests/box/test_config.c`, `tests/server/test_static.py` |
 | battery, sleep, keys | `box/firmware/components/box_power/box_power.c`, `VoiceApp/key_logic.c` | `tests/box/test_key.c` |
 
 ## Commands

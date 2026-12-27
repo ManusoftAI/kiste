@@ -6,7 +6,7 @@ import threading
 from pathlib import Path
 
 from . import apps, registry, restart
-from .box import Box
+from .box import Box, settings_for_box
 from .contracts import BrainError, Say, Turn, usage_shape
 from .conversation import HistoryMemory, Interruptions, SessionMemory
 from .jobs import Jobs
@@ -45,7 +45,7 @@ class Server:
         self._memories: dict[Path, object] = {}
         self.apps = apps.load(self._host)
         self.box = Box(s.data, s.path("firmware_dir", s.root / "box/dist"),
-                       {k.lower().replace(":", ""): v for k, v in s.table("access_points").items()})
+                       {k.lower().replace(":", ""): v for k, v in s.table("access_points").items()}, settings_for_box(s))
         if unknown := s.unknown():
             log.warning("%s: nobody knows these settings: %s", s.file, ", ".join(unknown))
 

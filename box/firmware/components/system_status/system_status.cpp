@@ -27,6 +27,7 @@
 #include <utility>
 #include "box_battery.h"
 #include "box_config.h"
+#include "box_tune.h"
 #include "box_power.h"
 #include "wifi_retry.h"
 #include "esp_netif.h"
@@ -1070,12 +1071,10 @@ private:
 
     // Kiste: own roaming when the signal is weak. Router/repeaters can also send the box on with
     // 802.11v, but do not do so reliably. If the smoothed signal is below
-    // ROAM_RSSI_DBM, the box looks for its network once; if another access point is at least
-    // ROAM_GAIN_DB stronger, it disconnects and serviceWifiReconnect takes the strongest (2-4 s pause).
+    // roam_below, the box looks for its network once; if another access point is at least
+    // roam_gain stronger (box_tune.h), it disconnects and serviceWifiReconnect takes the strongest (2-4 s pause).
     // No regular scans when the signal is good: they made downloads stall.
-    static constexpr int ROAM_RSSI_DBM = -72;
     static constexpr int ROAM_WEAK_DBM = -80;   // below this, scan more often
-    static constexpr int ROAM_GAIN_DB = 8;
     void serviceRoam(const wifi_ap_record_t &ap)
     {
         if (_manual_wifi_configuration.load() || s_setup_hold.load() || on_phone_hotspot()) {
@@ -1094,7 +1093,7 @@ private:
             // While connecting, a much stronger access point was in sight, but the driver has fallen back to a
             // weaker one (seen when the nearest one did not answer on wake-up and the box ended up with
             // -80 dBm): scan again after 3 s instead of 10 s.
-            if (_connect_best_rssi > -127 && ap.rssi + ROAM_GAIN_DB <= _connect_best_rssi &&
+            if (_connect_best_rssi > -127 && ap.rssi + cfg_tune(TUNE_roam_gain) <= _connect_best_rssi &&
                     std::memcmp(ap.bssid, _connect_best_bssid, sizeof(_connect_best_bssid)) != 0) {
                 ESP_LOGW(TAG, "Wi-Fi: weaker than expected (best one in the scan %d dBm), scanning again soon",
                          _connect_best_rssi);
@@ -1106,7 +1105,7 @@ private:
         _roam_ema4 += ap.rssi - _roam_ema4 / 4;   // moving average over ~4 s (values x4)
         const int rssi = _roam_ema4 / 4;
         const TickType_t now = xTaskGetTickCount();
-        if (rssi >= ROAM_RSSI_DBM || now - _roam_last < _roam_cooldown) {
+        if (rssi >= cfg_tune(TUNE_roam_below) || now - _roam_last < _roam_cooldown) {
             return;
         }
         _roam_last = now;
@@ -1153,7 +1152,7 @@ private:
             }
             return;
         }
-        if (best == nullptr || best->rssi < rssi + ROAM_GAIN_DB) {
+        if (best == nullptr || best->rssi < rssi + cfg_tune(TUNE_roam_gain)) {
             ESP_LOGI(TAG, "roaming: %d dBm, no access point that is clearly better (best other %d dBm)", rssi,
                      best ? best->rssi : -127);
             return;

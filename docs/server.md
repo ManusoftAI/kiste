@@ -108,6 +108,23 @@ This needs Linux and Docker, with the image loaded once: `docker pull debian:tri
 in `data/kids/` for 30 days, the recording is deleted after recognition. After another voice has spoken, the box holds back the
 owner's waiting answers until the owner speaks again.
 
+## Settings of the box
+
+Some values of the box can be changed without new firmware, under `[box]` in `config/kiste.toml`. For example, to let it fall asleep after 30 seconds:
+
+```toml
+[box]
+sleep_after = 30
+```
+
+Then `kiste restart`. The box asks its first server for them at every start and every 15 minutes, and remembers them, so they also count
+where it does not reach the server. What you take out has its default again. A value that does not fit is refused at the restart.
+[config.example/kiste.toml](../config.example/kiste.toml) explains all of them: dimming, going dark and falling asleep, the battery warning,
+quiet hours for the gong of a meeting, how long missed answers are read out, and when the box looks for a better access point.
+
+The shorter `sleep_after`, the longer the battery lasts, but the more often a question starts with waking up, which takes the box some seconds longer
+to answer.
+
 ## iOS Shortcuts
 
 `kiste phone` shows a code in the terminal. Scan it with the camera of the iPhone: a page of your own server opens, copies the connection (address and

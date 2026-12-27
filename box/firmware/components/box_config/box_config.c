@@ -6,6 +6,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include "box_lang.h"
+#include "box_tune.h"
+#include "cJSON.h"
 #include "esp_log.h"
 #include "nvs.h"
 // Optional first content, written by box/build.sh from the private .env. Imported once, then only NVS counts.
@@ -30,6 +32,7 @@ static uint8_t s_place[256];       // by number: 1 + PLACE_..., 0 = never chosen
 static char s_lang[8], s_lang_used[8];   // empty = never chosen
 static char s_design[24];                // empty = never chosen
 static char s_tz[48];                    // empty = no server has told yet
+static int16_t s_tune[TUNES];
 static cfg_wg_t s_wg, s_wg_used;   // host empty = none
 
 static bool blob_get(const char *space, const char *key, void *out, size_t n)
@@ -100,6 +103,24 @@ static void import_wg(void)
 #endif
 }
 
+static const struct { const char *name; int16_t def, min, max; } TUNE[TUNES] = {
+#define X(name, def, min, max) {#name, def, min, max},
+    BOX_TUNES(X)
+#undef X
+};
+
+static int16_t tune_fit(int which, double v)   // out of range or no number: the default
+{
+    return v >= TUNE[which].min && v <= TUNE[which].max ? (int16_t)v : TUNE[which].def;
+}
+
+// Another number of values after an update: the defaults, until the server is reached a few seconds later
+static void load_tunes(void)
+{
+    const bool ok = blob_get("kiste", "tunes", s_tune, sizeof(s_tune));
+    for (int i = 0; i < TUNES; i++) s_tune[i] = ok ? tune_fit(i, s_tune[i]) : TUNE[i].def;
+}
+
 static void load(void)
 {
     if (s_loaded) return;
@@ -136,6 +157,7 @@ static void load(void)
     strcpy(s_lang_used, s_lang);
     if (!blob_get("kiste", "tz", s_tz, sizeof(s_tz)) || s_tz[sizeof(s_tz) - 1]) memset(s_tz, 0, sizeof(s_tz));
     if (!blob_get("kiste", "design", s_design, sizeof(s_design)) || s_design[sizeof(s_design) - 1]) memset(s_design, 0, sizeof(s_design));
+    load_tunes();
     s_used = &s_first;
     *s_used = s_book;
     s_wg_used = s_wg;
@@ -620,6 +642,44 @@ bool cfg_lang_set(const char *code)
     const bool ok = blob_set("lang", s_lang, sizeof(s_lang));
     unlock();
     return ok;
+}
+
+int cfg_tune(int which)
+{
+    lock();
+    const int v = s_tune[which];
+    unlock();
+    return v;
+}
+
+bool cfg_tunes_set(const cJSON *config)
+{
+    if (!cJSON_IsObject(config)) return false;   // a server from before this: what is stored stays
+    int16_t now[TUNES];
+    for (int i = 0; i < TUNES; i++) {
+        const cJSON *v = cJSON_GetObjectItem(config, TUNE[i].name);
+        now[i] = cJSON_IsNumber(v) ? tune_fit(i, v->valuedouble) : TUNE[i].def;
+    }
+    lock();
+    const bool changed = memcmp(now, s_tune, sizeof(now)) != 0;   // written only then
+    if (changed) {
+        memcpy(s_tune, now, sizeof(now));
+        blob_set("tunes", s_tune, sizeof(s_tune));
+    }
+    unlock();
+    for (int i = 0; changed && i < TUNES; i++) {
+        if (now[i] != TUNE[i].def) ESP_LOGI(TAG, "from the server: %s = %d", TUNE[i].name, now[i]);
+    }
+    return changed;
+}
+
+void cfg_screen_times(int *dim, int *dark, int *sleep)
+{
+    *sleep = cfg_tune(TUNE_sleep_after);
+    *dark = cfg_tune(TUNE_dark_after);
+    *dim = cfg_tune(TUNE_dim_after);
+    if (*dark > *sleep) *dark = *sleep;
+    if (*dim > *dark) *dim = *dark;
 }
 
 const char *cfg_tz(void)

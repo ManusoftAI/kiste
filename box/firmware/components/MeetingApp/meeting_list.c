@@ -76,13 +76,18 @@ int ml_merge(const mf_card_t *card, int cards, const ml_item_t *server, int serv
     return n;
 }
 
-bool ml_night(int minute) { return minute >= 0 && (minute < 8 * 60 || minute >= 22 * 60); }
+bool ml_night(const ml_times_t *times, int minute)
+{
+    const int from = times->quiet_from * 60, until = times->quiet_until * 60;
+    if (minute < 0) return false;
+    return from <= until ? minute >= from && minute < until : minute >= from || minute < until;
+}
 
-int ml_alarm(int tries, int seconds, int minute)
+int ml_alarm(const ml_times_t *times, int tries, int seconds, int minute)
 {
     static const int AGAIN_MIN[] = {5, 10, 20, 30, 60, 60, 120};
     if (tries < 0 || tries > (int)(sizeof(AGAIN_MIN) / sizeof(AGAIN_MIN[0]))) return 0;
     // An hour takes the server about 10 to 20 minutes, then come title and minutes
-    const int wait = tries ? AGAIN_MIN[tries - 1] * 60 : 180 + seconds / 5;
-    return minute >= 0 && ml_night((minute + wait / 60) % (24 * 60)) ? 0 : wait;
+    const int wait = tries ? AGAIN_MIN[tries - 1] * 60 : times->first + seconds / 5;
+    return minute >= 0 && ml_night(times, (minute + wait / 60) % (24 * 60)) ? 0 : wait;
 }

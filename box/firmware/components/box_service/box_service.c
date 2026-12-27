@@ -32,6 +32,7 @@
 #include "esp_attr.h"
 #include "esp_mac.h"
 #include "box_config.h"
+#include "box_tune.h"
 #include "box_lang.h"
 #include "box_setup.h"
 #include "update_choice.h"
@@ -150,14 +151,14 @@ static bool fetch_manifest(char *version, size_t vlen)
 {
     const cfg_server_t *s = cfg_server_home();
     char url[256];
-    snprintf(url, sizeof(url), "%s/api/box/firmware?version=%s&ip=%s&reset=%s", s->url, box_version(), s_ip,
+    snprintf(url, sizeof(url), "%s/api/box/firmware?config=1&version=%s&ip=%s&reset=%s", s->url, box_version(), s_ip,
              reset_reason());
     esp_http_client_config_t cfg = {.url = url, .timeout_ms = 8000};
     esp_http_client_handle_t c = esp_http_client_init(&cfg);
     if (!c) return false;
     set_auth(c, s);
     bool ok = false;
-    char buf[512] = {0};
+    char buf[1024] = {0};
     if (esp_http_client_open(c, 0) == ESP_OK) {
         esp_http_client_fetch_headers(c);
         int status = esp_http_client_get_status_code(c);
@@ -169,6 +170,7 @@ static bool fetch_manifest(char *version, size_t vlen)
             setenv("TZ", cfg_tz(), 1);
             tzset();
         }
+        if (cfg_tunes_set(cJSON_GetObjectItem(j, "config"))) ESP_LOGI(TAG, "new settings from the server");
         if (status == 200) {   // a server without firmware is reached as well
             strlcpy(version, cJSON_IsString(v) ? v->valuestring : "", vlen);
             ok = true;

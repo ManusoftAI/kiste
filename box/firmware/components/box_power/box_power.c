@@ -11,6 +11,7 @@
 // (the IRQ output of the AXP2101 is not connected to the ESP, so PWR cannot).
 
 #include "box_power.h"
+#include "box_tune.h"
 
 #include <stdatomic.h>
 #include <string.h>
@@ -41,10 +42,7 @@ static const char *TAG = "box_power";
 
 #define KEY_GPIO          GPIO_NUM_18
 #define HOME_GPIO         GPIO_NUM_0   // left key (BOOT), wakes as well
-#define DIM_PERCENT       10
-#define DIM_MS_BATTERY    (20 * 1000)
-#define OFF_MS_BATTERY    (60 * 1000)
-#define DEEP_MS_BATTERY   (2 * 60 * 1000)    // time until deep sleep (dark, but Wi-Fi on: ~40 mA)
+#define DIM_PERCENT       cfg_tune(TUNE_dim_brightness)   // the times come from cfg_screen_times (dark, but Wi-Fi on: ~40 mA)
 #define USB_FACTOR        2            // twice as long on the cable
 #define LOOP_MS           100
 
@@ -507,15 +505,17 @@ static void power_task(void *arg)
         } else if (s_alone) {
             if ((s_alone_done || now > ALONE_US) && !(s_hold_cb && s_hold_cb())) deep_sleep();
         } else {
-            int f = s_usb ? USB_FACTOR : 1;
+            int dim, dark, sleep;
+            cfg_screen_times(&dim, &dark, &sleep);
+            const int64_t f = 1000 * (s_usb ? USB_FACTOR : 1);
             int64_t idle_ms = (now - s_last_activity_us) / 1000;
-            if (s_screen == BOX_SCREEN_ON && idle_ms >= (int64_t)DIM_MS_BATTERY * f) {
+            if (s_screen == BOX_SCREEN_ON && idle_ms >= dim * f) {
                 screen_dim();
-            } else if (s_screen == BOX_SCREEN_DIM && idle_ms < (int64_t)DIM_MS_BATTERY * f) {
+            } else if (s_screen == BOX_SCREEN_DIM && idle_ms < dim * f) {
                 screen_on();   // touch used
-            } else if (s_screen == BOX_SCREEN_DIM && idle_ms >= (int64_t)OFF_MS_BATTERY * f) {
+            } else if (s_screen == BOX_SCREEN_DIM && idle_ms >= dark * f) {
                 screen_off();
-            } else if (s_screen == BOX_SCREEN_OFF && idle_ms >= (int64_t)DEEP_MS_BATTERY * f &&   // also on the cable: the AXP goes on charging
+            } else if (s_screen == BOX_SCREEN_OFF && idle_ms >= sleep * f &&   // also on the cable: the AXP goes on charging
                        !(s_hold_cb && s_hold_cb())) {   // saved recordings: send them first
                 deep_sleep();
             }
@@ -662,8 +662,9 @@ void box_power_start(void)
     sleep_stats_report();
     s_last_activity_us = esp_timer_get_time();
     xTaskCreate(power_task, "box_power", 4096, NULL, 4, NULL);
-    ESP_LOGI(TAG, "running: dim %d s, off %d s, deep sleep %d min (battery)",
-             DIM_MS_BATTERY / 1000, OFF_MS_BATTERY / 1000, DEEP_MS_BATTERY / 60000);
+    int dim, dark, sleep;
+    cfg_screen_times(&dim, &dark, &sleep);
+    ESP_LOGI(TAG, "running: dim %d s, off %d s, deep sleep %d s (battery)", dim, dark, sleep);
 }
 
 void box_power_set_home_cb(void (*cb)(void))

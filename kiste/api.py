@@ -304,8 +304,8 @@ def create_app(server: Server) -> FastAPI:
         return server.usage(refresh)
 
     @app.get("/api/box/firmware", dependencies=protected)
-    def box_firmware(request: Request, version: str = "", ip: str = "", reset: str = "") -> JSONResponse:
-        manifest = box.manifest(version, ip or (request.client.host if request.client else ""), reset)
+    def box_firmware(request: Request, version: str = "", ip: str = "", reset: str = "", config: int = 0) -> JSONResponse:
+        manifest = box.manifest(version, ip or (request.client.host if request.client else ""), reset, bool(config))
         return JSONResponse(manifest if "version" in manifest else {"error": "no firmware built", **manifest})   # not 404: the box
         # would take the server for unreachable and ask every minute
 

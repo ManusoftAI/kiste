@@ -89,7 +89,7 @@ For a device that updates itself like the box:
 
 | Call | |
 |---|---|
-| `GET /api/box/firmware?version=…&ip=…&reset=…` | `{"version", "size", "sha256"}` of the newest firmware, no `version` if there is none. In both cases `tz`, the time zone of the server for the clock of the box, as in `CET-1CEST,M3.5.0,M10.5.0/3` |
+| `GET /api/box/firmware?version=…&ip=…&reset=…` | `{"version", "size", "sha256"}` of the newest firmware, no `version` if there is none. In both cases `tz`, the time zone of the server for the clock of the box, as in `CET-1CEST,M3.5.0,M10.5.0/3`. With `config=1` also `config`, what is set under `[box]` in `config/kiste.toml`, as in `{"sleep_after": 30}`: whole numbers, and what is missing has its default |
 | `GET /api/box/firmware.bin` | the file |
 | `POST /api/box/status?bat=…&mv=…&charging=…&rssi=…` | battery and signal, once a minute |
 | `POST /api/box/log?boot=…&pos=…` | new log lines as the body, at most 64 KB. The same `boot` and `pos` again is no duplicate |

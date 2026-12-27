@@ -6,6 +6,7 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include "box_power.h"
+#include "box_tune.h"
 #include "box_service.h"
 #include "box_config.h"
 #include "net_probe.h"
@@ -189,6 +190,14 @@ bool box_wg_wanted(void) { return S->tunnel_wanted && S->server == 1; }
 bool box_server_path(void) { return !box_wg_wanted() || S->tunnel_up; }
 void box_wg_notify(void) {}
 const char *cfg_lang(void) { return "en"; }
+int cfg_tune(int which)
+{
+#define X(name, def, min, max) def,
+    static const int DEF[] = {BOX_TUNES(X)};
+#undef X
+    return DEF[which];
+}
+void cfg_screen_times(int *dim, int *dark, int *sleep) { *dim = 20; *dark = 60; *sleep = 120; }
 int cfg_server_id(void) { return S->server; }
 // Setup: next = the server used then, 0 = nothing changed
 int cfg_servers_next_id(void) { return S->next_server; }

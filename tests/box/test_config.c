@@ -440,6 +440,38 @@ static void test_time_zone(void)
     CHECK(cfg_tz_set("<+04>-4") && !strcmp(cfg_tz(), "<+04>-4"));
 }
 
+static bool tunes(const char *json)
+{
+    cJSON *j = cJSON_Parse(json);
+    const bool r = cfg_tunes_set(j);
+    cJSON_Delete(j);
+    return r;
+}
+
+static void test_tunes(void)
+{
+    int dim, dark, sleep;
+    factory();
+    cfg_screen_times(&dim, &dark, &sleep);
+    CHECK(dim == 20 && dark == 60 && sleep == 120 && cfg_tune(TUNE_roam_below) == -72);   // as before there was a server to ask
+    CHECK(!tunes("{}"));                                    // nothing to change, nothing to write
+    CHECK(tunes("{\"sleep_after\":30,\"roam_below\":-65,\"new_one\":1}") && !tunes("{\"roam_below\":-65,\"sleep_after\":30}"));
+    reboot();
+    CHECK(cfg_tune(TUNE_sleep_after) == 30 && cfg_tune(TUNE_roam_below) == -65);
+    cfg_screen_times(&dim, &dark, &sleep);
+    CHECK(dim == 20 && dark == 30 && sleep == 30);          // only a dark box falls asleep
+    CHECK(!cfg_tunes_set(NULL) && !tunes("[]") && cfg_tune(TUNE_sleep_after) == 30);   // an old server says nothing
+    CHECK(tunes("{\"sleep_after\":0,\"roam_below\":\"x\"}") && cfg_tune(TUNE_sleep_after) == 120 && cfg_tune(TUNE_roam_below) == -72);
+    CHECK(tunes("{\"sleep_after\":1e9,\"dark_after\":5}") && cfg_tune(TUNE_sleep_after) == 120);
+    cfg_screen_times(&dim, &dark, &sleep);
+    CHECK(dim == 5 && dark == 5 && sleep == 120);
+    CHECK(tunes("{}") && cfg_tune(TUNE_dark_after) == 60);   // taken out at the server: the default again
+    int16_t fewer[TUNES - 1] = {99};                        // left by a version with another number of them
+    blob_set("tunes", fewer, sizeof(fewer));
+    reboot();
+    CHECK(cfg_tune(TUNE_dim_after) == 20);
+}
+
 static void test_usb(void)
 {
     static setup_usb_t u;
@@ -462,6 +494,7 @@ int main(void)
 {
     test_design();
     test_time_zone();
+    test_tunes();
     test_usb();
     test_import();
     test_nets();

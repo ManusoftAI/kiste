@@ -7,6 +7,7 @@
 #include <time.h>
 #include "box_battery.h"
 #include "box_config.h"
+#include "box_tune.h"
 #include "box_power.h"
 #include "box_service.h"
 #include "esp_attr.h"
@@ -62,13 +63,19 @@ static int minute_of_day(void)
     return tm.tm_year + 1900 < 2025 ? -1 : tm.tm_hour * 60 + tm.tm_min;
 }
 
+static ml_times_t times(void)
+{
+    return (ml_times_t){cfg_tune(TUNE_meeting_look_after), cfg_tune(TUNE_quiet_from), cfg_tune(TUNE_quiet_until)};
+}
+
 int meeting_alarm(void)
 {
     int pct = -1, mv;
     bool charging = false;
     if (!s_rtc.waiting || ve_get_muted()) return 0;
     if (box_battery_get(&pct, &mv, &charging) && !charging && pct >= 0 && pct < ALARM_MIN_PCT) return 0;
-    return ml_alarm(s_rtc.tries, s_rtc.seconds, minute_of_day());
+    const ml_times_t t = times();
+    return ml_alarm(&t, s_rtc.tries, s_rtc.seconds, minute_of_day());
 }
 
 bool meeting_news(ml_item_t *out, bool take)
@@ -87,7 +94,8 @@ static void finished(const ml_item_t *m)
     s_rtc.item = *m;
     s_rtc.news = true;
     xSemaphoreGive(s_lock);
-    const bool night = ml_night(minute_of_day());
+    const ml_times_t t = times();
+    const bool night = ml_night(&t, minute_of_day());
     ESP_LOGI(TAG, "%s is ready%s", m->id, night ? ", no gong at night" : ve_get_muted() ? ", no gong while muted" : ": gong");
     if (!night) ve_gong();
 }

@@ -125,10 +125,13 @@ static void test_list(void)   // "long" is sent, "now" is not, "being" is being 
     CHECK(ml_merge(card, 2, gone, 2, "", out, ML_MAX) == 1 && !strcmp(out[0].id, "being"));   // deleted at the server
 
     // When the box wakes up to look: soon after a short one, later and later, and never at night
-    CHECK(ml_alarm(0, 60, 12 * 60) == 192 && ml_alarm(0, 3600, 12 * 60) == 900 && ml_alarm(1, 3600, 12 * 60) == 300);
-    CHECK(ml_alarm(7, 60, 12 * 60) == 7200 && ml_alarm(8, 60, 12 * 60) == 0 && ml_alarm(-1, 60, 12 * 60) == 0);
-    CHECK(ml_alarm(0, 3600, 21 * 60 + 50) == 0 && ml_alarm(0, 60, 21 * 60 + 50) == 193 - 1 && ml_alarm(0, 60, 23 * 60 + 58) == 0);
-    CHECK(ml_alarm(0, 60, 7 * 60 + 58) == 192 && ml_alarm(0, 60, -1) == 192 && ml_night(0) && !ml_night(8 * 60) && !ml_night(-1));
+    static const ml_times_t T = {180, 22, 8}, NOON = {60, 12, 14}, NEVER = {60, 0, 0};
+    CHECK(ml_alarm(&T, 0, 60, 12 * 60) == 192 && ml_alarm(&T, 0, 3600, 12 * 60) == 900 && ml_alarm(&T, 1, 3600, 12 * 60) == 300);
+    CHECK(ml_alarm(&T, 7, 60, 12 * 60) == 7200 && ml_alarm(&T, 8, 60, 12 * 60) == 0 && ml_alarm(&T, -1, 60, 12 * 60) == 0);
+    CHECK(ml_alarm(&T, 0, 3600, 21 * 60 + 50) == 0 && ml_alarm(&T, 0, 60, 21 * 60 + 50) == 193 - 1 && ml_alarm(&T, 0, 60, 23 * 60 + 58) == 0);
+    CHECK(ml_alarm(&T, 0, 60, 7 * 60 + 58) == 192 && ml_alarm(&T, 0, 60, -1) == 192 && ml_night(&T, 0) && !ml_night(&T, 8 * 60) && !ml_night(&T, -1));
+    CHECK(ml_night(&T, 22 * 60) && !ml_night(&T, 22 * 60 - 1) && ml_night(&NOON, 13 * 60) && !ml_night(&NOON, 14 * 60) && !ml_night(&NOON, 0));
+    CHECK(ml_alarm(&NOON, 0, 60, 11 * 60) == 72 && !ml_night(&NEVER, 0) && !ml_night(&NEVER, 23 * 60));
 
     CHECK(!mf_delete("being") && !mf_delete("") && !mf_delete("..") && !mf_delete("a/b") && !mf_delete("missing"));
     CHECK(read_piece("being", 0, 0).head && mf_delete("long") && access(ROOT "long", F_OK) != 0);

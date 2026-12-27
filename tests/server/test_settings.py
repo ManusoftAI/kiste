@@ -6,6 +6,7 @@ import tomllib
 import pytest
 
 from kiste import registry, settings as settings_module
+from kiste.box import SETTINGS, settings_for_box
 from kiste.lang import de, en
 from kiste.settings import OLD_NAMES, ROOT, Settings
 
@@ -77,8 +78,23 @@ def test_example_shows_every_setting():
     asked = {k for f in [*(ROOT / "kiste").rglob("*.py"), ROOT / "speaker.py"]
              for k in re.findall(r'\b(?:s|settings|_settings)\.(?:str|int|float|on|path|text)\("([a-z_.]+)"', f.read_text())}
     secrets = {"token", "claude_container.token", "openai_compatible.key"}
-    assert known - {"access_points.aabbccddeeff"} == asked - secrets | {"extensions", "data"}
+    assert known - {"access_points.aabbccddeeff"} == asked - secrets | {"extensions", "data"} | {f"box.{x}" for x in SETTINGS}
     assert set(OLD_NAMES) <= asked | {"extensions", "data"}
+
+
+def test_settings_for_the_box(tmp_path):
+    def box(toml, **env):
+        (tmp_path / "config").mkdir(exist_ok=True)
+        (tmp_path / "config/kiste.toml").write_text(f"[box]\n{toml}\n")
+        s = Settings(env, tmp_path)
+        return settings_for_box(s), s.unknown()
+
+    assert box("") == ({}, []) and box("sleep_after = 30\nroam_below = -65")[0] == {"sleep_after": 30, "roam_below": -65}
+    assert box("sleep_after = 30", KISTE_BOX_SLEEP_AFTER="45")[0] == {"sleep_after": 45}
+    assert box("sleep_afer = 30") == ({}, ["box.sleep_afer"])
+    for wrong in ("sleep_after = 5", 'sleep_after = "soon"', "sleep_after = 30.5", "sleep_after = true"):
+        with pytest.raises(ValueError, match="box.sleep_after .* 20 to 3600"):
+            box(wrong)
 
 
 # ------------------------------------------------------------------ languages

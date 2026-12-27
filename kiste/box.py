@@ -9,11 +9,31 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .settings import timezone_rule
+from .settings import Settings, timezone_rule
 
 LOG_KEEP_DAYS = 14
 PING_WAIT = "1000" if sys.platform == "darwin" else "1"   # one second: macOS counts in ms
 _BUSY = "Failed to acquire LVGL lock"   # normal while the display draws, up to ten a second: only their number is kept
+
+# [box] in kiste.toml: what the box can be told without new firmware, with the limits it accepts. What they mean, and the defaults:
+# config.example/kiste.toml. The same list is in box_tune.h, a test compares them.
+SETTINGS = {
+    "dim_after": (5, 3600), "dark_after": (5, 3600), "sleep_after": (20, 3600), "dim_brightness": (1, 100),
+    "battery_warning": (5, 50), "late_answers": (1, 48), "meeting_look_after": (30, 3600),
+    "quiet_from": (0, 23), "quiet_until": (0, 23), "roam_below": (-90, -50), "roam_gain": (3, 30),
+}
+
+
+def settings_for_box(s: Settings) -> dict[str, int]:
+    """Only what is set: for the rest the box has its own defaults."""
+    found = {}
+    for name, (low, high) in SETTINGS.items():
+        if (value := s.get(f"box.{name}")) is None:
+            continue
+        if not re.fullmatch(r"-?\d{1,6}", str(value)) or not low <= int(value) <= high:
+            raise ValueError(f"box.{name} = {value!r}: it has to be a whole number from {low} to {high}")
+        found[name] = int(value)
+    return found
 
 
 def clean(value: str) -> str:
@@ -21,16 +41,17 @@ def clean(value: str) -> str:
 
 
 class Box:
-    def __init__(self, data: Path, dist: Path, ap_names: dict[str, str]):
-        self.data, self.dist, self.ap_names = data, dist, ap_names
+    def __init__(self, data: Path, dist: Path, ap_names: dict[str, str], settings: dict[str, int] | None = None):
+        self.data, self.dist, self.ap_names, self.settings = data, dist, ap_names, settings or {}
         self.state_file = data / "box.json"               # last reported version and address
         self.battery_log = data / "box-battery.csv"
         self.log_dir = data / "box-log"                   # survives switching the box off, unlike its own memory
         self._log_end: dict[str, int] = {}                # boot -> how far its log has arrived
         self._seen = {"ip": "", "t": 0.0}                 # last status report, for the ping watch
 
-    def manifest(self, version: str, ip: str, reset: str) -> dict:
-        """Update check: remembers who asked. Without a firmware there is only the time zone for its clock."""
+    def manifest(self, version: str, ip: str, reset: str, config: bool = False) -> dict:
+        """Update check: remembers who asked. Without a firmware there is only the time zone for its clock, and its settings if it
+        asks for them: boxes until 0.2.0 read at most 511 bytes and would not find their updates any more."""
         seen = {"version": version, "ip": ip, "seen": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                 "reset": reset}   # why it restarted; panic, int_wdt ... = crash
         tmp = self.state_file.with_suffix(".tmp")
@@ -41,7 +62,7 @@ class Box:
         except FileNotFoundError:
             manifest = {}
         rule = timezone_rule()
-        return {**manifest, "tz": rule} if rule else manifest
+        return {**manifest, **({"tz": rule} if rule else {}), **({"config": self.settings} if config else {})}
 
     def status(self, ip: str, bat: int, mv: int, charging: int, screen: str, state: str, rssi: int, uptime: int,
                version: str, icc: int, bssid: str, ch: int) -> None:

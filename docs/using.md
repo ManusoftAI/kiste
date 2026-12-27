@@ -200,6 +200,8 @@ replaced by the one before. Settings → About shows which one is running.
 - `kiste phone` sets up two [iOS shortcuts](server.md#ios-shortcuts) that do without the box: one records, one dictates.
 - **A word sounds wrong?** Tell the Kiste: "You say Zoe wrong, it is Zo-ee." With Claude Code or Codex it adds the word itself. Or write `ZOE = Zoey` into
   `config/pronunciation.txt`. Both count from the next answer on.
+- **It keeps hearing a word wrong?** Tell it: "You always hear repita, I mean repeater." With Claude Code or Codex it adds the word itself. Or write
+  the word into `config/words.txt`, one per line, see [words it should know](server.md#words-it-should-know).
 - **It should always do something in a certain way?** Tell it as well: "From now on keep your answers shorter." It writes that into your
   [own instructions](server.md#your-own-instructions).
 - [A second brain](second-brain.md): notes you make and find by voice.

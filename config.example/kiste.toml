@@ -67,7 +67,7 @@
 
 [whisper]
 # model = "small"
-# hints = ""                  # names it should know: "Anna, Home Assistant"
+# hints = ""                  # names it should know: "Anna, Home Assistant". Empty = the words in words.txt, which Parakeet uses as well
 
 [piper]
 # voice = "models/piper/en_US-lessac-medium.onnx"

@@ -1,13 +1,18 @@
-"""NVIDIA Parakeet TDT 0.6B v3 on the CPU: 25 European languages, detects the language by itself, takes no name hints.
+"""NVIDIA Parakeet TDT 0.6B v3 on the CPU: 25 European languages, detects the language by itself. It takes no name hints,
+words.py makes up for that.
 
 The model fails above 400 s and its memory grows with the square of the length, so long recordings go in pieces.
 It cannot be told the language: of one second of German ("Jo, was geht?") it sometimes makes Russian ("Я у вас кет.")."""
+import logging
 import threading
 import unicodedata
 
 import numpy as np
 
+from kiste import words
 from kiste.audio import pieces
+
+log = logging.getLogger("kiste.parakeet")
 
 MODEL = "nemo-parakeet-tdt-0.6b-v3"   # full precision: the int8 export returns empty text for German recordings
 REPO = "istupakov/parakeet-tdt-0.6b-v3-onnx"
@@ -33,8 +38,9 @@ def download(folder):
 
 
 class Parakeet:
-    def __init__(self, folder):
-        self.folder = folder
+    def __init__(self, folder, known=tuple):
+        self.folder, self.known = folder, known   # known(): words it should know
+        self._chases = {}
         self._model = None
         self._lock = threading.Lock()
 
@@ -48,12 +54,20 @@ class Parakeet:
 
     def _recognize(self, piece, language):
         model = self.load()
-        text = model.recognize(piece, sample_rate=16000).strip()
+        text = self._with_words(model, piece)
         if wrong_script(text, language):
             # With a second of silence around it the model mostly gets it right. Not for every recording: in longer
             # ones it then leaves out a word now and then.
             text = model.recognize(np.concatenate([SILENCE, piece, SILENCE]), sample_rate=16000).strip() or text
         return text
+
+    def _with_words(self, model, piece):
+        if known := self.known():
+            try:
+                return words.hear(model.asr, piece, known, self._chases)
+            except Exception:   # it uses the inside of onnx_asr, which another version may change
+                log.exception("words.txt has no effect")
+        return model.recognize(piece, sample_rate=16000).strip()
 
     def transcribe(self, audio, language):
         from faster_whisper.audio import decode_audio
@@ -61,4 +75,4 @@ class Parakeet:
 
 
 def create(settings):
-    return Parakeet(settings.models / "parakeet-tdt-0.6b-v3")
+    return Parakeet(settings.models / "parakeet-tdt-0.6b-v3", words.WordList(settings.config / "words.txt"))

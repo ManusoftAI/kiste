@@ -1,0 +1,4 @@
+# Words the speech recognition should know: names, places, devices, foreign words it keeps getting wrong. Rules: kiste/words.py
+# One per line, spelled the way you want to read them. Counts from the next question on. At least 3 letters, better a few that you
+# often need than hundreds: each word is also heard more easily where you did not say it.
+Kiste

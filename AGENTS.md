@@ -15,6 +15,7 @@ You run on the computer of the server, in the working folder of the user. This f
 | The wish | Belongs in | Counts from |
 |---|---|---|
 | a word is pronounced wrongly | `config/pronunciation.txt` | the next answer |
+| a word or name is heard wrongly, again and again | `config/words.txt`, one per line, the right spelling, not what was heard (copy the head from `config.example/words.txt`). Only words that are really missing, see [docs/server.md](docs/server.md#words-it-should-know) | the next question |
 | how you should answer, what you should always know | `config/owner.md` (create it if it is missing), set as `instructions` under `[owner]`, see [docs/server.md](docs/server.md#your-own-instructions) | restart |
 | another voice, model, pause before a new conversation, a daily limit | `config/kiste.toml`; every setting is explained in `config.example/kiste.toml` | restart |
 | notes, a memory, "a second brain" | [docs/second-brain.md](docs/second-brain.md), second part | see there |
@@ -82,6 +83,7 @@ box or phone ──recording──▶ api.py ─▶ voices.py ─▶ pipeline.py
 | recorded meetings: transcript, minutes, talking about them | `kiste/apps/meetings/`, on the box `MeetingApp` | `tests/server/test_meetings.py`, `test_transcript.py`, `test_minutes.py`, `test_samples.py`, `tests/box/test_meeting.c` |
 | Claude Code, Codex, other models | `kiste/adapters/brain/` | `tests/server/test_brains.py` |
 | speech recognition, voices | `kiste/adapters/stt/`, `kiste/adapters/tts/` | `tests/server/test_audio.py`, `tests/server/test_parakeet.py` |
+| words the recognition should know, how strongly they count | `kiste/words.py`; measure a change with real recordings from `data/jobs/`, also with some where the word was not said | `tests/server/test_words.py` |
 | the quota tile | `usage()` of the brain | `tests/server/test_usage.py` |
 | installing, autostart, `kiste doctor`, a box over USB, erasing and restoring it | `install.sh`, `kiste/setup.py`, `kiste/service.py`, `kiste/usb.py`, the look and the questions: `kiste/terminal.py` | `tests/server/test_install.py`, `tests/server/test_usb.py`, `tests/server/test_terminal.py` |
 | asking with an iPhone, `kiste phone` | `kiste/phone.py`, `kiste/phone.html`, `shortcut/build_shortcut.py` | `tests/server/test_phone.py`, `tests/page` |

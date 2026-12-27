@@ -28,6 +28,32 @@ The HTTP interface is described in [protocol.md](protocol.md).
 Recordings of up to 10 minutes are cut in pauses and recognised piece by piece; 8 minutes take about a minute.
 `av` is pinned below 16 because faster-whisper 1.2.1 does not work with newer ones.
 
+### Words it should know
+
+Names and foreign words are often heard as something more common. Put them into `config/words.txt`, one per line, spelled the way you want to
+read them:
+
+```
+Kiste
+Claude
+Home Assistant
+```
+
+The list counts from the next question on, without a restart, also for meetings. Lines with `#` are comments, words of fewer than 3 letters
+are left out.
+
+- **How it works:** Whisper gets the words as hints, unless `hints` is set under `[whisper]`. Parakeet takes no hints. For it the server searches the
+  recording a second time and gives texts with a word of the list a bonus. Only the place where the word is changes, everything else stays as
+  it was heard without the list.
+- **How much it helps:** in German recordings with a box, "Kiste" was right in 42 instead of 14 of 60 short ones, with which the bonus was chosen, and in
+  25 instead of 14 of 69 others. It was not said in all of them.
+- **What it costs:** on an i5-7500T about 0.1 s for a recording of 2 s and 0.2 s for 7 s. For a meeting of two hours it can be ten minutes
+  more, nobody has to wait for that.
+- **Keep it short.** Each word is also heard more easily where nobody said it. A few dozen that you really use are better than hundreds. Common
+  words that are heard right anyway do not belong in it.
+
+If a word is still wrong, try the way it is spoken in a line of its own, or a longer form ("Home Assistant" instead of "Home").
+
 ## Meetings
 
 What the box has recorded arrives in `data/meetings/<id>/`. As soon as it is complete and nobody waits for an answer, the

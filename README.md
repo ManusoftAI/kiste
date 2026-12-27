@@ -131,6 +131,7 @@ Everything about you is in `config/` and `.env`, which are not in Git.
 - `config/kiste.toml`: all settings, each one explained in [`config.example/kiste.toml`](config.example/kiste.toml)
 - `config/owner.md`: [your own instructions](docs/server.md#your-own-instructions) for the model
 - `config/pronunciation.txt`: words the voice gets wrong
+- `config/words.txt`: words and names the Kiste keeps [hearing wrong](docs/server.md#words-it-should-know)
 
 Any setting can also come from the environment: `[piper] voice` is `KISTE_PIPER_VOICE` there. Typing mistakes show up in the
 log after the start, and `kiste doctor` tells you as well.

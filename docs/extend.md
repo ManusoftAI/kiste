@@ -76,6 +76,8 @@ def create(settings):
 ```
 
 Recordings are up to 10 minutes long. If your model takes less, cut them with `kiste.audio.pieces()` as `parakeet.py` does.
+If your model takes hints, give it the words of the user: `kiste.words.WordList(settings.config / "words.txt")` returns them when you call it, and
+reads the file again when it has changed.
 Load big models in `load()`, it runs in the background after the start.
 
 ## A voice

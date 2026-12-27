@@ -5,6 +5,7 @@ import re
 import select
 import subprocess
 import sys
+import termios
 import time
 
 import pytest
@@ -36,7 +37,10 @@ def play(code, *steps, cmd=None, seconds=20, **env):
         text = shown.decode(errors="replace")
         if steps and (at := text.find(steps[0][0], seen)) >= 0:
             seen = at + len(steps[0][0])
-            time.sleep(0.15)   # until it really listens
+            listening = time.monotonic() + 5   # only then: what is typed before gets thrown away, on a busy computer that took longer
+            while termios.tcgetattr(fd)[3] & termios.ICANON and time.monotonic() < listening:
+                time.sleep(0.02)
+            time.sleep(0.05)
             os.write(fd, steps.pop(0)[1].encode())
     else:
         os.kill(pid, 9)

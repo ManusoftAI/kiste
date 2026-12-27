@@ -201,10 +201,41 @@ public:
             return ESP_FAIL;
         }
 
+        if (_wifi_first.exchange(false)) {   // startWifiFirst() was here: only the battery and the icons are missing
+            _refresh_period_ms = refresh_period_ms;
+            _status_bar.store(status_bar);
+            ESP_LOGI(TAG, "Wi-Fi is running since before the audio, now the battery, too");
+            return ESP_OK;
+        }
         if (_running.load() || _task.load() != nullptr) {
             return ESP_ERR_INVALID_STATE;
         }
+        return launch(status_bar, refresh_period_ms);
+    }
 
+    // Woken in the dark: Wi-Fi on before audio and display start. The task then only looks for the network until start()
+    // brings the status bar (the I2C bus for the battery does not exist yet either).
+    esp_err_t startWifiFirst()
+    {
+        if (_api_mutex == nullptr || _wifi_mutex == nullptr) {
+            return ESP_ERR_NO_MEM;
+        }
+        SemaphoreLock api_lock(_api_mutex);
+        bool enabled = false;
+        if (!api_lock.isLocked() || _running.load() || _task.load() != nullptr) {
+            return ESP_ERR_INVALID_STATE;
+        }
+        if (loadWifiEnabled(enabled) != ESP_OK || !enabled) {
+            return ESP_ERR_NOT_SUPPORTED;   // switched off: the normal way through start()
+        }
+        const esp_err_t result = launch(nullptr, 1000);
+        _wifi_first.store(result == ESP_OK);
+        return result;
+    }
+
+private:
+    esp_err_t launch(StatusBar *status_bar, uint32_t refresh_period_ms)
+    {
         esp_err_t result = ensureWifiStackInitialized();
         if (result != ESP_OK) {
             ESP_LOGE(TAG, "Initialize Wi-Fi stack failed: %s", esp_err_to_name(result));
@@ -218,7 +249,7 @@ public:
             wifi_enabled = false;
         }
 
-        const esp_err_t pmu_result = tryInitializePmu();
+        const esp_err_t pmu_result = status_bar ? tryInitializePmu() : ESP_OK;
         if (pmu_result != ESP_OK) {
             _last_pmu_init_error = pmu_result;
             _pmu_retry_countdown = PMU_RETRY_INTERVAL_CYCLES;
@@ -300,6 +331,7 @@ public:
         return ESP_OK;
     }
 
+public:
     esp_err_t stop()
     {
         if (_api_mutex == nullptr) {
@@ -590,7 +622,8 @@ private:
             next.wifi_enabled = _wifi_enabled.load();
             next.wifi_rssi = -127;
 
-            if (_pmu_device == nullptr) {
+            const bool all = _status_bar.load() != nullptr;   // false: started by startWifiFirst(), start() is still to come
+            if (all && _pmu_device == nullptr) {
                 if (_pmu_retry_countdown > 0) {
                     --_pmu_retry_countdown;
                 } else {
@@ -608,7 +641,7 @@ private:
                 }
             }
 
-            const esp_err_t battery_result = readBattery(next);
+            const esp_err_t battery_result = all ? readBattery(next) : ESP_OK;
             if (battery_result != ESP_OK) {
                 ++_battery_error_streak;
                 if (_last_battery_error != battery_result) {
@@ -1198,7 +1231,8 @@ private:
 
     void updateStatusBar(const Snapshot &snapshot) const
     {
-        if (_status_bar == nullptr || !_running.load()) {
+        StatusBar *const bar = _status_bar.load();
+        if (bar == nullptr || !_running.load()) {
             return;
         }
 
@@ -1216,12 +1250,12 @@ private:
         }
 
         if (!snapshot.battery_valid || !snapshot.battery_present) {
-            _status_bar->hideBatteryIcon();
-            _status_bar->hideBatteryPercent();
+            bar->hideBatteryIcon();
+            bar->hideBatteryPercent();
         } else {
-            _status_bar->setBatteryPercent(snapshot.charging, snapshot.battery_percent);
-            _status_bar->showBatteryIcon();
-            _status_bar->showBatteryPercent();
+            bar->setBatteryPercent(snapshot.charging, snapshot.battery_percent);
+            bar->showBatteryIcon();
+            bar->showBatteryPercent();
         }
 
         StatusBar::WifiState wifi_state = StatusBar::WifiState::DISCONNECTED;
@@ -1234,7 +1268,7 @@ private:
                 wifi_state = StatusBar::WifiState::SIGNAL_1;
             }
         }
-        _status_bar->setWifiIconState(wifi_state);
+        bar->setWifiIconState(wifi_state);
         gui_lock.unlock();
     }
 
@@ -1260,7 +1294,8 @@ private:
         }
     }
 
-    StatusBar *_status_bar = nullptr;
+    std::atomic<StatusBar *> _status_bar = nullptr;
+    std::atomic<bool> _wifi_first = false;         // Kiste: startWifiFirst() has run, start() not yet
     i2c_master_dev_handle_t _pmu_device = nullptr;
     esp_event_handler_instance_t _wifi_event_instance = nullptr;
     esp_event_handler_instance_t _ip_event_instance = nullptr;
@@ -1316,6 +1351,11 @@ esp_err_t start(StatusBar *status_bar, uint32_t refresh_period_ms)
 esp_err_t stop()
 {
     return monitor().stop();
+}
+
+esp_err_t start_wifi_first()
+{
+    return monitor().startWifiFirst();
 }
 
 bool get_snapshot(Snapshot &snapshot)

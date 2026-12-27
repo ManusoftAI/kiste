@@ -49,6 +49,12 @@ esp_err_t start(
     uint32_t refresh_period_ms = 1000
 );
 
+/**
+ * Switch Wi-Fi on and look for the network before anything else starts (woken in the dark). start() has to follow.
+ * An error means that start() does everything as usual. NVS must be ready.
+ */
+esp_err_t start_wifi_first();
+
 esp_err_t stop();
 
 /** Return the most recent hardware snapshot. */

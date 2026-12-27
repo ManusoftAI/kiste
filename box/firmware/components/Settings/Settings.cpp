@@ -513,7 +513,8 @@ namespace esp_brookesia::apps
 
         if (!wifi_initialized) {
             wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
-            esp_err_t ret = esp_wifi_init(&cfg);
+            wifi_mode_t mode = WIFI_MODE_NULL;   // system_status may have been first; a second init is an error
+            esp_err_t ret = esp_wifi_get_mode(&mode) == ESP_OK ? ESP_OK : esp_wifi_init(&cfg);
             if (ret != ESP_OK && ret != ESP_ERR_WIFI_INIT_STATE) {
                 ESP_UTILS_LOGE("esp_wifi_init failed: %s", esp_err_to_name(ret));
                 return ret;
@@ -532,6 +533,8 @@ namespace esp_brookesia::apps
                 return ret;
             }
             time_event_handler_registered = true;
+            esp_netif_ip_info_t ip = {};   // connected before we signed up
+            if (esp_netif_get_ip_info(sta_netif, &ip) == ESP_OK && ip.ip.addr) start_time_sync_once();
         }
 
         esp_err_t ret = esp_wifi_set_mode(WIFI_MODE_STA);

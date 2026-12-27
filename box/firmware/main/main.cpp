@@ -27,6 +27,7 @@
 #include "box_setup.h"
 #include "esp_lv_adapter.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "nvs_flash.h"
@@ -597,6 +598,13 @@ extern "C" void app_main(void)
     box_power_release_sleep_holds();   // before display/touch/audio: release the pins held in deep sleep
 #if BOX_HAS_VoiceApp
     if (box_power_starts_dark()) {
+        // Wi-Fi before the audio: with the microphone first, signing in failed in 10 of 63 starts, without recording in none
+        // of 67. The recording begins a few tenths of a second later, the network is there some seconds sooner.
+        const int64_t t0 = esp_timer_get_time();
+        const esp_err_t wifi = nvs_flash_init() == ESP_OK ? brookesia::system_status::start_wifi_first() : ESP_FAIL;
+        ESP_LOGI("kiste", "Wi-Fi first: %s, %d ms, internal memory %u, largest piece %u", esp_err_to_name(wifi),
+                 (int)((esp_timer_get_time() - t0) / 1000), (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
         esp_brookesia::apps::VoiceApp::earlyStart();   // side key out of deep sleep: record while the display is still starting
     }
 #endif

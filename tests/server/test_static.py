@@ -267,3 +267,15 @@ def test_box_does_not_measure_for_the_access_point():
     """Repeaters ask for it all the time (802.11k). While the box did it, questions and answers got stuck for minutes."""
     code = "".join(p.read_text() for p in (ROOT / "box/firmware/components").rglob("*.cpp") if "managed" not in str(p))
     assert re.findall(r"rm_enabled = (\d)", code) and "rm_enabled = 1" not in code
+
+
+def test_wifi_comes_before_the_microphone_when_woken():
+    """With the recording first, signing in to the Wi-Fi failed again and again after deep sleep. Whoever starts the
+    Wi-Fi later must cope with a driver that runs already, otherwise the clock is never set."""
+    fw = ROOT / "box/firmware"
+    main = (fw / "main/main.cpp").read_text()
+    main = main[main.index("void app_main("):]
+    assert 0 < main.index("nvs_flash_init()") < main.index("start_wifi_first()") < main.index("VoiceApp::earlyStart()")
+    settings = (fw / "components/Settings/Settings.cpp").read_text()
+    assert re.search(r"esp_wifi_get_mode\(&mode\) == ESP_OK \? ESP_OK : esp_wifi_init\(&cfg\)", settings)
+    assert re.search(r"ip\.ip\.addr\) start_time_sync_once\(\);", settings)

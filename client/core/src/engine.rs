@@ -473,6 +473,8 @@ impl Desk {
     fn dictate(&mut self, what: ToWrite, program: Option<i64>) {
         let Some(client) = self.client.clone() else { return };
         self.count += 1;
+        self.view.question.clear();
+        self.view.answer.clear(); // or it would look like the text of this one
         let wanted = Wanted::default();
         let _ = self.pages.send(Page { number: self.count, client, what, literal: self.literal, program, dead: wanted.0.clone() });
         self.writing.push_back((self.count, wanted));

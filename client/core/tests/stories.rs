@@ -736,3 +736,14 @@ fn a_short_press_while_the_microphone_wakes_up() {
     t.engine.send(Command::Down);
     t.state(State::Done);
 }
+
+#[test]
+fn the_dictation_before_is_gone_while_the_next_is_written() {
+    let t = dictation(&[Ok("Hello."), Ok("And bye.")]);
+    t.dictate();
+    t.until("the first", |v| v.state == State::Done && v.answer == ["Hello."]);
+    t.dictate();
+    let v = t.state(State::Writing);
+    assert!(v.answer.is_empty() && v.question.is_empty(), "{v:?}");
+    t.until("the second", |v| v.state == State::Done && v.answer == ["And bye."]);
+}

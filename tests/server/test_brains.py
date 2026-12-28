@@ -95,6 +95,26 @@ def test_model_answers_and_gets_the_conversation(model):
     assert model.seen[1][1] is None, "no key, no header"
 
 
+def test_short_texts_without_thinking(model):
+    model.events = [chunk("Gut."), *END]
+    brain = model.brain()
+    assert list(brain.quick("Korrigiere.", lambda: ("gud", 5))) == [Say("Gut."), Done()]
+    assert model.seen[0][2]["reasoning_effort"] == "none" and "reasoning_effort" not in (list(brain.ask(Turn("Hallo"))) and model.seen[1][2])
+    model.events = [3, chunk("Gut."), *END]
+    with pytest.raises(BrainError) as e:
+        list(brain.quick("", lambda: ("gud", 0.2)))
+    assert e.value.kind == "timeout", "nobody waits longer than that"
+
+
+def test_a_server_that_does_not_know_how(model):
+    model.status, model.body = 400, '{"error": {"message": "Unknown parameter: reasoning_effort"}}'
+    brain = model.brain()
+    for _ in range(2):
+        with pytest.raises(BrainError):
+            list(brain.quick("", lambda: ("gud", 5)))
+    assert ["reasoning_effort" in body for _, _, body in model.seen] == [True, False, False], "asked once, then remembered"
+
+
 @pytest.mark.parametrize("status,body,kind", [
     (429, '{"error": {"code": "insufficient_quota", "message": "You exceeded your current quota"}}', "limit"),
     (402, '{"error": {"message": "Insufficient credits"}}', "limit"), (401, '{"error": {"message": "bad key"}}', "failed"),

@@ -2,6 +2,7 @@
 import json
 import threading
 import time
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -11,6 +12,7 @@ from kiste.adapters.brain import claude_code
 from kiste.api import create_app
 from kiste.contracts import BrainError, Capabilities, Done, Say
 from kiste.lang import de, en
+from kiste.server import Server
 from kiste.settings import Settings
 
 HEARD = "Tisch dir das Display ist zu krell."
@@ -107,6 +109,18 @@ def test_only_a_brain_that_does_nothing_else(world):
     talks.heard, talks.answer = HEARD, ["Kiste, das Display", "ist zu grell."]
     assert talks.server.dictation.write(None)["text"] == RIGHT
     assert world(brains={"owner": Capabilities()}, KISTE_DICTATION_CORRECT="off").server.dictation.quick is None
+
+
+def test_another_brain_corrects(tmp_path):
+    def brain(**env):
+        s = Settings({"KISTE_DATA": str(tmp_path), "KISTE_CONFIG": str(tmp_path), "KISTE_OPENAI_COMPATIBLE_KEY": "secret", "KISTE_OPENAI_COMPATIBLE_MODEL": "large", **env})
+        return Server._corrector(SimpleNamespace(settings=s, owner=SimpleNamespace(brain="the one that answers")))
+    assert brain() == "the one that answers"
+    same = brain(KISTE_DICTATION_BRAIN="openai-compatible")
+    assert (same.model, same.key, same.url.hostname) == ("large", "secret", "api.openai.com")
+    own = brain(KISTE_DICTATION_BRAIN="openai-compatible", KISTE_DICTATION_MODEL="small", KISTE_DICTATION_URL="http://127.0.0.1:1234/v1")
+    assert (own.model, own.key, own.url.port) == ("small", "", 1234), "the key belongs to the other address"
+    assert brain(KISTE_DICTATION_BRAIN="openai-compatible", KISTE_DICTATION_URL="http://a/v1", KISTE_DICTATION_KEY="k").key == "k"
 
 
 # ------------------------------------------------------------------ Claude Code

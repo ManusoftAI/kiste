@@ -24,6 +24,10 @@
 
 [dictation]
 # correct = true              # the brain corrects what was heard wrong before the text is inserted. It uses the quota like a short question
+# brain = ""                   # who corrects, empty = the one that answers. A small model on your own computer is enough:
+#                              # brain = "openai-compatible", then a dictation leaves your computers neither as sound nor as text
+# model = ""                   # model and url: only for the correction, empty = as set for this brain below
+# url = ""                     # Ollama http://127.0.0.1:11434/v1, LM Studio http://127.0.0.1:1234/v1. Its key, if it needs one, in .env: KISTE_DICTATION_KEY=...
 # keep_days = 7               # so long the texts can be read again, 0 = not at all. The recording is never kept
 
 [speaker]

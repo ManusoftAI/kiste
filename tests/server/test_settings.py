@@ -77,7 +77,7 @@ def test_example_shows_every_setting():
     known = set(settings_module._flat(tomllib.loads("\n".join(lines))))
     asked = {k for f in [*(ROOT / "kiste").rglob("*.py"), ROOT / "speaker.py"]
              for k in re.findall(r'\b(?:s|settings|_settings)\.(?:str|int|float|on|path|text)\("([a-z_.]+)"', f.read_text())}
-    secrets = {"token", "claude_container.token", "openai_compatible.key"}
+    secrets = {"token", "claude_container.token", "openai_compatible.key", "dictation.key"}
     assert known - {"access_points.aabbccddeeff"} == asked - secrets | {"extensions", "data"} | {f"box.{x}" for x in SETTINGS}
     assert set(OLD_NAMES) <= asked | {"extensions", "data"}
 

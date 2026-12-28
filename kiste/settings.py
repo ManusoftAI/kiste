@@ -11,6 +11,7 @@ config.example to start. It is all that makes an installation yours, besides .en
 """
 from __future__ import annotations
 
+import copy
 import os
 import re
 import tomllib
@@ -125,6 +126,14 @@ class Settings:
             return (self.config / name).read_text(encoding="utf-8").strip()
         except OSError as e:
             raise ValueError(f"{key} = {name!r}: {e}") from None
+
+    def instead(self, values: Mapping[str, Any]) -> "Settings":
+        """The same with other values for some keys, for a part that is used twice."""
+        other = copy.copy(self)
+        names = {"KISTE_" + k.upper().replace(".", "_") for k in values} | {OLD_NAMES.get(k) for k in values}
+        other.env = {k: v for k, v in self.env.items() if k not in names}
+        other._toml = {**self._toml, **values}
+        return other
 
     def unknown(self) -> list[str]:
         """Settings in kiste.toml that nobody asked for: typing mistakes. Tables of parts not in use do not count."""

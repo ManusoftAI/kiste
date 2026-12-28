@@ -130,19 +130,37 @@ class Server:
             self._memories[file] = self._memory(self.owner.brain, file, APP_IDLE_MIN)
         return self._memories[file]
 
-    def _reader(self):
+    def _reader(self, brain=None):
         """The brain without its tools. One that has none anyway is asked as always."""
-        brain = self.owner.brain
+        brain = brain or self.owner.brain
         can = brain.capabilities
         return getattr(brain, "read", None) or (None if can.tools or can.web else brain.ask)
 
     def _quick(self):
         """The brain for a short text somebody waits for, see `quick` in contracts.py. None = it cannot promise to do nothing else."""
-        brain, reader = self.owner.brain, self._reader()
+        brain = self._corrector()
+        reader = self._reader(brain)
 
         def as_always(instructions, text):
             yield from reader(Turn(text()[0], instructions))
         return getattr(brain, "quick", None) or (as_always if reader else None)
+
+    def _corrector(self):
+        """Who corrects what was dictated: the brain that answers, or another one, such as a small model on this computer."""
+        s = self.settings
+        own, model, url = s.str("dictation.brain"), s.str("dictation.model"), s.str("dictation.url")
+        key = s.str("dictation.key")
+        if not (own or model or url):
+            return self.owner.brain
+        name = own or s.str("brain", BRAIN)
+        section = name.replace("-", "_")
+        other = {f"{section}.{k}": v for k, v in (("model", model), ("url", url), ("key", key)) if v}
+        if url and not key:   # the key belongs to the other address
+            other[f"{section}.key"] = ""
+        brain = registry.load("brain", name, s.instead(other)).instance
+        if not getattr(brain, "ready", lambda: True)():
+            log.error("dictation.brain = %r is not set up: dictated text stays as it was heard", name)
+        return brain
 
     def _think(self, instructions: str, text: str) -> str:
         if not self.owner.could_run():

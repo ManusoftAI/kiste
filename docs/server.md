@@ -75,6 +75,18 @@ no job, no recording is kept, and the conversation does not know of it. The text
 - **It has little time:** 3 seconds, longer texts a little more. If it takes longer, fails or returns something quite different, you get the text as it was
   heard. Claude Code is started while the speech recognition is still at work, which hides most of its start.
 - **Which brains can do it:** Claude Code and the OpenAI-compatible ones. With Codex the text stays as it was heard, since it cannot be asked without its tools.
+- **Another model only for this:** `brain`, `model` and `url` under `[dictation]`. A small one on the computer of the server is enough, and then neither the sound nor the
+  text of a dictation leaves your computers. The address is seen from the server, not from the program you dictate with. For LM Studio:
+
+  ```toml
+  [dictation]
+  brain = "openai-compatible"
+  url = "http://127.0.0.1:1234/v1"
+  model = "the name LM Studio shows"
+  ```
+
+  With only `model`, the brain that answers corrects as well, but with that model. Thinking is switched off for it (`reasoning_effort` `none`), otherwise a local model takes
+  longer than anybody waits. If it cannot be reached, the text stays as it was heard; it never goes to another model instead.
 - `correct = false` under `[dictation]` switches the correction off.
 
 ## Meetings

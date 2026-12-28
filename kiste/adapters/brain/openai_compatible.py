@@ -16,12 +16,16 @@ import threading
 import urllib.parse
 
 from kiste import registry
-from kiste.contracts import BrainError, Capabilities, Done, Say
+from kiste.contracts import BrainError, Capabilities, Done, Say, Turn
 from kiste.speech import SentenceStream
 
 from ._openai_setup import SETUP  # noqa: F401  what `kiste setup` asks
 
 LIMIT = re.compile(r"quota|rate.?limit|usage limit|insufficient (funds|credits|balance)", re.I)
+
+
+# A model that thinks first takes half a minute for a sentence somebody waits for. Not every server knows this, see quick()
+AT_ONCE = {"reasoning_effort": "none", "temperature": 0}
 
 
 class Thoughts:
@@ -52,6 +56,7 @@ class OpenAICompatible:
 
     def __init__(self, url, key, model, timeout, lang):
         self.url, self.key, self.model, self.timeout, self.lang = urllib.parse.urlsplit(url), key, model, timeout, lang
+        self.at_once = AT_ONCE
         if self.url.scheme not in ("http", "https") or not self.url.hostname:
             raise ValueError(f"openai_compatible.url = {url!r} is not an address")
 
@@ -64,10 +69,22 @@ class OpenAICompatible:
             out += [{"role": "user", "content": question}, {"role": "assistant", "content": answer}]
         return [*out, {"role": "user", "content": turn.text}]
 
-    def ask(self, turn):
+    def quick(self, instructions, text):
+        said, seconds = text()
+        turn = Turn(said, instructions)
+        try:
+            yield from self.ask(turn, self.at_once, seconds)
+        except BrainError as e:
+            if not self.at_once or not re.search(r"HTTP 4(00|22)\b", str(e)):
+                raise
+            self.at_once = {}   # it does not take these settings
+            yield from self.ask(turn, {}, seconds)
+
+    def ask(self, turn, more=None, timeout=None):
+        timeout = timeout or self.timeout
         secure = self.url.scheme == "https"
         connection = (http.client.HTTPSConnection if secure else http.client.HTTPConnection)(
-            self.url.hostname, self.url.port, timeout=self.timeout)
+            self.url.hostname, self.url.port, timeout=timeout)
         late = threading.Event()
         try:
             connection.connect()
@@ -79,10 +96,10 @@ class OpenAICompatible:
                     sock.shutdown(socket.SHUT_RDWR)   # wakes up the reading below
                 except OSError:
                     pass
-            timer = threading.Timer(self.timeout, too_late)
+            timer = threading.Timer(timeout, too_late)
             timer.start()
             try:
-                yield from self._answer(connection, turn)
+                yield from self._answer(connection, turn, more or {})
             finally:
                 timer.cancel()
             if late.is_set():
@@ -95,11 +112,11 @@ class OpenAICompatible:
             connection.close()
         yield Done()
 
-    def _answer(self, connection, turn):
+    def _answer(self, connection, turn, more):
         headers = {"Content-Type": "application/json", "Connection": "close"}
         if self.key:
             headers["Authorization"] = f"Bearer {self.key}"
-        body = json.dumps({"model": self.model, "messages": self.messages(turn), "stream": True})
+        body = json.dumps({"model": self.model, "messages": self.messages(turn), "stream": True, **more})
         connection.request("POST", self.url.path.rstrip("/") + "/chat/completions", body.encode(), headers)
         with connection.getresponse() as response:
             if response.status != 200:

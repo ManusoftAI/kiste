@@ -5,6 +5,9 @@ So far for the Mac only, and you build it yourself. Windows and Linux compile th
 
 ## Use
 
+The start looks like that of the box: the button to talk, below it the quota of your language model, the server in use and the settings. A click on the quota
+shows it as the box does, another click asks again. The arrow or Escape leads back from an answer.
+
 - Paste the connection that `kiste phone` shows on the server: `http://…/phone#…`. Several servers are possible, one is in use.
 - **Talk: ⌃ ⌥ K.** Hold it, or press it shortly to start and once more to send. Works in every program.
 - **Dictate: ⌃ ⌥ D.** The same, but what you say appears where the cursor is. The server recognises it and lets the brain correct what was misheard,
@@ -15,7 +18,8 @@ Dictation never presses Enter. If you have changed to another program meanwhile,
 in the clipboard and in the window. Otherwise the clipboard is afterwards what it was before. The server keeps neither the recording nor the text.
 
 macOS asks twice, for the microphone and, with the first dictation, under Privacy & Security → Accessibility. It forgets both whenever you build the app
-again, because it is not signed with a certificate: remove the old entry there with "−", then allow it once more.
+again, because it is not signed with a certificate: remove the old entry there with "−", then allow it once more. Signed with one of your own
+(`codesign --force --sign <certificate> --preserve-metadata=entitlements,flags,identifier Kiste.app`), it remembers.
 
 The server needs `POST /api/dictate`, see [the protocol](../docs/protocol.md). An older one still talks, but cannot take dictation.
 

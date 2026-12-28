@@ -1,7 +1,7 @@
 // Every language has the same keys, tests/page/client.mjs looks after that. The same words as on the box where it has them.
 const TEXTS = {
   en: {
-    ready: "Ready", readyHint: "Hold the key to talk\nor press it shortly", listening: "Listening", latched: "Press shortly to send", held: "Release to send",
+    talk: "Talk", readyHint: "Hold the key to talk\nor press it shortly", listening: "Listening", latched: "Press shortly to send", held: "Release to send",
     dictating: "Dictation", latchedWrite: "Press shortly to insert", heldWrite: "Release to insert", writing: "Writing …",
     sending: "Sending …", thinking: "Thinking …", thinkingHint: "Press: ask something else", speakingHint: "Press to interrupt",
     doneHint: "Press the key for the next question", newHint: "The next question starts a new conversation",
@@ -27,10 +27,12 @@ const TEXTS = {
     shortcutHint: "Works in every app. Hold it to talk, or press it shortly to start and once more to send.",
     dictateHint: "Writes what you say where the cursor is, in every app. Hold it or press it twice.",
     window: "Window", onTop: "Always on top", onTopShort: "on top", normal: "normal", autostart: "Start with the computer", about: "About", version: "Version", unknown: "unknown",
+    quota: "Quota", used: "used", usedUp: "used up", resets: "resets", resetsIn: "resets in", resetsNow: "being reset right now", time: "Time",
+    loading: "Loading …", justNow: "just now", ago: "% min ago", failed: "Error", noQuota: "no quota known",
     open: "Open", fresh: "New conversation", quit: "Quit",
   },
   de: {
-    ready: "Bereit", readyHint: "Taste halten zum Sprechen\noder kurz drücken", listening: "Ich höre zu", latched: "Kurz drücken zum Senden", held: "Loslassen zum Senden",
+    talk: "Sprechen", readyHint: "Taste halten zum Sprechen\noder kurz drücken", listening: "Ich höre zu", latched: "Kurz drücken zum Senden", held: "Loslassen zum Senden",
     dictating: "Diktat", latchedWrite: "Kurz drücken zum Einfügen", heldWrite: "Loslassen zum Einfügen", writing: "Schreibe …",
     sending: "Sende …", thinking: "Denke nach …", thinkingHint: "Drücken: noch etwas fragen", speakingHint: "Drücken unterbricht",
     doneHint: "Taste für die nächste Frage", newHint: "Die nächste Frage beginnt ein neues Gespräch",
@@ -56,6 +58,8 @@ const TEXTS = {
     shortcutHint: "Gilt in jedem Programm. Halten zum Sprechen, oder kurz drücken und zum Senden noch einmal.",
     dictateHint: "Schreibt, was du sagst, an die Stelle des Cursors, in jedem Programm. Halten oder zweimal drücken.",
     window: "Fenster", onTop: "Immer im Vordergrund", onTopShort: "im Vordergrund", normal: "normal", autostart: "Mit dem Computer starten", about: "Info", version: "Version", unknown: "unbekannt",
+    quota: "Kontingent", used: "verbraucht", usedUp: "aufgebraucht", resets: "neu", resetsIn: "neu in", resetsNow: "wird gerade erneuert", time: "Zeit",
+    loading: "Lade …", justNow: "gerade eben", ago: "vor % min", failed: "Fehler", noQuota: "kein Kontingent bekannt",
     open: "Öffnen", fresh: "Neues Gespräch", quit: "Beenden",
   },
 };

@@ -92,6 +92,11 @@ impl Client {
         serde_json::from_slice::<Said>(&self.get("/api/version", 4).ok()?).ok().map(|s| s.version)
     }
 
+    /// The quota of the language model, in the shape of `GET /api/box/usage`. `fresh`: ask the vendor again.
+    pub fn usage(&self, fresh: bool) -> Option<serde_json::Value> {
+        serde_json::from_slice(&self.get(if fresh { "/api/box/usage?refresh=1" } else { "/api/box/usage" }, 20).ok()?).ok()
+    }
+
     /// Returns as soon as the server has stored it. The same id again stays one question.
     pub fn ask(&self, ask: &Ask) -> Result<(), Failure> {
         let line = format!("kiste-{}", uuid::Uuid::new_v4().simple());

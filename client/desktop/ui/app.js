@@ -8,9 +8,9 @@ let view = {state: "ready", answer: []}, shown = "";
 // ---------------------------------------------------------------- the four looks of the box: button, listen, think, text
 
 const LOOKS = {
-  button: ["open", "where", "mute", "ball", "state", "hint"],
+  button: ["quota", "where", "open", "mute", "ball", "state", "hint"],
   listen: ["wave", "state", "hint"],
-  think: ["open", "where", "mute", "think", "text", "state", "hint"],
+  think: ["mute", "think", "text", "state", "hint"],
   text: ["text", "hint", "bar"],
 };
 
@@ -35,15 +35,16 @@ function words(v) {
     return [head, [...rest, v.detail && v.error === "refused" ? v.detail : ""].filter(Boolean).join("\n")];
   }
   }
-  return [L.ready, L.readyHint];
+  return [L.talk, L.readyHint];
 }
 
 function show(v) {
   view = v;
   const now = look(v), [state, hint] = words(v);
   $("talk").dataset.look = now;
-  for (const e of $("talk").children) e.classList.toggle("on", e.id === "drag" || (LOOKS[now].includes(e.id) && (e.id !== "where" || servers.length > 1)) || (e.id === "again" && v.unsent && now === "button"));
+  for (const e of $("talk").children) e.classList.toggle("on", e.id === "drag" || (e.id === "again" ? v.unsent && now === "button" : LOOKS[now].includes(e.id) && !(e.id === "where" && v.unsent)));
   $("state").textContent = state;
+  $("state").classList.toggle("start", v.state === "ready");
   $("hint").textContent = v.new && now !== "listen" ? L.newHint : hint;
   for (const id of ["mute", "mute2"]) {
     $(id).classList.toggle("muted", v.muted);
@@ -72,9 +73,9 @@ function icon(id, name) {
 
 function place(now) {
   const state = $("state"), hint = $("hint"), text = $("text"), high = hint.textContent ? hint.offsetHeight : 0;
-  const y = {button: 316, listen: 56, think: 392, text: 316}[now];
+  const y = {button: view.state === "ready" ? 310 : 300, listen: 56, think: 392, text: 316}[now];
   state.style.top = y + "px";
-  hint.style.top = (now === "listen" ? 390 : now === "text" ? 368 - high : y + state.offsetHeight + 6) + "px";
+  hint.style.top = (now === "listen" ? 390 : now === "text" ? 368 - high : y + state.offsetHeight + (now === "button" ? 3 : 6)) + "px";
   const question = $("question").style;
   question.textAlign = now === "think" ? "center" : "";
   question.color = now === "think" ? "var(--fg)" : "";
@@ -157,6 +158,76 @@ $("pause").onclick = () => act(view.state === "done" ? "home" : "pause");
 $("again").onclick = () => act("again");
 addEventListener("contextmenu", e => { if (!getSelection().toString()) e.preventDefault(); });
 
+// ---------------------------------------------------------------- the quota, as UsageApp.cpp: a small ring at the start, behind it both
+
+let usage = null;   // what the server said last, at: when that was
+const now_there = () => usage.updated ? usage.updated + (usage.age_s || 0) + (Date.now() - usage.at) / 1000 : Date.now() / 1000;
+const known = l => l && typeof l.used === "number";
+const amount = l => l.value || (known(l) ? `${Math.round(l.used * 100)} %` : "-");
+const alarm = l => l.status !== "allowed" || l.used >= .9;
+
+async function quota(fresh = false) {
+  const at = active, news = servers[at] ? await invoke("usage", {fresh}) : null;
+  if (at !== active) return;   // changed over meanwhile
+  if (news) usage = {...news, limits: news.limits || [], at: Date.now()};
+  else if (usage) usage.error = "unreachable";   // the old values stay
+  ring();
+  if (page === rings) rings();
+}
+setInterval(() => { if (!document.hidden) quota(); }, 60000);
+
+/// Circles around the middle of a square: [limit, colour, diameter, width], with the share of the period that is over as a mark.
+function circles(size, list, mark) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), c = size / 2;
+  const add = (kind, props) => Object.entries(props).reduce((e, [k, v]) => (e.setAttribute(k, v), e), svg.appendChild(document.createElementNS(svg.namespaceURI, kind)));
+  svg.setAttribute("class", "ring");
+  svg.setAttribute("viewBox", `0 0 ${size} ${size}`);
+  for (const [l, color, wide, width] of list) {
+    const r = (wide - width) / 2, circle = {cx: c, cy: c, r, "stroke-width": width, transform: `rotate(-90 ${c} ${c})`};
+    add("circle", {...circle, style: `stroke: color-mix(in srgb, var(${color}) 20%, var(--card))`});
+    const used = known(l) ? Math.min(1, Math.max(0, l.used)) : 0;
+    if (used) add("circle", {...circle, pathLength: 1, "stroke-dasharray": `${used} 2`, "stroke-linecap": "round", style: `stroke: var(${alarm(l) ? "--bad" : color})`});
+    if (!mark || !l?.window_s || !l.resets_at) continue;
+    const over = Math.min(1, Math.max(0, 1 - (l.resets_at - now_there()) / l.window_s));
+    for (const [w, paint] of [[5, "--bg"], [2, "--fg"]]) add("line", {x1: c + r - width / 2, x2: c + r + width / 2, y1: c, y2: c, "stroke-width": w, transform: `rotate(${360 * over - 90} ${c} ${c})`, style: `stroke: var(${paint})`});
+  }
+  return svg;
+}
+
+function ring() {
+  const l = usage?.limits[0], svg = circles(62, [[l, "--ring0", 62, 8]]);
+  const text = svg.appendChild(document.createElementNS(svg.namespaceURI, "text"));
+  text.setAttribute("x", 31);
+  text.setAttribute("y", 31);
+  text.textContent = known(l) ? Math.round(l.used * 100) : "";
+  $("quota").replaceChildren(svg);
+  $("quota").ariaLabel = l ? `${L.quota} ${amount(l)}` : L.quota;
+}
+
+function resets(l) {   // reset_text() in usage_text.h
+  if (l.status !== "allowed") return L.usedUp;
+  if (!l.resets_at) return "";
+  const left = l.resets_at - now_there(), then = new Date(l.resets_at * 1000), date = how => then.toLocaleString(document.documentElement.lang, how);
+  if (left <= 0) return L.resetsNow;
+  if (left < 3600) return `${L.resetsIn} ${Math.ceil(left / 60)} min`;
+  if (left < 86400) return `${L.resetsIn} ${Math.floor(left / 3600)} h ${Math.floor(left % 3600 / 60)} min`;
+  return `${L.resets} ${left < 7 * 86400 ? date({weekday: "short"}).replace(".", "") + " " + date({hour: "2-digit", minute: "2-digit", hour12: false}) : date({day: "numeric", month: "short"})}`;
+}
+
+function rings() {
+  const [a, b] = usage?.limits || [], why = !servers[active] ? L.none : usage ? L.noQuota : L.loading;
+  const text = (id, textContent, l) => el("p", {id, textContent, style: l && alarm(l) ? "color: var(--bad)" : ""});
+  const foot = (l, color) => l && resets(l) && el("span", {}, el("i", {style: `background: var(${color})`}), resets(l));
+  const box = el("div", {id: "rings"}, circles(300, [[a, "--ring0", 300, 22], ...(b || !a ? [[b, "--ring1", 236, 22]] : [])], true),
+    text("used", a ? amount(a) : "", a), text("of", a ? (a.value ? a.of || a.label : `${a.label} ${L.used}`) : why),
+    text("used2", b ? `${amount(b)} ${b.label}` : a?.value && known(a) ? `${Math.round(a.used * 100)} %` : "", b),
+    el("footer", {}, foot(a, "--ring0"), [a, b].some(l => l?.window_s && l.resets_at) && el("span", {}, el("i", {className: "time"}), L.time), foot(b, "--ring1")));
+  box.onclick = () => { $("side").textContent = L.loading; quota(true); };
+  draw(usage?.name || L.quota, close, box);
+  const old = usage ? (usage.age_s || 0) + (Date.now() - usage.at) / 1000 : 0;
+  $("side").textContent = !usage ? "" : usage.error ? L.failed : old < 60 ? L.justNow : L.ago.replace("%", Math.floor(old / 60));
+}
+
 // ---------------------------------------------------------------- settings: tiles, and behind each one a page
 
 let page = null, p = null, servers = [], active = 0;   // page: the open one, a function that draws it
@@ -192,6 +263,7 @@ function item(name, {icon, detail, onclick, end, on}) {
 
 function draw(title, back, ...content) {
   $("title").textContent = title;
+  $("side").textContent = "";
   $("back").onclick = back;
   $("page").replaceChildren(...content.filter(Boolean));
   $("page").scrollTop = 0;
@@ -210,10 +282,16 @@ async function load() {
   [servers, active] = await invoke("servers");
   icon("where", servers[active]?.place || "other");
   show(view);
+  usage = null;
+  ring();
+  quota();
 }
 
-async function settings(first = home) {
+let came = null;   // where the choice of the server goes back to
+
+async function settings(first = home, back = home) {
   $("settings").hidden = false;
+  came = back;
   go(first);
   const news = await invoke("page");   // looks for microphones, that takes a moment
   p = news;
@@ -237,7 +315,7 @@ function home() {
     ["info", L.about, p && "Kiste " + p.version, about],
   ];
   draw(L.settings, close, el("div", {className: "tiles"}, ...tiles.map(([symbol, name, detail, to], i) =>
-    el("button", {className: "tile", onclick: () => (p || to === choose) && go(to)}, square(symbol, i), el("div", {}, line("name", name), line("detail", detail || "…"))))));
+    el("button", {className: "tile", onclick: () => { came = home; if (p || to === choose) go(to); }}, square(symbol, i), el("div", {}, line("name", name), line("detail", detail || "…"))))));
 }
 
 function choose() {
@@ -256,7 +334,7 @@ function choose() {
     if (i === active) row.insertBefore(symbol("ok"), pen);
     return row;
   });
-  draw(L.server, () => go(home), ...rows, item(L.add, {icon: square("plus", servers.length), onclick: () => go(edit)}));
+  draw(L.server, () => came === close ? close() : go(home), ...rows, item(L.add, {icon: square("plus", servers.length), onclick: () => go(edit)}));
 }
 
 function edit(at) {
@@ -356,7 +434,12 @@ function about() {
 }
 
 $("open").onclick = () => settings();
-$("where").onclick = () => settings(choose);
+$("where").onclick = () => settings(choose, close);
+$("quota").onclick = () => {
+  $("settings").hidden = false;
+  go(rings);
+  quota();
+};
 
 // ---------------------------------------------------------------- start
 

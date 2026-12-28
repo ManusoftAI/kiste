@@ -21,6 +21,8 @@ function pretend(base) {   // runs in the page: what main.rs does
     microphones: [["a", "MacBook Pro-Mikrofon"], ["b", "AirPods Pro"]], speakers: [["c", "AirPods Pro"]]};
   const does = {
     view: () => base, page: () => structuredClone(p), servers: () => [structuredClone(servers), active], reachable: ({at}) => at !== 1, server_version: () => "0.3.0 (1a2b3c4, 2026-12-28)",
+    usage: () => { const t = Math.floor(Date.now() / 1000); return {name: "Claude", updated: t - 130, age_s: 130, error: null, limits: structuredClone(window.limits || [
+      {label: "5 Stunden", used: .27, resets_at: t + 8000, window_s: 18000, status: "allowed"}, {label: "Woche", used: .34, resets_at: t + 290000, window_s: 604800, status: "allowed"}])}; },
     use_server: ({at}) => { active = at; }, on_top: ({on}) => { p.on_top = on; }, autostart: ({on}) => on, shortcut: ({keys}) => !keys.includes("KeyX"),
     remove_server: ({at}) => { servers.splice(at, 1); active = 0; },
     set_server: ({at, name, place, text}) => {
@@ -71,6 +73,17 @@ for (const locale of ["de-DE", "en-US"]) {
     assert.deepEqual(await calls(), [what, state === "done" ? "home" : "stop"].map(what => `act {"what":"${what}"}`));
   }
   await p.evaluate(v => tell(v), base);
+
+  // The quota: a small ring, behind it both, a click asks the vendor again
+  await p.waitForFunction(() => document.querySelector("#quota text").textContent === "27"); await calls();
+  await p.click("#quota"); await p.waitForFunction(() => document.querySelector("#used")?.textContent === "27 %"); await fits("1quota");
+  assert.match(await p.textContent("#side"), /2 min/); assert.match(await p.textContent("#rings footer"), /2 h 13 min/);
+  await calls(); await p.click("#rings"); assert((await calls()).includes('usage {"fresh":true}'));
+  await p.evaluate(() => { window.limits = [{label: "Month", used: .95, value: "$285", of: "of $300", resets_at: null, window_s: null, status: "allowed"}]; });
+  await p.click("#rings"); await p.waitForFunction(() => document.querySelector("#used").textContent === "$285"); await fits("1money");
+  await p.evaluate(() => { window.limits = []; });
+  await p.click("#rings"); await p.waitForFunction(() => document.querySelector("#used").textContent === ""); await fits("1none");
+  await p.click("#back"); await p.waitForSelector("#settings", {state: "hidden"});
 
   // The symbol of the server in use leads to the choice, one click changes over
   await p.click("#where"); await p.waitForSelector(".bad"); await fits("1servers");

@@ -164,6 +164,12 @@ fn server_version(at: usize, app: State<App>) -> Option<String> {
     client_at(at, &app)?.version()
 }
 
+#[tauri::command(async)]
+fn usage(fresh: bool, app: State<App>) -> Option<serde_json::Value> {
+    let at = lock(&app.settings).active;
+    client_at(at, &app)?.usage(fresh)
+}
+
 #[tauri::command]
 fn on_top(on: bool, window: WebviewWindow, app: State<App>) -> tauri::Result<()> {
     window.set_always_on_top(on)?;
@@ -300,7 +306,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
-            act, view, page, servers, set_server, use_server, remove_server, reachable, server_version, on_top, choose, autostart, shortcut, correct, menu
+            act, view, page, servers, set_server, use_server, remove_server, reachable, server_version, usage, on_top, choose, autostart, shortcut, correct, menu
         ])
         .setup(setup)
         .on_window_event(|window, event| {

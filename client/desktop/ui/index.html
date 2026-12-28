@@ -28,8 +28,9 @@
 
 <main id="talk">
   <div id="drag" class="on" data-tauri-drag-region></div>
-  <button class="corner low" id="open"><svg><use href="#i-gear"/></svg></button>
-  <button class="corner low left" id="where"><svg><use href="#i-other"/></svg></button>
+  <button class="low" id="quota"></button>
+  <button class="low" id="where"><svg><use href="#i-other"/></svg></button>
+  <button class="low" id="open"><svg><use href="#i-gear"/></svg></button>
   <button class="corner right" id="mute"><svg><use href="#i-loud"/></svg></button>
   <button id="ball"><svg><use href="#i-mic"/></svg></button>
   <canvas id="wave" width="680" height="300"></canvas>
@@ -46,7 +47,7 @@
 </main>
 
 <section id="settings" hidden>
-  <header data-tauri-drag-region><button id="back"><svg><use href="#i-back"/></svg></button><h1 id="title" data-tauri-drag-region></h1></header>
+  <header data-tauri-drag-region><button id="back"><svg><use href="#i-back"/></svg></button><h1 id="title" data-tauri-drag-region></h1><span id="side"></span></header>
   <div id="page"></div>
 </section>
 <script src="texts.js"></script>

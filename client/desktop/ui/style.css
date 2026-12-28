@@ -4,6 +4,7 @@
   --bg: #000; --card: #1c1c1e; --pressed: #2c2c2e; --fg: #fff; --dim: #a1a1a6; --off: #48484a;
   --accent: #ff5a36; --ink: #fff; --bad: #ff453a; --warn: #ff9f0a; --ok: #30d158;
   --p0: #ff5a36; --p1: #f08a24; --p2: #ff3d7f; --p3: #a855f7;
+  --ring0: #ff9f43; --ring1: #b66bff;
   --ball: linear-gradient(135deg, #ff9f43 5%, #ff5a36 35%, #ff3d7f 65%, #a855f7 95%);
 }
 * { box-sizing: border-box; margin: 0; }
@@ -19,8 +20,14 @@ svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 #talk > * { position: absolute; }
 #talk > *:not(.on) { visibility: hidden; }
 .corner { top: 6px; width: 84px; height: 72px; display: grid; place-items: center; z-index: 2; }
-.corner.low { top: 402px; right: 6px; color: var(--dim); }
-.corner.left { left: 6px; }
+/* As symbol_row() in StartScreen.cpp */
+.low { top: 378px; width: 144px; height: 84px; display: grid; place-items: center; border-radius: 28px; z-index: 2; }
+.low:active { background: var(--pressed); }
+.low > svg { width: 50px; height: 40px; }
+#quota { left: 24px; } #where { left: 168px; color: var(--p2); } #open { left: 312px; color: var(--p3); }
+.ring { overflow: visible; fill: none; }
+.ring text { fill: var(--fg); font-size: 16px; text-anchor: middle; dominant-baseline: central; }
+#quota .ring { width: 62px; height: 62px; }
 /* The Mac puts its three buttons over the upper left corner */
 #drag { left: 0; top: 0; right: 90px; height: 60px; z-index: 1; }
 .corner.right { right: 6px; }
@@ -37,6 +44,7 @@ svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 @keyframes think { 0%, 60%, 100% { transform: scale(1); } 30% { transform: scale(1.35); } }
 #state, #hint { left: 24px; width: 432px; text-align: center; white-space: pre-line; }
 #state { font-size: 28px; line-height: 34px; }
+#state.start { font-size: 20px; line-height: 26px; }
 #hint { color: var(--dim); }
 #text { left: 28px; width: 424px; overflow-y: auto; -webkit-user-select: text; user-select: text; }
 #question { color: var(--dim); font-size: 20px; line-height: 26px; }
@@ -49,7 +57,7 @@ svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 #bar #middle { left: 100px; width: 224px; }
 #small { width: 200px; height: 50px; }
 #middle svg { color: var(--accent); }
-#again { left: 130px; top: 410px; width: 220px; height: 44px; border-radius: 22px; background: var(--card); }
+#again { left: 140px; top: 398px; width: 200px; height: 44px; border-radius: 22px; background: var(--card); }
 
 /* Settings.cpp, SettingsUI.hpp and server_view.c. The box has a key to go back, here it is at the top */
 #settings { position: fixed; inset: 0; z-index: 3; background: var(--bg); font-size: 20px; line-height: 26px; }
@@ -95,4 +103,16 @@ svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 .note { font-size: 18px; line-height: 24px; padding: 0 4px; white-space: pre-line; overflow-wrap: break-word; }
 .big { font-size: 40px; line-height: 110px; text-align: center; background: var(--card); border-radius: 22px; }
 .big.wait { font-size: 22px; color: var(--accent); }
+/* As UsageApp.cpp */
+#rings { position: fixed; inset: 64px 0 0; }
+#rings .ring { position: absolute; left: 90px; top: 4px; width: 300px; height: 300px; }
+#rings p { position: absolute; left: 146px; width: 188px; text-align: center; font-size: 16px; line-height: 20px; color: var(--dim); }
+#rings #used { top: 104px; font-size: 40px; line-height: 48px; color: var(--ring0); }
+#rings #of { top: 156px; }
+#rings #used2 { top: 180px; font-size: 20px; line-height: 24px; color: var(--ring1); }
+#rings footer { position: absolute; left: 22px; right: 22px; bottom: 14px; height: 28px; display: flex; justify-content: space-between; align-items: center; font-size: 16px; color: var(--dim); }
+#rings footer span { display: flex; align-items: center; gap: 7px; }
+#rings footer i { width: 10px; height: 10px; border-radius: 50%; }
+#rings footer i.time { width: 2px; height: 12px; border-radius: 0; background: var(--fg); }
+#side { font-size: 16px; color: var(--dim); padding-right: 24px; }
 #page .good { color: var(--ok); } #page .bad { color: var(--bad); }

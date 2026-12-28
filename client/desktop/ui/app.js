@@ -8,7 +8,7 @@ let view = {state: "ready", answer: []}, shown = "";
 // ---------------------------------------------------------------- the four looks of the box: button, listen, think, text
 
 const LOOKS = {
-  button: ["quota", "where", "open", "mute", "modes", "beside", "ball", "list", "state", "hint"],
+  button: ["quota", "where", "open", "mute", "modes", "kinds", "ball", "list", "state", "hint"],
   listen: ["wave", "state", "hint"],
   think: ["mute", "think", "text", "state", "hint"],
   text: ["text", "hint", "bar"],
@@ -51,8 +51,8 @@ function show(v) {
     if (id === "again") return v.unsent && now === "button";
     if (["time", "loud", "hold"].includes(id)) return busy && (id === "time" || meet.phase === "recording");
     if (id === "modes") return now === "button" && !v.about && v.error !== "setup";   // also with an error, or there would be no way out
-    if (["beside", "list"].includes(id) && !frame) return false;
-    if (busy && id === "beside") return false;
+    if (id === "kinds") return choosing && on("modes");
+    if (id === "list" && !frame) return false;
     if (busy && ["list", "quota", "where", "open"].includes(id)) return false;
     if (id === "leave") return (v.state === "done" && !frame) || (!!v.about && now === "button");
     if (id === "rec") return meet.phase !== "idle" && !busy && now !== "text" && !on("leave");
@@ -453,8 +453,7 @@ const flip = (name, on, set) => item(name, {on, end: el("span", {className: "swi
 
 function windows() {
   draw(L.window, () => go(home), flip(L.onTop, p.on_top, async on => { await invoke("on_top", {on}); return p.on_top = on; }),
-    flip(L.autostart, p.autostart, async on => p.autostart = await invoke("autostart", {on})),
-    ...BESIDE.map(m => flip(L.onStart.replace("%", L.modes[m]), !hidden_modes.includes(m), on => offer_mode(m, on))));
+    flip(L.autostart, p.autostart, async on => p.autostart = await invoke("autostart", {on})));
 }
 
 function about() {

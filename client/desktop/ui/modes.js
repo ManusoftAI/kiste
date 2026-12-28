@@ -1,36 +1,37 @@
 "use strict";
-// One screen for everything that is said, and beside its button what else can become of it: an answer, a text, a recording of a meeting, or an answer for a child.
+// One screen for everything that is said, and a switch for what becomes of it: an answer, a text, a recording of a meeting, or an answer for a child.
 // Each has its list of what was before.
 
 const MODES = {ask: {icon: "mic", list: talks}, dictation: {icon: "pen", list: dictated}, meeting: {icon: "people", list: recordings}, kids: {icon: "smile", list: talks}};
-const TABS = ["ask", "dictation", "meeting"], BESIDE = ["kids"];   // a second one has its place on the other side
-let mode = "ask", hidden_modes = JSON.parse(localStorage.getItem("hidden_modes") || "[]");
+const TABS = ["ask", "dictation", "meeting"], KINDS = ["ask", "kids"];   // the first one has several: another way to ask belongs there
+let mode = "ask", choosing = false;
 
 /// In dictation both keys dictate, whatever the window shows, and in the kids mode everybody is a child, until it is closed.
 function set_mode(to) {
   if (to === mode) return show(view);
   for (const [name, command] of [["dictation", "dictates"], ["kids", "kids"]]) if (mode === name || to === name) invoke(command, {on: to === name});
   mode = to;
+  choosing = false;
   act("home");   // the last text or answer does not wait in the next one
   draw_modes();
   show(view);
 }
 
 function draw_modes() {
-  $("modes").replaceChildren(...TABS.map(name => el("button", {textContent: L.modes[name], ariaChecked: name === mode, onclick: () => set_mode(name)})));
-  $("beside").replaceChildren(...BESIDE.filter(name => name === mode || !hidden_modes.includes(name)).map(name =>
-    el("button", {title: L.modes[name], ariaLabel: L.modes[name], ariaChecked: name === mode, onclick: () => set_mode(name === mode ? "ask" : name)}, symbol(MODES[name].icon))));
+  $("modes").replaceChildren(...TABS.map(tab => {
+    const several = tab === "ask", here = several ? KINDS.includes(mode) : tab === mode, name = several && here ? mode : tab;
+    return el("button", {ariaChecked: here, onclick: () => { if (several && here) choose_kind(!choosing); else set_mode(tab); }}, L.modes[name], several && here && symbol("more"));
+  }));
+  $("kinds").replaceChildren(...KINDS.map(name => el("button", {className: name, ariaChecked: name === mode, onclick: () => { choosing = false; set_mode(name); }},
+    el("span", {}, symbol(MODES[name].icon)), L.modes[name])));
   icon("ball", MODES[mode].icon);
   $("list").textContent = L.lists[mode];
   $("list").onclick = () => open_page(MODES[mode].list);
 }
 
-function offer_mode(name, on) {
-  hidden_modes = hidden_modes.filter(m => m !== name).concat(on ? [] : [name]);
-  localStorage.setItem("hidden_modes", JSON.stringify(hidden_modes));
-  if (!on && mode === name) set_mode("ask");
-  draw_modes();
-  return on;
+function choose_kind(on) {
+  choosing = on;
+  show(view);
 }
 
 /// What stands below the button.
@@ -109,7 +110,7 @@ function start_modes() {
   draw_modes();
   $("rec").onclick = () => set_mode("meeting");
   listen("do", e => do_it(e.payload));
-  listen("hidden", () => { if (mode === "dictation" || mode === "kids") set_mode("ask"); });   // nobody would know what the keys do
+  listen("hidden", () => { choosing = false; if (mode === "dictation" || mode === "kids") set_mode("ask"); });   // nobody would know what the keys do
   // A click leaves the keyboard with the other program. Only who writes here needs it
   let has_keys = false;
   const look_at_keys = () => {
@@ -119,11 +120,13 @@ function start_modes() {
   };
   addEventListener("blur", () => { has_keys = false; });
   for (const what of ["focusin", "focusout", "click"]) addEventListener(what, () => setTimeout(look_at_keys, 50));
+  addEventListener("pointerdown", e => { if (choosing && !e.target.closest("#kinds, #modes")) { choose_kind(false); e.stopPropagation(); } }, true);
+  addEventListener("keydown", e => { if (choosing && e.key === "Escape") { choose_kind(false); e.stopImmediatePropagation(); } }, true);
   let turned = 0;   // two fingers to the side: the next one
   addEventListener("wheel", e => {
     if (Math.abs(e.deltaX) < 25 || Math.abs(e.deltaX) < Math.abs(e.deltaY) || Date.now() - turned < 600) return;
     turned = Date.now();
-    const names = Object.keys(MODES).filter(m => m === mode || !hidden_modes.includes(m)), to = names[names.indexOf(mode) + Math.sign(e.deltaX)];
+    const to = TABS[TABS.indexOf(KINDS.includes(mode) ? "ask" : mode) + Math.sign(e.deltaX)];
     if (to && $("settings").hidden && $("talk").classList.contains("frame")) set_mode(to);
   }, {passive: true});
 }

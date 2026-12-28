@@ -36,7 +36,7 @@ svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 #drag { left: 0; top: 0; right: 90px; height: 60px; z-index: 1; }
 .corner.right { right: 6px; }
 .muted { color: var(--warn); }
-/* What becomes of what is said: the big button in the middle, the other ways beside it */
+/* What becomes of what is said: the big button, and the switch above it */
 .ask { --g: var(--ball); --glow: #ff5a3622; }
 .dictation { --g: linear-gradient(135deg, #ff3d7f 5%, #d946ef 50%, #a855f7 95%); --glow: #d946ef22; }
 .meeting { --g: linear-gradient(135deg, #38bdf8 5%, #3b82f6 50%, #6366f1 95%); --glow: #3b82f622; }
@@ -45,13 +45,14 @@ svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 #modes { left: 48px; top: 56px; width: 384px; height: 40px; padding: 3px; border-radius: 20px; background: var(--card); display: flex; }
 #modes button { flex: 1; border-radius: 17px; font-size: 18px; color: var(--dim); }
 #modes [aria-checked=true] { background: var(--off); color: var(--fg); }
-/* Small and quiet, one on each side: they are not needed every day */
-#beside { left: 0; top: 168px; width: 480px; height: 0; }
-#beside button { position: absolute; right: 44px; width: 56px; height: 56px; border-radius: 50%; background: var(--card); color: var(--dim); display: grid; place-items: center; }
-#beside button:nth-child(2) { right: auto; left: 44px; }
-#beside button:active { background: var(--pressed); }
-#beside [aria-checked=true] { background: var(--off); color: #4ade80; }
-#beside svg { width: 35px; height: 28px; }
+#modes button { display: flex; align-items: center; justify-content: center; }
+#modes svg { width: 20px; height: 16px; margin: 2px -8px 0 2px; }
+/* Behind the first of them: the ways to ask */
+#kinds { left: 48px; top: 102px; width: 208px; padding: 6px; border-radius: 22px; background: var(--card); box-shadow: 0 0 0 1px var(--off), 0 12px 30px #000c; z-index: 3; }
+#kinds button { width: 100%; height: 50px; border-radius: 17px; padding: 0 12px; display: flex; align-items: center; gap: 12px; font-size: 20px; }
+#kinds button:active, #kinds [aria-checked=true] { background: var(--off); }
+#kinds span { width: 34px; height: 34px; border-radius: 50%; background: var(--g); color: var(--ink); display: grid; place-items: center; }
+#kinds svg { width: 20px; height: 16px; }
 #ball { left: 160px; top: 116px; width: 160px; height: 160px; border-radius: 50%; background: var(--g, var(--ball)); color: var(--ink); display: grid; place-items: center; box-shadow: 0 0 0 14px var(--glow, #ff5a3622); }
 #ball:active { filter: brightness(.8); }
 #ball svg { width: 55px; height: 44px; }

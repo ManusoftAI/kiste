@@ -23,6 +23,7 @@ log = logging.getLogger("kiste")
 
 APP_IDLE_MIN = 12 * 60   # a conversation about something, e.g. a meeting: it goes on later the same day
 KIDS_IDLE_MIN = 10   # questions within this time belong to the same conversation
+KIDS_TURNS = 30     # so many of them are remembered: with fewer the same riddles come again
 
 
 class Server:
@@ -97,7 +98,7 @@ class Server:
             raise ValueError("the kids mode needs an isolated brain (Capabilities.isolated), see contracts.py")
         diary = Diary(s.data / "kids", s.int("kids.limit", 30), s.int("kids.keep_days", 30))
         prompt = "\n".join(filter(None, [self.lang.KIDS_PROMPT, self._talk_only(brain), s.text("kids.instructions")]))
-        return Profile("kids", brain, prompt, "", HistoryMemory(KIDS_IDLE_MIN), self.lang.KIDS_FAILED,
+        return Profile("kids", brain, prompt, "", HistoryMemory(KIDS_IDLE_MIN, KIDS_TURNS), self.lang.KIDS_FAILED,
                        self.lang.KIDS_NOT_UNDERSTOOD, foreign=True, diary=diary,
                        enabled=self.kids_switch.on())
 

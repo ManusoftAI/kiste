@@ -140,6 +140,8 @@ class Pipeline:
                 if not text:
                     self._keep_cut(job)
                     return self._report(job_id, self.owner, self._nothing_said(job_id), None, False, timings)
+                if self._dictated(job, text, timings):
+                    return
                 if now and self._pass_on(job, text, timings, started, now):
                     return
             except Exception:
@@ -315,7 +317,7 @@ class Pipeline:
             return "missed"
         if profile.foreign:
             return "other"
-        return "alone" if command(text, self.lang) or self.lang.NEW_PHRASE.match(text) else "asked"
+        return "alone" if self._dictation(job, text) is not None or command(text, self.lang) or self.lang.NEW_PHRASE.match(text) else "asked"
 
     def _answer_together(self, asked: list[dict], missed: list[dict]) -> None:
         if not asked and not missed:
@@ -390,6 +392,8 @@ class Pipeline:
                 raise self._nothing_said(job_id)
             if job.get("lesson") and not profile.foreign:
                 return self._lesson(job, text, timings)
+            if not profile.foreign and self._dictated(job, text, timings):
+                return
             if job.get("about"):
                 profile, play = self._about(job["about"])
             fresh, wish = bool(job.get("new")), command(text, self.lang)
@@ -556,6 +560,28 @@ class Pipeline:
     def _fixed(self, job_id: str, answer: str, timings: dict) -> None:
         audio = self.voice.synthesize(answer, self.jobs.dir(job_id) / "answer.m4a")
         self.jobs.update(job_id, status="done", answer=answer, audio=audio.name, timings=timings)
+
+    def _dictation(self, job: dict, text: str) -> Optional[str]:
+        """What somebody wants to have written: "Dictate Dear Anna, ...". Only from a program that can insert it."""
+        if not (job.get("inserts") and job.get("input")) or job.get("about"):
+            return None
+        m = self.lang.DICTATE.match(text)
+        return text[m.end():] if m else None
+
+    def _dictated(self, job: dict, text: str, timings: dict) -> bool:
+        """It is no question: the brain corrects it, the conversation does not know of it, and the recording goes."""
+        if (said := self._dictation(job, text)) is None:
+            return False
+        if not said:
+            self._fixed(job["id"], self.lang.DICTATE_EMPTY, timings)
+            return True
+        self.jobs.drop_recording(job["id"])
+        said, t = said[0].upper() + said[1:], time.monotonic()
+        if job["inserts"] != "literal":
+            said = self.correct(said)
+        timings["correct"] = round(time.monotonic() - t, 1)
+        self.jobs.update(job["id"], status="done", answer="", dictated=said, timings=timings)
+        return True
 
     def _box_does(self, job: dict, wish: str, who: str, timings: dict) -> None:
         """The box acts after it has read this out. Never on a recording that had to wait: nobody expects it any more."""

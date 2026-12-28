@@ -23,6 +23,7 @@ appears in the log of the server). Errors are `{"error": "…"}` with a fitting 
 | `device` | a name for this very device, if several share the server. See `GET /api/jobs` |
 | `can` | only the box: which commands it knows, today `3`, see `do` below |
 | `servers` | only the box, if it has several: what it can change to by voice, `[{"id": 1, "name": "Home", "place": "home", "on": true}, …]`. `place` is `home`, `work`, `cloud` or empty, `on` the one in use. No addresses |
+| `inserts=1` | your program can put text where the cursor stands. If the recording begins with "Dictate …", it then becomes text instead of a question, see `dictated` below. With `literal` it is not corrected |
 | `recorded_at` | Unix time of the recording, if it was made earlier. Several of a device that arrive more than two minutes late, one right after the other, get one answer together, see `answered_in` |
 | `about` | `app:key`, a conversation of its own about something: `meetings:<id>` for a recorded meeting. It has its own memory, and only the owner is answered |
 | `interrupted`, `heard` | the user talked into an answer: id of that job, and how many of its parts were heard completely. The model is told what was missed |
@@ -77,6 +78,7 @@ repeat:
 `text` is what is said in this part. With `more` = "yes" and `ready` = "no" the time was simply over: ask again. Fetch the next part
 while one is playing, then there are no gaps. Errors come as one part, so this loop is all you need. `empty` = "yes" is only there if nothing was said in
 the recording (`text` says so): the box then goes on with the answer that was interrupted by it, after the last part that was heard.
+`dictated` is only there if you have sent `inserts`: the text to insert. It comes at the end, without any part, and the recording is already deleted.
 
 `do` in the last message is something the box itself does after reading out: `meeting.start`, `open.meetings`, `open.settings`,
 `open.setup`, `open.home`, `volume.up`, `volume.down`, `brightness.up`, `brightness.down`. It comes from a sentence the server knows, or from the agent with `kiste do`. With `can` `2` there may be several, up to five with a space between them, to be done in this order, with `3` also `server.<id>`: change to that one of its `servers`. It is only there for a minute, never for

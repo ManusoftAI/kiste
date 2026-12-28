@@ -19,6 +19,7 @@ from .contracts import Say
 
 log = logging.getLogger("kiste.dictation")
 
+START_S = 1.0       # of the brain, when it cannot begin while the words are still being heard
 SECONDS = 3.0       # for the correction of a short text; of 26 texts the slowest took 3.2
 WORDS_A_SECOND = 25   # more time for a longer one, it has to be written out as a whole
 ALIKE = 0.5         # corrected texts were at least 0.7 like the one that was heard, an answer to it is not
@@ -72,20 +73,35 @@ class Dictation:
             raise
         known = time.monotonic()
         heard.set_result(said)
+        text = self._best(said, better, seconds_for(said)) if self.quick and not literal else ""
+        log.info("dictation: %d words, heard in %.1f s, %s in %.1f s", len(said.split()), known - began,
+                 "corrected" if text else "left as heard", time.monotonic() - known)
+        return {"text": text or said, "heard": said, "corrected": bool(text)}
+
+    def correct(self, said: str) -> str:
+        """The same for words that have already been heard."""
+        if not self.quick:
+            return said
+        heard: Future = Future()
+        better: Future = Future()
+        heard.set_result(said)
+        threading.Thread(target=self._correct, args=(heard, better), daemon=True).start()
+        return self._best(said, better, START_S + seconds_for(said)) or said
+
+    @staticmethod
+    def _best(said: str, better: Future, seconds: float) -> str:
+        """Empty: there is nothing better than what was heard."""
         text = ""
-        if self.quick and not literal:
-            try:
-                text = better.result(seconds_for(said))
-            except TimeoutError:
-                log.warning("dictation: the correction took too long")
-            except Exception as e:
-                log.warning("dictation: not corrected: %s", e)
+        try:
+            text = better.result(seconds)
+        except TimeoutError:
+            log.warning("dictation: the correction took too long")
+        except Exception as e:
+            log.warning("dictation: not corrected: %s", e)
         fine = only_corrected(said, text)
         if text and not fine:
             log.warning("dictation: the correction was something else")
-        log.info("dictation: %d words, heard in %.1f s, %s in %.1f s", len(said.split()), known - began,
-                 "corrected" if fine else "left as heard", time.monotonic() - known)
-        return {"text": text if fine else said, "heard": said, "corrected": fine}
+        return text if fine else ""
 
     def _correct(self, heard: Future, better: Future) -> None:
         def text() -> tuple[str, float]:

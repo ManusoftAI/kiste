@@ -10,6 +10,7 @@ from kiste import dictation
 from kiste.adapters.brain import claude_code
 from kiste.api import create_app
 from kiste.contracts import BrainError, Capabilities, Done, Say
+from kiste.lang import de, en
 from kiste.settings import Settings
 
 HEARD = "Tisch dir das Display ist zu krell."
@@ -138,3 +139,45 @@ def test_claude_code_is_not_left_running(tmp_path, text, error):
     with pytest.raises(error):
         list(brain.quick("Correct it.", text))
     assert time.monotonic() - began < 5
+
+
+# ------------------------------------------------------------------ "Dictate ..." instead of a question
+
+@pytest.mark.parametrize("lang,yes,no", [
+    (de, ["Diktiere Ich brauche Milch.", "Kiste, diktiere: ich brauche Milch.", "Diktat. Ich brauche Milch.", "Diktieren, ich brauche Milch.",
+          "Diktier bitte ich brauche Milch."],
+     ["Diktiere mir das Rezept.", "Diktat ist ein altes Wort.", "Die Diktierfunktion geht nicht.", "Diktieren geht nicht.", "Diktat geht nicht.",
+      "Kannst du diktieren?", "Diktate sind schwer."]),
+    (en, ["Dictate I need milk.", "Kiste, please dictate: I need milk.", "Take a dictation. I need milk.", "Dictation, I need milk."],
+     ["Dictate me the recipe.", "Dictation is hard.", "Dictation doesn't work.", "Can you dictate?"])], ids=["de", "en"])
+def test_what_begins_a_dictation(lang, yes, no):
+    assert not [t for t in yes if not lang.DICTATE.match(t)] and not [t for t in no if lang.DICTATE.match(t)]
+
+
+def test_said_like_a_question(w):
+    w.server.dictation.quick, w.heard = Quick("Ich brauche Milch."), "Kiste, diktiere ich brauche Milsch."
+    api = TestClient(create_app(w.server), headers={"Authorization": "Bearer t"})
+    job = w.ask(source="desktop", inserts="1")
+    assert (job["status"], job["answer"], job["dictated"]) == ("done", "", "Ich brauche Milch.")
+    assert not w.calls and not w.spoken and not list(w.jobs.dir(job["id"]).glob("input*")), "nobody is asked, and the recording is gone"
+    out = api.get(f"/api/jobs/{job['id']}/next").json()
+    assert (out["dictated"], out["more"], out["ready"]) == ("Ich brauche Milch.", "no", "no")
+
+
+@pytest.mark.parametrize("fields", [{}, {"inserts": "1", "about": "meetings:x"}])
+def test_a_question_where_nothing_can_be_inserted(w, fields):
+    w.heard = "Diktiere ich brauche Milch."
+    assert "dictated" not in w.ask(source="kitchen", **fields)
+
+
+def test_said_like_a_question_literally_or_without_text(w):
+    w.server.dictation.quick, w.heard = Quick("Nein."), "Diktiere, äh, ich brauche Milch."
+    assert w.ask(source="desktop", inserts="literal")["dictated"] == "Äh, ich brauche Milch."
+    w.heard = "Diktiere."
+    job = w.ask(source="desktop", inserts="1")
+    assert "dictated" not in job and job["answer"] == de.DICTATE_EMPTY
+
+
+def test_a_child_cannot_dictate(w):
+    w.heard = "Diktiere ich brauche Milch."
+    assert "dictated" not in w.ask(source="desktop", inserts="1", who="kids")

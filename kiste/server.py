@@ -51,6 +51,7 @@ class Server:
         self.pipeline.took = self.arrivals.learn
         self.dictation = Dictation(self.pipeline.hear, self._quick() if s.on("dictation.correct", True) else None,
                                    WordList(s.config / "words.txt"))
+        self.pipeline.correct = self.dictation.correct
         self._memories: dict[Path, object] = {}
         self.apps = apps.load(self._host)
         self.box = Box(s.data, s.path("firmware_dir", s.root / "box/dist"),

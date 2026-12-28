@@ -18,6 +18,10 @@ NEW_CONVERSATION = "Okay, new conversation."
 FINISHED = "Done."
 PASSED_ON = "Got it, I pass it on."
 UNKNOWN_VOICE = "I do not know your voice."
+# "Dictate Dear Anna, ...": what follows is text for another program. Not "Dictate me the recipe", nor "Dictation does not work"
+DICTATE = re.compile(r"\W*(?:(?:hey|hello|okay|ok)\W+)?(?:kiste\W+)?(?:please\W+)?(?:dictate\b(?!\W+(?:me|us|to\s+(?:me|us))\b)|take\s+(?:a\s+)?dictation\b"
+                     r"|dictation\b(?!\W+(?:is|was|of|for|does|doesn|works|app|mode|start|stop|end)\b))\W*", re.I)
+DICTATE_EMPTY = "Say the text right after \"dictate\"."
 TOO_SHORT = "That was too short. Please say it in a full sentence."
 NO_VOICE_LEARNED = "I have not learned your voice yet. Say: Learn my voice."
 

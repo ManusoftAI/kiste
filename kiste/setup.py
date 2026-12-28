@@ -17,7 +17,7 @@ import tarfile
 import tempfile
 from pathlib import Path
 
-from . import registry, service
+from . import registry, service, version
 from .agent_setup import about_folder, run
 from .client import Client
 from .settings import ROOT, Settings, read_env
@@ -309,7 +309,7 @@ def set_up(ask: Ask, o) -> None:
             p.terminate()
             p.wait()
     command = put_command()
-    print(f"\n  {mark(True)} {paint('Done', 'bold')}\n")
+    print(f"\n  {mark(True)} {paint('Done', 'bold')}, this is Kiste {version.here(ROOT)}\n")
     for what, how in [("Ask here", f'{command} ask "What time is it?"'), ("Something is wrong", f"{command} doctor"),
                       *([] if background else [("Start it", f"{command} serve")]),
                       ("Set up a box over USB", f"{command} box"), ("Ask with the iPhone", f"{command} phone")]:

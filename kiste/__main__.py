@@ -7,6 +7,7 @@
     kiste doctor       find out what is wrong
     kiste logs         what the server is doing right now
     kiste update       get the newest version, for the box as well
+    kiste version      which version this is
     kiste restart      restart the server as soon as nobody is waiting for an answer
     kiste do           let the box do something, for the agent that answers it
     kiste check        try an adapter or a language you have written
@@ -24,12 +25,13 @@ import sys
 from .service import certificates
 from .settings import ROOT, read_env
 
-COMMANDS = {"setup": "setup", "ask": "client", "box": "usb", "phone": "phone", "doctor": "doctor", "logs": "service", "update": "update",
+COMMANDS = {"setup": "setup", "ask": "client", "box": "usb", "phone": "phone", "doctor": "doctor", "logs": "service", "update": "update", "version": "version",
             "restart": "restart", "check": "check", "do": "do", "serve": "serve", "uninstall": "service"}
 
 
 def main() -> int:
     name, args = (sys.argv[1:2] or [""])[0], sys.argv[2:]
+    name = "version" if name in ("--version", "-V") else name
     if name not in COMMANDS:
         print(__doc__.strip())
         return 0 if name in ("", "help", "-h", "--help") else 2

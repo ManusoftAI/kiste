@@ -210,6 +210,10 @@ Storage you can test it, remove it safely, or use the box as a USB card reader. 
 The box asks its first server for a new firmware, loads it when nobody is using it, and restarts. A version that does not start is
 replaced by the one before. Settings → About shows which one is running.
 
+On the computer, `kiste version` says which one the server is, and `kiste update` gets the newest one, for the box as well. If your
+Kiste did not come from Git, it cannot update itself: `kiste update` then shows the few commands that change that once and for all. Your settings,
+conversations and models move with it.
+
 ## On the computer and on the phone
 
 - `./voice-resume` opens the current conversation in the terminal, in Claude Code or Codex, with everything you have said.

@@ -42,6 +42,13 @@ class Client:
             return e.code != 401
         return True
 
+    def version(self) -> str | None:
+        """What the running server is. None: it does not run, has another token, or is too old to say it."""
+        try:
+            return json.loads(self.get("/api/version", 5))["version"]
+        except (OSError, ValueError, KeyError):
+            return None
+
     def wait_healthy(self, seconds: float) -> bool:
         end = time.monotonic() + seconds
         while not (ok := self.healthy()) and time.monotonic() < end:

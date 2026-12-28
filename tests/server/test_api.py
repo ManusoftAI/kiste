@@ -27,6 +27,10 @@ def api(w):
     return c
 
 
+def test_says_its_version(api):
+    assert api.get("/api/version").json()["version"][0].isdigit()
+
+
 def upload(api, **data):
     return api.post("/api/ask", params={"wait": 5}, data=data, files={"audio": ("a.wav", b"RIFF", "audio/wav")})
 

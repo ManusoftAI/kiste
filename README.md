@@ -114,7 +114,7 @@ Without questions, for scripts and agents: `./install.sh --yes --name Anna --pla
 | `kiste ask "What time is it?"` | ask on the computer |
 | `kiste doctor` | find out what is wrong and what to do |
 | `kiste logs`, `kiste restart` | watch the server, restart it |
-| `kiste update` | newest version, for the box as well |
+| `kiste version`, `kiste update` | which version you have, get the newest one, for the box as well |
 | `kiste uninstall` | stop it and remove it from the autostart |
 
 ## Set up the box without a cable

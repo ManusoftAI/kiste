@@ -90,6 +90,7 @@ With `source=box`, `answer` is always empty here and `transcript` has at most 50
 | `POST /api/conversation/new` | the next question starts a new conversation |
 | `GET /api/box/usage` | quotas of the language model, shape: `usage_shape()` in [`contracts.py`](../kiste/contracts.py) |
 | `GET /health` | `{"ok": true, "queue": 0}` |
+| `GET /api/version` | `{"version": "0.3.0 (1a2b3c4, 2026-12-31)"}`, for people to read: the commit is only there if the server came from Git. Older servers answer 404 |
 | `GET /phone` | the page that `kiste phone` opens on an iPhone. The token stands behind the `#`, so the server never sees it |
 | `GET /phone/{name}.shortcut` | a signed iOS shortcut for that page, `Kiste` or `Kiste Text`, 404 if there is none |
 

@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Callable, Iterator
 from urllib.parse import urlparse
 
-from . import registry, service
+from . import registry, service, version
 from .client import Client
 from .settings import BRAIN, ROOT, Settings
 from .terminal import Stop, mark
@@ -19,6 +19,10 @@ from .terminal import Stop, mark
 
 class Wrong(Exception):
     """The text says what to do."""
+
+
+def look_at_version(s: Settings) -> str:
+    return version.both(Client(s).version(), ROOT)
 
 
 def look_at_settings(s: Settings) -> str:
@@ -96,8 +100,8 @@ def look_at_box(s: Settings) -> str:
     if box.get("reset") in ("panic", "int_wdt", "task_wdt", "wdt"):
         raise Wrong(f"{text}. It crashed ({box['reset']}), the reason is in data/box-log")
     newest = s.path("firmware_dir", ROOT / "box/dist") / "manifest.json"
-    if newest.exists() and (version := json.loads(newest.read_text())["version"]) != box["version"]:
-        text += f". It gets {version} when nobody is using it"
+    if newest.exists() and (new := json.loads(newest.read_text())["version"]) != box["version"]:
+        text += f". It gets {new} when nobody is using it"
     return text
 
 
@@ -109,7 +113,7 @@ def look_at_room(_s: Settings) -> str:
 
 
 CHECKS: dict[str, Callable[[Settings], str]] = {
-    "Settings": look_at_settings, "Token": look_at_token, "Language model": look_at_brain, "Voice": look_at_voice,
+    "Version": look_at_version, "Settings": look_at_settings, "Token": look_at_token, "Language model": look_at_brain, "Voice": look_at_voice,
     "Server": look_at_server, "Limits": look_at_limits, "Box": look_at_box, "Disk": look_at_room}
 
 

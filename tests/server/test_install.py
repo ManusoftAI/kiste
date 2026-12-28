@@ -15,7 +15,7 @@ import pytest
 from conftest import ROOT
 from kiste import __main__ as command, agent_setup
 from kiste.adapters.brain import _openai_setup
-from kiste import doctor, phone, serve, service, setup, update, usb
+from kiste import doctor, phone, serve, service, setup, update, usb, version
 from kiste.settings import Settings, read_env
 
 
@@ -485,7 +485,7 @@ def test_doctor_shows_the_others_when_one_check_breaks(monkeypatch, capsys):
 
 
 def test_doctor_finds_what_is_missing(place, monkeypatch):
-    monkeypatch.setattr(doctor, "Client", lambda _s: argparse.Namespace(healthy=lambda: False))
+    monkeypatch.setattr(doctor, "Client", lambda _s: argparse.Namespace(healthy=lambda: False, version=lambda: None))
     found = {name: (ok, text) for name, ok, text in doctor.results(settings(place, KISTE_TTS="piper"))}
     assert not found["Settings"][0] and not found["Token"][0] and not found["Server"][0]
     assert "kiste setup" in found["Voice"][1] and "kiste logs" in found["Server"][1] and found["Disk"][1]
@@ -519,6 +519,48 @@ def test_update_keeps_own_work(place, monkeypatch, capsys):
     assert update.main([]) == 1 and "not committed" in capsys.readouterr().out
     git(mine, "checkout", "a")
     assert update.main([]) == 0 and (mine / "a").read_text() == "2" and (mine / "b").exists() and done[-1][-1] == "restart"
+
+
+def test_update_without_git_says_what_to_do(place, monkeypatch, capsys):
+    """"Unpack the new version over it" helped nobody. The commands are tried out here, only the last one is not."""
+    root = place.home / "it's mine"
+    (root / "pyproject.toml").write_text('[project]\nversion = "0.1.0"')
+    (root / "config").mkdir(exist_ok=True)
+    (root / "config/kiste.toml").write_text("mine")
+    (root / ".env").write_text("KISTE_TOKEN=secret")
+    origin = place.home / "origin"
+    origin.mkdir()
+    for args in (["init", "-q", "-b", "main"], ["-c", "user.name=t", "-c", "user.email=t@localhost", "commit", "-q", "--allow-empty", "-m", "new"]):
+        subprocess.run(["git", "-C", str(origin), *args], check=True)
+    monkeypatch.setenv("KISTE_REPO", str(origin))
+    assert update.main([]) == 1
+    said, commands = capsys.readouterr().out.split("\n\n", 1)
+    assert "Kiste 0.1.0" in said and "secret" not in commands
+    lines = commands.strip().splitlines()
+    assert lines[0] == "kiste uninstall" and lines[-1].endswith("&& ./install.sh")
+    subprocess.run(["bash", "-ec", "\n".join(lines[1:-1])], check=True, capture_output=True)
+    assert (root / ".git").exists() and (root / "config/kiste.toml").read_text() == "mine" and (root / ".env").exists()
+    assert (place.home / "it's mine-old/config/kiste.toml").exists()
+    assert re.search(r'^REPO=.*?(https://[^}"]+)', SCRIPT, re.M)[1] == update.REPO
+
+
+def test_which_version(tmp_path, monkeypatch, capsys):
+    """Nobody could see which version the server is, and after an update the old one may still be running."""
+    assert version.here(tmp_path) == "unknown"
+    (tmp_path / "pyproject.toml").write_text('[project]\nversion = "1.2.3"')
+    assert version.here(tmp_path) == "1.2.3"
+    for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@localhost", "commit", "-qm", "one"]):
+        subprocess.run(["git", "-C", str(tmp_path), *args], check=True)
+    mine = version.here(tmp_path)
+    assert re.fullmatch(r"1\.2\.3 \([0-9a-f]{7,}, \d{4}-\d\d-\d\d\)", mine)
+    (tmp_path / "pyproject.toml").write_text('[project]\nversion = "1.2.4"')
+    assert version.here(tmp_path).startswith("1.2.4 (") and version.here(tmp_path).endswith(", changed)")
+    assert version.both(None, tmp_path) == version.both(version.here(tmp_path), tmp_path) == version.here(tmp_path)
+    assert "still runs 1.2.3" in version.both(mine, tmp_path) and "kiste restart" in version.both(mine, tmp_path)
+    monkeypatch.setattr("kiste.client.Client.version", lambda _self: "0.0.1")
+    monkeypatch.setattr("sys.argv", ["kiste", "--version"])
+    monkeypatch.chdir(tmp_path)
+    assert command.main() == 0 and "still runs 0.0.1" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("answer,ok,text", [((200, ["qwen", "llama:latest"]), True, "llama at"), ((200, ["qwen"]), False, "for example qwen"),

@@ -19,7 +19,7 @@ from starlette.requests import ClientDisconnect
 
 from . import audio as sound
 from . import phone
-from . import commands
+from . import commands, version
 from .commands import DO_FRESH_S
 from .jobs import is_done, now_iso
 from .server import Server
@@ -142,6 +142,12 @@ def create_app(server: Server) -> FastAPI:
     @app.get("/health")
     def health() -> dict:
         return {"ok": True, "queue": pipeline.queue.qsize() + (pipeline.late_queue.qsize() if pipeline.late_queue is not None else 0)}
+
+    running = version.here()   # now, not when somebody asks: an update changes the folder and not what is running
+
+    @app.get("/api/version", dependencies=protected)
+    def which_version() -> dict:
+        return {"version": running}
 
     @app.get("/phone")
     def phone_page() -> FileResponse:

@@ -3,11 +3,15 @@ that. Your settings stay, and so does what you have changed in the code, if it i
 """
 from __future__ import annotations
 
+import os
+import shlex
 import subprocess
 import sys
 
-from . import usb
+from . import usb, version
 from .settings import ROOT
+
+REPO = "https://github.com/ManusoftAI/kiste"   # the same as in install.sh
 
 
 def git(*args: str) -> str:
@@ -17,9 +21,21 @@ def git(*args: str) -> str:
     return r.stdout.strip()
 
 
+def move() -> str:
+    """The commands that turn an unpacked folder into one from Git. The old one stays, nothing is deleted."""
+    old = next(p for n in range(1, 100) if not (p := ROOT.with_name(f"{ROOT.name}-old{n if n > 1 else ''}")).exists())
+    here, there = shlex.quote(str(ROOT)), shlex.quote(str(old))
+    keep = [n for n in (".env", "config", "extensions", "data", "models") if (ROOT / n).exists()]
+    return "\n".join([
+        "kiste uninstall", f"mv {here} {there}", f"git clone {shlex.quote(os.environ.get('KISTE_REPO') or REPO)} {here}",
+        *([f"cp -Rp {' '.join(shlex.quote(str(old / n)) for n in keep)} {here}/"] if keep else []),
+        f"cd {here} && ./install.sh"])
+
+
 def main(_args: list[str]) -> int:
     if not (ROOT / ".git").exists():
-        print(f"{ROOT} did not come from Git. Unpack the new version over it, then: kiste setup")
+        print(f"This is Kiste {version.here(ROOT)}. It did not come from Git, so it cannot update itself. These commands change that once and for all,\n"
+              f"with your settings, conversations and models. The old folder stays until you delete it:\n\n{move()}")
         return 1
     try:
         if changed := git("status", "--porcelain", "--untracked-files=no"):
@@ -40,6 +56,7 @@ def main(_args: list[str]) -> int:
         print(f"That did not work: {e}", file=sys.stderr)
         return 1
     print(git("log", "--oneline", "--no-decorate", f"{before}..HEAD") or "There is nothing new.")
+    print(f"This is Kiste {version.here(ROOT)}")
     unfinished = ROOT / git("rev-parse", "--git-path", "kiste-update")   # the next call goes on if something breaks off here
     if git("rev-parse", "HEAD") != before:
         unfinished.touch()

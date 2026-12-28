@@ -59,7 +59,7 @@ These the server does by itself, at once and without the language model. The wor
 | Open something on the box | "Open the meetings", "Open the settings", "Show me the QR code", "Go to the start screen" | "Öffne die Meetings", "Öffne die Einstellungen", "Zeig mir den QR-Code", "Geh zum Startbildschirm" |
 | Volume and display of the box | "Louder", "Quieter", "Make the display brighter", "Make the display darker" | "Lauter", "Leiser", "Mach das Display heller", "Mach das Display dunkler" |
 
-The box does its part as soon as it has read out the short answer, and only for your voice. A recording that had to wait for Wi-Fi starts nothing any more. If you say it differently, or want several things at once ("The display is too bright, and a bit quieter please"), the agent understands it and lets the box do it, which takes a few seconds longer. For that it has to be able to run commands, as `claude-code` can. A meeting is stopped by hand (hold the button on the display or the talk key for 2 seconds): while it is being recorded, the box does not listen to questions.
+The box does its part as soon as it has read out the short answer, and only for your voice. If you asked in the dark, the display goes on for it. A recording that had to wait for Wi-Fi starts nothing any more. If you say it differently, or want several things at once ("The display is too bright, and a bit quieter please"), the agent understands it and lets the box do it, which takes a few seconds longer. For that it has to be able to run commands, as `claude-code` can. A meeting is stopped by hand (hold the button on the display or the talk key for 2 seconds): while it is being recorded, the box does not listen to questions.
 
 "Could you please learn my voice again?" and "My voice you must learn" are fine. Longer messages and questions about these things go to the agent. So does everything
 else, for example ["Set up a second brain for me"](second-brain.md).
@@ -130,9 +130,9 @@ the box in the middle of the table; who sits close and speaks one after the othe
 left, after a minute the display goes off, any key shows it again. Meanwhile there are no questions and no gong. It works without Wi-Fi, starts with at least
 10 % battery, and saves and ends by itself at 5 %.
 
-**Wait for the gong.** When there is Wi-Fi, the recording goes to the server, which needs some minutes to write it down, for an hour about 10 to 20. The box sleeps
-meanwhile, wakes up now and then without light to ask, and sounds the gong when transcript, title and minutes are there. Look at the box, and that meeting is
-on the display. Between 22:00 and 8:00 and with the sound off there is no gong: then you see it the next time you use the box. After several
+**Wait for the gong.** When there is Wi-Fi, the recording goes to the server, which needs some minutes to write it down, for an hour about 10 to 20. When transcript, title and
+minutes are there, the box sounds the gong. Look at it, and that meeting is on the display. After a short meeting, up to about a quarter of an hour, the box stays
+awake in the dark for up to two minutes, and the gong often comes within half a minute. Otherwise it sleeps and wakes up now and then without light to ask. Between 22:00 and 8:00 and with the sound off there is no gong: then you see it the next time you use the box. After several
 hours, or with a battery below 15 %, it no longer wakes up by itself.
 
 **Look.** *Recordings* in the app lists the ones of this box with their state: on the card, on its way, being written down, speakers open, written down.

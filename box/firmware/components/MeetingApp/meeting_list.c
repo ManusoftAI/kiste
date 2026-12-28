@@ -91,3 +91,8 @@ int ml_alarm(const ml_times_t *times, int tries, int seconds, int minute)
     const int wait = tries ? AGAIN_MIN[tries - 1] * 60 : times->first + seconds / 5;
     return minute >= 0 && ml_night(times, (minute + wait / 60) % (24 * 60)) ? 0 : wait;
 }
+
+bool ml_watch(int seconds)
+{
+    return seconds / 8 + 15 <= ML_WATCH_S;   // measured: 405 s took 47 s and the minutes 6 s (28 Dec 2026)
+}

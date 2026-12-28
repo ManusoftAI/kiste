@@ -30,6 +30,7 @@ static const char *TAG = "meeting";
 #define LOOK_MS (10 * 1000)
 #define LIST_MS (5 * 1000)                   // while the list is open
 #define ASK_MS (60 * 1000)                   // is it written down? Then it can be deleted from the card
+#define WATCH_MS (5 * 1000)                  // the same while the box stays awake for it, see watching()
 #define ALARM_MIN_PCT 15                     // battery
 #define LIST_BYTES (24 * 1024)
 #define RETRY_MS (30 * 1000)                 // the server did not answer
@@ -68,12 +69,29 @@ static ml_times_t times(void)
     return (ml_times_t){cfg_tune(TUNE_meeting_look_after), cfg_tune(TUNE_quiet_from), cfg_tune(TUNE_quiet_until)};
 }
 
-int meeting_alarm(void)
+static bool may_wait(void)   // is there something to wait for, and battery for it?
 {
     int pct = -1, mv;
     bool charging = false;
-    if (!s_rtc.waiting || ve_get_muted()) return 0;
-    if (box_battery_get(&pct, &mv, &charging) && !charging && pct >= 0 && pct < ALARM_MIN_PCT) return 0;
+    if (!s_rtc.waiting || ve_get_muted()) return false;
+    return !box_battery_get(&pct, &mv, &charging) || charging || pct < 0 || pct >= ALARM_MIN_PCT;
+}
+
+// Just sent: a short meeting is written down in less than a minute. Asleep, the box would only look after three. In the dark
+// it is awake a bit longer instead. At night there is no gong to wait for.
+static int64_t s_watch_until;   // ms, 0 = no
+
+static bool watching(void)
+{
+    const ml_times_t t = times();
+    if (s_watch_until && (esp_timer_get_time() / 1000 >= s_watch_until || !may_wait() || !ml_watch(s_rtc.seconds) ||
+                          ml_night(&t, minute_of_day()))) s_watch_until = 0;
+    return s_watch_until != 0;
+}
+
+int meeting_alarm(void)
+{
+    if (!may_wait()) return 0;
     const ml_times_t t = times();
     return ml_alarm(&t, s_rtc.tries, s_rtc.seconds, minute_of_day());
 }
@@ -252,17 +270,17 @@ static bool update_list(int server, bool card, bool ask, const char *sending)
     return waiting;
 }
 
-static void send_all(int server, int64_t *again)
+static bool send_all(int server, int64_t *again)   // true = the last piece has just gone out
 {
     static mf_file_t f;
     int status = 200;
-    bool sent = false;
+    bool sent = false, complete = false;
     while (status == 200 && !must_wait() && server == cfg_server_id()) {
         s_new = false;
         if (!mf_todo(server, &f)) {
             if (!s_new) s_state = MEET_ALL_SENT;   // otherwise one has ended while looking
             if (sent) {   // update_list looks closer, but it may not get there any more
-                s_rtc.waiting = true;
+                s_rtc.waiting = complete = true;
                 s_rtc.tries = 0;
             }
             break;
@@ -280,6 +298,7 @@ static void send_all(int server, int64_t *again)
     ve_keep_awake(false);
     if (s_state == MEET_SENDING) s_state = MEET_WAITING;
     if (status != 200) *again = esp_timer_get_time() / 1000 + (status >= 400 && status < 500 ? REFUSED_MS : RETRY_MS);
+    return complete;
 }
 
 static void upload_task(void *arg)
@@ -287,7 +306,8 @@ static void upload_task(void *arg)
     int server = 0;
     int64_t send_at = 0, ask_at = 0;   // ms
     for (;;) {
-        if (ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(s_list_open ? LIST_MS : LOOK_MS)) && s_new) send_at = 0;
+        if (ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(s_list_open ? LIST_MS : watching() ? WATCH_MS : LOOK_MS)) && s_new) send_at = 0;
+        if (!watching()) ve_keep_awake(false);   // here, because without a server it goes no further below
         const int64_t now = esp_timer_get_time() / 1000;
         if (server != cfg_server_id()) {   // maybe there is something for this one
             s_state = MEET_WAITING;
@@ -302,14 +322,19 @@ static void upload_task(void *arg)
         storage_service_lease_t lease = {0};
         if (!send && !ask && !open) continue;
         const bool card = storage_service_acquire(&lease) == ESP_OK;
-        if (send && card) send_all(server, &send_at);
+        const bool complete = send && card && send_all(server, &send_at);
+        if (complete) {
+            s_rtc.seconds = 0;   // not known before the next look at the card
+            s_watch_until = esp_timer_get_time() / 1000 + ML_WATCH_S * 1000;
+        }
         if (ask || open) {   // without a card the server still has its list
             const bool waiting = update_list(server, card, ask && !must_wait(), "");
-            ask_at = waiting ? now + ASK_MS : INT64_MAX;   // the next one that is sent asks again
+            ask_at = waiting ? now + (watching() ? WATCH_MS : ASK_MS) : INT64_MAX;   // the next one that is sent asks again
             if (ask && s_online && s_state != MEET_WAITING) box_power_alone_done();
         }
-        if (send && card) ask_at = now + ASK_MS;
+        if (send && card) ask_at = now + (complete ? WATCH_MS : ASK_MS);
         if (card) storage_service_release(&lease);
+        ve_keep_awake(watching());
     }
 }
 

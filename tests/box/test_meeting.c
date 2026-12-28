@@ -133,6 +133,9 @@ static void test_list(void)   // "long" is sent, "now" is not, "being" is being 
     CHECK(ml_night(&T, 22 * 60) && !ml_night(&T, 22 * 60 - 1) && ml_night(&NOON, 13 * 60) && !ml_night(&NOON, 14 * 60) && !ml_night(&NOON, 0));
     CHECK(ml_alarm(&NOON, 0, 60, 11 * 60) == 72 && !ml_night(&NEVER, 0) && !ml_night(&NEVER, 23 * 60));
 
+    // A short one is worth staying awake for, an hour is not
+    CHECK(ml_watch(0) && ml_watch(31) && ml_watch(10 * 60) && !ml_watch(20 * 60) && !ml_watch(3600));
+
     CHECK(!mf_delete("being") && !mf_delete("") && !mf_delete("..") && !mf_delete("a/b") && !mf_delete("missing"));
     CHECK(read_piece("being", 0, 0).head && mf_delete("long") && access(ROOT "long", F_OK) != 0);
     CHECK(mf_list(2, card, ML_MAX) == 1 && !strcmp(card[0].id, "being"));

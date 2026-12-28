@@ -1540,10 +1540,20 @@ static void command_set(const char *what)
     xSemaphoreGive(s_lock);
 }
 
+static bool command_wanted(void)   // a new question counts more
+{
+    return !ve_recording() && esp_timer_get_time() - s_command_at < COMMAND_FRESH_US;
+}
+
+bool ve_command_waiting(void)
+{
+    return s_command[0] && s_lock && command_wanted() && !ve_in_use();
+}
+
 bool ve_take_command(char *out, size_t n)
 {
     if (!s_command[0] || !s_lock) return false;
-    const bool wanted = !ve_recording() && esp_timer_get_time() - s_command_at < COMMAND_FRESH_US;   // a new question counts more
+    const bool wanted = command_wanted();
     if (wanted && ve_in_use()) return false;   // still reading out
     xSemaphoreTake(s_lock, portMAX_DELAY);
     const size_t len = strcspn(s_command, " ");

@@ -255,6 +255,21 @@ def test_what_is_opened_by_voice_is_not_covered():
     assert "st.state != MEET_IDLE" in behind and "sendAppEvent" in behind
 
 
+def test_what_is_asked_for_in_the_dark_is_done():
+    """The box said "I am recording now" and did nothing: the task of the display does the commands, and in the dark it
+    stands still."""
+    keys = (COMP / "VoiceApp/VoiceApp.cpp").read_text()
+    task = keys[keys.index("void VoiceApp::buttonTask("):]
+    assert re.search(r"if \(box_power_screen\(\) == BOX_SCREEN_OFF && ve_command_waiting\(\)\) \{\s+stayBack\(\);\s+box_power_wake\(\);", task)
+
+
+def test_waiting_for_the_minutes_cannot_empty_the_battery():
+    """Without a server the task turns round early: the box must be allowed to sleep before that."""
+    upload = (COMP / "MeetingApp/meeting_upload.c").read_text()
+    task = upload[upload.index("static void upload_task("):]
+    assert 0 < task.index("if (!watching()) ve_keep_awake(false);") < task.index("continue;")
+
+
 def test_branch_build_removes_what_was_removed():
     """The build folder kept deleted components and compiled them."""
     assert re.search(r"^rsync .*--delete\b", (ROOT / "box/branch.sh").read_text(), re.M)

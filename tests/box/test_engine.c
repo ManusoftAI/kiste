@@ -1824,11 +1824,31 @@ STORY(command_after_the_answer)
     sim_run(60);
 }
 
+// In the dark only ve_command_waiting() says that the display is needed, otherwise nobody would do it
+static void not_yet(void) { CHECK(!ve_command_waiting(), "light while the answer is still read out"); }
+static void needs_light(void) { CHECK(ve_command_waiting() && ve_command_waiting(), "asked for in the dark, and nobody does it"); }
+static void no_light(void) { CHECK(!ve_command_waiting(), "light for nothing"); }
+
+DECL(command_in_the_dark);
+STORY(command_in_the_dark)
+{
+    S->screen = BOX_SCREEN_OFF;
+    S->part_s = 5;
+    sim_at(1, wants_a_meeting);
+    speak(10, 3);
+    for (int t = 11; t <= 17; t++) sim_at(t, not_yet);
+    sim_at(35, needs_light);
+    sim_at(36, do_it_once);
+    sim_at(37, no_light);
+    sim_run(60);
+}
+
 DECL(command_is_forgotten);
 STORY(command_is_forgotten)
 {
     sim_at(1, wants_a_meeting);
     speak(10, 3);
+    sim_at(60, no_light);
     sim_at(60, nothing_to_do);   // much later: forgotten
     sim_run(80);
 }
@@ -1868,7 +1888,7 @@ int main(int argc, char **argv)
         T(card_fails_in_a_long_recording), T(other_box_asks), T(part_without_an_address), T(wav_with_a_wrong_length),
         T(meeting_in_peace), T(wifi_power_saving_stays_off), T(gong_only_with_the_answer), T(next_part_loaded_while_reading), T(second_question_while_loading_ahead), T(muted_while_loading_ahead),
         T(nothing_said_goes_on_with_the_answer), T(too_short_goes_on_with_the_answer), T(tapped_goes_on_with_the_answer), T(real_question_ends_the_answer),
-        T(talking_looks_for_wifi_at_once), T(talks_about_a_meeting), T(every_topic_starts_empty), T(gong_of_an_app), T(nobody_is_there), T(meeting_waits_for_the_answer), T(command_after_the_answer), T(two_commands), T(command_is_forgotten),
+        T(talking_looks_for_wifi_at_once), T(talks_about_a_meeting), T(every_topic_starts_empty), T(gong_of_an_app), T(nobody_is_there), T(meeting_waits_for_the_answer), T(command_after_the_answer), T(two_commands), T(command_is_forgotten), T(command_in_the_dark),
         T(card_ready_after_the_recording), T(woken_and_sent_at_once), T(woken_and_the_card_is_late), T(woken_and_no_card), T(pressed_before_the_receipt), T(sent_but_never_arrived), T(sent_soon),
         T(many_have_arrived), T(many_asleep), T(many_woken), T(many_not_listed), T(old_server_says_nothing), T(a_single_one_is_not_worth_it),
         T(arrived_muted), T(arrived_muted_and_dark), T(arrived_in_the_dark), T(arrived_interrupted), T(arrived_with_a_new_question),

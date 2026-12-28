@@ -56,6 +56,7 @@ bool ve_set_aside(bool on);
 // What was asked for by voice and has to be done by the box ("meeting.start"), one after the other, each once, as soon as the answer has been read out.
 // Forgotten if a new question comes first
 bool ve_take_command(char *out, size_t n);
+bool ve_command_waiting(void);   // there is one, and it can be done now. In the dark nobody takes it: switch the display on
 bool ve_aside(void);
 // Something else was opened by voice: do not bring the voice app to the front when the display goes on
 void ve_stay_back(void);

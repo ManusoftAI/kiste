@@ -32,6 +32,9 @@ typedef struct { int first, quiet_from, quiet_until; } ml_times_t;   // seconds,
 // The box sleeps while the server writes a meeting down. In how many seconds should it wake up and look? 0 = not any more, or
 // it would be night then. tries: how often it has looked in vain, seconds: length of the recording, minute: of the day, -1 = no clock
 int ml_alarm(const ml_times_t *times, int tries, int seconds, int minute);
+// Is a meeting of that length written down so soon that it pays to stay awake for it (ML_WATCH_S at most)?
+#define ML_WATCH_S 120
+bool ml_watch(int seconds);
 bool ml_night(const ml_times_t *times, int minute);   // no gong
 
 #ifdef __cplusplus

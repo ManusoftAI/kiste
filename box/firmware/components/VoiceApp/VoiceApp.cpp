@@ -718,6 +718,13 @@ void VoiceApp::buttonTask(void *arg)
             esp_lv_adapter_unlock();
         }
 
+        // Asked for in the dark ("start a meeting"): commands are done in the task of the display, which stands still
+        // without light. Nothing would happen, although the answer has just said so
+        if (box_power_screen() == BOX_SCREEN_OFF && ve_command_waiting()) {
+            stayBack();
+            box_power_wake();
+        }
+
         // left key: one step back. If the display is off, it only goes on, because nobody sees what they are leaving
         int hl = gpio_get_level(HOME_GPIO);
         if (hl != home_sampled) {

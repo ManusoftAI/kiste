@@ -55,10 +55,10 @@ These the server does by itself, at once and without the language model. The wor
 | Stop learning | "Cancel" | "Abbrechen" |
 | [Kids mode](server.md#kids-mode) | "Kids mode on", "Kids mode off", "Is the kids mode on?" | "Kindermodus an", "Kindermodus aus", "Ist der Kindermodus an?" |
 | Forget the conversation | "New conversation" | "Neues Gespräch" |
-| Record a meeting, on the box | "Start a meeting" | "Starte ein Meeting" |
-| Open something on the box | "Open the meetings", "Open the settings", "Show me the QR code", "Go to the start screen" | "Öffne die Meetings", "Öffne die Einstellungen", "Zeig mir den QR-Code", "Geh zum Startbildschirm" |
-| Volume and display of the box | "Louder", "Quieter", "Make the display brighter", "Make the display darker" | "Lauter", "Leiser", "Mach das Display heller", "Mach das Display dunkler" |
-| Change to [another server](#the-screens), on the box | "Connect me to the Mac", "Switch to the office" | "Verbinde mich mit dem Mac", "Wechsle zur Firma" |
+| Record a meeting, on the box and in the app | "Start a meeting" | "Starte ein Meeting" |
+| Open something on the box and in the app (the QR code only on the box) | "Open the meetings", "Open the dictations", "Open the settings", "Show me the QR code", "Go to the start screen" | "Öffne die Meetings", "Öffne die Diktate", "Öffne die Einstellungen", "Zeig mir den QR-Code", "Geh zum Startbildschirm" |
+| Volume (also in the app on a Mac) and display of the box | "Louder", "Quieter", "Make the display brighter", "Make the display darker" | "Lauter", "Leiser", "Mach das Display heller", "Mach das Display dunkler" |
+| Change to [another server](#the-screens), on the box and in the app | "Connect me to the Mac", "Switch to the office" | "Verbinde mich mit dem Mac", "Wechsle zur Firma" |
 
 For another server say its name, the beginning of it, or where it is ("home", "work"). If it does not answer, you hear a *tock* and stay where you are. The server you are talking to learns the names of the others for this, not their addresses. Each of them has to know the command, so update them all, or the way back is only on the display.
 

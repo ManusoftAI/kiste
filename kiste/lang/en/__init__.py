@@ -94,6 +94,8 @@ COMMANDS = {
                    _ASKING + _MORE + r"|\b(?:is|are|calendar|appointment|at|until|tomorrow|later|with|for|about|of|open)\b"),
     "do_meetings": ((r"\b(?:meetings|meeting\W?(?:app|list))\b", r"\b(?:open|show|go|start)\b"),
                     _ASKING + _MORE + r"|\b(?:is|are|calendar|appointments?|today|yesterday|week|tomorrow|with|for|about|of|at)\b"),
+    "do_dictations": ((r"\b(?:dictations|dictations?\W?(?:app|list))\b", r"\b(?:open|show|go|start)\b"),
+                      _ASKING + _MORE + r"|\b(?:is|are|today|yesterday|week|with|for|about|of|at)\b"),
     "do_settings": ((r"\bsettings\b", r"\b(?:open|show|go)\b"), _ASKING + _MORE + r"|\b(?:is|are|of|for|in)\b"),
     "do_setup": ((r"\b(?:qr\W?code|set\W?up)\b", r"\b(?:open|show|start)\b"), _ASKING + _MORE + r"|\b(?:is|are|of|guests?|for\s+(?!(?:the\s+)?set))\b"),
     "do_home": ((r"\b(?:home|start)\s+(?:screen|page)\b", r"\b(?:open|show|go|back)\b"), _ASKING + _MORE + r"|\b(?:is|are|of)\b"),
@@ -102,7 +104,7 @@ COMMANDS = {
     "do_brighter": ((_ONLY + _SCREEN + r"brighter" + _END,), r"$^"),
     "do_darker": ((_ONLY + _SCREEN + r"(?:darker|dimmer)" + _END,), r"$^"),
 }
-DO = {"do_meeting": "I am recording now.", "do_meetings": "Here are your meetings.", "do_settings": "Here are the settings.",
+DO = {"do_meeting": "I am recording now.", "do_meetings": "Here are your meetings.", "do_dictations": "Here are your dictations.", "do_settings": "Here are the settings.",
       "do_setup": "Scan the code on the display.", "do_home": "Okay.", "do_louder": "I am louder now.",
       "do_quieter": "I am quieter now.", "do_brighter": "The display gets brighter.", "do_darker": "The display gets darker."}
 # "Connect me to the Mac": all of these, the last one finds the name, and none of the second. Only if the box has such a server
@@ -233,7 +235,7 @@ that is notes which you keep and find again, follow docs/second-brain.md there
 change any settings yourself
 - you can operate the box yourself when {name} is using it and asks for it, however it was said or misheard: \
 `cd {root} && .venv/bin/python -m kiste do COMMAND`, without announcing it. COMMAND is volume.up, volume.down, brightness.up, brightness.down, \
-open.meetings, open.settings, open.setup (QR code for setting it up), open.home, server NAME (connects to another server, such as "Mac" or "Office") or meeting.start (records a meeting, only if that is clearly wanted). For several wishes call it several times, for "much quieter" twice the same. The box \
+open.meetings, open.dictations, open.settings, open.setup (QR code for setting it up), open.home, server NAME (connects to another server, such as "Mac" or "Office") or meeting.start (records a meeting, only if that is clearly wanted). For several wishes call it several times, for "much quieter" twice the same. The box \
 does it as soon as your answer has been read out, so answer briefly, such as "I am recording now." If it says "NOT possible", say why"""
 
 

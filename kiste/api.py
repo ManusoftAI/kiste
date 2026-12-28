@@ -180,6 +180,7 @@ def create_app(server: Server) -> FastAPI:
         about: Optional[str] = Form(default=None),
         can: Optional[int] = Form(default=None),
         servers: Optional[str] = Form(default=None),
+        does: Optional[str] = Form(default=None),
         inserts: Optional[str] = Form(default=None),
         wait: float = Query(default=25),
         new_q: Optional[str] = Query(default=None, alias="new"),
@@ -209,6 +210,8 @@ def create_app(server: Server) -> FastAPI:
             job["can"] = can
             if there := commands.servers(servers or ""):
                 job["servers"] = there
+            if source != "box" and (names := [w for w in (does or "").split() if w in (*commands.BOX.values(), "server")]):
+                job["does"] = names
         if inserts in ("1", "literal"):   # "Dictate ..." becomes text, the client puts it where the cursor stands
             job["inserts"] = inserts
         if about:   # a conversation of its own, started in an app

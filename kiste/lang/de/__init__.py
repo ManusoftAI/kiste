@@ -100,6 +100,8 @@ COMMANDS = {
                    _ASKING + _MORE + _LATER + r"|\b(?:kalender|termin\w*|mit\s+(?!(?:de[mr]|einem|einer)\s+(?:meeting|besprechung|sitzung))|für|über|von|öffne)\b"),
     "do_meetings": ((r"\b(?:meetings|besprechungen|meeting\W?(?:app|liste))\b", r"\b(?:öffne\w*|zeig\w*|geh\w*|start\w*)\b"),
                     _ASKING + _MORE + _LATER + r"|\b(?:kalender|termin\w*|heute|gestern|woche|mit|für|über|von)\b"),
+    "do_dictations": ((r"\b(?:diktate|diktat\w?\W?(?:app|liste))\b", r"\b(?:öffne\w*|zeig\w*|geh\w*|start\w*)\b"),
+                      _ASKING + _MORE + _LATER + r"|\b(?:heute|gestern|woche|mit|für|über|von)\b"),
     "do_settings": ((r"\beinstellungen\b", r"\b(?:öffne\w*|zeig\w*|geh\w*)\b"), _ASKING + _MORE + _LATER + r"|\b(?:von|vom|der|für|im)\b"),
     "do_setup": ((r"\b(?:qr\W?code|einrichtung\w*|einrichten)\b", r"\b(?:öffne\w*|zeig\w*|start\w*)\b"),
                  _ASKING + _MORE + _LATER + r"|\b(?:von|vom|gast\w*|gäste\w*|für\s+(?!(?:die\s+)?einricht))\b"),
@@ -109,7 +111,7 @@ COMMANDS = {
     "do_brighter": ((_ONLY + _SCREEN + r"heller" + _END,), r"$^"),
     "do_darker": ((_ONLY + _SCREEN + r"dunkler" + _END,), r"$^"),
 }
-DO = {"do_meeting": "Ich nehme jetzt auf.", "do_meetings": "Hier sind deine Meetings.", "do_settings": "Hier sind die Einstellungen.",
+DO = {"do_meeting": "Ich nehme jetzt auf.", "do_meetings": "Hier sind deine Meetings.", "do_dictations": "Hier sind deine Diktate.", "do_settings": "Hier sind die Einstellungen.",
       "do_setup": "Scanne den Code auf dem Display.", "do_home": "Okay.", "do_louder": "Ich bin jetzt lauter.",
       "do_quieter": "Ich bin jetzt leiser.", "do_brighter": "Das Display wird heller.", "do_darker": "Das Display wird dunkler."}
 # "Verbinde mich mit dem Mac": all of these, the last one finds the name, and none of the second. Only if the box has such a server
@@ -244,7 +246,7 @@ ein Second Brain, also Notizen, die du führst und wiederfindest, folge dort doc
 stell nichts selbst um
 - du kannst die Kiste selbst bedienen, wenn {name} sie gerade benutzt und darum bittet, egal wie es gesagt oder verhört wurde ("die Kiste machen wir \
 leiser"): `cd {root} && .venv/bin/python -m kiste do BEFEHL`, ohne Ankündigung vorher. BEFEHL ist volume.up, volume.down, brightness.up, \
-brightness.down, open.meetings, open.settings, open.setup (QR-Code zum Einrichten), open.home, server NAME (verbindet mit einem anderen Server, etwa „Mac“ oder „Firma“) oder meeting.start (nimmt ein Meeting auf, nur wenn das klar \
+brightness.down, open.meetings, open.dictations, open.settings, open.setup (QR-Code zum Einrichten), open.home, server NAME (verbindet mit einem anderen Server, etwa „Mac“ oder „Firma“) oder meeting.start (nimmt ein Meeting auf, nur wenn das klar \
 gewünscht ist). Bei mehreren Wünschen ruf es mehrmals auf, für „viel leiser“ auch zweimal dasselbe. Die Kiste macht es, sobald deine Antwort vorgelesen ist, also antworte nur kurz, etwa „Ich nehme jetzt auf.“. Steht da „NOT possible“, sag, warum"""
 
 

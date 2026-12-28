@@ -46,6 +46,20 @@ def test_elsewhere_the_brain_answers(w):
     assert "do" not in job and len(w.calls) == 1
 
 
+APP = dict(source="desktop", can=4, does="meeting.start open.dictations volume.down server nonsense")
+
+
+def test_the_app_at_the_computer_names_what_it_does(w):
+    assert ask(w, "Kiste, starte ein Meeting.", **APP)["do"] == "meeting.start"
+    assert ask(w, "Zeig meine Diktate.", **APP)["do"] == "open.dictations" and not w.calls
+    assert "do" not in ask(w, "Mach das Display heller", **APP) and len(w.calls) == 1, "it cannot, so the brain answers"
+
+
+def test_dictations_need_a_newer_box(w):
+    assert ask(w, "Öffne die Diktate", can=3)["answer"] == de.DO_UPDATE
+    assert ask(w, "Öffne die Diktate", can=4)["do"] == "open.dictations"
+
+
 # ------------------------------------------------------------------ the brain wants something
 
 def wants(w, what, said):
@@ -63,6 +77,14 @@ def test_brain_lets_the_box_do_it(w):
     job = ask(w, "Es ist mir gerade ein wenig zu laut geworden hier bei dir.")
     assert said == [None] and job["do"] == "volume.down" and job["status"] == "done"
     assert w.pipeline.wishes.ask("volume.down"), "after the answer nothing is taken any more"
+
+
+def test_brain_and_the_app_at_the_computer(w):
+    wants(w, "brightness.up", said := [])
+    ask(w, "Es ist mir gerade ein wenig zu dunkel geworden hier bei dir.", **APP)
+    wants(w, "volume.down", said)
+    job = ask(w, "Es ist mir gerade ein wenig zu laut geworden hier bei dir.", **APP)
+    assert "only the box" in said[0] and None in said[1:] and job["do"] == "volume.down"
 
 
 @pytest.mark.parametrize("fields", [dict(source="iphone"), dict(can=0), dict(recorded_at=1), dict(about="meetings:1")],

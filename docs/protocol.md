@@ -21,8 +21,9 @@ appears in the log of the server). Errors are `{"error": "…"}` with a fitting 
 | `new=1` | start a new conversation |
 | `source` | what is asking, e.g. `kitchen`. The voice check learns one voiceprint per source. `box` shortens some answers, see below |
 | `device` | a name for this very device, if several share the server. See `GET /api/jobs` |
-| `can` | only the box: which commands it knows, today `3`, see `do` below |
-| `servers` | only the box, if it has several: what it can change to by voice, `[{"id": 1, "name": "Home", "place": "home", "on": true}, …]`. `place` is `home`, `work`, `cloud` or empty, `on` the one in use. No addresses |
+| `can` | which commands the device knows, today `4`, see `do` below |
+| `does` | not for the box: what your device can do of these, with spaces between, such as `open.meetings volume.up server` |
+| `servers` | together with `can`, if there are several: what it can change to by voice, `[{"id": 1, "name": "Home", "place": "home", "on": true}, …]`. `place` is `home`, `work`, `cloud` or empty, `on` the one in use. No addresses |
 | `inserts=1` | your program can put text where the cursor stands. If the recording begins with "Dictate …", it then becomes text instead of a question, see `dictated` below. With `literal` it is not corrected |
 | `recorded_at` | Unix time of the recording, if it was made earlier. Several of a device that arrive more than two minutes late, one right after the other, get one answer together, see `answered_in` |
 | `about` | `app:key`, a conversation of its own about something: `meetings:<id>` for a recorded meeting. It has its own memory, and only the owner is answered |
@@ -85,9 +86,9 @@ the recording (`text` says so): the box then goes on with the answer that was in
 `dictated` is only there if you have sent `inserts`: the text to insert. It comes at the end, without any part. The recording is already deleted, and the job forgets the words (`transcript` is empty): they are only in
 `/api/dictations`, under the id of the job.
 
-`do` in the last message is something the box itself does after reading out: `meeting.start`, `open.meetings`, `open.settings`,
-`open.setup`, `open.home`, `volume.up`, `volume.down`, `brightness.up`, `brightness.down`. It comes from a sentence the server knows, or from the agent with `kiste do`. With `can` `2` there may be several, up to five with a space between them, to be done in this order, with `3` also `server.<id>`: change to that one of its `servers`. It is only there for a minute, never for
-recordings that had to wait, and only for a client with `source` `box` that has sent `can`. Ignore what you do not know.
+`do` in the last message is something the device itself does after reading out: `meeting.start`, `open.meetings`, `open.settings`,
+`open.setup`, `open.home`, `volume.up`, `volume.down`, `brightness.up`, `brightness.down`. It comes from a sentence the server knows, or from the agent with `kiste do`. With `can` `2` there may be several, up to five with a space between them, to be done in this order, with `3` also `server.<id>`: change to that one of its `servers`, with `4` also `open.dictations`. It is only there for a minute, never for
+recordings that had to wait, and only for a client that has sent `can`, with `source` `box` or with `does`. Ignore what you do not know.
 
 The sound itself is at `GET /api/jobs/<id>/parts/<n>`, the whole answer at `GET /api/jobs/<id>/audio` once it is done. It is m4a, or
 with `?format=wav` or `?format=mp3` that format.

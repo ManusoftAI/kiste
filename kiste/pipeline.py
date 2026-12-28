@@ -13,7 +13,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable, Optional, Sequence
 
-from .commands import BOX, CAN_DO, command, other_server
+from .commands import BOX, able, command, other_server
 from .do import Wishes
 from .contracts import BrainError, Done, FollowUps, Say, Turn
 from .conversation import Interruptions
@@ -403,7 +403,7 @@ class Pipeline:
                 return self._start_lesson(job, who, timings)
             if wish in ("kids_on", "kids_off", "kids_state"):
                 return self._fixed(job_id, self._kids_mode(wish, who), timings)
-            if wish in BOX and job.get("source") == "box" and not job.get("about"):   # everywhere else the brain answers
+            if wish in BOX and not job.get("about") and (job.get("source") == "box" or able(job, BOX[wish])):   # everywhere else the brain answers
                 return self._box_does(job, wish, who, timings)
             if not (profile.foreign or wish or job.get("about")) and (to := other_server(text, job.get("servers") or [], self.lang)):
                 return self._other_server(job, to, who, timings)
@@ -589,7 +589,7 @@ class Pipeline:
         """The box acts after it has read this out. Never on a recording that had to wait: nobody expects it any more."""
         if self.late(job):
             return self._fixed(job["id"], self.lang.DO_LATE, timings)
-        if job.get("can", 0) < CAN_DO:
+        if not able(job, BOX[wish]):
             return self._fixed(job["id"], self.lang.DO_UPDATE, timings)
         if wish == "do_meeting" and who == "short":   # not checked
             return self._fixed(job["id"], self.lang.TOO_SHORT, timings)

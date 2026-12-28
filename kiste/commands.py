@@ -10,10 +10,10 @@ MAX_WORDS = 9
 
 # What the box is to do once the answer has been read out. It says with `can` how much of this it knows: 1 = all of these,
 # 2 = also several, with a space between them, 3 = also server.<id>, one of those it sends as `servers`
-BOX = {"do_meeting": "meeting.start", "do_meetings": "open.meetings", "do_settings": "open.settings", "do_setup": "open.setup",
+BOX = {"do_meeting": "meeting.start", "do_meetings": "open.meetings", "do_dictations": "open.dictations", "do_settings": "open.settings", "do_setup": "open.setup",
        "do_home": "open.home", "do_louder": "volume.up", "do_quieter": "volume.down", "do_brighter": "brightness.up",
        "do_darker": "brightness.down"}
-CAN_DO, CAN_DO_MORE, CAN_SWITCH = 1, 2, 3
+CAN_DO, CAN_DO_MORE, CAN_SWITCH, CAN_DICTATE = 1, 2, 3, 4
 MOST = 5   # at once
 DO_FRESH_S = 60   # an answer that is fetched later than this does nothing any more
 
@@ -32,6 +32,13 @@ def command(text: str, lang) -> Optional[str]:
 
 
 # ------------------------------------------------------------------ "connect me to the Mac"
+
+def able(job: dict, what: str) -> Optional[bool]:
+    """May the device be told to do this? None: it is none that does anything. The box says how far it has come, others name what they do."""
+    if job.get("source") == "box":
+        return job.get("can", 0) >= (CAN_DICTATE if what == "open.dictations" else CAN_DO)
+    return what in job["does"] if job.get("does") else None
+
 
 def servers(text: str) -> list[dict]:
     """The servers a box can choose from, as it sends them: [{"id": 1, "name": "Home", "place": "home", "on": true}]"""

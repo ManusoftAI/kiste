@@ -7,6 +7,7 @@ import shutil
 import time
 import uuid
 from contextlib import asynccontextmanager
+from datetime import datetime
 from pathlib import Path
 from typing import AsyncIterator, Optional
 
@@ -18,6 +19,7 @@ from starlette.requests import ClientDisconnect
 
 from . import audio as sound
 from . import phone
+from .commands import DO_FRESH_S
 from .jobs import is_done, now_iso
 from .server import Server
 
@@ -29,6 +31,10 @@ AUDIO_EXT = {"audio/mp4": ".m4a", "audio/x-m4a": ".m4a", "audio/m4a": ".m4a", "a
 
 def yes(value: Optional[str]) -> bool:
     return str(value or "").lower() in ("1", "true", "yes", "ja")
+
+
+def age_s(job: dict) -> float:
+    return time.time() - datetime.fromisoformat(job["updated"]).timestamp()
 
 
 def public(job: dict, request: Optional[Request] = None) -> dict:
@@ -160,6 +166,7 @@ def create_app(server: Server) -> FastAPI:
         recorded_at: Optional[int] = Form(default=None),
         device: Optional[str] = Form(default=None),
         about: Optional[str] = Form(default=None),
+        can: Optional[int] = Form(default=None),
         wait: float = Query(default=25),
         new_q: Optional[str] = Query(default=None, alias="new"),
     ):
@@ -184,6 +191,8 @@ def create_app(server: Server) -> FastAPI:
             job["recorded_at"] = int(recorded_at)
         if name := re.sub(r"[^\w-]", "", device or "")[:40]:   # several boxes: whose question was it?
             job["device"] = name
+        if can:   # box: which commands it knows, see kiste/commands.py
+            job["can"] = can
         if about:   # a conversation of its own, started in an app
             job["about"] = about
         if audio:
@@ -265,6 +274,8 @@ def create_app(server: Server) -> FastAPI:
             out.update(answer=None, transcript=(job.get("transcript") or "")[:500] or None)
         if job.get("empty"):
             out["empty"] = "yes"
+        if job.get("do") and done and age_s(job) < DO_FRESH_S:
+            out["do"] = job["do"]
         if len(parts) > after:
             n = after + 1
             out.update(ready="yes", part=n, url=f"{base}/parts/{n}",

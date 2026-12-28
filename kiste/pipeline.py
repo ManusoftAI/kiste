@@ -11,7 +11,7 @@ from dataclasses import replace
 from datetime import datetime
 from typing import Callable, Optional, Sequence
 
-from .commands import command
+from .commands import BOX, CAN_DO, command
 from .contracts import BrainError, Done, FollowUps, Say, Turn
 from .conversation import Interruptions
 from .jobs import Jobs, is_done
@@ -346,6 +346,8 @@ class Pipeline:
                 return self._start_lesson(job, who, timings)
             if wish in ("kids_on", "kids_off", "kids_state"):
                 return self._fixed(job_id, self._kids_mode(wish, who), timings)
+            if wish in BOX and job.get("source") == "box" and not job.get("about"):   # everywhere else the brain answers
+                return self._box_does(job, wish, who, timings)
             if m := self.lang.NEW_PHRASE.match(text):
                 fresh, text = True, text[m.end():].strip()
             elif wish == "new":
@@ -482,6 +484,17 @@ class Pipeline:
     def _fixed(self, job_id: str, answer: str, timings: dict) -> None:
         audio = self.voice.synthesize(answer, self.jobs.dir(job_id) / "answer.m4a")
         self.jobs.update(job_id, status="done", answer=answer, audio=audio.name, timings=timings)
+
+    def _box_does(self, job: dict, wish: str, who: str, timings: dict) -> None:
+        """The box acts after it has read this out. Never on a recording that had to wait: nobody expects it any more."""
+        if self.late(job):
+            return self._fixed(job["id"], self.lang.DO_LATE, timings)
+        if job.get("can", 0) < CAN_DO:
+            return self._fixed(job["id"], self.lang.DO_UPDATE, timings)
+        if wish == "do_meeting" and who == "short":   # not checked
+            return self._fixed(job["id"], self.lang.TOO_SHORT, timings)
+        self.jobs.update(job["id"], do=BOX[wish])
+        self._fixed(job["id"], self.lang.DO[wish], timings)
 
     def _lesson(self, job: dict, text: str, timings: dict) -> None:
         if command(text, self.lang) == "learn":   # from the beginning

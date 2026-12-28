@@ -53,6 +53,9 @@ bool ve_use_server(int id);
 // Something else needs the microphone for long (meeting): no recording, no gong, no deep sleep, no update until false.
 // Answers that come meanwhile are announced afterwards. false = not now: a question or answer is running
 bool ve_set_aside(bool on);
+// What was asked for by voice and has to be done by the box ("meeting.start"), once, as soon as the answer has been read out.
+// Forgotten if a new question comes first
+bool ve_take_command(char *out, size_t n);
 bool ve_aside(void);
 // From now on the questions are about something from an app ("meetings:<id>"): a conversation of its own at the server.
 // title is shown meanwhile, a finished conversation about something else disappears. Ends with NULL, or by itself 10 min after the last word: a later question means something else

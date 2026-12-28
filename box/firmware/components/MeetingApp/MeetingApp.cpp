@@ -173,6 +173,9 @@ static bool in_front(lv_timer_t *timer)
     return front;
 }
 
+static void show_screen(int which);
+static volatile int s_wish;   // asked for by voice: 1 = record, 2 = the list
+
 static void refresh(lv_timer_t *timer)
 {
     if (!in_front(timer)) {
@@ -183,6 +186,16 @@ static void refresh(lv_timer_t *timer)
         if (is != was && is == VE_DONE && s_screen == PAGE) meeting_list_ask();
         was = is;
         return;
+    }
+    if (const int wish = s_wish) {   // not earlier: only now the display belongs to this app
+        s_wish = 0;
+        meet_status_t st;
+        meeting_get(&st);
+        if (st.state == MEET_IDLE) {
+            const int to = wish == 1 ? RECORDER : LIST;
+            if (s_screen != to) show_screen(to);
+            if (wish == 1) meeting_start();   // if it does not work, the screen says why
+        }
     }
     if (s_screen != RECORDER) {
         refresh_list();
@@ -277,6 +290,8 @@ static void look_for_news(lv_timer_t *timer)
     };
     ctx->sendAppEvent(&ev);
 }
+
+void MeetingApp::byVoice(bool record) { s_wish = record ? 1 : 2; }
 
 void MeetingApp::ready(void)
 {

@@ -1,0 +1,71 @@
+// Does what was asked for by voice: "start a meeting", "open the settings", "louder". The server understands the sentence and
+// names one of these (kiste/commands.py), everything else is ignored. A new one needs a higher number for `can` in
+// voice_engine.c, so that the server does not promise anything to an older box.
+#include "voice_commands.h"
+
+#include <algorithm>
+#include <cstring>
+
+#include "Settings.hpp"
+#include "box_power.h"
+#include "bsp/esp-bsp.h"
+#include "bsp_board_extra.h"
+#include "esp_log.h"
+#if BOX_HAS_VoiceApp
+#include "voice_engine.h"
+#endif
+#if BOX_HAS_MeetingApp
+#include "MeetingApp.hpp"
+#endif
+
+using namespace esp_brookesia;
+using namespace esp_brookesia::apps;
+
+static systems::phone::Phone *s_phone;
+
+static void open(systems::base::App *app)
+{
+    box_power_wake();
+    systems::base::Context::AppEventData ev = {
+        .id = app->getId(), .type = systems::base::Context::AppEventType::START, .data = nullptr,
+    };
+    s_phone->sendAppEvent(&ev);
+}
+
+static int step(int now, int by, int least) { return std::clamp(now + by, least, 100); }
+
+static void look(lv_timer_t *)
+{
+#if BOX_HAS_VoiceApp
+    char what[24];
+    if (!ve_take_command(what, sizeof(what))) return;
+    auto is = [&what](const char *name) { return strcmp(what, name) == 0; };
+    ESP_LOGI("command", "%s", what);
+    if (is("volume.up")) bsp_extra_codec_volume_set(step(bsp_extra_codec_volume_get(), 20, 20), nullptr);
+    else if (is("volume.down")) bsp_extra_codec_volume_set(step(bsp_extra_codec_volume_get(), -20, 20), nullptr);
+    else if (is("brightness.up") || is("brightness.down")) {
+        box_power_wake();   // dimmed, it would start from the wrong value
+        bsp_display_brightness_set(step(bsp_display_brightness_get(), is("brightness.up") ? 20 : -20, 20));
+    } else if (is("open.settings")) open(Settings::requestInstance());
+    else if (is("open.setup")) {
+        Settings::requestSetup();
+        open(Settings::requestInstance());
+    } else if (is("open.home")) {
+        box_power_wake();
+        if (s_phone->getManager().getActiveApp()) s_phone->sendNavigateEvent(systems::base::Manager::NavigateType::HOME);
+        else box_power_go_home();   // from a page with tiles
+    }
+#if BOX_HAS_MeetingApp
+    else if (is("meeting.start") || is("open.meetings")) {
+        MeetingApp::byVoice(is("meeting.start"));
+        open(MeetingApp::requestInstance());
+    }
+#endif
+#endif
+}
+
+void voice_commands_start(systems::phone::Phone *phone)
+{
+    s_phone = phone;
+    lv_timer_create(look, 200, nullptr);
+}

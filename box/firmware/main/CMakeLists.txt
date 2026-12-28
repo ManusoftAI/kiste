@@ -21,6 +21,7 @@ list(REMOVE_ITEM main_requires ${BOX_DISABLED_APPS})
 idf_component_register(
     SRCS
         "main.cpp"
+        "voice_commands.cpp"
         "touch_feed.c"
         "assets/img_boot_kiste.c"
     INCLUDE_DIRS "."

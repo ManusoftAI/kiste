@@ -76,6 +76,11 @@ MISHEARD_NAME = re.compile(
 _ASKING = r"\b(?:wie|was|warum|wieso|wann|wer|ob|nicht|nie|kein\w*|hast|hat|habe|hattest|war|gelernt)\b"
 _KIDS = r"\b(?:kinder?\W?(?:mod\w*|mot[ou]s|sicherung)|modus\s+für\s+(?:die\s+)?kinder)\b"
 _LATER = r"|\b(?:ist|bist|läuft|bis|für\s+(?!(?:die\s+)?kinder)\w+|um|uhr|morgen|später|wenn)\b"
+# Nothing but these around it: "Mach die Musik lauter" is about something else
+_ONLY = (r"^\W*(?:(?:hey|kiste|bitte|mach\w*|sprich|sprech\w*|rede\w*|stell\w*|werde?|kannst|könntest|du|dich|mal|noch|etwas|ein|bisschen|wenig|"
+         r"viel|wieder|die\s+lautstärke|den\s+ton)\W+)*")
+_SCREEN = r"(?:das\s+display|den\s+bildschirm|display|bildschirm)\W+(?:(?:bitte|mal|noch|etwas|ein|bisschen|wenig|viel|wieder)\W+)*"
+_END = r"(?:\W+(?:bitte|machen|stellen|sprechen|reden|werden))*\W*$"
 COMMANDS = {
     "learn": ((r"\b(?:(?:an|ein|kennen)?lern\w*|leine|lehne|merke?|speichere?)\b", r"\b(?:meine?r?\s+stimme|stimme\s+(?:\w+\s+)?\w*lernen)\b"),
               _ASKING + r"|\b(?:ist|sind|zu|lied|text)\b"),
@@ -85,7 +90,25 @@ COMMANDS = {
     "kids_off": ((_KIDS, r"\b(?:aus|ab|raus|(?:aus|ab)(?:zu)?(?:mach|schalt|stell)\w*|deaktivier\w*|beende\w*|stopp?\w*|verlass\w*)\b"),
                  _ASKING + _LATER),
     "kids_state": ((_KIDS, r"\b(?:ist|bist|läuft)\b"), r"\b(?:wie|was|warum|wieso|wann|wer|für|wenn|gut|sicher)\b"),
+    # what the box does, see BOX in kiste/commands.py
+    "do_meeting": ((r"\b(?:meeting|besprechung|sitzung)\b(?!\W?(?:app|liste))", r"\b(?:start\w*|beginn\w*|fang\w*|anfangen|nimm|aufnehmen|aufzunehmen|(?:auf|mit)(?:zu)?zeichn\w*|zeichne\w*|mitschneiden)\b"),
+                   _ASKING + _LATER + r"|\b(?:kalender|termin\w*|mit\s+(?!(?:de[mr]|einem|einer)\s+(?:meeting|besprechung|sitzung))|für|über|von|öffne)\b"),
+    "do_meetings": ((r"\b(?:meetings|besprechungen|meeting\W?(?:app|liste))\b", r"\b(?:öffne\w*|zeig\w*|geh\w*|start\w*)\b"),
+                    _ASKING + _LATER + r"|\b(?:kalender|termin\w*|heute|gestern|woche|mit|für|über|von)\b"),
+    "do_settings": ((r"\beinstellungen\b", r"\b(?:öffne\w*|zeig\w*|geh\w*)\b"), _ASKING + _LATER + r"|\b(?:von|vom|der|für|im)\b"),
+    "do_setup": ((r"\b(?:qr\W?code|einrichtung\w*|einrichten)\b", r"\b(?:öffne\w*|zeig\w*|start\w*)\b"),
+                 _ASKING + _LATER + r"|\b(?:von|vom|gast\w*|gäste\w*|für\s+(?!(?:die\s+)?einricht))\b"),
+    "do_home": ((r"\b(?:startbildschirm|startseite|hauptbildschirm)\b", r"\b(?:öffne\w*|zeig\w*|geh\w*|zurück)\b"), _ASKING + _LATER + r"|\b(?:von|vom|der)\b"),
+    "do_louder": ((_ONLY + r"lauter" + _END,), r"$^"),
+    "do_quieter": ((_ONLY + r"leiser" + _END,), r"$^"),
+    "do_brighter": ((_ONLY + _SCREEN + r"heller" + _END,), r"$^"),
+    "do_darker": ((_ONLY + _SCREEN + r"dunkler" + _END,), r"$^"),
 }
+DO = {"do_meeting": "Ich nehme jetzt auf.", "do_meetings": "Hier sind deine Meetings.", "do_settings": "Hier sind die Einstellungen.",
+      "do_setup": "Scanne den Code auf dem Display.", "do_home": "Okay.", "do_louder": "Ich bin jetzt lauter.",
+      "do_quieter": "Ich bin jetzt leiser.", "do_brighter": "Das Display wird heller.", "do_darker": "Das Display wird dunkler."}
+DO_LATE = "Das kam zu spät bei mir an, deshalb mache ich es nicht mehr. Sag es noch einmal, wenn du es noch willst."
+DO_UPDATE = "Dafür braucht die Kiste erst ein Update."
 
 # ------------------------------------------------------------------ hints for the brain, put before the question
 

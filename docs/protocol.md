@@ -21,6 +21,7 @@ appears in the log of the server). Errors are `{"error": "…"}` with a fitting 
 | `new=1` | start a new conversation |
 | `source` | what is asking, e.g. `kitchen`. The voice check learns one voiceprint per source. `box` shortens some answers, see below |
 | `device` | a name for this very device, if several share the server. See `GET /api/jobs` |
+| `can` | only the box: which commands it knows, today `1`, see `do` below |
 | `recorded_at` | Unix time of the recording, if it was made earlier. Several of a device that arrive more than two minutes late, one right after the other, get one answer together, see `answered_in` |
 | `about` | `app:key`, a conversation of its own about something: `meetings:<id>` for a recorded meeting. It has its own memory, and only the owner is answered |
 | `interrupted`, `heard` | the user talked into an answer: id of that job, and how many of its parts were heard completely. The model is told what was missed |
@@ -70,6 +71,10 @@ repeat:
 `text` is what is said in this part. With `more` = "yes" and `ready` = "no" the time was simply over: ask again. Fetch the next part
 while one is playing, then there are no gaps. Errors come as one part, so this loop is all you need. `empty` = "yes" is only there if nothing was said in
 the recording (`text` says so): the box then goes on with the answer that was interrupted by it, after the last part that was heard.
+
+`do` in the last message is something the box itself does after reading out: `meeting.start`, `open.meetings`, `open.settings`,
+`open.setup`, `open.home`, `volume.up`, `volume.down`, `brightness.up`, `brightness.down`. It is only there for a minute, never for
+recordings that had to wait, and only for a client with `source` `box` that has sent `can`. Ignore what you do not know.
 
 The sound itself is at `GET /api/jobs/<id>/parts/<n>`, the whole answer at `GET /api/jobs/<id>/audio` once it is done. It is m4a, or
 with `?format=wav` or `?format=mp3` that format.

@@ -52,6 +52,7 @@
 #include "storage_service.h"
 #include "system_status.hpp"
 #include "box_power.h"
+#include "voice_commands.h"
 #if BOX_HAS_UsageApp
 #include "StartScreen.hpp"
 #endif
@@ -816,6 +817,12 @@ extern "C" void app_main(void)
     {
         LvLockGuard gui_guard;
         MeetingApp::ready();
+    }
+#endif
+#if BOX_HAS_VoiceApp
+    {
+        LvLockGuard gui_guard;
+        voice_commands_start(phone);
     }
 #endif
     ESP_UTILS_CHECK_ERROR_EXIT(

@@ -1380,7 +1380,7 @@ static bool upload(char *job_id, char *created, const rq_item_t *m, bool from_fi
     snprintf(url, sizeof(url), "%s/api/ask?wait=0", box_server_url());
     int64_t t0 = esp_timer_get_time();
     static const char *B = "----kiste7f3a";
-    static char head[1100], extra[500];   // only the voice task sends
+    static char head[1200], extra[500];   // only the voice task sends
     extra[0] = 0;
     int el = 0;
     if (m->cut[0]) {   // interrupted while being read out: the server tells the model what was not heard
@@ -1401,10 +1401,11 @@ static bool upload(char *job_id, char *created, const rq_item_t *m, bool from_fi
     int head_len = snprintf(head, sizeof(head),
                             "--%s\r\nContent-Disposition: form-data; name=\"id\"\r\n\r\n%s\r\n"
                             "--%s\r\nContent-Disposition: form-data; name=\"source\"\r\n\r\nbox\r\n"
+                            "--%s\r\nContent-Disposition: form-data; name=\"can\"\r\n\r\n1\r\n"   // commands: main/voice_commands.cpp
                             "--%s\r\nContent-Disposition: form-data; name=\"device\"\r\n\r\n%s\r\n%s"
                             "--%s\r\nContent-Disposition: form-data; name=\"audio\"; filename=\"box.wav\"\r\n"
                             "Content-Type: audio/wav\r\n\r\n",
-                            B, m->id, B, B, box_device(), extra, B);
+                            B, m->id, B, B, B, box_device(), extra, B);
     char tail[64];
     int tail_len = snprintf(tail, sizeof(tail), "\r\n--%s--\r\n", B);
     const size_t samples = from_file ? m->samples : s_pcm_len;
@@ -1525,6 +1526,31 @@ static bool part_give_up(const char *id, int part)
 // FA_GONE = the server does not know the job any more.
 // start_after: skip parts that were heard. *heard: afterwards the parts heard completely (absolute),
 // *while_speaking: with FA_INTERRUPTED, whether pressed while reading out (true) or while waiting (false).
+// What the server wants done after its answer ("meeting.start"), see ve_take_command
+#define COMMAND_FRESH_US (20 * 1000000LL)
+static char s_command[24];      // under s_lock
+static int64_t s_command_at;
+
+static void command_set(const char *what)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    strlcpy(s_command, what, sizeof(s_command));
+    s_command_at = esp_timer_get_time();
+    xSemaphoreGive(s_lock);
+}
+
+bool ve_take_command(char *out, size_t n)
+{
+    if (!s_command[0] || !s_lock) return false;
+    const bool wanted = !ve_recording() && esp_timer_get_time() - s_command_at < COMMAND_FRESH_US;   // a new question counts more
+    if (wanted && ve_in_use()) return false;   // still reading out
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    strlcpy(out, s_command, n);
+    s_command[0] = 0;
+    xSemaphoreGive(s_lock);
+    return wanted;
+}
+
 static fa_result_t fetch_answer(const char *job_id, int start_after, bool *server_error, int *heard,
                                 bool *while_speaking)
 {
@@ -1643,6 +1669,9 @@ static fa_result_t fetch_answer(const char *job_id, int start_after, bool *serve
         }
         free(sound);   // muted meanwhile
         bool failed = st && strcmp(st, "error") == 0;
+        char todo[sizeof(s_command)] = "";
+        const char *do_it = cJSON_GetStringValue(cJSON_GetObjectItem(j, "do"));
+        if (do_it) strlcpy(todo, do_it, sizeof(todo));
         cJSON_Delete(j);
         if (interrupted()) {   // pressed again while reading out
             res = FA_INTERRUPTED;
@@ -1650,6 +1679,7 @@ static fa_result_t fetch_answer(const char *job_id, int start_after, bool *serve
         }
         if (!has_more) {   // done, no more parts
             *server_error = failed;
+            if (todo[0] && !failed) command_set(todo);
             res = FA_DONE;
             break;
         }

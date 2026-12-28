@@ -441,6 +441,7 @@ static void serve(esp_http_client_handle_t c)
             snprintf(b, sizeof(b), "%s%s/api/jobs/%s/parts/%d?n=%d.%d", S->part_no_address ? "" : "http://",
                      S->part_no_address ? "" : s_host == 2 ? "mac" : "srv", j->id, after + 1, i + 1, after + 1);
             cJSON_AddStringToObject(o, "url", have ? b : "");
+            if (S->todo[0] && job_done(j)) cJSON_AddStringToObject(o, "do", S->todo);
             snprintf(b, sizeof(b), "Part %d.%d", i + 1, after + 1);
             if (have) add_text(o, "text", b); else cJSON_AddStringToObject(o, "text", "");
             reply(c, o);

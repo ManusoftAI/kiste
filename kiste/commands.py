@@ -7,13 +7,20 @@ from typing import Optional
 
 MAX_WORDS = 9
 
+# What the box is to do once the answer has been read out. It says with `can` how much of this it knows: 1 = all of these
+BOX = {"do_meeting": "meeting.start", "do_meetings": "open.meetings", "do_settings": "open.settings", "do_setup": "open.setup",
+       "do_home": "open.home", "do_louder": "volume.up", "do_quieter": "volume.down", "do_brighter": "brightness.up",
+       "do_darker": "brightness.down"}
+CAN_DO = 1
+DO_FRESH_S = 60   # an answer that is fetched later than this does nothing any more
+
 
 def short(text: str, most: int = MAX_WORDS) -> bool:
     return len(re.findall(r"\w+", text)) <= most
 
 
 def command(text: str, lang) -> Optional[str]:
-    """learn, new, kids_on, kids_off, kids_state, or None. If two fit ("on or off"), it is none."""
+    """learn, new, kids_on, kids_off, kids_state, one of BOX, or None. If two fit ("on or off"), it is none."""
     if not short(text):
         return None
     fits = [name for name, (needed, blocked) in lang.COMMANDS.items()

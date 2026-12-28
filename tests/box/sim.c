@@ -334,7 +334,25 @@ static void serve(esp_http_client_handle_t c)
         more[300] = 0;
         cJSON_AddStringToObject(o, "note", more);
         reply(c, o);
-    } else if (strncmp(p, "/api/ask", 8) == 0) {
+    } else if (strncmp(p, "/api/dictate?", 13) == 0) {
+        S->saving_uploads += s_ps != WIFI_PS_NONE;
+        const char *id = strstr(p, "id=");
+        if (S->no_dictation || memcmp(c->req, "RIFF", 4) != 0) return;
+        const int64_t give_up = S->now + (int64_t)c->timeout * 1000;
+        while (S->now < c->sent + S->dictate_us) {
+            if (S->now >= give_up) { c->status = -1; return; }
+            sim_advance(50000);
+        }
+        if (strncmp(S->text_id, id + 3, 36) == 0) S->texts_same++;
+        else snprintf(S->text_id, sizeof(S->text_id), "%.36s", id + 3), S->texts++;
+        char b[40];
+        snprintf(b, sizeof(b), S->say_nothing ? "" : "Text %d", S->texts);
+        cJSON *o = cJSON_CreateObject();
+        add_text(o, "text", b);
+        reply(c, o);
+    } else if (strncmp(p, "/api/ask", 8) == 0 || strncmp(p, "/api/kids/ask", 13) == 0) {
+        const bool kids = p[5] == 'k';
+        if (kids && S->kids_status) { c->status = S->kids_status; return; }
         S->saving_uploads += s_ps != WIFI_PS_NONE;
         if (S->ask_status_n > 0) { S->ask_status_n--; c->status = S->ask_status; return; }
         const char *id = field(c->req, "id"), *cut = field(c->req, "interrupted"), *heard = field(c->req, "heard");
@@ -349,7 +367,8 @@ static void serve(esp_http_client_handle_t c)
             if (device) snprintf(j->device, sizeof(j->device), "%.*s", (int)strcspn(device, "\r"), device);
             time_t t = sim_time(NULL);
             strftime(j->created, sizeof(j->created), "%Y-%m-%dT%H:%M:%S+00:00", gmtime(&t));
-            strlcpy(j->who, S->who, sizeof(j->who));
+            strlcpy(j->who, kids ? "kids" : S->who, sizeof(j->who));
+            j->kids = kids;
             const char *servers = field(c->req, "servers");
             if (servers) snprintf(j->servers, sizeof(j->servers), "%.*s", (int)strcspn(servers, "\r"), servers);
             const char *about = field(c->req, "about");
@@ -545,7 +564,7 @@ int64_t esp_http_client_fetch_headers(esp_http_client_handle_t c)
     if (!c->sent) c->sent = S->now, S->requests++;
     if (!c->served) {
         serve(c);
-        if (c->status == -1 && strstr(c->url, "/next")) return -ESP_ERR_HTTP_EAGAIN;
+        if (c->status == -1 && (strstr(c->url, "/next") || strstr(c->url, "/dictate"))) return -ESP_ERR_HTTP_EAGAIN;
         c->served = true;   // if the server has it, it counts, even if the box does not wait for the answer
     }
     const int64_t rest = c->sent + S->latency - S->now, max = (int64_t)c->timeout * 1000;

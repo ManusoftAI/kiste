@@ -23,8 +23,12 @@ typedef enum {
     VE_SAVED,       // no network: the recording is on the microSD and gets out later
 } ve_state_t;
 
+// What becomes of what is said: an answer, an answer for a child whoever speaks, or a text
+typedef enum { VE_ASK, VE_KIDS, VE_DICTATE } ve_mode_t;
+
 typedef struct {
     ve_state_t state;
+    ve_mode_t mode;         // of the recording this is about
     uint32_t seq;           // grows with every change
     uint32_t rec_ms;        // length of the current/last recording
     int level;              // level of the recording 0..100 (for the display)
@@ -67,6 +71,11 @@ void ve_stay_back(void);
 // title is shown meanwhile, a finished conversation about something else disappears. Ends with NULL, or by itself 10 min after the last word: a later question means something else
 void ve_talk_about(const char *about, const char *title);
 bool ve_about(char *title, size_t n);   // false = about nothing special
+// For everything that is said from now on, also with the key. Ends by itself 10 min after the last word, like ve_talk_about, and in
+// deep sleep: nobody would know what the key does. Something from an app is always asked about
+void ve_set_mode(ve_mode_t mode);
+ve_mode_t ve_get_mode(void);
+bool ve_stranger(void);           // somebody else than the owner spoke last: show nothing that belongs to the owner
 bool ve_online(void);             // Wi-Fi is there, and the tunnel if the server needs it
 void ve_keep_awake(bool on);      // something else is being sent: no deep sleep
 void ve_set_muted(bool muted);

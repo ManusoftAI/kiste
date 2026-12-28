@@ -88,8 +88,8 @@ static bool write_meta(const rq_item_t *m)
     path_of(p, sizeof(p), m->id, "json");
     FILE *f = fopen(p, "w");
     if (!f) return false;
-    fprintf(f, "{\"t\":%lld,\"cut\":\"%s\",\"heard\":%d,\"srv\":%d,\"about\":\"%s\"}\n", (long long)m->recorded_at, m->cut,
-            m->cut_heard, m->server ? m->server : 1, m->about);
+    fprintf(f, "{\"t\":%lld,\"cut\":\"%s\",\"heard\":%d,\"srv\":%d,\"mode\":%d,\"about\":\"%s\"}\n", (long long)m->recorded_at, m->cut,
+            m->cut_heard, m->server ? m->server : 1, m->mode, m->about);
     return fclose(f) == 0;
 }
 
@@ -113,6 +113,8 @@ static void read_meta(rq_item_t *m)
     if (cJSON_IsNumber(heard)) m->cut_heard = heard->valueint;
     const cJSON *srv = cJSON_GetObjectItem(j, "srv");
     if (cJSON_IsNumber(srv)) m->server = srv->valueint;
+    const cJSON *mode = cJSON_GetObjectItem(j, "mode");
+    if (cJSON_IsNumber(mode)) m->mode = mode->valueint;
     cJSON_Delete(j);
 }
 

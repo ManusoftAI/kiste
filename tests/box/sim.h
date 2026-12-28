@@ -12,6 +12,7 @@ typedef struct {
     int64_t at, delay;                // created, until the first part (us)
     int samples;
     bool empty;                       // nothing was said in it
+    bool kids;                        // asked in the kids mode
     bool notice;                      // "your recordings have arrived", no question
     bool with_other;                  // its answer is in that of another one
 } sim_job_t;
@@ -59,6 +60,12 @@ typedef struct {   // survives a simulated restart (shared memory)
     int64_t press_at;                 // last press of the key
     int presses, plings, worst_ms;    // longest time from the press to the pling
     int requests;                     // all HTTP requests that have reached a device
+    int kids_status;                  // HTTP code of the kids mode, 0 = it is there
+    bool no_dictation;                // the server is too old for it
+    int64_t dictate_us;               // so long it takes to write a text down
+    int texts;                        // dictations that have arrived, texts_same: the last one again
+    int texts_same;
+    char text_id[40];
     int jobs_n;
     sim_job_t jobs[64];
     int failed_starts;                // simulated starts that crashed or found an error

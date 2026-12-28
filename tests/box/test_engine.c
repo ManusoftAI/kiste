@@ -2004,10 +2004,119 @@ static void cleanup_dir(void)
     if (chdir("/") != 0 || strncmp(S->dir, "/tmp/kiste-", 11) != 0 || system(cmd) != 0) printf("  left over: %s\n", S->dir);
 }
 
+// ---- the three modes
+static void to_kids(void) { ve_set_mode(VE_KIDS); }
+static void to_dictation(void) { ve_set_mode(VE_DICTATE); }
+static void to_ask(void) { ve_set_mode(VE_ASK); }
+DECL(kids_mode_whoever_speaks);
+STORY(kids_mode_whoever_speaks)   // the owner tries it out: it goes to the path of the children, and the next question does not
+{
+    as_owner();
+    sim_at(9, to_kids);
+    speak(10, 3);
+    sim_at(40, to_ask);
+    speak(41, 3);
+    sim_run(80);
+    CHECK(S->jobs_n == 2 && S->jobs[0].kids && !S->jobs[1].kids, "%d jobs", S->jobs_n);
+    HEARD("pling plong play:1.1 play:1.2 pling plong play:2.1 play:2.2 ");
+}
+DECL(kids_mode_unknown_to_the_server);
+STORY(kids_mode_unknown_to_the_server)   // never answer a child as always, and do not try it for ever
+{
+    S->kids_status = 404;
+    sim_at(9, to_kids);
+    speak(10, 3);
+    sim_run(200);
+    CHECK(S->jobs_n == 0 && rq_count() == 0, "%d jobs, %d in the queue", S->jobs_n, rq_count());
+    CHECK(s_st.state == VE_ERROR && strstr(s_st.error, "update"), "says: %s", s_st.error);
+}
+static void check_ask(void) { CHECK(ve_get_mode() == VE_ASK, "mode %d", ve_get_mode()); }
+static void check_dictation(void) { CHECK(ve_get_mode() == VE_DICTATE, "mode %d", ve_get_mode()); }
+DECL(mode_ends_by_itself);
+STORY(mode_ends_by_itself)   // ten minutes after the last word
+{
+    sim_at(9, to_dictation);
+    sim_at(500, check_dictation);
+    speak(510, 3);
+    sim_at(1080, check_dictation);
+    sim_at(1200, check_ask);
+    speak(1210, 3);
+    sim_run(1240);
+    CHECK(S->texts == 1 && S->jobs_n == 1, "%d texts, %d questions", S->texts, S->jobs_n);
+}
+static void check_writing(void) { CHECK(s_st.state == VE_THINKING && s_st.mode == VE_DICTATE, "state %d", s_st.state); }
+DECL(dictation);
+STORY(dictation)   // the text is shown, nothing is read out, and it is no question
+{
+    S->dictate_us = 15000000;
+    sim_at(9, to_dictation);
+    speak(10, 3);
+    sim_at(20, check_writing);
+    sim_run(60);
+    CHECK(S->texts == 1 && !S->texts_same && !S->jobs_n && !rq_count(), "%d texts, %d jobs, %d in the queue", S->texts, S->jobs_n, rq_count());
+    CHECK(s_st.state == VE_DONE && shown("Text 1") && s_st.mode == VE_DICTATE, "state %d: %s", s_st.state, s_st.answer);
+    HEARD("pling plong ");
+}
+DECL(dictation_nothing_said);
+STORY(dictation_nothing_said)
+{
+    S->say_nothing = true;
+    sim_at(9, to_dictation);
+    speak(10, 3);
+    sim_run(60);
+    CHECK(s_st.state == VE_ERROR && !s_st.answer[0], "state %d: %s", s_st.state, s_st.answer);
+}
+DECL(dictation_without_wifi);
+STORY(dictation_without_wifi)   // it waits on the card and stays a dictation
+{
+    sim_at(5, net_off);
+    sim_at(9, to_dictation);
+    speak(10, 3);
+    sim_at(200, to_ask);
+    sim_at(300, net_on);
+    sim_run(500);
+    CHECK(S->texts == 1 && !S->jobs_n && !rq_count(), "%d texts, %d jobs, %d in the queue", S->texts, S->jobs_n, rq_count());
+    HEARD("pling plong ");
+}
+DECL(dictation_does_not_hold_up_the_key);
+STORY(dictation_does_not_hold_up_the_key)   // while it is written down the next question is heard at once, and nothing is sent twice
+{
+    S->dictate_us = 30000000;
+    sim_at(9, to_dictation);
+    speak(10, 3);
+    sim_at(17, to_ask);
+    speak(18, 3);
+    sim_run(60);
+    CHECK(S->worst_ms < 1000, "%d ms until the pling", S->worst_ms);
+    CHECK(S->jobs_n == 1 && !rq_count() && heard_all(1), "%d jobs, %d in the queue", S->jobs_n, rq_count());
+    CHECK(S->jobs[0].at < 24000000 + S->jobs[0].delay, "the question waited for the text");
+}
+DECL(dictation_while_an_answer_is_awaited);
+STORY(dictation_while_an_answer_is_awaited)   // asked, then dictated: the answer still comes
+{
+    slow();
+    speak(10, 3);
+    sim_at(20, to_dictation);
+    speak(21, 3);
+    sim_run(100);
+    CHECK(S->texts == 1 && S->jobs_n == 1 && heard_all(1), "%d texts, %d jobs", S->texts, S->jobs_n);
+}
+DECL(topic_wins_over_the_mode);
+STORY(topic_wins_over_the_mode)   // something from an app is always asked about
+{
+    ve_set_mode(VE_DICTATE);
+    ve_talk_about("meetings:abc", "Budget");
+    speak(10, 3);
+    sim_run(60);
+    CHECK(S->jobs_n == 1 && !strcmp(S->jobs[0].about, "meetings:abc") && !S->texts, "%d jobs, %d texts", S->jobs_n, S->texts);
+}
+
 int main(int argc, char **argv)
 {
 #define T(n) {#n, n}
     static const struct { const char *name; void (*fn)(void); } tests[] = {
+        T(kids_mode_whoever_speaks), T(kids_mode_unknown_to_the_server), T(mode_ends_by_itself), T(dictation), T(dictation_nothing_said), T(dictation_without_wifi),
+        T(dictation_does_not_hold_up_the_key), T(dictation_while_an_answer_is_awaited), T(topic_wins_over_the_mode),
         T(question), T(too_short), T(too_short_keeps_waiting_ones), T(answer_lost_same_id), T(waiting_then_second_question),
         T(reading_interrupted), T(key_works_at_once_while_waiting),
         T(released_before_the_pling), T(pressed_while_a_part_loads),

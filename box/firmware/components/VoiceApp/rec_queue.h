@@ -20,6 +20,7 @@ typedef struct {
     char cut[40];         // answer interrupted while being read out (goes to the server as well)
     int cut_heard;
     char about[64];       // started in an app: "app:key", a conversation of its own at the server
+    int mode;             // ve_mode_t: what becomes of it
     int server;           // for this server (cfg_server_id), 0 = 1
     uint32_t samples;     // length in samples (16 kHz)
 } rq_item_t;

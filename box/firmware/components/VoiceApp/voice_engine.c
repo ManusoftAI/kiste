@@ -211,13 +211,48 @@ bool ve_about(char *title, size_t n)
     return yes;
 }
 
+static ve_mode_t s_ve_mode;
+static int64_t s_ve_mode_at;    // last sign of life in it
+
+static ve_mode_t mode_now(void)   // under s_lock
+{
+    const ve_state_t s = s_st.state;
+    const bool over = s == VE_IDLE || s == VE_DONE || s == VE_ERROR || s == VE_SAVED;
+    if (s_ve_mode != VE_ASK && over && esp_timer_get_time() - s_ve_mode_at > ABOUT_US) {
+        s_ve_mode = VE_ASK;
+        s_st.seq++;
+    }
+    return s_ve_mode;
+}
+
+void ve_set_mode(ve_mode_t mode)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    if (mode != mode_now()) {
+        forget_shown();   // the last text or answer does not wait in the next one
+        s_ve_mode = mode;
+        s_st.seq++;
+    }
+    s_ve_mode_at = esp_timer_get_time();
+    xSemaphoreGive(s_lock);
+}
+
+ve_mode_t ve_get_mode(void)
+{
+    if (!s_lock || s_ve_mode == VE_ASK) return VE_ASK;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    const ve_mode_t m = mode_now();
+    xSemaphoreGive(s_lock);
+    return m;
+}
+
 static void st_set(ve_state_t state)
 {
     if (state == VE_DONE) s_done_at = esp_timer_get_time();
     xSemaphoreTake(s_lock, portMAX_DELAY);
     s_st.state = state;
     s_st.seq++;
-    s_about_at = esp_timer_get_time();
+    s_about_at = s_ve_mode_at = esp_timer_get_time();
     xSemaphoreGive(s_lock);
 }
 
@@ -227,7 +262,7 @@ static void st_error(const char *msg)
     strlcpy(s_st.error, msg, sizeof(s_st.error));
     s_st.state = VE_ERROR;
     s_st.seq++;
-    s_about_at = esp_timer_get_time();
+    s_about_at = s_ve_mode_at = esp_timer_get_time();
     xSemaphoreGive(s_lock);
     ESP_LOGW(TAG, "%s", msg);
 }
@@ -588,6 +623,8 @@ static bool record(void)
     s_st.late = s_st.hidden = false;
     static char about[sizeof(s_about)];
     strlcpy(about, about_now() ? s_about : "", sizeof(about));
+    const ve_mode_t mode = about[0] ? VE_ASK : mode_now();
+    s_st.mode = mode;
     xSemaphoreGive(s_lock);
     // An answer to a saved question that is shown but not read out yet stays first in the gong list:
     // if the new question gets out, it is read out before, otherwise shown again later.
@@ -600,7 +637,8 @@ static bool record(void)
     make_uuid(s_rec_meta.id);   // same ID with every attempt: the server does not create a second job
     const time_t now = time(NULL);
     s_rec_meta.recorded_at = now > 1767225600 ? (int64_t)now : 0;   // the clock is set (RTC/NTP)
-    strlcpy(s_rec_meta.cut, s_cut, sizeof(s_rec_meta.cut));
+    s_rec_meta.mode = mode;
+    if (mode != VE_DICTATE) strlcpy(s_rec_meta.cut, s_cut, sizeof(s_rec_meta.cut));   // the model never hears of a text: the next question tells it
     s_rec_meta.cut_heard = s_cut_heard;
     strlcpy(s_rec_meta.about, about, sizeof(s_rec_meta.about));
     s_rec_meta.server = cfg_server_id();
@@ -678,7 +716,7 @@ static bool record(void)
     s_rec_meta.samples = (uint32_t)(s_rec_sd ? total : s_pcm_len);
     s_card_tried = false;
     if (s_rec_sd) {
-        s_cut[0] = 0;   // the note is in the file now and goes to the server with it
+        if (s_rec_meta.cut[0]) s_cut[0] = 0;   // the note is in the file now and goes to the server with it
         xSemaphoreTake(s_lock, portMAX_DELAY);
         s_st.queued = rq_count();
         xSemaphoreGive(s_lock);
@@ -1316,6 +1354,7 @@ static bool wait_network(void)
 // "unclear" (too short, e.g. pressed by accident) and "short" say nothing about the voice and change nothing.
 // A recording that has waited on the card does not say who is here now: a stranger's voice in it holds nothing back.
 static bool s_foreign;
+bool ve_stranger(void) { return s_foreign; }
 static bool s_up_foreign;                // last recording
 
 static void held_set(int n)
@@ -1406,11 +1445,19 @@ static void servers_field(char *out, size_t size, const char *boundary)
 // Uploads a recording, returns job ID and "created". from_file: from the queue (rq_open before),
 // otherwise from RAM (s_pcm). m: ID, time of the recording, note about an interruption, length.
 // *refused: the server refuses it for good (empty, too big), another attempt does not help.
+static const char *s_refused;        // why
+static char s_text[sizeof(((ve_status_t *)0)->answer)];   // what the last dictation has become
+#define DICTATE_WAIT_MS 120000       // the answer is the text: it is written down and corrected meanwhile
+
 static bool upload(char *job_id, char *created, const rq_item_t *m, bool from_file, bool *refused)
 {
     *refused = false;
-    char url[160];
-    snprintf(url, sizeof(url), "%s/api/ask?wait=0", box_server_url());
+    s_refused = tr("Recording not accepted");
+    const bool text = m->mode == VE_DICTATE;
+    char url[200];
+    // The kids mode has a path of its own: a server that does not know it must not answer as always
+    if (text) snprintf(url, sizeof(url), "%s/api/dictate?id=%s&device=%s", box_server_url(), m->id, box_device());
+    else snprintf(url, sizeof(url), "%s/api/%sask?wait=0", box_server_url(), m->mode == VE_KIDS ? "kids/" : "");
     int64_t t0 = esp_timer_get_time();
     static const char *B = "----kiste7f3a";
     static char head[1600], extra[900];   // only the voice task sends
@@ -1435,13 +1482,14 @@ static bool upload(char *job_id, char *created, const rq_item_t *m, bool from_fi
     int head_len = snprintf(head, sizeof(head),
                             "--%s\r\nContent-Disposition: form-data; name=\"id\"\r\n\r\n%s\r\n"
                             "--%s\r\nContent-Disposition: form-data; name=\"source\"\r\n\r\nbox\r\n"
-                            "--%s\r\nContent-Disposition: form-data; name=\"can\"\r\n\r\n3\r\n"   // commands: main/voice_commands.cpp
+                            "--%s\r\nContent-Disposition: form-data; name=\"can\"\r\n\r\n4\r\n"   // commands: main/voice_commands.cpp
                             "--%s\r\nContent-Disposition: form-data; name=\"device\"\r\n\r\n%s\r\n%s"
                             "--%s\r\nContent-Disposition: form-data; name=\"audio\"; filename=\"box.wav\"\r\n"
                             "Content-Type: audio/wav\r\n\r\n",
                             B, m->id, B, B, B, box_device(), extra, B);
     char tail[64];
     int tail_len = snprintf(tail, sizeof(tail), "\r\n--%s--\r\n", B);
+    if (text) head_len = tail_len = 0;   // only the recording
     const size_t samples = from_file ? m->samples : s_pcm_len;
     uint8_t wav[44];
     wav_header(wav, (uint32_t)samples, RQ_RATE);
@@ -1450,7 +1498,8 @@ static bool upload(char *job_id, char *created, const rq_item_t *m, bool from_fi
     esp_http_client_handle_t c = http_new(url, HTTP_METHOD_POST);
     if (!c) return false;
     char ctype[80];
-    snprintf(ctype, sizeof(ctype), "multipart/form-data; boundary=%s", B);
+    if (text) strcpy(ctype, "audio/wav");
+    else snprintf(ctype, sizeof(ctype), "multipart/form-data; boundary=%s", B);
     esp_http_client_set_header(c, "Content-Type", ctype);
     // If it is on the microSD, a new question may come in between: it gets out right afterwards with the same ID.
     // Only in RAM, the new recording would overwrite it, then the key has to wait.
@@ -1472,12 +1521,13 @@ static bool upload(char *job_id, char *created, const rq_item_t *m, bool from_fi
             left -= want;
         }
         sent = sent && http_send(c, tail, (size_t)tail_len, brk);
-        const int status = sent ? http_status(c, 10000, brk) : 0;
+        if (text && sent && strcmp(m->id, s_rec_meta.id) == 0 && s_st.state == VE_SENDING) st_set(VE_THINKING);
+        const int status = !sent ? 0 : text ? http_status(c, DICTATE_WAIT_MS, true) : http_status(c, 10000, brk);
         // Big enough for question and answer: on a repetition the job may already be done
         const int cap = 64 * 1024;
         char *buf = status == 200 ? heap_caps_malloc(cap, MALLOC_CAP_SPIRAM) : NULL;
         const bool body = buf && http_body(c, buf, cap, brk) > 0;
-        if (sent && !body && (status == 0 || status == 200)) strlcpy(s_no_receipt, m->id, sizeof(s_no_receipt));
+        if (!text && sent && !body && (status == 0 || status == 200)) strlcpy(s_no_receipt, m->id, sizeof(s_no_receipt));
         const int ms = (int)((esp_timer_get_time() - t0) / 1000);
         if (body) {
             ESP_LOGI(TAG, "Upload %u KB in %d ms (HTTP %d)%s", (unsigned)(total / 1024), ms, status,
@@ -1485,15 +1535,25 @@ static bool upload(char *job_id, char *created, const rq_item_t *m, bool from_fi
             cJSON *j = cJSON_Parse(buf);
             const cJSON *id = cJSON_GetObjectItem(j, "id");
             const char *cr = cJSON_GetStringValue(cJSON_GetObjectItem(j, "created"));
-            if (cJSON_IsString(id)) {
+            const char *said = cJSON_GetStringValue(cJSON_GetObjectItem(j, "text"));
+            if (text) {
+                text_copy(s_text, said ? said : "", sizeof(s_text));
+                ok = said != NULL;
+            } else if (cJSON_IsString(id)) {
                 strlcpy(job_id, id->valuestring, 40);
                 strlcpy(created, cr ? cr : "", 40);
                 who_update(cJSON_GetStringValue(cJSON_GetObjectItem(j, "who")), is_old(m));
                 ok = true;
             }
             cJSON_Delete(j);
+        } else if (text && sent && !status && interrupted()) {
+            ok = true;   // the server has all of it and goes on: the text will be in the list, and the key is free
+            ESP_LOGI(TAG, "dictation %s: not waited for", m->id);
         } else {
-            *refused = status == 400 || status == 413 || status == 422;
+            const bool old = status == 404 && m->mode != VE_ASK;
+            if (old) s_refused = tr("The server needs an update for that");
+            if (status == 409) s_refused = tr("The kids mode is not set up on the server");
+            *refused = old || status == 400 || status == 409 || status == 413 || status == 422;
             ESP_LOGW(TAG, "upload %s after %d ms (HTTP %d)", brk && interrupted() ? "interrupted" : "broken off", ms,
                      status);
         }
@@ -1882,6 +1942,7 @@ static void reset_text(void)
     s_st.error[0] = 0;
     s_st.paused = false;
     s_st.replay = false;
+    s_st.mode = VE_ASK;
     xSemaphoreGive(s_lock);
 }
 
@@ -2030,10 +2091,11 @@ static void send_queue(void)
         ps_idle();
         queued_update();
         if (sr == SR_REFUSED) {
-            st_error(tr("Recording not accepted"));   // instead of still "saved - will be sent ..."
+            st_error(s_refused);   // instead of still "saved - will be sent ..."
             continue;
         }
         if (sr != SR_SENT) break;
+        if (it.mode == VE_DICTATE) continue;   // it is in the list, there is no answer
         late_add(job, created);
         s_arrived++;
         ESP_LOGI(TAG, "saved recording sent now: job %s, %lu ms", job, (unsigned long)(it.samples / 16));
@@ -2654,10 +2716,39 @@ static void answer_pending(const char *job)
     }
 }
 
+// The text of a dictation is there: show it. Nothing is read out, but an answer that was still to come goes on.
+static void dictated(void)
+{
+    ps_idle();
+    s_back.id[0] = 0;
+    if (xEventGroupGetBits(s_ev) & EV_START) return;   // pressed again: record again at once
+    if (xEventGroupClearBits(s_ev, EV_CANCEL) & EV_CANCEL) {
+        st_set(VE_IDLE);
+        return;
+    }
+    if (!s_text[0]) {
+        st_error(tr("I did not understand anything"));
+        return;
+    }
+    if (s_pending_n) {
+        answer_pending("");
+        return;
+    }
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    strlcpy(s_st.answer, s_text, sizeof(s_st.answer));
+    xSemaphoreGive(s_lock);
+    tell_finished();
+    st_set(VE_DONE);
+}
+
 // Sends the last recording (s_rec_meta), older waiting ones before, and reads out the answers: first the one to this question,
 // then those to what was sent late, as far as they are there. queued: it is on the microSD and stays there if the server cannot be reached.
 static void send_and_answer(bool queued)
 {
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    s_st.mode = (ve_mode_t)s_rec_meta.mode;
+    xSemaphoreGive(s_lock);
+    s_text[0] = 0;
     audio_close();   // no I2S during upload/waiting, the answer opens it again
     // Older saved recordings first, in their order: otherwise the model gets the new question before
     // the old ones. If it is the same conversation, their answers are read out before (waiting list).
@@ -2677,6 +2768,10 @@ static void send_and_answer(bool queued)
         if (sr != SR_SENT) {
             older_ok = false;
             break;
+        }
+        if (it.mode == VE_DICTATE) {
+            queued_update();
+            continue;
         }
         if (is_old(&it)) {   // the server answers them together, that takes minutes
             s_arrived++;
@@ -2704,7 +2799,12 @@ static void send_and_answer(bool queued)
         audio_close();
         ps_idle();
         queued_update();
-        st_error(sr == SR_REFUSED ? tr("Recording not accepted") : tr("Server not reachable"));
+        st_error(sr == SR_REFUSED ? s_refused : tr("Server not reachable"));
+        return;
+    }
+    if (s_rec_meta.mode == VE_DICTATE) {
+        queued_update();
+        dictated();
         return;
     }
     if (!queued) s_cut[0] = 0;   // the note has reached the server

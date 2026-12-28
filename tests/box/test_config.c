@@ -453,7 +453,7 @@ static void test_tunes(void)
     int dim, dark, sleep;
     factory();
     cfg_screen_times(&dim, &dark, &sleep);
-    CHECK(dim == 20 && dark == 60 && sleep == 120 && cfg_tune(TUNE_roam_below) == -72);   // as before there was a server to ask
+    CHECK(dim == 20 && dark == 60 && sleep == 60 && cfg_tune(TUNE_roam_below) == -72);   // as before there was a server to ask
     CHECK(cfg_tune(TUNE_wifi_power) == 11 && tunes("{\"wifi_power\":20}") && cfg_tune(TUNE_wifi_power) == 20 && tunes("{}"));
     CHECK(!tunes("{}"));                                    // nothing to change, nothing to write
     CHECK(tunes("{\"sleep_after\":30,\"roam_below\":-65,\"new_one\":1}") && !tunes("{\"roam_below\":-65,\"sleep_after\":30}"));
@@ -462,10 +462,10 @@ static void test_tunes(void)
     cfg_screen_times(&dim, &dark, &sleep);
     CHECK(dim == 20 && dark == 30 && sleep == 30);          // only a dark box falls asleep
     CHECK(!cfg_tunes_set(NULL) && !tunes("[]") && cfg_tune(TUNE_sleep_after) == 30);   // an old server says nothing
-    CHECK(tunes("{\"sleep_after\":0,\"roam_below\":\"x\"}") && cfg_tune(TUNE_sleep_after) == 120 && cfg_tune(TUNE_roam_below) == -72);
-    CHECK(tunes("{\"sleep_after\":1e9,\"dark_after\":5}") && cfg_tune(TUNE_sleep_after) == 120);
+    CHECK(tunes("{\"sleep_after\":0,\"roam_below\":\"x\"}") && cfg_tune(TUNE_sleep_after) == 60 && cfg_tune(TUNE_roam_below) == -72);
+    CHECK(tunes("{\"sleep_after\":1e9,\"dark_after\":5}") && cfg_tune(TUNE_sleep_after) == 60);
     cfg_screen_times(&dim, &dark, &sleep);
-    CHECK(dim == 5 && dark == 5 && sleep == 120);
+    CHECK(dim == 5 && dark == 5 && sleep == 60);
     CHECK(tunes("{}") && cfg_tune(TUNE_dark_after) == 60);   // taken out at the server: the default again
     int16_t fewer[TUNES - 1] = {99};                        // left by a version with another number of them
     blob_set("tunes", fewer, sizeof(fewer));

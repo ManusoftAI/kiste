@@ -5,7 +5,7 @@
 // Display off = brightness 0 + panel off + LVGL paused; touch does nothing then.
 // Waking: side key (box_power_wake from the voice app) or PWR short (AXP2101, polled).
 // PWR short with a bright display switches it off at once (as on a phone).
-// Deep sleep: after 2 min of rest, 4 min on the USB cable (the AXP2101 goes on charging, the box then uses none of it).
+// Deep sleep: after 60 s of rest as well, 2 min on the USB cable (the AXP2101 goes on charging, the box then uses none of it).
 // Open answers and recordings delay it by up to 5 min (s_hold_cb), later answers are caught up after waking up.
 // Only the side key wakes it up
 // (the IRQ output of the AXP2101 is not connected to the ESP, so PWR cannot).

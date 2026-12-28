@@ -305,7 +305,7 @@ static volatile bool s_aside;   // the microphone belongs to the meeting app
 bool ve_aside(void) { return s_aside; }
 void ve_stay_back(void) { s_fg_pending = false; }
 
-// Wi-Fi power saving is off as long as the box is awake, it is asleep two minutes later anyway. At one access point the
+// Wi-Fi power saving is off as long as the box is awake, it is asleep a minute later anyway. At one access point the
 // box sometimes got nothing for minutes although connected, another client there did (24 Dec 2026). Switching with every
 // question is the suspect, not proven.
 // Only a meeting that is being recorded saves: it takes hours and needs no network.

@@ -85,7 +85,7 @@
 [box]
 # dim_after = 20              # seconds without use until the display is dimmed. On the cable these three take twice as long
 # dark_after = 60             # seconds until it goes off
-# sleep_after = 120           # seconds until deep sleep, at least 20. If it is shorter than the others, they follow it
+# sleep_after = 60            # seconds until deep sleep, at least 20. If it is shorter than the others, they follow it
 # dim_brightness = 10         # percent
 # battery_warning = 15        # percent
 # late_answers = 6            # hours: a missed answer that is older is not read out any more

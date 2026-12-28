@@ -12,7 +12,7 @@ extern "C" {
 #define BOX_TUNES(X) \
     X(dim_after,                20,    5, 3600)  /* s without use until the display is dimmed. On the cable all three count twice */ \
     X(dark_after,               60,    5, 3600)  /* s until it goes off */ \
-    X(sleep_after,             120,   20, 3600)  /* s until deep sleep. Not less: a start has to be long enough to fetch a new value */ \
+    X(sleep_after,              60,   20, 3600)  /* s until deep sleep. Not less: a start has to be long enough to fetch a new value */ \
     X(dim_brightness,           10,    1,  100)  /* % */ \
     X(battery_warning,          15,    5,   50)  /* % */ \
     X(late_answers,              6,    1,   48)  /* h: older missed answers are not read out any more */ \

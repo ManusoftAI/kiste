@@ -16,7 +16,7 @@ bool sim_verbose;
 static bool s_deepsleep, s_running;
 static int64_t s_boot, s_end;
 static jmp_buf s_out;
-static struct { int64_t at; void (*fn)(void); } s_evs[64];
+static struct { int64_t at; void (*fn)(void); } s_evs[128];
 static int s_evs_n;
 static void (*s_engine)(void *), (*s_writer_fn)(void *);
 
@@ -283,7 +283,7 @@ static int ready_parts(const sim_job_t *j)
     int n = t < 0 ? 0 : 1 + (int)(t / 500000);
     return n > j->parts ? j->parts : n;
 }
-static bool job_done(const sim_job_t *j) { return ready_parts(j) == j->parts; }
+static bool job_done(const sim_job_t *j) { return S->now >= j->at + j->delay && ready_parts(j) == j->parts; }   // also without parts of its own
 static cJSON *job_json(int i, bool brief)
 {
     sim_job_t *j = &S->jobs[i];
@@ -291,9 +291,10 @@ static cJSON *job_json(int i, bool brief)
     cJSON *o = cJSON_CreateObject();
     cJSON_AddStringToObject(o, "id", j->id);
     cJSON_AddStringToObject(o, "created", j->created);
-    cJSON_AddStringToObject(o, "source", "box");
+    cJSON_AddStringToObject(o, "source", j->notice ? "notice" : "box");
     if (j->who[0]) cJSON_AddStringToObject(o, "who", j->who); else cJSON_AddNullToObject(o, "who");
     cJSON_AddBoolToObject(o, "done", job_done(j));
+    if (j->with_other && job_done(j)) cJSON_AddStringToObject(o, "answered_in", S->jobs[0].id);
     if (brief) return o;
     snprintf(b, sizeof(b), "Question %d", i + 1);
     add_text(o, "transcript", b);
@@ -356,10 +357,33 @@ static void serve(esp_http_client_handle_t c)
         S->jobs[i].posts++;
         if (S->lose_replies > 0) { S->lose_replies--; c->status = -1; return; }
         reply(c, job_json(i, false));
+    } else if (strncmp(p, "/api/box/arrived?", 17) == 0) {
+        S->arrived_asked++;
+        if (!S->arrived_s || c->method != HTTP_METHOD_POST) return;
+        S->arrived_n = 0;
+        for (int i = 0; i < S->jobs_n; i++) S->arrived_n += !S->jobs[i].notice && !job_done(&S->jobs[i]);
+        cJSON *o = cJSON_CreateObject();
+        cJSON_AddNumberToObject(o, "recordings", S->arrived_n);
+        if (S->arrived_n > 1) {
+            sim_job_t *j = &S->jobs[S->jobs_n++];
+            memset(j, 0, sizeof(*j));
+            snprintf(j->id, sizeof(j->id), "11111111-0000-4000-8000-%012d", S->jobs_n);
+            time_t t = sim_time(NULL);
+            strftime(j->created, sizeof(j->created), "%Y-%m-%dT%H:%M:%S+00:00", gmtime(&t));
+            j->notice = true;
+            j->srv = s_host;
+            j->parts = 1;
+            j->at = S->now;
+            cJSON_AddNumberToObject(o, "seconds", S->arrived_s);
+            cJSON_AddStringToObject(o, "job", j->id);
+        }
+        reply(c, o);
     } else if (strncmp(p, "/api/jobs?", 10) == 0) {
         cJSON *a = cJSON_CreateArray();
         const char *device = strstr(p, "device=");
-        for (int i = S->jobs_n > 20 ? S->jobs_n - 20 : 0; i < S->jobs_n; i++) {
+        const char *limit = strstr(p, "limit=");
+        const int most = limit ? atoi(limit + 6) : 20;
+        for (int i = S->jobs_n > most ? S->jobs_n - most : 0; i < S->jobs_n; i++) {
             const sim_job_t *j = &S->jobs[i];
             if (S->gone || j->srv != s_host || (device && j->device[0] && strcmp(device + 7, j->device) != 0)) continue;
             cJSON_AddItemToArray(a, job_json(i, strstr(p, "brief=1") != NULL));

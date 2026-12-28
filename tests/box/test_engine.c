@@ -355,6 +355,159 @@ STORY(new_question_after_answered_together)
     CHECK(strstr(S->trace, "play:1.1 play:1.2 play:5.1 play:5.2"), "%s", S->trace);
     CHECK(s_late_n == 0 && s_st.state == VE_DONE && shown("Part 5.2"), "%d left, %s", s_late_n, s_st.answer);
 }
+// ---- 28.12.2026: 25 recordings from a run. The answer took 8 minutes, the box remembered only the last ten and was asleep
+#define RUN 25
+#define ANSWER_AFTER 480
+static void first_has_the_answer(void)   // it belongs to the first of them, all are done at the same moment
+{
+    for (int i = 0; i < S->jobs_n && i < RUN; i++) {
+        sim_job_t *j = &S->jobs[i];
+        if (j->notice) continue;
+        j->parts = i ? 0 : 2;
+        j->with_other = i > 0;
+        j->delay = (400 + ANSWER_AFTER) * 1000000LL - j->at;
+    }
+    if (S->jobs_n <= RUN) sim_at((double)S->now / 1e6 + 0.01, first_has_the_answer);
+}
+static void from_a_run(void)   // network back at 400 s, the answer is there 480 s later
+{
+    S->delay = 3600LL * 1000000;
+    S->arrived_s = ANSWER_AFTER;
+    sim_at(5, net_off);
+    for (int i = 0; i < RUN; i++) speak(10 + 10 * i, 2);
+    sim_at(400, net_on);
+    sim_at(400, first_has_the_answer);
+}
+static void check_notice(void)
+{
+    CHECK(rq_count() == 0 && S->jobs_n == RUN + 1 && S->arrived_n == RUN, "%d waiting, %d jobs, %d open", rq_count(), S->jobs_n, S->arrived_n);
+    CHECK(times("play:26.1") == 1 && times("gong") == 0, "the notice, once and without a gong");
+    CHECK(shown("Part 26.1") && s_st.state == VE_DONE, "display: %s, state %d", s_st.answer, s_st.state);
+}
+static void check_awake(void) { CHECK(ve_hold_awake(), "asleep before the answer it has promised, %d open", s_late_n); }
+DECL(many_have_arrived);
+STORY(many_have_arrived)
+{
+    from_a_run();
+    sim_at(480, check_notice);
+    sim_at(500, dark);
+    for (int t = 500; t < 880; t += 20) sim_at(t, check_awake);
+    sim_at(919, light);
+    sim_at(920, tap);
+    sim_run(910);
+    CHECK(times("gong") == 1 && s_st.late && shown("Answer 1"), "announced within 30 s: %s", s_st.answer);
+    sim_run(1000);
+    CHECK(heard_all(1) && times("gong") == 1 && times("play:") == 3, "the notice and the answer, each once");
+    CHECK(s_late_n == 0 && !s_st.late, "%d left", s_late_n);
+    CHECK(!ve_hold_awake(), "sleep afterwards");
+}
+DECL(many_asleep_a);
+STORY(many_asleep_a) { from_a_run(); sim_run(700); CHECK(s_late_n == RUN, "remembers %d", s_late_n); }
+DECL(many_asleep_b);
+STORY(many_asleep_b)   // woken with a question, as on that day: first what was waiting, then the new one
+{
+    S->delay = 3000000;
+    speak(10, 2);
+    sim_run(100);
+    CHECK(strstr(S->trace, "play:1.1 play:1.2 play:27.1 play:27.2 "), "the answer is lost");
+    CHECK(s_late_n == 0 && s_pending_n == 0, "%d, %d left", s_late_n, s_pending_n);
+}
+static void many_asleep(void) { many_asleep_a(); S->now += 300000000; many_asleep_b(); }
+DECL(many_woken_a);
+STORY(many_woken_a) { from_a_run(); sim_run(700); }
+DECL(many_woken_b);
+STORY(many_woken_b)   // woken without a question: gong and display
+{
+    sim_run(100);
+    CHECK(times("gong") == 1 && s_st.late && shown("Answer 1"), "%s, %d left", s_st.answer, s_late_n);
+}
+static void many_woken(void) { many_woken_a(); S->now += 300000000; many_woken_b(); }
+static void other_questions(void)   // meanwhile so many others that the server does not list the old ones any more
+{
+    for (int i = 0; i < 20; i++) sim_other_box(), strcpy(S->jobs[S->jobs_n - 1].device, "a1b2c3"), strcpy(S->jobs[S->jobs_n - 1].created, "2026-01-01T00:00:00+00:00");
+}
+static void many_not_listed(void) { many_woken_a(); other_questions(); S->now += 300000000; many_woken_b(); }
+DECL(old_server_says_nothing);
+STORY(old_server_says_nothing)
+{
+    from_a_run();
+    S->arrived_s = 0;
+    sim_run(480);
+    CHECK(S->arrived_asked == 1 && S->jobs_n == RUN && times("play:") == 0, "asked %d times", S->arrived_asked);
+    sim_run(910);
+    CHECK(times("gong") == 1 && shown("Answer 1"), "the answer itself comes all the same: %s", s_st.answer);
+}
+DECL(a_single_one_is_not_worth_it);
+STORY(a_single_one_is_not_worth_it)
+{
+    S->arrived_s = 60;
+    sim_at(9, net_off);
+    speak(10, 3);
+    sim_at(200, net_on);
+    sim_run(280);
+    CHECK(S->arrived_asked == 0 && s_st.late && shown("Answer 1"), "asked %d times", S->arrived_asked);
+}
+static void no_sound_but_text(void) { CHECK(times("play:") == 0 && shown("Part 26.1"), "%s", s_st.answer); }
+DECL(arrived_muted);
+STORY(arrived_muted) { ve_set_muted(true); from_a_run(); sim_run(480); no_sound_but_text(); }
+DECL(arrived_muted_and_dark);
+STORY(arrived_muted_and_dark)   // nobody would notice it, but the box still stays awake
+{
+    ve_set_muted(true);
+    from_a_run();
+    sim_at(399, dark);
+    sim_at(800, check_awake);
+    sim_run(805);
+    CHECK(!strstr(S->trace, "play:") && !s_st.answer[0] && S->screen == BOX_SCREEN_OFF, "%s", s_st.answer);
+}
+DECL(arrived_in_the_dark);
+STORY(arrived_in_the_dark) { from_a_run(); sim_at(399, dark); sim_run(480); CHECK(strstr(S->trace, "gong play:26.1 "), "%s", s_st.answer); }
+static void press_into_it(void)
+{
+    if (times("play:26.1") && S->presses == RUN) {
+        S->delay = 3000000;
+        press();
+        sim_at((double)S->now / 1e6 + 2, release);
+    } else if (S->presses == RUN) sim_at((double)S->now / 1e6 + 0.1, press_into_it);
+}
+DECL(arrived_interrupted);
+STORY(arrived_interrupted)   // it is no answer: the server is not told that something was not heard
+{
+    from_a_run();
+    sim_at(401, press_into_it);
+    sim_run(1000);
+    CHECK(S->jobs_n == RUN + 2 && !S->jobs[RUN + 1].cut[0], "%d jobs, cut %s", S->jobs_n, S->jobs[RUN + 1].cut);
+    CHECK(strstr(S->trace, "play:1.1 play:1.2 play:27.1 play:27.2"), "both answers in their order");
+    CHECK(times("play:26.1") == 1 && s_late_n == 0, "%d left", s_late_n);
+}
+static void answer_quickly(void)
+{
+    for (int i = 0; i < S->jobs_n; i++) if (!S->jobs[i].notice) S->jobs[i].delay = 60000000;
+    sim_at((double)S->now / 1e6 + 0.01, answer_quickly);
+}
+DECL(arrived_with_a_new_question);
+STORY(arrived_with_a_new_question)   // talked to at home: the old ones go first, and whoever waits is told why it takes long
+{
+    S->arrived_s = 120;
+    sim_at(5, net_off);
+    for (int i = 0; i < 15; i++) speak(10 + 10 * i, 2);
+    speak(400, 2);
+    sim_at(401, net_on);
+    sim_at(401, answer_quickly);
+    sim_run(560);
+    CHECK(S->jobs_n == 17 && S->jobs[16].notice, "all of them before the new one: %d jobs", S->jobs_n);
+    CHECK(strstr(S->trace, "plong front play:17.1 play:1.1 play:1.2 play:2.1"), "first the notice");
+    CHECK(strstr(S->trace, "play:15.2 play:16.1 play:16.2 ") && s_pending_n == 0, "%d left", s_pending_n);
+}
+DECL(only_real_answers_are_counted);
+STORY(only_real_answers_are_counted)   // a child asks while the owner's answer waits: one, not 25
+{
+    from_a_run();
+    sim_at(600, as_kid);
+    speak(601, 2);
+    sim_run(1000);
+    CHECK(ve_held() == 1, "%d waiting", ve_held());
+}
 static int s_flips;
 static void sample(void)
 {
@@ -1673,6 +1826,9 @@ int main(int argc, char **argv)
         T(nothing_said_goes_on_with_the_answer), T(too_short_goes_on_with_the_answer), T(tapped_goes_on_with_the_answer), T(real_question_ends_the_answer),
         T(talking_looks_for_wifi_at_once), T(talks_about_a_meeting), T(every_topic_starts_empty), T(gong_of_an_app), T(nobody_is_there), T(meeting_waits_for_the_answer),
         T(card_ready_after_the_recording), T(woken_and_sent_at_once), T(woken_and_the_card_is_late), T(woken_and_no_card), T(pressed_before_the_receipt), T(sent_but_never_arrived), T(sent_soon),
+        T(many_have_arrived), T(many_asleep), T(many_woken), T(many_not_listed), T(old_server_says_nothing), T(a_single_one_is_not_worth_it),
+        T(arrived_muted), T(arrived_muted_and_dark), T(arrived_in_the_dark), T(arrived_interrupted), T(arrived_with_a_new_question),
+        T(only_real_answers_are_counted),
     };
     // An error in a story has to be counted. Once it was not, and every run was "ok".
     sim_reset();

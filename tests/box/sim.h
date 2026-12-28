@@ -11,6 +11,8 @@ typedef struct {
     int64_t at, delay;                // created, until the first part (us)
     int samples;
     bool empty;                       // nothing was said in it
+    bool notice;                      // "your recordings have arrived", no question
+    bool with_other;                  // its answer is in that of another one
 } sim_job_t;
 
 typedef struct {   // survives a simulated restart (shared memory)
@@ -42,6 +44,8 @@ typedef struct {   // survives a simulated restart (shared memory)
     int part_status;                  // HTTP code instead of the part
     bool part_no_address;             // the server names a part without its own address
     bool gone;                        // the server no longer knows any job
+    int arrived_s;                    // so long the server needs for what was sent late, 0 = it is too old to say so
+    int arrived_asked, arrived_n;     // how often the box asked, how many were open
     int text_len;                     // length of the recognised question and of every part (umlauts), 0 = short
     bool mic_broken, audio_taken;
     bool card_hangs;                  // nothing gets onto the microSD

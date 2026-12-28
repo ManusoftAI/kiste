@@ -56,7 +56,7 @@
     ["Ein/Aus (PWR)", "Display an und aus. Vier Sekunden halten: ausschalten."]
   ],
   "offline_title": "Ohne WLAN",
-  "offline": "Einfach trotzdem sprechen. Mit Speicherkarte geht nichts verloren: Die Kiste schickt alles los, sobald sie wieder Verbindung hat, und meldet sich mit der Antwort. Einmal eingerichtet, kommt sie unterwegs auch über den Hotspot deines Handys nach Hause.",
+  "offline": "Einfach trotzdem sprechen. Mit Speicherkarte geht nichts verloren: Die Kiste schickt alles los, sobald sie wieder Verbindung hat, sagt dir bei mehreren Aufnahmen, wie lange es etwa dauert, und meldet sich mit der Antwort. Einmal eingerichtet, kommt sie unterwegs auch über den Hotspot deines Handys nach Hause.",
   "battery_title": "Akku",
   "battery": "Laden per USB-C, sie darf am Kabel bleiben. Schlafen legt sie sich von selbst, du musst sie nie ausschalten.",
   "brain_title": "Dein Gedächtnis: das Second Brain",

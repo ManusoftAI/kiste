@@ -92,7 +92,7 @@ the first server.
 
 After 20 seconds of rest the display shows a dark idle picture, also after an answer (muted, the text stays, so that you can read it). After a
 minute it goes off, after two the box sleeps deeply. On the cable it takes twice as long. All three times can be changed under `[box]` in
-`config/kiste.toml` on the computer, see [server.md](server.md#settings-of-the-box). While an answer is open it stays awake for up to 5 more minutes, but not without Wi-Fi. When the display goes off, the text of the last conversation is
+`config/kiste.toml` on the computer, see [server.md](server.md#settings-of-the-box). While an answer is open it stays awake for up to 5 more minutes (up to 15 for many recordings from the way), but not without Wi-Fi. When the display goes off, the text of the last conversation is
 gone from it, so that nobody else reads it.
 
 ## Without a connection
@@ -100,7 +100,9 @@ gone from it, so that nobody else reads it.
 With a memory card nothing you say gets lost. The display says "Saved", the recording waits on the card, and goes out by itself as soon as the box is
 awake and reaches the server. Within two minutes the answer is read out as usual. Later you hear a gong, and the answer waits on the
 display until you tap it. The agent is told when you asked, so "in an hour" is understood correctly. Several recordings from the way get one
-answer together, which says what each was about; what could not be understood is mentioned at its end. Answers you have missed are read
+answer together, which says what each was about; what could not be understood is mentioned at its end. As that takes a while, the box tells you at
+once: "25 recordings have arrived. I will get back to you in about 8 minutes." It learns from the last times how long your computer needs, and stays
+awake until the answer is there, up to 15 minutes. If it takes longer, the answer comes when you next wake the box. Answers you have missed are read
 out after waking up if they are younger than 6 hours.
 
 To save battery, the box looks for a known Wi-Fi often only in the first minute, then every 20 to 60 seconds. Back home, switch the display on or

@@ -4,6 +4,7 @@
 #include "voice_commands.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 
 #include "Settings.hpp"
@@ -14,6 +15,9 @@
 #if BOX_HAS_VoiceApp
 #include "VoiceApp.hpp"
 #include "voice_engine.h"
+#endif
+#if BOX_HAS_ServerApp
+#include "ServerApp.hpp"
 #endif
 #if BOX_HAS_MeetingApp
 #include "MeetingApp.hpp"
@@ -65,6 +69,12 @@ static void look(lv_timer_t *)
         if (s_phone->getManager().getActiveApp()) s_phone->sendNavigateEvent(systems::base::Manager::NavigateType::HOME);
         else box_power_go_home();   // from a page with tiles
     }
+#if BOX_HAS_ServerApp
+    else if (strncmp(what, "server.", 7) == 0) {   // the list shows which one it is now, and whether it answers
+        open(ServerApp::requestInstance());
+        ve_try_server(atoi(what + 7));
+    }
+#endif
 #if BOX_HAS_MeetingApp
     else if (is("meeting.start") || is("open.meetings")) {
         MeetingApp::byVoice(is("meeting.start"));

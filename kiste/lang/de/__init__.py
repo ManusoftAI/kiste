@@ -108,6 +108,15 @@ COMMANDS = {
 DO = {"do_meeting": "Ich nehme jetzt auf.", "do_meetings": "Hier sind deine Meetings.", "do_settings": "Hier sind die Einstellungen.",
       "do_setup": "Scanne den Code auf dem Display.", "do_home": "Okay.", "do_louder": "Ich bin jetzt lauter.",
       "do_quieter": "Ich bin jetzt leiser.", "do_brighter": "Das Display wird heller.", "do_darker": "Das Display wird dunkler."}
+# "Verbinde mich mit dem Mac": all of these, the last one finds the name, and none of the second. Only if the box has such a server
+SERVER = ((r"\b(?:verbinde\w*|wechs\w+|umschalten|schalt\w*\b.*\bum)\b",
+           r"\b(?:mit|zu[mr]?|auf|in)\s+(?:(?:de[mnr]|die|das|mein\w*|unser\w*)\s+)?(?P<to>.+?)"
+           r"(?:\W+(?:verbinden|verbinde|wechseln|umschalten|um|bitte|jetzt|mal|wieder))*\W*$"),
+          _ASKING + r"|\b(?:bis|uhr|morgen|später|wenn|und)\b")
+SERVER_WORD = r"(?:server|rechner|computer)$"   # "Firmenserver"
+SERVER_PLACES = {"home": r"zu\s?hause|daheim|heim|haus", "work": r"firm(?:a|en)|arbeits?|büro", "cloud": r"cloud|rechenzentrum"}
+SERVER_CHANGE = "Ich wechsle zu {name}."
+SERVER_ALREADY = "Mit {name} bist du schon verbunden."
 DO_LATE = "Das kam zu spät bei mir an, deshalb mache ich es nicht mehr. Sag es noch einmal, wenn du es noch willst."
 DO_UPDATE = "Dafür braucht die Kiste erst ein Update."
 
@@ -225,7 +234,7 @@ ein Second Brain, also Notizen, die du führst und wiederfindest, folge dort doc
 stell nichts selbst um
 - du kannst die Kiste selbst bedienen, wenn {name} sie gerade benutzt und darum bittet, egal wie es gesagt oder verhört wurde ("die Kiste machen wir \
 leiser"): `cd {root} && .venv/bin/python -m kiste do BEFEHL`, ohne Ankündigung vorher. BEFEHL ist volume.up, volume.down, brightness.up, \
-brightness.down, open.meetings, open.settings, open.setup (QR-Code zum Einrichten), open.home oder meeting.start (nimmt ein Meeting auf, nur wenn das klar \
+brightness.down, open.meetings, open.settings, open.setup (QR-Code zum Einrichten), open.home, server NAME (verbindet mit einem anderen Server, etwa „Mac“ oder „Firma“) oder meeting.start (nimmt ein Meeting auf, nur wenn das klar \
 gewünscht ist). Bei mehreren Wünschen ruf es mehrmals auf, für „viel leiser“ auch zweimal dasselbe. Die Kiste macht es, sobald deine Antwort vorgelesen ist, also antworte nur kurz, etwa „Ich nehme jetzt auf.“. Steht da „NOT possible“, sag, warum"""
 
 

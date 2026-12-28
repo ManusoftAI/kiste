@@ -19,6 +19,7 @@ from starlette.requests import ClientDisconnect
 
 from . import audio as sound
 from . import phone
+from . import commands
 from .commands import DO_FRESH_S
 from .jobs import is_done, now_iso
 from .server import Server
@@ -167,6 +168,7 @@ def create_app(server: Server) -> FastAPI:
         device: Optional[str] = Form(default=None),
         about: Optional[str] = Form(default=None),
         can: Optional[int] = Form(default=None),
+        servers: Optional[str] = Form(default=None),
         wait: float = Query(default=25),
         new_q: Optional[str] = Query(default=None, alias="new"),
     ):
@@ -193,6 +195,8 @@ def create_app(server: Server) -> FastAPI:
             job["device"] = name
         if can:   # box: which commands it knows, see kiste/commands.py
             job["can"] = can
+            if there := commands.servers(servers or ""):
+                job["servers"] = there
         if about:   # a conversation of its own, started in an app
             job["about"] = about
         if audio:

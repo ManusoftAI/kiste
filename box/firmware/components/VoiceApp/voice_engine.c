@@ -106,6 +106,8 @@ static bool s_session;                   // the audio session is ours
 // engine already runs while the display starts; its access to the card initialised the board manager a second
 // time in parallel with main, and the box hung while waking up (only off/on helped).
 static volatile bool s_board_ready;
+static volatile int s_try;               // asked for by voice: only if it answers
+static int64_t s_silent_at;              // when it did not (ve_server_silent), 0 = it did
 static volatile int s_want;              // wanted server (cfg_server_id), 0 = none
 static volatile bool s_new_servers;      // the setup was closed, maybe with other servers
 // What belongs to a server is in NVS under its number. The first one keeps the names from before.
@@ -720,7 +722,9 @@ static esp_http_client_handle_t http_new(const char *url, int method)
     if (!c) return NULL;   // that is no address
     char auth[160];
     snprintf(auth, sizeof(auth), "Bearer %s", box_token());
-    esp_http_client_set_header(c, "Authorization", auth);
+    // Another server, which is only looked for (answers), must not see it
+    const size_t n = strlen(box_server_url());
+    if (strncmp(url, box_server_url(), n) == 0 && url[n] == '/') esp_http_client_set_header(c, "Authorization", auth);
     return c;
 }
 
@@ -1371,6 +1375,29 @@ static bool already_there(const char *rec, char *job_id, char *created)
     return there;
 }
 
+// "Connect me to the Mac": the server that is asked knows the others by name and place only, not their addresses
+static void servers_field(char *out, size_t size, const char *boundary)
+{
+    static const char *const PLACE[PLACES] = {[PLACE_OTHER] = "", [PLACE_HOME] = "home", [PLACE_WORK] = "work", [PLACE_CLOUD] = "cloud"};
+    if (!cfg_server_at(1, NULL)) return;   // nothing to choose
+    cJSON *list = cJSON_CreateArray();
+    int id;
+    const cfg_server_t *s;
+    for (int i = 0; (s = cfg_server_at(i, &id)); i++) {
+        cJSON *o = cJSON_CreateObject();
+        cJSON_AddNumberToObject(o, "id", id);
+        cJSON_AddStringToObject(o, "name", s->name);
+        cJSON_AddStringToObject(o, "place", PLACE[cfg_server_place(id)]);
+        if (id == cfg_server_id()) cJSON_AddTrueToObject(o, "on");
+        cJSON_AddItemToArray(list, o);
+    }
+    char *text = cJSON_PrintUnformatted(list);
+    cJSON_Delete(list);
+    // All of it or nothing: half a field would spoil the whole question
+    if (text && snprintf(out, size, "--%s\r\nContent-Disposition: form-data; name=\"servers\"\r\n\r\n%s\r\n", boundary, text) >= (int)size) out[0] = 0;
+    free(text);
+}
+
 // Uploads a recording, returns job ID and "created". from_file: from the queue (rq_open before),
 // otherwise from RAM (s_pcm). m: ID, time of the recording, note about an interruption, length.
 // *refused: the server refuses it for good (empty, too big), another attempt does not help.
@@ -1381,7 +1408,7 @@ static bool upload(char *job_id, char *created, const rq_item_t *m, bool from_fi
     snprintf(url, sizeof(url), "%s/api/ask?wait=0", box_server_url());
     int64_t t0 = esp_timer_get_time();
     static const char *B = "----kiste7f3a";
-    static char head[1200], extra[500];   // only the voice task sends
+    static char head[1600], extra[900];   // only the voice task sends
     extra[0] = 0;
     int el = 0;
     if (m->cut[0]) {   // interrupted while being read out: the server tells the model what was not heard
@@ -1395,14 +1422,15 @@ static bool upload(char *job_id, char *created, const rq_item_t *m, bool from_fi
                        "--%s\r\nContent-Disposition: form-data; name=\"about\"\r\n\r\n%s\r\n", B, m->about);
     }
     if (m->recorded_at > 0) {   // for old recordings the server tells the model when they were made
-        snprintf(extra + el, sizeof(extra) - el,
+        el += snprintf(extra + el, sizeof(extra) - el,
                  "--%s\r\nContent-Disposition: form-data; name=\"recorded_at\"\r\n\r\n%lld\r\n", B,
                  (long long)m->recorded_at);
     }
+    servers_field(extra + el, sizeof(extra) - el, B);
     int head_len = snprintf(head, sizeof(head),
                             "--%s\r\nContent-Disposition: form-data; name=\"id\"\r\n\r\n%s\r\n"
                             "--%s\r\nContent-Disposition: form-data; name=\"source\"\r\n\r\nbox\r\n"
-                            "--%s\r\nContent-Disposition: form-data; name=\"can\"\r\n\r\n2\r\n"   // commands: main/voice_commands.cpp
+                            "--%s\r\nContent-Disposition: form-data; name=\"can\"\r\n\r\n3\r\n"   // commands: main/voice_commands.cpp
                             "--%s\r\nContent-Disposition: form-data; name=\"device\"\r\n\r\n%s\r\n%s"
                             "--%s\r\nContent-Disposition: form-data; name=\"audio\"; filename=\"box.wav\"\r\n"
                             "Content-Type: audio/wav\r\n\r\n",
@@ -2646,6 +2674,19 @@ static void enter_server(int from)
     box_wg_notify();   // the new one may not need the tunnel, or need it now
 }
 
+// Does another server answer? Without the token. One behind the tunnel cannot be asked before it is in use.
+static bool answers(int wanted)
+{
+    int id = 0;
+    const cfg_server_t *s;
+    for (int i = 0; (s = cfg_server_at(i, &id)) && id != wanted; i++) {}
+    if (!s) return false;
+    if (box_wg_enabled() && cfg_behind_tunnel(s->url) && !box_wg_connected()) return true;
+    char url[160], buf[512];
+    snprintf(url, sizeof(url), "%s/health", s->url);
+    return http_get(url, buf, sizeof(buf), 3000, 3000) == 200;
+}
+
 static void switch_server(void)
 {
     if (s_new_servers) {   // setup: new addresses count from now on, even the server in use may be gone
@@ -2656,7 +2697,18 @@ static void switch_server(void)
         if (cfg_server_id() != from) enter_server(from);
         else box_wg_notify();
     }
-    const int from = cfg_server_id(), to = __atomic_exchange_n(&s_want, 0, __ATOMIC_SEQ_CST);   // set by the screen
+    const int from = cfg_server_id(), asked = __atomic_exchange_n(&s_try, 0, __ATOMIC_SEQ_CST);
+    int to = __atomic_exchange_n(&s_want, 0, __ATOMIC_SEQ_CST);   // set by the screen
+    if (!to && asked && asked != from) {
+        if (answers(asked)) {
+            to = asked;
+        } else if (!interrupted()) {   // stay: with a server that is switched off nobody could be asked to change back
+            ESP_LOGW(TAG, "server %d does not answer, staying with %d", asked, from);
+            s_silent_at = esp_timer_get_time();
+            play_tone(TONE_TOCK);
+            audio_close();
+        }
+    }
     if (!to || to == from) return;
     leave_server();
     if (cfg_server_use(to)) enter_server(from);
@@ -2674,10 +2726,21 @@ bool ve_use_server(int id)
 {
     // A recording belongs to the server it was spoken for. On the card it waits there for that server.
     if (!s_ev || s_aside || ve_recording() || (s_st.state == VE_SENDING && !s_rec_sd)) return false;
+    s_silent_at = 0;
     s_want = id;
     xEventGroupSetBits(s_ev, EV_SWITCH | EV_CANCEL);
     return true;
 }
+
+void ve_try_server(int id)
+{
+    if (!s_ev) return;
+    s_silent_at = 0;
+    s_try = id;
+    xEventGroupSetBits(s_ev, EV_SWITCH);
+}
+
+bool ve_server_silent(void) { return s_silent_at && esp_timer_get_time() - s_silent_at < 20 * 1000000LL; }
 
 static void engine_task(void *arg)
 {

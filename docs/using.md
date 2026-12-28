@@ -58,6 +58,9 @@ These the server does by itself, at once and without the language model. The wor
 | Record a meeting, on the box | "Start a meeting" | "Starte ein Meeting" |
 | Open something on the box | "Open the meetings", "Open the settings", "Show me the QR code", "Go to the start screen" | "Öffne die Meetings", "Öffne die Einstellungen", "Zeig mir den QR-Code", "Geh zum Startbildschirm" |
 | Volume and display of the box | "Louder", "Quieter", "Make the display brighter", "Make the display darker" | "Lauter", "Leiser", "Mach das Display heller", "Mach das Display dunkler" |
+| Change to [another server](#the-screens), on the box | "Connect me to the Mac", "Switch to the office" | "Verbinde mich mit dem Mac", "Wechsle zur Firma" |
+
+For another server say its name, the beginning of it, or where it is ("home", "work"). If it does not answer, you hear a *tock* and stay where you are. The server you are talking to learns the names of the others for this, not their addresses. Each of them has to know the command, so update them all, or the way back is only on the display.
 
 The box does its part as soon as it has read out the short answer, and only for your voice. If you asked in the dark, the display goes on for it. A recording that had to wait for Wi-Fi starts nothing any more. If you say it differently, or want several things at once ("The display is too bright, and a bit quieter please"), the agent understands it and lets the box do it, which takes a few seconds longer. For that it has to be able to run commands, as `claude-code` can. A meeting is stopped by hand (hold the button on the display or the talk key for 2 seconds): while it is being recorded, the box does not listen to questions.
 

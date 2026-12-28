@@ -1,9 +1,11 @@
 """Commands for the box: what it may do is in the message with the answer, and only while somebody is waiting for it."""
+import json
 import time
 
 import pytest
 
-from kiste.commands import BOX
+from kiste.commands import BOX, find_server, other_server, servers
+from kiste.do import Wishes
 from kiste.lang import de, en
 
 KIDS = dict(who="kids")
@@ -106,3 +108,70 @@ def test_two_wishes_in_one_sentence_go_to_the_brain():
     from kiste.lang import en
     assert command("Mach leiser und starte ein Meeting", de) is None and command("Leiser und dunkler bitte", de) is None
     assert command("Be quieter and start a meeting", en) is None and command("Start a meeting", en) == "do_meeting"
+
+
+# ------------------------------------------------------------------ "connect me to the Mac"
+
+THERE = [dict(id=1, name="Zuhause", place="home", on=True), dict(id=2, name="MacBook", place="home", on=False),
+         dict(id=5, name="Firma", place="work", on=False)]
+
+
+@pytest.mark.parametrize("lang,text,name", [
+    (de, "Verbinde mich mit dem Mac", "MacBook"), (de, "Kiste, verbinde dich bitte mit dem MacBook.", "MacBook"),
+    (de, "Kannst du mich mit der Firma verbinden?", "Firma"), (de, "Wechsle zum Firmenserver", "Firma"), (de, "Schalte auf den Mac um", "MacBook"),
+    (de, "Verbinde mich wieder mit zu Hause", "Zuhause"), (de, "Verbinde mich mit dem Büro", "Firma"), (de, "Wechsel auf den Server Zuhause", "Zuhause"),
+    (en, "Connect me to the Mac please", "MacBook"), (en, "Switch to the office server", "Firma"),
+    (de, "Verbinde mich mit Anna", None), (de, "Bin ich mit dem Mac verbunden?", None), (de, "Wechsle zum Thema Firma", None),
+    (de, "Verbinde dich nicht mit dem Mac", None), (de, "Verbinde mich mit dem Mac und mach leiser", None), (de, "Verbinde mich mit dem Server", None),
+    (de, "Wechsle zu einem neuen Thema", None), (de, "Verbinde die Lampe mit dem WLAN", None), (en, "Change the light to blue", None),
+    (en, "Am I connected to the Mac?", None)])
+def test_which_server(lang, text, name):
+    assert (other_server(text, THERE, lang) or {}).get("name") == name
+
+
+def test_two_that_fit_are_left_to_the_brain():
+    two = [dict(id=i, name=n, place="work", on=False) for i, n in ((1, "Mac Büro"), (2, "Mac Wohnzimmer"), (3, "Mac"))]
+    assert other_server("Verbinde mich mit der Firma", two, de) is None and find_server("Mac", two, de)["id"] == 3
+    assert find_server("Mac", two[:2], de) is None and find_server("Mac Büro", two, de)["id"] == 1
+
+
+def test_what_the_box_sends_is_checked():
+    assert servers(json.dumps(THERE)) == THERE
+    for bad in ("", "x", "{}", "[1]", "null", '[{"id": 1}]', '[{"id": "x", "name": "a"}]'):
+        assert servers(bad) == [], bad
+
+
+def connect(w, text="Kiste, verbinde mich mit dem Mac.", **fields):
+    return ask(w, text, **{"can": 3, "servers": THERE, **fields})
+
+
+def test_change_to_another_server(w):
+    job = connect(w)
+    assert job["do"] == "server.2" and job["answer"] == de.SERVER_CHANGE.format(name="MacBook") and not w.calls
+    job = connect(w, "Verbinde mich mit zu Hause.")
+    assert "do" not in job and job["answer"] == de.SERVER_ALREADY.format(name="Zuhause")
+    assert "do" not in connect(w, recorded_at=int(time.time()) - 3600) and "do" not in connect(w, voice=(0.8, 0.3))
+    assert "do" not in connect(w, voice=(0.05, 3.0)) and "do" not in connect(w, source="iphone")
+
+
+def test_brain_changes_the_server(tmp_path):
+    wishes = Wishes(tmp_path)
+    box = {"source": "box", "can": 3, "servers": THERE}
+    wishes.open(box, "owner", False)
+    no = wishes.ask("server", "Mäc")
+    assert "Zuhause (in use), MacBook (home), Firma (work)" in no and "already" in wishes.ask("server", "Zuhause")
+    assert wishes.ask("server", "macbook") is None and wishes.close() == "server.2"
+    wishes.open(box, "short", False)
+    assert wishes.ask("server", "Firma") and wishes.close() is None
+    wishes.open({**box, "can": 2}, "owner", False)
+    assert "update" in wishes.ask("server", "Firma")
+    wishes.open({**box, "servers": None}, "owner", False)
+    assert "only one server" in wishes.ask("server", "Firma")
+
+
+def test_command_line_for_servers(tmp_path, monkeypatch, capsys):
+    from kiste import do
+    monkeypatch.setenv("KISTE_DATA", str(tmp_path))
+    assert do.main(["server"]) == 2 and do.main(["volume.up", "x"]) == 2 and do.main([]) == 2
+    Wishes(tmp_path).open({"source": "box", "can": 3, "servers": THERE}, "owner", False)
+    assert do.main(["server", "Firma"]) == 0 and Wishes(tmp_path).close() == "server.5"

@@ -122,6 +122,8 @@ void ServerApp::refresh(bool force)
     const char *note = "";
     if (esp_timer_get_time() - s_refused < 4 * 1000000LL && s_refused) {
         note = tr("Recording right now, tap again in a moment");
+    } else if (ve_server_silent()) {
+        note = tr("It does not answer, so you stay with this one");
     } else if (n == 0) {
         note = tr("No server set up yet:\nSettings, then Setup");
     } else if (n == 1) {

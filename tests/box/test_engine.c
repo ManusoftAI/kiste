@@ -1168,6 +1168,40 @@ STORY(switch_saved_ones_b)
     CHECK(jobs_at(1) == 1 && jobs_at(2) == 1 && s_st.late, "not fetched later");
 }
 static void switch_saved_ones(void) { switch_saved_ones_a(); S->now += 60000000; switch_saved_ones_b(); }
+static void ask_for_mac(void) { ve_try_server(2); }
+static void mac_off(void) { S->mac_off = true; }
+static void still_here(void) { CHECK(cfg_server_id() == 1 && ve_server_silent(), "changed to a server that is off, or not said"); }
+DECL(switch_by_voice);
+STORY(switch_by_voice)   // the server knows what there is to choose from, and the other one never sees the token of this one
+{
+    speak(10, 3);
+    sim_at(40, ask_for_mac);
+    speak(50, 3);
+    sim_run(90);
+    CHECK(strcmp(S->jobs[0].servers, "[{\"id\":1,\"name\":\"Zuhause\",\"place\":\"home\",\"on\":true},{\"id\":2,\"name\":\"Mac\",\"place\":\"\"}]") == 0,
+          "servers: %s", S->jobs[0].servers);
+    CHECK(jobs_at(1) == 1 && jobs_at(2) == 1 && heard_all(2) && !ve_server_silent() && S->leaks == 0, "%d/%d, %d leaks", jobs_at(1), jobs_at(2), S->leaks);
+}
+DECL(switch_by_voice_to_nobody);
+STORY(switch_by_voice_to_nobody)   // the lid is closed: stays here and says so
+{
+    mac_off();
+    sim_at(10, ask_for_mac);
+    sim_at(19, still_here);
+    speak(50, 3);
+    sim_run(90);
+    CHECK(jobs_at(1) == 1 && heard_all(1) && !ve_server_silent(), "%d jobs here", jobs_at(1));
+    HEARD("tock pling plong play:1.1 play:1.2 ");
+}
+DECL(key_while_looking_for_the_server);
+STORY(key_while_looking_for_the_server)   // whoever talks now is heard at once, by the one in use
+{
+    mac_off();
+    sim_at(10, ask_for_mac);
+    speak(11, 3);
+    sim_run(60);
+    CHECK(S->worst_ms <= 400 && jobs_at(1) == 1 && heard_all(1), "pling after %d ms, %d jobs", S->worst_ms, jobs_at(1));
+}
 static void no_switch(void) { to_mac(); CHECK(!s_switched, "switched in the middle of the recording"); }
 DECL(switch_while_recording);
 STORY(switch_while_recording)
@@ -1888,7 +1922,7 @@ int main(int argc, char **argv)
         T(card_fails_in_a_long_recording), T(other_box_asks), T(part_without_an_address), T(wav_with_a_wrong_length),
         T(meeting_in_peace), T(wifi_power_saving_stays_off), T(gong_only_with_the_answer), T(next_part_loaded_while_reading), T(second_question_while_loading_ahead), T(muted_while_loading_ahead),
         T(nothing_said_goes_on_with_the_answer), T(too_short_goes_on_with_the_answer), T(tapped_goes_on_with_the_answer), T(real_question_ends_the_answer),
-        T(talking_looks_for_wifi_at_once), T(talks_about_a_meeting), T(every_topic_starts_empty), T(gong_of_an_app), T(nobody_is_there), T(meeting_waits_for_the_answer), T(command_after_the_answer), T(two_commands), T(command_is_forgotten), T(command_in_the_dark),
+        T(talking_looks_for_wifi_at_once), T(talks_about_a_meeting), T(every_topic_starts_empty), T(gong_of_an_app), T(nobody_is_there), T(meeting_waits_for_the_answer), T(command_after_the_answer), T(two_commands), T(command_is_forgotten), T(command_in_the_dark), T(switch_by_voice), T(switch_by_voice_to_nobody), T(key_while_looking_for_the_server),
         T(card_ready_after_the_recording), T(woken_and_sent_at_once), T(woken_and_the_card_is_late), T(woken_and_no_card), T(pressed_before_the_receipt), T(sent_but_never_arrived), T(sent_soon),
         T(many_have_arrived), T(many_asleep), T(many_woken), T(many_not_listed), T(old_server_says_nothing), T(a_single_one_is_not_worth_it),
         T(arrived_muted), T(arrived_muted_and_dark), T(arrived_in_the_dark), T(arrived_interrupted), T(arrived_with_a_new_question),

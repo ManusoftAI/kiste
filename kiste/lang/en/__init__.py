@@ -101,6 +101,14 @@ COMMANDS = {
 DO = {"do_meeting": "I am recording now.", "do_meetings": "Here are your meetings.", "do_settings": "Here are the settings.",
       "do_setup": "Scan the code on the display.", "do_home": "Okay.", "do_louder": "I am louder now.",
       "do_quieter": "I am quieter now.", "do_brighter": "The display gets brighter.", "do_darker": "The display gets darker."}
+# "Connect me to the Mac": all of these, the last one finds the name, and none of the second. Only if the box has such a server
+SERVER = ((r"\b(?:connect|switch|change)\b",
+           r"\b(?:to|with)\s+(?:(?:the|my|our)\s+)?(?P<to>.+?)(?:\W+(?:please|now|again))*\W*$"),
+          _ASKING + r"|\b(?:until|at|tomorrow|later|and)\b")
+SERVER_WORD = r"(?:server|computer|machine)$"
+SERVER_PLACES = {"home": r"home|house", "work": r"work|office|company", "cloud": r"cloud|data\s?cent(?:er|re)"}
+SERVER_CHANGE = "I am switching to {name}."
+SERVER_ALREADY = "You are already connected to {name}."
 DO_LATE = "That reached me too late, so I will not do it any more. Say it again if you still want it."
 DO_UPDATE = "The box needs an update for that first."
 
@@ -215,7 +223,7 @@ that is notes which you keep and find again, follow docs/second-brain.md there
 change any settings yourself
 - you can operate the box yourself when {name} is using it and asks for it, however it was said or misheard: \
 `cd {root} && .venv/bin/python -m kiste do COMMAND`, without announcing it. COMMAND is volume.up, volume.down, brightness.up, brightness.down, \
-open.meetings, open.settings, open.setup (QR code for setting it up), open.home or meeting.start (records a meeting, only if that is clearly wanted). For several wishes call it several times, for "much quieter" twice the same. The box \
+open.meetings, open.settings, open.setup (QR code for setting it up), open.home, server NAME (connects to another server, such as "Mac" or "Office") or meeting.start (records a meeting, only if that is clearly wanted). For several wishes call it several times, for "much quieter" twice the same. The box \
 does it as soon as your answer has been read out, so answer briefly, such as "I am recording now." If it says "NOT possible", say why"""
 
 

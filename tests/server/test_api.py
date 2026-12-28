@@ -92,6 +92,13 @@ def test_recorded_at_only_if_plausible(api, fields, ok, monkeypatch):
     assert ("offline" in api.w.calls[0][1]) == ok
 
 
+def test_box_says_which_servers_it_knows(api):
+    there = '[{"id":1,"name":"Home","place":"home","on":true},{"id":2,"name":"Mac","place":""}]'
+    job = api.w.jobs.load(upload(api, source="box", can="3", servers=there).json()["id"])
+    assert [(s["id"], s["name"], s["on"]) for s in job["servers"]] == [(1, "Home", True), (2, "Mac", False)]
+    assert "servers" not in api.w.jobs.load(upload(api, source="box", can="3", servers="nonsense").json()["id"])
+
+
 def test_bad_requests(api):
     assert api.post("/api/ask").status_code == 400
     assert upload(api, id="../../etc").status_code == 400

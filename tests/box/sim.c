@@ -189,6 +189,8 @@ void sim_wifi_ps(int type) { if (S->now - s_boot > 4500000) { sim_wifi_ps_change
 bool box_wg_wanted(void) { return S->tunnel_wanted && S->server == 1; }
 bool box_server_path(void) { return !box_wg_wanted() || S->tunnel_up; }
 void box_wg_notify(void) {}
+bool box_wg_enabled(void) { return S->tunnel_wanted; }
+bool box_wg_connected(void) { return S->tunnel_up; }
 const char *cfg_lang(void) { return "en"; }
 int cfg_tune(int which)
 {
@@ -204,7 +206,11 @@ int cfg_servers_next_id(void) { return S->next_server; }
 bool cfg_servers_apply(void) { if (!S->next_server) return false; S->server = S->next_server; S->next_server = 0; return true; }
 void box_setup_set_closed_cb(void (*cb)(void)) { S->setup_closed = cb; }
 bool cfg_server_use(int id) { if (id != 1 && id != 2) return false; S->server = id; return true; }
-const cfg_server_t *cfg_server(void) { static const cfg_server_t s[2] = {{"Zuhause", "http://srv", "t"}, {"Mac", "http://mac", "t"}}; return &s[S->server - 1]; }
+static const cfg_server_t SERVERS[2] = {{"Zuhause", "http://srv", "t"}, {"Mac", "http://mac", "t"}};
+const cfg_server_t *cfg_server(void) { return &SERVERS[S->server - 1]; }
+const cfg_server_t *cfg_server_at(int i, int *id) { if (i < 0 || i > 1) return NULL; if (id) *id = i + 1; return &SERVERS[i]; }
+int cfg_server_place(int id) { return id == 1 ? PLACE_HOME : PLACE_OTHER; }
+bool cfg_behind_tunnel(const char *url) { return strcmp(url, SERVERS[0].url) == 0; }
 esp_err_t bsp_extra_audio_session_acquire(int o) { return S->audio_taken ? ESP_FAIL : ESP_OK; }
 void bsp_extra_audio_session_release(int o) {}
 esp_err_t bsp_extra_i2s_read(void *b, size_t n, size_t *got, uint32_t to)
@@ -344,6 +350,8 @@ static void serve(esp_http_client_handle_t c)
             time_t t = sim_time(NULL);
             strftime(j->created, sizeof(j->created), "%Y-%m-%dT%H:%M:%S+00:00", gmtime(&t));
             strlcpy(j->who, S->who, sizeof(j->who));
+            const char *servers = field(c->req, "servers");
+            if (servers) snprintf(j->servers, sizeof(j->servers), "%.*s", (int)strcspn(servers, "\r"), servers);
             const char *about = field(c->req, "about");
             if (about) snprintf(j->about, sizeof(j->about), "%.*s", (int)strcspn(about, "\r"), about);
             if (cut) snprintf(j->cut, sizeof(j->cut), "%.36s", cut), j->heard = atoi(heard);
@@ -477,6 +485,7 @@ esp_http_client_handle_t esp_http_client_init(const esp_http_client_config_t *cf
 esp_err_t esp_http_client_set_header(esp_http_client_handle_t c, const char *k, const char *v)
 {
     unsigned from;
+    if (strcmp(k, "Authorization") == 0 && strncmp(c->url, box_server_url(), 10) != 0) S->leaks++;
     if (strcmp(k, "Range") == 0 && sscanf(v, "bytes=%u-", &from) == 1) c->from = from;
     return ESP_OK;
 }
@@ -487,7 +496,7 @@ static bool path_ok(void) { return S->wlan && !S->frozen && S->server_up && box_
 // Like the real client: blocks at most for c->timeout. true = it goes on
 static bool wait_path(esp_http_client_handle_t c)
 {
-    if (path_ok()) return true;
+    if (path_ok() && !(S->mac_off && strncmp(c->url, "http://mac", 10) == 0)) return true;
     sim_advance((int64_t)c->timeout * 1000);
     return false;
 }

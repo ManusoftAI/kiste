@@ -158,6 +158,7 @@
 {"Read", "Lesen"},
 {"Ready", "Bereit"},
 {"Recording not accepted", "Aufnahme nicht angenommen"},
+{"It does not answer, so you stay with this one", "Er antwortet nicht, du bleibst bei diesem hier"},
 {"Recording right now, tap again in a moment", "Gerade läuft eine Aufnahme, gleich noch einmal antippen"},
 {"recording waiting", "Aufnahme wartet"},
 {"recordings waiting", "Aufnahmen warten"},

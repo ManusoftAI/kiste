@@ -38,6 +38,8 @@ const char *box_token(void);        // bearer token for the server
 bool box_wg_wanted(void);           // the chosen server needs the tunnel in the current Wi-Fi
 bool box_server_path(void);         // ... and it is up: before, the token might go to a stranger's device
 bool box_home_path(void);           // the same for the first server (updates, state, log)
+bool box_wg_enabled(void);
+bool box_wg_connected(void);
 void box_wg_notify(void);           // look at the tunnel again now
 
 // Called as soon as an update begins to load (e.g. for a sound)

@@ -11,7 +11,7 @@ from dataclasses import replace
 from datetime import datetime
 from typing import Callable, Optional, Sequence
 
-from .commands import BOX, CAN_DO, command
+from .commands import BOX, CAN_DO, command, other_server
 from .do import Wishes
 from .contracts import BrainError, Done, FollowUps, Say, Turn
 from .conversation import Interruptions
@@ -350,6 +350,8 @@ class Pipeline:
                 return self._fixed(job_id, self._kids_mode(wish, who), timings)
             if wish in BOX and job.get("source") == "box" and not job.get("about"):   # everywhere else the brain answers
                 return self._box_does(job, wish, who, timings)
+            if not (profile.foreign or wish or job.get("about")) and (to := other_server(text, job.get("servers") or [], self.lang)):
+                return self._other_server(job, to, who, timings)
             if m := self.lang.NEW_PHRASE.match(text):
                 fresh, text = True, text[m.end():].strip()
             elif wish == "new":
@@ -501,6 +503,14 @@ class Pipeline:
             return self._fixed(job["id"], self.lang.TOO_SHORT, timings)
         self.jobs.update(job["id"], do=BOX[wish])
         self._fixed(job["id"], self.lang.DO[wish], timings)
+
+    def _other_server(self, job: dict, to: dict, who: str, timings: dict) -> None:
+        late = self.late(job)
+        if late or to["on"] or who == "short":
+            return self._fixed(job["id"], self.lang.DO_LATE if late else self.lang.SERVER_ALREADY.format(name=to["name"]) if to["on"]
+                               else self.lang.TOO_SHORT, timings)
+        self.jobs.update(job["id"], do=f"server.{to['id']}")
+        self._fixed(job["id"], self.lang.SERVER_CHANGE.format(name=to["name"]), timings)
 
     def _lesson(self, job: dict, text: str, timings: dict) -> None:
         if command(text, self.lang) == "learn":   # from the beginning

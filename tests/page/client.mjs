@@ -64,6 +64,12 @@ for (const locale of ["de-DE", "en-US"]) {
   await p.mouse.click(240, 300);
   await p.keyboard.down("Space"); await p.keyboard.up("Space"); await p.keyboard.press("Escape");
   assert.deepEqual(await calls(), ["down", "up", "down", "up", "down", "up", "stop"].map(what => `act {"what":"${what}"}`));
+  // Back from an answer, by the arrow or Escape. While it is read out the same place pauses it
+  for (const [state, what] of [["speaking", "pause"], ["done", "home"]]) {
+    await p.evaluate(v => tell(v), {...base, state, answer: ["Yes."]});
+    await p.click("#pause"); await p.keyboard.press("Escape");
+    assert.deepEqual(await calls(), [what, state === "done" ? "home" : "stop"].map(what => `act {"what":"${what}"}`));
+  }
   await p.evaluate(v => tell(v), base);
 
   // The symbol of the server in use leads to the choice, one click changes over

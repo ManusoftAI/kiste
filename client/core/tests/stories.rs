@@ -646,3 +646,22 @@ fn either_key_ends_it_but_the_first_one_decides() {
     t.state(State::Done);
     assert_eq!(t.written(), ["Still a text."]);
 }
+
+#[test]
+fn back_to_the_start() {
+    let t = table(30, &[parts(2)]);
+    t.kiste.lock().unwrap().texts = [Ok("Note.")].into();
+    t.talk();
+    t.until("speaking", |v| v.state == State::Speaking);
+    t.engine.send(Command::Home); // too early: it is still being read out
+    t.state(State::Done);
+    assert_eq!(t.heard(), [101, 102]);
+    assert_eq!(t.view().answer.len(), 2);
+    t.engine.send(Command::Home);
+    let v = t.state(State::Ready);
+    assert!(v.answer.is_empty() && v.question.is_empty());
+    t.dictate();
+    t.state(State::Done);
+    t.engine.send(Command::Home);
+    t.state(State::Ready);
+}

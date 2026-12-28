@@ -50,6 +50,7 @@ fn act(what: &str, app: State<App>) {
         "down" => Command::Down,
         "up" => Command::Up,
         "stop" => Command::Stop,
+        "home" => Command::Home,
         "pause" => Command::Pause,
         "new" => Command::New,
         "again" => Command::Again,

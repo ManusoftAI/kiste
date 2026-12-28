@@ -50,8 +50,8 @@ function show(v) {
     icon(id, v.muted ? "mute" : "loud");
   }
   $("pause").classList.toggle("muted", v.paused);
-  icon("pause", v.paused ? "play" : "pause");
-  $("pause").style.visibility = v.state === "speaking" ? "" : "hidden";
+  icon("pause", v.state === "done" ? "back" : v.paused ? "play" : "pause");
+  $("pause").style.visibility = v.state === "speaking" || v.state === "done" ? "" : "hidden";
   $("small").style.display = v.state === "speaking" ? "" : "none";
   $("middle").querySelector("svg").style.display = v.state === "speaking" ? "none" : "";
   // Only what is new: a selection in the text must survive
@@ -144,7 +144,7 @@ addEventListener("keydown", e => {
   if (e.code === "Space") {
     e.preventDefault();
     if (!e.repeat) press();
-  } else if (e.key === "Escape") act("stop");
+  } else if (e.key === "Escape") act(view.state === "done" ? "home" : "stop");
 });
 addEventListener("keyup", e => {
   if (e.code === "Space") {
@@ -153,7 +153,7 @@ addEventListener("keyup", e => {
   }
 });
 $("mute").onclick = $("mute2").onclick = () => act("mute");
-$("pause").onclick = () => act("pause");
+$("pause").onclick = () => act(view.state === "done" ? "home" : "pause");
 $("again").onclick = () => act("again");
 addEventListener("contextmenu", e => { if (!getSelection().toString()) e.preventDefault(); });
 

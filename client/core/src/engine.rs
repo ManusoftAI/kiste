@@ -30,6 +30,8 @@ pub enum Command {
     DictateUp,
     /// Dictated text is inserted as it was heard, without correction.
     Literal(bool),
+    /// The answer has been read: back to the start.
+    Home,
     Text(String),
     /// Throws the recording away, or ends the answer.
     Stop,
@@ -267,6 +269,13 @@ impl Desk {
                 self.sound.silence();
                 self.view.paused = false;
                 self.clear_error();
+            }
+            Command::Home => {
+                if self.recording.is_none() && self.talks.is_empty() && self.writing.is_empty() {
+                    self.view.question.clear();
+                    self.view.answer.clear();
+                    self.clear_error();
+                }
             }
             Command::Pause => {
                 if self.view.paused || self.sound.waiting() > 0 {

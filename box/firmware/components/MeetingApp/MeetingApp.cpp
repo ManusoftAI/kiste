@@ -8,6 +8,7 @@
 #include "box_lang.h"
 #include "box_power.h"
 #include "esp_heap_caps.h"
+#include "esp_timer.h"
 #include "meeting.h"
 #include "meeting_list_view.h"
 #include "meeting_page_view.h"
@@ -176,9 +177,31 @@ static bool in_front(lv_timer_t *timer)
 static void show_screen(int which);
 static volatile int s_wish;   // asked for by voice: 1 = record, 2 = the list
 
+// After the gong, with this app still open, mostly on "Saved": turn to the meeting it was about. A page that is being read
+// stays, unless the display was off since: then somebody comes because of the gong. Without light no timer runs, that is
+// how it is noticed.
+static bool show_news(bool front)
+{
+    static uint32_t last;
+    static bool woke;
+    const uint32_t now = (uint32_t)(esp_timer_get_time() / 1000);
+    if (now - last > 1500) woke = true;
+    last = now;
+    if (!front || box_power_screen() != BOX_SCREEN_ON) return false;
+    const bool may = s_screen != PAGE || woke;
+    woke = false;
+    meet_status_t st;
+    meeting_get(&st);
+    if (!may || st.state != MEET_IDLE || !meeting_news(&s_page, true)) return false;
+    s_direct = true;
+    show_screen(PAGE);
+    return true;
+}
+
 static void refresh(lv_timer_t *timer)
 {
     if (!in_front(timer)) {
+        show_news(false);   // not yet, it only keeps the time
         // It is being talked about. An answer may have changed or deleted it: find out now, so that whoever comes back
         // does not see the old page first
         static ve_state_t was;
@@ -208,6 +231,7 @@ static void refresh(lv_timer_t *timer)
             if (wish == 1) meeting_start();   // if it does not work, the screen says why
         }
     }
+    if (timer && show_news(true)) return;
     if (s_screen != RECORDER) {
         refresh_list();
         return;
@@ -292,11 +316,13 @@ static bool s_open_news;
 static void look_for_news(lv_timer_t *timer)
 {
     auto *app = static_cast<MeetingApp *>(lv_timer_get_user_data(timer));
-    if (s_timer || box_power_screen() != BOX_SCREEN_ON || !meeting_news(nullptr, false)) return;   // s_timer: still open, maybe behind another one
+    if (box_power_screen() != BOX_SCREEN_ON || !meeting_news(nullptr, false)) return;
+    if (s_timer && s_screen == PAGE) return;   // open behind the voice app: that meeting is being talked about
     auto *ctx = app->getSystemContext();
     auto *active = ctx->getManager().getActiveApp();
+    if (active == app) return;   // show_news() does it
     if (active && (active != VoiceApp::requestInstance() || !ve_resting())) return;
-    s_open_news = true;
+    s_open_news = !s_timer;      // still open: it only comes to the front, run() is not called
     systems::base::Context::AppEventData ev = {
         .id = app->getId(), .type = systems::base::Context::AppEventType::START, .data = nullptr,
     };

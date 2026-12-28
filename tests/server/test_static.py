@@ -270,6 +270,16 @@ def test_waiting_for_the_minutes_cannot_empty_the_battery():
     assert 0 < task.index("if (!watching()) ve_keep_awake(false);") < task.index("continue;")
 
 
+def test_gong_leads_to_its_meeting():
+    """After stopping a meeting the app is still open. Whoever switched the display on after the gong saw "Saved" and had to
+    look for the meeting in the list."""
+    app = (COMP / "MeetingApp/MeetingApp.cpp").read_text()
+    news = app[app.index("static void look_for_news("):]
+    assert "if (s_timer ||" not in news[:news.index("\n}")]
+    refresh = app[app.index("static void refresh(lv_timer_t *timer)"):]
+    assert 0 < refresh.index("show_news(true)") < refresh.index("if (s_screen != RECORDER)")
+
+
 def test_branch_build_removes_what_was_removed():
     """The build folder kept deleted components and compiled them."""
     assert re.search(r"^rsync .*--delete\b", (ROOT / "box/branch.sh").read_text(), re.M)

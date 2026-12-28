@@ -37,6 +37,11 @@ function open_page(to, ...with_) {
 
 // ---------------------------------------------------------------- recording
 
+/// The same for everything that listens: time, level, a big button, what to know, and the way to the list.
+function big_button(push, all, open, ring = "") {
+  return el("div", {id: "meet"}, line("time", ""), el("div", {id: "loud"}, el("i")), ring, push, line("say", ""), el("button", {className: "all", textContent: all, onclick: open}));
+}
+
 function recorder() {
   const ring = circles(212, [[null, "--off", 212, 10]]);
   ring.id = "hold";
@@ -54,8 +59,7 @@ function recorder() {
   };
   push.onpointerup = push.onpointerleave = release;
   push.onclick = () => { if (meet.phase === "idle" && !sent) invoke("record", {on: true}); };   // letting go must not start the next one
-  draw("", () => go(apps), el("div", {id: "meet"}, line("time", ""), el("div", {id: "loud"}, el("i")), ring, push, line("say", ""),
-    el("button", {className: "all", textContent: L.recordings, onclick: () => go(recordings)})));
+  draw("", () => go(apps), big_button(push, L.recordings, () => go(recordings), ring));
   recorder_show();
 }
 

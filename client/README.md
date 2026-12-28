@@ -27,9 +27,9 @@ As on the box: "Connect me to the Mac", "Start a meeting", "Show my meetings", "
 
 ### Dictations
 
-The arrow at the right edge leads to the apps, there to **Dictations**: the texts of the last 7 days, from all your devices at this server. A click copies one and shows all of
-it, with a button to delete it. While this page is open, everything you say is a dictation, with both keys and without saying "Dictate". It goes where the cursor is,
-and into the list in any case. Leaving the page or closing the window ends that.
+The arrow at the right edge leads to the apps, there to **Dictations**: a big button to talk, and behind **Last days** the texts of the last 7 days, from all your devices at this server. A click copies one and
+shows all of it, with a button to delete it. While this page is open, everything you say is a dictation, with both keys and without saying "Dictate". It goes where the cursor is,
+also after a click on the button: then into the program you were in before. And into the list in any case. Leaving the page or closing the window ends that.
 
 ### Meetings
 

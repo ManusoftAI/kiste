@@ -4,7 +4,7 @@
 let texts = null, open_text = "", copied = "", asked_mode = false, was_writing = false;
 
 function dictate_here() {
-  const on = !!page?.texts;
+  const on = !!page?.dictates;
   if (on === asked_mode) return;
   asked_mode = on;
   invoke("dictates", {on});
@@ -12,10 +12,32 @@ function dictate_here() {
 }
 
 function dictations() {
-  const push = el("button", {id: "note", onpointerdown: press}, symbol("mic"), el("div", {}, line("name", ""), line("detail", ""), el("div", {className: "meter"}, el("i"))));
-  page = Object.assign(() => dictations(), {texts: show_texts});
-  draw(L.dictations, () => go(apps), push, el("div", {id: "texts"}));
+  page = Object.assign(() => dictations(), {dictates: true});
+  draw(L.dictations, () => go(apps), big_button(el("button", {id: "push", onpointerdown: press}, el("i"), el("span")), L.lastDays, () => go(dictated)));
   dictation_show();
+}
+
+/// With every news of the engine.
+function dictation_show() {
+  const {state, seconds, error, answer} = view, writing = state === "writing", listening = state === "listening";
+  if (was_writing && !writing && page?.texts) read_texts();
+  was_writing = writing;
+  const box = page?.dictates && $("meet");
+  if (!box) return;
+  const find = what => box.querySelector(what), wrong = error && error !== "copied" && !listening && !writing;
+  box.className = "words " + (listening ? "recording" : writing ? "saving" : "idle");
+  find(".time").textContent = listening ? length(seconds) : "";
+  $("loud").firstChild.style.width = (listening ? view.level * 100 : 0) + "%";
+  find("#push span").textContent = listening ? L.stop : writing ? "…" : L.dictateHere;
+  find(".say").textContent = writing ? L.writing : listening ? "" : wrong ? (L.errors[error] || L.errors.refused).replace("\n", ". ") : answer.length ? answer.join(" ") : L.dictateNote;
+  find(".say").classList.toggle("bad", !!wrong);
+}
+
+// ---------------------------------------------------------------- the list
+
+function dictated() {
+  page = Object.assign(() => dictated(), {dictates: true, texts: show_texts});
+  draw(L.dictations, () => go(dictations), el("div", {id: "texts"}));
   show_texts();
   read_texts();
 }
@@ -52,21 +74,6 @@ async function copy_text(d) {
   setTimeout(() => { if (copied === d.id) { copied = ""; show_texts(); } }, 2000);
 }
 
-/// The button at the top, with every news of the engine.
-function dictation_show() {
-  const writing = view.state === "writing";
-  if (was_writing && !writing && page?.texts) read_texts();
-  was_writing = writing;
-  const push = $("note");
-  if (!push) return;
-  const listening = view.state === "listening", error = view.error && view.error !== "copied" ? L.errors[view.error] || L.errors.refused : "";
-  push.className = listening ? "on" : "";
-  push.querySelector(".name").textContent = listening ? `${Math.floor(view.seconds / 60)}:${String(view.seconds % 60).padStart(2, "0")}` : writing ? L.writing : L.dictateHere;
-  push.querySelector(".detail").textContent = listening ? (view.latched ? L.sendIt : "") : error ? error.replace("\n", ". ") : view.error === "copied" ? L.copied : L.dictateNote;
-  push.querySelector(".detail").classList.toggle("bad", !!error);
-  push.querySelector(".meter i").style.width = (listening ? view.level * 100 : 0) + "%";
-}
-
 /// Asked for by voice, as in `do` of docs/protocol.md.
 function do_it(what) {
   if (what === "meeting.start") open_page(recorder);
@@ -79,5 +86,5 @@ function do_it(what) {
 
 function start_dictations() {
   listen("do", e => do_it(e.payload));
-  listen("hidden", () => { if (page?.texts) close(); });   // nobody would know that both keys still dictate
+  listen("hidden", () => { if (page?.dictates) close(); });   // nobody would know that both keys still dictate
 }

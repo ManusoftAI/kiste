@@ -136,8 +136,10 @@ function press() {
 }
 
 function release() {
-  if (down) act("up");
+  const was = down;
   down = false;
+  if (was) act("up");
+  if (was && page?.dictates) invoke("go_back");   // the text belongs where the cursor was before this click
 }
 
 for (const id of ["ball", "middle"]) $(id).addEventListener("pointerdown", press);

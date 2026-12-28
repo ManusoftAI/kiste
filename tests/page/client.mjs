@@ -136,28 +136,32 @@ for (const locale of ["de-DE", "en-US"]) {
   await p.click("#back"); await p.waitForSelector("#settings", {state: "hidden"}); await calls();
 
   // Dictations: while their page is open, everything is one
-  await p.click("#more"); await p.click(".app:nth-child(2)"); await p.waitForSelector(".text"); await fits("8list");
+  await p.click("#more"); await p.click(".app:nth-child(2)"); await p.waitForSelector("#push"); await fits("8start");
   assert((await calls()).includes('dictates {"on":true}'));
-  await p.dispatchEvent("#note", "pointerdown"); await p.dispatchEvent("body", "pointerup");
-  assert.deepEqual(await calls(), ['act {"what":"down"}', 'act {"what":"up"}']);
+  await p.dispatchEvent("#push", "pointerdown"); await p.dispatchEvent("body", "pointerup");
+  assert.deepEqual(await calls(), ['act {"what":"down"}', 'act {"what":"up"}', "go_back"], "the cursor belongs where it was");
   await p.evaluate(v => tell(v), {...base, state: "listening", dictation: true, latched: true, seconds: 5, level: .6}); await fits("8listening");
   await p.evaluate(v => tell(v), {...base, state: "writing"}); await fits("8writing");
+  await p.evaluate(v => tell(v), {...base, state: "done", answer: ["Der Zaun soll im März neu gestrichen werden, und zwar in Dunkelgrün, bevor die Gäste kommen, also spätestens bis Ostern."]}); await fits("8done");
+  await p.evaluate(v => tell(v), {...base, state: "error", error: "unreachable"}); await fits("8error");
+  await p.click(".all"); await p.waitForSelector(".text"); await fits("8list");
+  await p.evaluate(v => tell(v), {...base, state: "writing"});
   await p.evaluate(() => { window.kept.dictations.unshift({id: "new", t: Date.now() / 1000, text: "Ganz neu."}); });
   await p.evaluate(v => tell(v), {...base, state: "done", answer: ["Ganz neu."]});
   await p.waitForFunction(() => document.querySelector(".said").textContent === "Ganz neu.");
   await calls(); await p.click(".text:nth-child(3)"); await p.waitForSelector(".text.more .good"); await fits("8copied");
   assert((await calls()).some(c => c.startsWith('copy {"text":"Der Zaun')));
   await p.click(".text.more button"); await p.waitForFunction(() => document.querySelectorAll(".text").length === 3);
-  await p.evaluate(v => tell(v), {...base, state: "error", error: "unreachable"}); await fits("8error");
   await p.evaluate(() => { window.kept = null; return read_texts(); }); await p.waitForFunction(() => !document.querySelector(".text")); await fits("8old");
   await p.evaluate(v => tell(v), base); await calls();
+  await p.click("#back"); await p.waitForSelector("#push"); assert.deepEqual(await calls(), [], "still everything is a dictation");
   await p.click("#back"); await p.waitForSelector(".app"); assert.deepEqual(await calls(), ['dictates {"on":false}', 'act {"what":"home"}']);
-  await p.click(".app:nth-child(2)"); await p.waitForSelector("#note"); await calls();
+  await p.click(".app:nth-child(2)"); await p.waitForSelector("#push"); await calls();
   await p.evaluate(() => heard_hidden()); await p.waitForSelector("#settings", {state: "hidden"});
   assert((await calls()).includes('dictates {"on":false}'), "nobody would know that both keys still dictate");
 
   // By voice
-  for (const [what, there] of [["open.dictations", "#note"], ["open.meetings", ".item"], ["meeting.start", "#meet"], ["open.settings", ".tiles"]]) {
+  for (const [what, there] of [["open.dictations", ".words"], ["open.meetings", ".item"], ["meeting.start", "#meet"], ["open.settings", ".tiles"]]) {
     await p.evaluate(w => voice(w), what); await p.waitForSelector(there);
   }
   await calls(); await p.evaluate(() => voice("open.home")); await p.waitForSelector("#settings", {state: "hidden"});

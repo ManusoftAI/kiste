@@ -6,10 +6,16 @@
 pub use Nowhere as Paste;
 
 #[cfg(target_os = "macos")]
-pub use mac::Paste;
+pub use mac::{Paste, go_back, watch};
 
 #[cfg(not(target_os = "macos"))]
 pub struct Nowhere;
+
+#[cfg(not(target_os = "macos"))]
+pub fn watch(_: tauri::AppHandle) {}
+
+#[cfg(not(target_os = "macos"))]
+pub fn go_back() {}
 
 #[cfg(not(target_os = "macos"))]
 impl kiste_core::Cursor for Nowhere {
@@ -24,19 +30,96 @@ impl kiste_core::Cursor for Nowhere {
 #[cfg(target_os = "macos")]
 mod mac {
     use kiste_core::Cursor;
+    use block2::RcBlock;
+    use objc2::MainThreadMarker;
     use objc2::rc::{Retained, autoreleasepool};
     use objc2::runtime::ProtocolObject;
-    use objc2_app_kit::{NSPasteboard, NSPasteboardContentsOptions, NSPasteboardItem, NSPasteboardTypeString, NSPasteboardWriting, NSWorkspace};
+    use objc2_app_kit::{
+        NSApplication, NSApplicationActivationOptions, NSPasteboard, NSPasteboardContentsOptions, NSPasteboardItem, NSPasteboardTypeString,
+        NSPasteboardWriting, NSRunningApplication, NSWorkspace, NSWorkspaceDidActivateApplicationNotification,
+    };
     use objc2_core_graphics::{
         CGEvent, CGEventFlags, CGEventSource, CGEventSourceStateID, CGEventTapLocation, CGPreflightPostEventAccess, CGRequestPostEventAccess,
     };
-    use objc2_foundation::{NSArray, NSData, NSString};
+    use objc2_foundation::{NSArray, NSData, NSNotification, NSString};
+    use std::ptr::NonNull;
+    use std::sync::OnceLock;
+    use std::sync::atomic::{AtomicI64, Ordering::Relaxed};
     use std::thread::sleep;
     use std::time::Duration;
 
     const V: u16 = 9; // where the V is on the keyboard, on all common ones
     /// The program fetches the text some time after the keys. Too early, and it would get what was there before.
     const FETCHED: Duration = Duration::from_millis(500);
+    const STEP: Duration = Duration::from_millis(20);
+
+    /// The program the user was in before this one. A click on our window brings us to the front, but nobody dictates into the Kiste.
+    static BEFORE: AtomicI64 = AtomicI64::new(-1);
+    static HANDLE: OnceLock<tauri::AppHandle> = OnceLock::new();
+
+    fn us() -> i64 {
+        std::process::id().into()
+    }
+
+    fn remember() {
+        let now = in_front();
+        if now != us() && now > 0 {
+            BEFORE.store(now, Relaxed);
+        }
+    }
+
+    /// From now on it knows where the user was.
+    pub fn watch(handle: tauri::AppHandle) {
+        let _ = HANDLE.set(handle);
+        remember();
+        let changed = RcBlock::new(|_: NonNull<NSNotification>| remember());
+        let center = NSWorkspace::sharedWorkspace().notificationCenter();
+        let token = unsafe { center.addObserverForName_object_queue_usingBlock(Some(NSWorkspaceDidActivateApplicationNotification), None, None, &changed) };
+        std::mem::forget(token); // as long as the app runs
+    }
+
+    /// Where the text belongs.
+    fn target() -> i64 {
+        let now = in_front();
+        let before = BEFORE.load(Relaxed);
+        if now == us() && before > 0 { before } else { now }
+    }
+
+    /// Gives the cursor back to the program the user came from, if we are in front.
+    pub fn go_back() {
+        if in_front() == us() {
+            activate(target());
+        }
+    }
+
+    fn activate(program: i64) {
+        let Some(handle) = HANDLE.get() else { return };
+        let _ = handle.run_on_main_thread(move || {
+            autoreleasepool(|_| {
+                let Some(app) = i32::try_from(program).ok().and_then(NSRunningApplication::runningApplicationWithProcessIdentifier) else { return };
+                if let Some(main) = MainThreadMarker::new() {
+                    NSApplication::sharedApplication(main).yieldActivationToApplication(&app); // the system only lets the one in front hand over
+                }
+                app.activateFromApplication_options(&NSRunningApplication::currentApplication(), NSApplicationActivationOptions::empty());
+            });
+        });
+    }
+
+    /// Whether this program is in front, in the end.
+    fn bring(program: i64) -> bool {
+        if in_front() == us() && program != us() {
+            activate(program);
+            for _ in 0..40 {
+                if in_front() == program {
+                    sleep(STEP * 5); // until its window has the cursor again
+                    return true;
+                }
+                sleep(STEP);
+            }
+            eprintln!("dictation: the program from before does not come to the front");
+        }
+        in_front() == program
+    }
 
     #[link(name = "Carbon", kind = "framework")]
     unsafe extern "C" {
@@ -52,11 +135,11 @@ mod mac {
             if !CGPreflightPostEventAccess() && !CGRequestPostEventAccess() {
                 return Err("access");
             }
-            Ok(in_front())
+            Ok(target())
         }
 
         fn front(&self) -> Option<i64> {
-            Some(in_front())
+            Some(target())
         }
 
         fn copy(&self, text: &str) -> bool {
@@ -66,8 +149,9 @@ mod mac {
 
         fn write(&self, text: &str, program: Option<i64>) -> bool {
             autoreleasepool(|_| {
+                let there = program.is_some_and(|p| p != us() && bring(p));
                 let secret = unsafe { IsSecureEventInputEnabled() } != 0;
-                let fine = program == Some(in_front()) && program != Some(std::process::id().into()) && !secret && CGPreflightPostEventAccess();
+                let fine = there && !secret && CGPreflightPostEventAccess();
                 if fine { insert(text) } else { copy(text) }
             })
         }

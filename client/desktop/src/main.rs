@@ -84,6 +84,12 @@ fn forget_dictation(id: &str, app: State<App>) -> bool {
     client_at(at, &app).is_some_and(|c| c.forget_dictation(id).is_ok())
 }
 
+/// The window was only needed for a click: the cursor belongs to the program the user writes in.
+#[tauri::command]
+fn go_back() {
+    paste::go_back();
+}
+
 #[tauri::command]
 fn copy(text: &str) -> bool {
     Paste.copy(text)
@@ -366,6 +372,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             let _ = window.show();
         }
     });
+    paste::watch(handle.clone());
     let acting = handle.clone();
     engine.send(Command::Acts(
         DOES,
@@ -416,7 +423,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
-            act, about, dictates, called, dictations, forget_dictation, copy, meeting, record, meetings, view, page, servers, set_server, use_server, remove_server, reachable, server_version, usage, on_top, choose, autostart, shortcut, correct, menu
+            act, about, dictates, called, dictations, forget_dictation, copy, go_back, meeting, record, meetings, view, page, servers, set_server, use_server, remove_server, reachable, server_version, usage, on_top, choose, autostart, shortcut, correct, menu
         ])
         .setup(setup)
         .on_window_event(|window, event| {

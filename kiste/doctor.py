@@ -11,10 +11,10 @@ from pathlib import Path
 from typing import Callable, Iterator
 from urllib.parse import urlparse
 
-from . import service
+from . import registry, service
 from .client import Client
-from .settings import ROOT, Settings
-from .terminal import mark
+from .settings import BRAIN, ROOT, Settings
+from .terminal import Stop, mark
 
 
 class Wrong(Exception):
@@ -41,29 +41,12 @@ def look_at_token(s: Settings) -> str:
 
 
 def look_at_brain(s: Settings) -> str:
-    from .setup import logged_in, models_at, program
-    brain = s.str("brain", "claude-code")
-    cli = {"claude-code": "claude", "codex": "codex"}.get(brain)
-    if brain == "openai-compatible":
-        url, model = s.str("openai_compatible.url", "https://api.openai.com/v1"), s.str("openai_compatible.model")
-        _, models = models_at(url, s.str("openai_compatible.key"), 10)
-        if not models:
-            raise Wrong(f"{url} does not list any models. Does it run, is the key right (KISTE_OPENAI_COMPATIBLE_KEY in .env)?")
-        if model not in models and f"{model}:latest" not in models:
-            raise Wrong(f"there is no model {model!r}, but for example {', '.join(models[:5])}")
-        return f"{model} at {url}"
-    if not cli:
-        return brain
-    table = brain.replace("-", "_")
-    path = str(Path(s.str(f"{table}.program") or program(cli)).expanduser())
-    if not shutil.which(path):
-        raise Wrong(f"the program of {brain} is missing: kiste setup")
-    folder = s.path(f"{table}.folder", Path.home())
-    if not folder.is_dir():
-        raise Wrong(f"its folder {folder} does not exist")
-    if not logged_in(cli, path):
-        raise Wrong(f"not logged in: {cli} {'auth ' if cli == 'claude' else ''}login")
-    return f"{brain}, works in {folder}"
+    name = s.str("brain", BRAIN)
+    try:
+        setup = registry.setup_of(name, s)
+        return setup.check(s) if setup else name
+    except Stop as e:
+        raise Wrong(str(e)) from None
 
 
 def look_at_voice(s: Settings) -> str:

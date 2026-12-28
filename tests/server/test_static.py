@@ -403,3 +403,14 @@ def test_every_story_of_the_box_is_run():
     told = re.findall(r"^STORY\((\w+)\)", code, re.M)
     forgotten = [s for s in told if len(re.findall(rf"\b{s}\b", code)) < 3]   # DECL, STORY and the list, or a story in two halves
     assert len(told) > 100 and not forgotten
+
+
+def test_vendors_are_named_in_their_adapters_only():
+    """A new agent is one new file. Nobody should have to look through the code for the one before it."""
+    vendor = re.compile(r"claude|anthropic|codex|openai|chatgpt|gemini|mistral|ollama|lm.studio", re.I)
+    allowed = {"kiste/settings.py"}   # the default, and names from before kiste.toml
+    files = [f for f in (ROOT / "kiste").rglob("*") if f.suffix in (".py", ".html", ".js") and "adapters" not in f.parts]
+    files += [ROOT / "app.py", ROOT / "voice-resume"]
+    found = [f"{f.relative_to(ROOT)}:{n}: {m[0]}" for f in files if str(f.relative_to(ROOT)) not in allowed
+             for n, line in enumerate(f.read_text().splitlines(), 1) if (m := vendor.search(line))]
+    assert len(files) > 30 and not found

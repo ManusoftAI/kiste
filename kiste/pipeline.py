@@ -183,7 +183,7 @@ class Pipeline:
 
     def _end_early(self, answer: Answer, goes_on_in: str) -> None:
         """The answer before ends with what has been said so far. Never leave it open: the box would wait for more."""
-        answer.timings["claude"] = round(time.monotonic() - answer.asked, 1)
+        answer.timings["brain"] = round(time.monotonic() - answer.asked, 1)
         audio = None
         try:
             audio = answer.reader.finish()
@@ -456,7 +456,7 @@ class Pipeline:
             profile.memory.remember("\n".join(now.asked), " ".join(now.said), session, since, len(notes))
             if job.get("about"):
                 self.voices.talked_at = time.time()
-            timings["claude"] = round(time.monotonic() - now.answer.asked, 1)
+            timings["brain"] = round(time.monotonic() - now.answer.asked, 1)
             self.jobs.update(job_id, status="speaking", answer=answer, timings=timings,
                              **({} if profile.foreign else {"session_id": session}))
             t = time.monotonic()

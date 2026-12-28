@@ -19,9 +19,14 @@ import shutil
 from pathlib import Path
 
 from kiste.agent_process import AgentProcess
+from kiste.agent_setup import AgentProgram, Switch
 from kiste.contracts import BrainError, Capabilities, Done, Say, Working
 
 log = logging.getLogger("kiste.codex")
+
+SETUP = AgentProgram(
+    "codex", "Codex", "codex", "https://developers.openai.com/codex/cli", login="login", status="login status", resume_with="resume {session}",
+    switches=(Switch("sandbox", "May it change files in this folder? Without that it only reads", yes="workspace-write", no="read-only"),))
 
 LIMIT = re.compile(r"(usage|rate|spend\w*).{0,20}limit|quota|\b429\b", re.I)
 SANDBOXES = ("read-only", "workspace-write", "danger-full-access")

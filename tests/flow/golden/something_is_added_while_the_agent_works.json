@@ -55,7 +55,7 @@
    },
    "status": "done",
    "timings": [
-    "claude",
+    "brain",
     "speaker",
     "stt"
    ],
@@ -100,7 +100,7 @@
    },
    "status": "done",
    "timings": [
-    "claude",
+    "brain",
     "first_audio",
     "speaker",
     "stt",

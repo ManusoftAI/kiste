@@ -16,6 +16,43 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterator, Optional, Protocol, Union, runtime_checkable
 
+# ------------------------------------------------------------------ setting up a brain
+
+FOUND, INSTALL, LOCAL, ELSEWHERE = range(4)   # the order in which `kiste setup` offers them
+
+
+@dataclass(frozen=True)
+class Offer:
+    """One line of the question "Who answers?"."""
+    name: str            # of the adapter, or one of BrainSetup.names
+    title: str
+    note: str
+    order: int
+    ready: bool = False  # it is there: may be suggested, and taken without asking
+
+
+@runtime_checkable
+class BrainSetup(Protocol):
+    """Optional, as SETUP in the file of a brain: what `kiste setup`, `kiste doctor` and `voice-resume` know about it. A program on this computer only
+    needs SETUP = AgentProgram(...) from agent_setup.py. Whatever goes wrong: raise terminal.Stop, the text says what to do."""
+    names: tuple[str, ...]   # more names it can be chosen by
+    hint: str                # shown if nothing is found: how to get it
+
+    def offers(self) -> list[Offer]: ...
+
+    def questions(self, ask, options, now, name: str) -> dict:
+        """Asks what it has to know, returns the settings. options: the command line, now: the settings so far, name: what was chosen."""
+
+    def prepare(self, ask, now) -> dict:
+        """After the last question: install, log in. Returns settings that have changed."""
+
+    def check(self, settings) -> str:
+        """For the doctor: one line if all is well."""
+
+    def resume(self, settings, session: str) -> Optional[tuple[Path, list[str]]]:
+        """Folder and command that open this conversation in the terminal. None = it cannot."""
+
+
 # ------------------------------------------------------------------ brain
 
 

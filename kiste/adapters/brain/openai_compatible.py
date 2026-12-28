@@ -19,6 +19,8 @@ from kiste import registry
 from kiste.contracts import BrainError, Capabilities, Done, Say
 from kiste.speech import SentenceStream
 
+from ._openai_setup import SETUP  # noqa: F401  what `kiste setup` asks
+
 LIMIT = re.compile(r"quota|rate.?limit|usage limit|insufficient (funds|credits|balance)", re.I)
 
 

@@ -45,7 +45,7 @@
    "source": "box",
    "status": "done",
    "timings": [
-    "claude",
+    "brain",
     "first_audio",
     "stt",
     "tts"
@@ -80,7 +80,7 @@
     "speaker": null,
     "status": "done",
     "timings": [
-     "claude",
+     "brain",
      "first_audio",
      "stt",
      "tts"

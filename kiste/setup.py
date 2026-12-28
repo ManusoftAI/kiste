@@ -4,25 +4,21 @@ stays. Without questions: --yes takes the suggestions, options say otherwise.
 from __future__ import annotations
 
 import argparse
-import difflib
 import hashlib
-import http.client
 import json
 import os
 import re
 import secrets
-import shlex
 import shutil
 import socket
 import subprocess
 import sys
 import tarfile
 import tempfile
-import urllib.error
-import urllib.request
 from pathlib import Path
 
 from . import registry, service
+from .agent_setup import about_folder, run
 from .client import Client
 from .settings import ROOT, Settings, read_env
 from .terminal import Ask, Stop, busy, mark, paint, say, talking
@@ -31,13 +27,7 @@ PIPER = {"de": "de_DE-thorsten-medium", "en": "en_US-lessac-medium"}
 POCKET_VOICES = {"de": "azelma", "en": ""}
 POCKET = "https://github.com/kyutai-labs/pocket-tts/releases/download/v4.0.1"
 POCKET_FILE = "pocket-tts-3.3.0-{}.tar.gz"
-LOCAL = {"Ollama": "http://127.0.0.1:11434/v1", "LM Studio": "http://127.0.0.1:1234/v1"}
-PROTECTED = ("Documents", "Desktop", "Downloads", "Library/Mobile Documents")   # by macOS, the last one is iCloud
 GB = 1 << 30
-
-
-def run(*cmd: str, **more) -> None:
-    subprocess.run(cmd, check=True, **more)
 
 
 # ------------------------------------------------------------------ files
@@ -78,34 +68,6 @@ def put_env(file: Path, name: str, value: str) -> None:
 
 # ------------------------------------------------------------------ what is there
 
-def program(name: str) -> str:
-    places = (Path.home() / ".local/bin", Path("/opt/homebrew/bin"), Path("/usr/local/bin"))
-    return shutil.which(name) or next((str(p / name) for p in places if os.access(p / name, os.X_OK)), "")
-
-
-def logged_in(name: str, path: str) -> bool:
-    cmd = {"claude": ["auth", "status"], "codex": ["login", "status"]}[name]
-    try:
-        r = subprocess.run([path, *cmd], capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL)
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-    return r.returncode == 0 and '"loggedIn": false' not in r.stdout
-
-
-def models_at(url: str, key: str = "", timeout: float = 3) -> tuple[int, list[str]]:
-    """Asks an OpenAI-compatible address for its models. Returns the code of the answer, 0 = nobody there, and the models."""
-    try:
-        head = {"Authorization": f"Bearer {key}"} if key else {}
-        with urllib.request.urlopen(urllib.request.Request(f"{url}/models", headers=head), timeout=timeout) as r:
-            return r.status, [m["id"] for m in json.load(r)["data"] if "embed" not in m["id"]]
-    except urllib.error.HTTPError as e:
-        return e.code, []
-    except (OSError, http.client.HTTPException, UnicodeError):
-        return 0, []
-    except (ValueError, KeyError, TypeError):   # a web page, for example
-        return 404, []
-
-
 def memory_gb() -> float:
     return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / GB
 
@@ -129,57 +91,10 @@ def address(port: int) -> str:
 
 # ------------------------------------------------------------------ questions
 
-def about_folder(typed: str) -> tuple[str, str]:
-    """The folder that is meant, and what speaks against it. Creates nothing yet."""
-    try:
-        if len(parts := shlex.split(typed)) == 1:   # dragged from the Finder into the terminal: My\ Notes
-            typed = parts[0]
-    except ValueError:   # a single ' is part of the name
-        pass
-    try:
-        folder = Path.home() / Path(typed).expanduser()
-        missing = [p for p in (folder, *folder.parents) if not p.exists()]
-        there = missing[-1].parent if missing else folder
-        if not there.is_dir():
-            raise Stop(f"{there} is a file, not a folder")
-        if not os.access(there, os.R_OK | os.W_OK | os.X_OK):
-            raise Stop(f"There is no {missing[-1]}, and you may not create it" if missing else f"You may not write in {folder}")
-    except (OSError, RuntimeError) as e:   # nobody may look there, or ~somebody who does not exist
-        raise Stop(f"{typed}: {getattr(e, 'strerror', None) or e}") from None
-    if sys.platform == "darwin" and any(folder.is_relative_to(Path.home() / x) for x in PROTECTED):
-        return str(folder), f"macOS protects {folder}: a program in the background may only read it with Full Disk Access, " \
-                            "which is under Privacy & Security in the System Settings."
-    if folder == Path.home():
-        return str(folder), "That is everything you have. It could read and change all of it."
-    return str(folder), f"There is no {missing[-1]} yet, it would be new." if len(missing) > 1 else ""
-
-
-def choose_folder(ask: Ask, o, before: str) -> str:
-    while True:
-        folder = ask.text("In which folder does it work? A folder of its own is safest, a new one is fine",
-                          before or str(Path.home() / "notes"), about_folder, o.folder, folder=True)
-        try:
-            Path(folder).mkdir(parents=True, exist_ok=True)
-            return folder
-        except OSError as e:
-            if ask.yes or o.folder:
-                raise Stop(f"{folder}: {e.strerror}") from None
-            print(f"{folder}: {e.strerror}")
-
-
-def about_address(typed: str) -> tuple[str, str]:
-    url = typed.rstrip("/").removesuffix("/chat/completions")
-    if not re.match(r"https?://[^/\s]", url):
-        raise Stop("It has to begin with http:// or https://")
-    code, _ = models_at(url, timeout=10)
-    if code == 404 and not url.endswith("/v1") and models_at(f"{url}/v1", timeout=10)[0] not in (0, 404):
-        return f"{url}/v1", ""
-    return url, {0: f"Nobody answers at {url}.", 404: f"Something answers at {url}, but it does not know any models."}.get(code, "")
-
-
 def choose_brain(ask: Ask, o, now: Settings) -> dict:
-    """Who answers: looks what is there, and returns the settings for it."""
-    known = [*registry.available("brain", now), *LOCAL]
+    """Who answers: every adapter says itself what it finds, and what else it has to know."""
+    setups = registry.setups(now)
+    known = [*registry.available("brain", now), *(name for x in setups.values() for name in x.names)]
     if o.brain and o.brain not in known:
         raise Stop(f"--brain {o.brain} does not exist, only: {', '.join(known)}")
     if o.program and not shutil.which(o.program):
@@ -187,71 +102,16 @@ def choose_brain(ask: Ask, o, now: Settings) -> dict:
     if o.folder:
         about_folder(o.folder)
     with busy("Looking who is there to answer"):
-        found = {"claude-code": program("claude"), "codex": program("codex")}
-        local = {name: models for name, url in LOCAL.items() if (models := models_at(url)[1])}
-        options = []
-        for brain, title, cli in (("claude-code", "Claude Code", "claude"), ("codex", "Codex", "codex")):
-            if found[brain]:
-                options.append((brain, title, "ready" if logged_in(cli, found[brain]) else "found, you still have to log in"))
-    if not found["claude-code"]:
-        options.append(("claude-code", "Claude Code", "gets installed now, needs an account with Anthropic"))
-    only = "only talks, no files and no tools"
-    options += [(name, f"{name} on this computer", f"{', '.join(models[:3])}, {only}") for name, models in local.items()]
-    options.append(("openai-compatible", "OpenAI, OpenRouter, Mistral or another address", only))
-    if (mine := now.str("brain")) and mine not in [x[0] for x in options]:
+        offers = sorted((offer for x in setups.values() for offer in x.offers()), key=lambda offer: offer.order)
+    options = [(x.name, x.title, x.note) for x in offers]
+    if (mine := now.str("brain")) and mine not in [x.name for x in offers]:
         options.append((mine, mine, "as it is now"))
-    if ask.yes and not (o.brain or now.get("brain") or any(found.values()) or local):
-        raise Stop("No language model found. Install Claude Code (https://code.claude.com), or say which one: "
-                   "--brain openai-compatible --url http://127.0.0.1:11434/v1 --model ...")
-    ready = [b for b in found if found[b]] + list(local)   # suggest what is there before something has to be installed
-    brain = o.brain or ask.choice("Who answers?", options, now.str("brain") or [*ready, "claude-code"][0])
-
-    if brain in ("claude-code", "codex"):
-        table, cli = brain.replace("-", "_"), brain.partition("-")[0]
-        path = os.path.abspath(shutil.which(o.program)) if o.program else found[brain]
-        if not path and brain == "codex":
-            raise Stop("Codex is missing: https://developers.openai.com/codex/cli")
-        out = {"brain": brain, f"{table}.folder": choose_folder(ask, o, now.str(f"{table}.folder")), f"{table}.program": path}
-        if brain == "codex":
-            may = ask.on("May it change files in this folder? Without that it only reads", now.str("codex.sandbox") != "read-only")
-            out["codex.sandbox"] = "workspace-write" if may else "read-only"
-        return out
-
-    if brain not in LOCAL and brain != "openai-compatible":   # one of your own, from extensions/
-        return {"brain": brain}
-    before = now.str("openai_compatible.url")
-    url = LOCAL.get(brain) or ask.text("Address of the interface", before or "https://api.openai.com/v1", about_address, o.url)
-    out, models = {"brain": "openai-compatible", "openai_compatible.url": url}, local.get(brain, [])
-
-    def about_key(key: str) -> tuple[str, str]:
-        code, models[:] = models_at(url, key, 10)
-        if code in (401, 403) and not key:
-            raise Stop("It wants a key" + (", in the environment: KISTE_OPENAI_COMPATIBLE_KEY=..." if ask.yes else ""))
-        return key, "The address does not accept this key." if code in (401, 403) else ""
-
-    def about_model(name: str) -> tuple[str, str]:
-        if not name:
-            raise Stop("A model is needed" + (": --model ..." if ask.yes else ""))
-        if not models or name in models or f"{name}:latest" in models:
-            return name, ""
-        near = difflib.get_close_matches(name, models, 3, 0.5)
-        return name, f"The address does not know {name}{', but ' + ', '.join(near) if near else ''}."
-
-    if brain not in LOCAL:   # a key never goes to another address than the one it was typed in for
-        key = now.str("openai_compatible.key") if ask.yes or before in ("", url) else ""
-        key = key or (os.environ.get("OPENAI_API_KEY", "") if "://api.openai.com/" in url else "")
-        if not key or about_key(key)[1]:
-            key = key if key and ask.yes else ask.secret("Key (stays in .env, is not shown)", about_key)
-        if key:
-            out["openai_compatible.key"] = key
-    model = now.str("openai_compatible.model")
-    if not (o.model or model) and len(models) == 1:
-        model = models[0]
-    elif not o.model and 1 < len(models) <= 12:
-        model = ask.choice("Which model?", [(m, m) for m in models], model or models[0])
-    else:
-        model = ask.text("Which model?", model, about_model, o.model)
-    return {**out, "openai_compatible.model": model}
+    ready = [x.name for x in offers if x.ready]   # suggest what is there before something has to be installed
+    if ask.yes and not (o.brain or mine or ready):
+        raise Stop("No language model found. Install one of these, or say where one is:\n" + "\n".join(f"  {x.hint}" for x in setups.values()))
+    brain = o.brain or ask.choice("Who answers?", options, mine or [*ready, options[0][0]][0])
+    setup = setups.get(brain) or next((x for x in setups.values() if brain in x.names), None)
+    return setup.questions(ask, o, now, brain) if setup else {"brain": brain}
 
 
 def questions(ask: Ask, o, now: Settings) -> dict:
@@ -320,25 +180,6 @@ def who_listens(port: int) -> str:
     return ", ".join(f"{name} ({pid})" for pid, name in re.findall(r"^p(\d+)\nc(.*)$", out, re.M))
 
 
-def agent_ready(ask: Ask, brain: str, path: str) -> str:
-    """Install and log in the agent program if needed, returns where it is."""
-    cli = brain.partition("-")[0]
-    if not path:
-        say("Claude Code")
-        run("curl", "-fsSL", "https://claude.ai/install.sh", "-o", str(ROOT / "data/claude-install.sh"))
-        run("bash", str(ROOT / "data/claude-install.sh"))
-        path = program(cli)
-        if not path:
-            raise Stop("Claude Code is installed, but not in ~/.local/bin. Open a new terminal and run kiste setup again")
-    if not logged_in(cli, path):
-        if ask.yes:
-            print(f"Not logged in yet. Do that before the first question: {cli} {'auth ' if cli == 'claude' else ''}login")
-        else:
-            say(f"Log in to {brain}")
-            subprocess.run([path, *(["auth", "login"] if cli == "claude" else ["login"])])
-    return path
-
-
 def get_pocket() -> None:
     target = ROOT / "bin/pocket-tts"
     if target.exists():
@@ -396,11 +237,11 @@ def options(args: list[str]):
     p.add_argument("--language", help="en or de")
     p.add_argument("--name", help="how it calls you")
     p.add_argument("--place", choices=("home", "work", "cloud", "other"), help="where this computer is; the box shows it")
-    p.add_argument("--brain", help="who answers: claude-code, codex, openai-compatible, or one of your own from extensions/")
+    p.add_argument("--brain", help=f"who answers: {', '.join(registry.builtin('brain'))}, or one of your own from extensions/")
     p.add_argument("--folder", help="where the agent works")
     p.add_argument("--program", default="", help="the agent program, if it is in an unusual place")
-    p.add_argument("--url", help="address for openai-compatible, such as http://127.0.0.1:11434/v1")
-    p.add_argument("--model", help="model for openai-compatible")
+    p.add_argument("--url", help="address of the language model, such as http://127.0.0.1:11434/v1")
+    p.add_argument("--model", help="name of the language model at this address")
     p.add_argument("--voice", choices=("natural", "small"))
     p.add_argument("--port", type=int, help="for a second server on the same computer; 10041 is what everybody expects")
     p.add_argument("--awake", action="store_true", help="Mac: do not sleep while on mains power (closing the lid still does it)")
@@ -424,9 +265,8 @@ def set_up(ask: Ask, o) -> None:
     print(f"\n{paint('That was all.', 'bold')} Now it loads up to 4 GB the first time, which takes a while.")
 
     write_settings(answers)   # first of all: whatever goes wrong from here on, nobody has to answer again
-    key = f"{answers['brain'].replace('-', '_')}.program"
-    if key in answers and (path := agent_ready(ask, answers["brain"], answers[key])) != answers[key]:
-        write_settings({key: path})
+    if (setup := registry.setup_of(answers["brain"], now)) and (more := setup.prepare(ask, settings_now())):
+        write_settings(more)
     now = settings_now()
     say("Voice")
     if now.str("tts") == "pocket":

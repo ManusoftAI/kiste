@@ -11,7 +11,7 @@ Audio or text → speech recognition → who is speaking? → language model →
 - **Jobs** are on disk: `data/jobs/<id>/` with the recording, `job.json` and the answer. After a restart unfinished jobs go on.
   Nothing of the owner is deleted automatically.
 - **The conversation** is in `data/state.json`. A new one starts after 30 minutes, with `new=1`, or when you say "New
-  conversation". `voice-resume` opens the current one in Claude Code in the terminal. While it is open there, a voice message
+  conversation". `voice-resume` opens the current one in the terminal. While it is open there, a voice message
   goes on in a copy, otherwise the two would split the history.
 - **Answers in parts:** what the model writes is voiced right away, also "one moment, I am looking" before it uses a tool. The
   first part is the first sentence, later ones are longer. The next part is ready before the current one has been played.

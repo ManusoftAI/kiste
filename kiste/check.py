@@ -115,6 +115,8 @@ def main(args: list[str]) -> int:
             language(lang, name)
         else:
             adapter = registry.load(args[0], args[1], settings)
+            if args[0] == "brain":
+                registry.setup_of(args[1], settings)   # has the right shape, or there is none
             print(adapter.path)
             kinds[args[0]](adapter.instance, lang, name, *args[2:3])
     except (Broken, BrainError) as e:

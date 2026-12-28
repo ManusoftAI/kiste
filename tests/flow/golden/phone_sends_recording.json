@@ -52,7 +52,7 @@
    },
    "status": "done",
    "timings": [
-    "claude",
+    "brain",
     "first_audio",
     "speaker",
     "stt",
@@ -97,7 +97,7 @@
     },
     "status": "done",
     "timings": [
-     "claude",
+     "brain",
      "first_audio",
      "speaker",
      "stt",

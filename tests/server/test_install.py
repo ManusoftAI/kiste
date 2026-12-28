@@ -13,7 +13,8 @@ import tomllib
 import pytest
 
 from conftest import ROOT
-from kiste import __main__ as command
+from kiste import __main__ as command, agent_setup
+from kiste.adapters.brain import _openai_setup
 from kiste import doctor, phone, serve, service, setup, update, usb
 from kiste.settings import Settings, read_env
 
@@ -95,13 +96,14 @@ def place(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
     for name in [k for k in os.environ if k.startswith(("KISTE_", "VOICE_", "OPENAI"))]:
         monkeypatch.delenv(name)
-    for module in (setup, serve, service, doctor, update):
+    for module in (setup, agent_setup, serve, service, doctor, update):
         monkeypatch.setattr(module, "ROOT", root)
     here = argparse.Namespace(root=root, found=["claude"], models={}, memory=16, loaded=[], home=tmp_path)
-    monkeypatch.setattr(setup, "program", lambda name: f"/bin/{name}" if name in here.found else "")
-    monkeypatch.setattr(setup, "logged_in", lambda *_: True)
-    monkeypatch.setattr(setup, "models_at", lambda url, *_, **__: (200, here.models[url]) if url in here.models else (0, []))
-    monkeypatch.setattr(setup, "run", lambda *cmd, **_: pytest.fail(f"a test must not run {cmd}"))
+    monkeypatch.setattr(agent_setup, "program", lambda name: f"/bin/{name}" if name in here.found else "")
+    monkeypatch.setattr(agent_setup.AgentProgram, "logged_in", lambda *_: True)
+    monkeypatch.setattr(_openai_setup, "models_at", lambda url, *_, **__: (200, here.models[url]) if url in here.models else (0, []))
+    for module in (setup, agent_setup):
+        monkeypatch.setattr(module, "run", lambda *cmd, **_: pytest.fail(f"a test must not run {cmd}"))
     monkeypatch.setattr(setup, "memory_gb", lambda: here.memory)
     for name in ("get_pocket", "get_piper", "get_ears"):
         monkeypatch.setattr(setup, name, lambda *a, name=name: here.loaded.append((name, *a)))
@@ -153,12 +155,90 @@ def test_codex_may_only_write_after_a_yes(place, monkeypatch):
         assert (place.read()["brain"], place.read()["codex"]["sandbox"], place.read()["tts"]) == ("codex", sandbox, "piper")
 
 
+NEW_AGENT = '''
+from kiste.agent_setup import AgentProgram, Switch
+from kiste.contracts import Capabilities, Done, Say
+
+SETUP = AgentProgram("my-agent", "My Agent", "myagent", "https://example.com", login="signin", status="whoami", denies="nobody",
+                     resume_with="continue {session}", switches=(Switch("careful", "Careful?", yes="very", no="not"),))
+
+
+class MyAgent:
+    capabilities = Capabilities(sessions=True, tools=True)
+
+    def ask(self, turn):
+        yield Say("Yes.")
+        yield Done("s1")
+
+
+def create(settings):
+    return MyAgent()
+'''
+
+
+def test_a_new_agent_is_one_file(place, monkeypatch):
+    """Offered, asked about, checked, found by the service and opened in the terminal, and nothing else knows its name."""
+    file = place.root / "extensions/my-agent/adapter.py"
+    file.parent.mkdir(parents=True)
+    file.write_text(NEW_AGENT)
+    assert setup.main(["--yes", *QUIET]) == 0 and place.read()["brain"] == "claude-code"   # not there yet, so it is not offered
+    place.found = ["myagent"]
+    (place.root / "config/kiste.toml").unlink()
+    answer(monkeypatch, "1", "", "2", "1", str(place.home / "work"), "y", "2", "n")
+    assert setup.main(QUIET) == 0
+    assert place.read()["brain"] == "my-agent"
+    assert place.read()["my_agent"] == {"folder": str(place.home / "work"), "program": "/bin/myagent", "careful": "very"}
+    s = setup.settings_now()
+    monkeypatch.setattr(agent_setup.shutil, "which", lambda path: path)
+    assert doctor.look_at_brain(s) == f"my-agent, works in {place.home / 'work'}"
+    monkeypatch.setattr(agent_setup.AgentProgram, "logged_in", lambda *_: False)
+    with pytest.raises(doctor.Wrong, match="not logged in: myagent signin"):
+        doctor.look_at_brain(s)
+    assert service.environment(Settings({"KISTE_MY_AGENT_PROGRAM": "/opt/y/myagent"}, root=place.root))["PATH"].startswith("/opt/y:")
+    done = []
+    monkeypatch.setattr(agent_setup.os, "chdir", lambda folder: done.append(str(folder)))
+    monkeypatch.setattr(agent_setup.os, "execvp", lambda _, cmd: done.append(cmd))
+    agent_setup.go_on(s, "s1", ["--x"])
+    assert done == [str(place.home / "work"), ["/bin/myagent", "continue", "s1", "--x"]]
+
+
+def test_a_broken_extension_is_not_in_the_way(place, capsys):
+    for name, text in (("broken", "import nothing_like_this"), ("odd", "SETUP = 1"), ("plain", "")):
+        (place.root / "extensions" / name).mkdir(parents=True)
+        (place.root / "extensions" / name / "adapter.py").write_text(text)
+    assert setup.main(["--yes", *QUIET]) == 0 and place.read()["brain"] == "claude-code"
+    err = capsys.readouterr().err
+    assert "extensions/broken does not work" in err and "extensions/odd does not work" in err and "plain" not in err
+
+
+def test_an_agent_is_installed_and_logged_in(place, monkeypatch, capsys):
+    place.found, ran = [], []
+
+    def run(*cmd, **_):
+        ran.append(cmd)
+        place.found = ["claude"]
+    monkeypatch.setattr(agent_setup, "run", run)
+    monkeypatch.setattr(agent_setup.AgentProgram, "logged_in", lambda *_: False)
+    assert setup.main(["--yes", "--brain", "claude-code", *QUIET]) == 0
+    assert [c[0] for c in ran] == ["curl", "bash"] and ran[0][2] == "https://claude.ai/install.sh"
+    assert place.read()["claude_code"]["program"] == "/bin/claude" and "claude auth login" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("out,code,ok", [('{"loggedIn": true}', 0, True), ('{"loggedIn": false}', 0, False), ("", 1, False)])
+def test_logged_in(tmp_path, out, code, ok):
+    (tmp_path / "x").write_text(f"#!/bin/sh\n[ \"$*\" = 'auth status' ] || exit 9\necho '{out}'\nexit {code}\n")
+    (tmp_path / "x").chmod(0o755)
+    from kiste.adapters.brain import claude_code
+    assert claude_code.SETUP.logged_in(str(tmp_path / "x")) == ok
+    assert not claude_code.SETUP.logged_in(str(tmp_path / "missing"))
+
+
 def test_model_on_this_computer(place):
     """Found by itself, also when there is no agent program."""
-    place.found, place.models = [], {setup.LOCAL["Ollama"]: ["llama3.2:latest", "qwen3"]}
+    place.found, place.models = [], {_openai_setup.SERVERS["Ollama"]: ["llama3.2:latest", "qwen3"]}
     assert setup.main(["--yes", *QUIET]) == 0
     assert place.read()["brain"] == "openai-compatible"
-    assert place.read()["openai_compatible"] == {"url": setup.LOCAL["Ollama"], "model": "llama3.2:latest"}
+    assert place.read()["openai_compatible"] == {"url": _openai_setup.SERVERS["Ollama"], "model": "llama3.2:latest"}
 
 
 def test_no_model_at_all(place, capsys):
@@ -223,7 +303,7 @@ def test_address_key_and_model_are_tried_at_once(place, monkeypatch, capsys):
 
     def models_at(address, key="", timeout=3):
         return (0, []) if address != url else (200, [f"gpt-{i}" for i in range(20)]) if key == "right" else (401, [])
-    monkeypatch.setattr(setup, "models_at", models_at)
+    monkeypatch.setattr(_openai_setup, "models_at", models_at)
     rest = answer(monkeypatch, "1", "", "2", "2", "api.example.com", "https://api.exmaple.com/v1", "n", url, "", "wrong", "n", "right", "gtp-7", "n", "gpt-7", "2", "n")
     assert setup.main(QUIET) == 0 and next(rest, None) is None
     shown = capsys.readouterr().out
@@ -238,8 +318,8 @@ def test_v1_is_added_and_a_key_stays_with_its_address(place, monkeypatch):
     def models_at(address, key="", timeout=3):
         seen.append((address, key))
         return (200, ["m"]) if address.endswith("/v1") else (404, []) if "1143" not in address else (0, [])
-    monkeypatch.setattr(setup, "models_at", models_at)
-    assert setup.about_address("https://one.example/v1/chat/completions/") == ("https://one.example/v1", "")
+    monkeypatch.setattr(_openai_setup, "models_at", models_at)
+    assert _openai_setup.about_address("https://one.example/v1/chat/completions/") == ("https://one.example/v1", "")
     answer(monkeypatch, "1", "", "2", "openai-compatible", "x")
     monkeypatch.setenv("KISTE_OPENAI_COMPATIBLE_KEY", "secret-one")
     monkeypatch.setenv("KISTE_OPENAI_COMPATIBLE_URL", "https://one.example/v1")
@@ -307,7 +387,7 @@ def test_no_to_the_autostart_removes_an_old_one(place, monkeypatch):
 def test_answers_survive_a_later_failure(place, monkeypatch, capsys):
     def broken(*_):
         raise OSError(28, "No space left on device")
-    monkeypatch.setattr(setup, "agent_ready", broken)
+    monkeypatch.setattr(agent_setup.AgentProgram, "prepare", broken)
     assert setup.main(["--yes", "--name", "Anna", *QUIET]) == 1
     assert "No space left" in capsys.readouterr().err and place.read()["owner"]["name"] == "Anna"
 
@@ -445,7 +525,7 @@ def test_update_keeps_own_work(place, monkeypatch, capsys):
                                             ((401, []), False, "does not list")])
 def test_doctor_asks_for_the_models(place, monkeypatch, answer, ok, text):
     """It took the answer for the list itself and was always red."""
-    monkeypatch.setattr(setup, "models_at", lambda *_: answer)
+    monkeypatch.setattr(_openai_setup, "models_at", lambda *_: answer)
     s = settings(place, KISTE_BRAIN="openai-compatible", KISTE_OPENAI_COMPATIBLE_MODEL="llama")
     if ok:
         assert text in doctor.look_at_brain(s)

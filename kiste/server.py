@@ -15,7 +15,7 @@ from .lesson import Lesson
 from .lexicon import Lexicon
 from .pipeline import Pipeline
 from .profiles import Diary, KidsSwitch, Profile
-from .settings import ROOT, Settings
+from .settings import BRAIN, KIDS_BRAIN, ROOT, Settings
 from .speech import Voice
 from .voices import FOREIGN, VoiceCheck
 
@@ -69,7 +69,7 @@ class Server:
 
     def _owner(self) -> Profile:
         s = self.settings
-        brain = registry.load("brain", s.str("brain", "claude-code"), s).instance
+        brain = registry.load("brain", s.str("brain", BRAIN), s).instance
         name = s.str("owner.name") or self.lang.SOMEONE
         return Profile("owner", brain, self._instructions(brain, name), name,
                        self._memory(brain, s.data / "state.json", s.int("owner.session_idle_min", 30)),
@@ -93,7 +93,7 @@ class Server:
 
     def _kids(self) -> Profile:
         s = self.settings
-        brain = registry.load("brain", s.str("kids.brain", "claude-container"), s).instance
+        brain = registry.load("brain", s.str("kids.brain", KIDS_BRAIN), s).instance
         if not brain.capabilities.isolated:
             raise ValueError("the kids mode needs an isolated brain (Capabilities.isolated), see contracts.py")
         diary = Diary(s.data / "kids", s.int("kids.limit", 30), s.int("kids.keep_days", 30))

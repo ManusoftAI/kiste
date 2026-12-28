@@ -43,7 +43,7 @@ You run on the computer of the server, in the working folder of the user. This f
 6. Say in one sentence what is different now and how to try it. No file names.
 
 **Too big for a voice answer?** After ten minutes an answer is cut off, and nobody wants to wait four. Say so, do a first useful step, or offer to go on at the
-computer: `./voice-resume` in this folder opens this very conversation in the terminal (Claude Code).
+computer: `./voice-resume` in this folder opens this very conversation in the terminal, if the agent can do that.
 
 **Something is broken?** `uv run python -m kiste doctor` first. `data/jobs/` has every question with its times, `data/box-log/` the log of the box, `curl http://<ip>/info` (address in
 `data/box.json`) its state. The log of the server: `journalctl --user -u kiste-server`, on a Mac `~/Library/Logs/Kiste/`. Find the cause before you change anything.
@@ -84,7 +84,7 @@ box or phone ──recording──▶ api.py ─▶ voices.py ─▶ pipeline.py
 | recordings the box sends late, one answer for all, on a worker of their own (`late_queue`), and what the conversation remembers of both | `process_late` in `kiste/pipeline.py`, `SessionMemory`; that they have arrived and how long it takes: `kiste/arrivals.py`, `tell_arrived` in `voice_engine.c` | `tests/server/test_late.py`, `test_late_aside.py`, `tests/box/test_engine.c` |
 | a call of the HTTP interface | `kiste/api.py` and `docs/protocol.md` | `tests/server/test_api.py` |
 | recorded meetings: transcript, minutes, talking about them | `kiste/apps/meetings/`, on the box `MeetingApp` | `tests/server/test_meetings.py`, `test_transcript.py`, `test_minutes.py`, `test_samples.py`, `tests/box/test_meeting.c` |
-| Claude Code, Codex, other models | `kiste/adapters/brain/` | `tests/server/test_brains.py` |
+| Claude Code, Codex, other models: asking, but also finding, installing, logging in, checking (`SETUP`, `BrainSetup` in `contracts.py`) | `kiste/adapters/brain/`, for all programs `kiste/agent_setup.py` | `tests/server/test_brains.py`, `test_install.py` |
 | speech recognition, voices | `kiste/adapters/stt/`, `kiste/adapters/tts/` | `tests/server/test_audio.py`, `tests/server/test_parakeet.py` |
 | words the recognition should know, how strongly they count | `kiste/words.py`; measure a change with real recordings from `data/jobs/`, also with some where the word was not said | `tests/server/test_words.py` |
 | the quota tile | `usage()` of the brain | `tests/server/test_usage.py` |
@@ -124,7 +124,7 @@ You can see the pictures: draw a screen, look at it, correct it. That is much fa
 ## Rules
 
 - English in code, comments, logs and documents. What users see or hear exists in every language: `kiste/lang/<code>`, `box_config/lang`.
-- No names of vendors outside of adapters. The box knows no vendor at all.
+- No names of vendors outside of adapters, `test_static.py` looks for them. A new agent is one new file. The box knows no vendor at all.
 - Nobody's personal data in the repository: own things belong in `config/`, `.env` and `extensions/`, which Git ignores.
   List your names and places in `config/private-words.txt`, then a test looks for them.
 - **Nothing in `voice_engine.c` may block the voice key.** Network only through `http_open`, `http_send`, `http_status`, `http_body`,

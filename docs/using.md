@@ -212,7 +212,7 @@ replaced by the one before. Settings → About shows which one is running.
 
 ## On the computer and on the phone
 
-- `./voice-resume` opens the current conversation in Claude Code in the terminal, with everything you have said.
+- `./voice-resume` opens the current conversation in the terminal, in Claude Code or Codex, with everything you have said.
 - `kiste phone` sets up two [iOS shortcuts](server.md#ios-shortcuts) that do without the box: one records, one dictates.
 - **A word sounds wrong?** Tell the Kiste: "You say Zoe wrong, it is Zo-ee." With Claude Code or Codex it adds the word itself. Or write `ZOE = Zoey` into
   `config/pronunciation.txt`. Both count from the next answer on.

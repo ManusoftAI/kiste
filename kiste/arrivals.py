@@ -24,7 +24,7 @@ class Arrivals:
 
     @staticmethod
     def model(recordings: int) -> float:
-        """Seconds from the last upload to the answer, with Claude Code on a small PC: 2 took 88 s, 6 took 148, 15 took 294, 24 took 485."""
+        """Seconds from the last upload to the answer, with an agent on a small PC: 2 took 88 s, 6 took 148, 15 took 294, 24 took 485."""
         return 60 + 17 * recordings
 
     def _factors(self) -> list[float]:

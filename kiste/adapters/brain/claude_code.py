@@ -13,11 +13,16 @@ import tempfile
 import uuid
 from pathlib import Path
 
+from kiste.agent_setup import AgentProgram
 from kiste.contracts import Capabilities
 
 from . import _claude
 
 log = logging.getLogger("kiste.claude")
+
+SETUP = AgentProgram(
+    "claude-code", "Claude Code", "claude", "https://code.claude.com", login="auth login", status="auth status", denies='"loggedIn": false',
+    installer="https://claude.ai/install.sh", needs="needs an account with Anthropic", resume_with="--resume {session}")
 
 
 def _command_lines():

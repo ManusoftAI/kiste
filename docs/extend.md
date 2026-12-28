@@ -58,6 +58,21 @@ def create(settings):
   answered at once, even while recordings sent late are still being worked on. Without the promise it waits.
 - `usage()` fills the quota tile of the box, see `usage_shape()`.
 
+**An agent that is a program on this computer** describes in the same file how it is found, installed and logged in. Then `kiste setup` offers it,
+`kiste doctor` checks it and `./voice-resume` opens the conversation in it. No other file has to know its name:
+
+```python
+from kiste.agent_setup import AgentProgram
+
+SETUP = AgentProgram("my-agent", "My Agent", "myagent", "https://example.com",    # adapter, title, command, website
+                     login="login", status="login status",                        # arguments; status fails if nobody is logged in
+                     resume_with="resume {session}")                              # goes on in the terminal, leave it out if it cannot
+```
+
+`folder` and `program` in `[my-agent]` are then set by `kiste setup`. Run the program with `AgentProcess` from `kiste/agent_process.py`, it also ends it.
+[`codex.py`](../kiste/adapters/brain/codex.py) is a complete example of about a hundred lines. Something else than a program: any object with the functions of
+`BrainSetup` in `contracts.py`. Without `SETUP` you choose it with `kiste setup --brain my-agent` or in `config/kiste.toml`.
+
 Look at `openai_compatible.py` for streaming and at `codex.py` for a program with sessions.
 
 ## Speech recognition

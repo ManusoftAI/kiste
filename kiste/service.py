@@ -13,6 +13,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlparse
 
+from . import registry
 from .settings import ROOT, Settings
 
 POCKET_MODELS = {"de": "german_24l", "en": "english"}   # `german` is smaller, but repeats words
@@ -41,7 +42,8 @@ def programs(settings: Settings) -> dict[str, list[str]]:
 
 
 def environment(settings: Settings) -> dict[str, str]:
-    agents = [str(Path(p).expanduser().parent) for p in (settings.str("claude_code.program"), settings.str("codex.program")) if "/" in p]
+    chosen = [settings.str(f"{brain.replace('-', '_')}.program") for brain in registry.available("brain", settings)]
+    agents = [str(Path(p).expanduser().parent) for p in chosen if "/" in p]
     path = [*agents, str(Path.home() / ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
     # Pocket TTS with a thread on every core was about twice as slow on a processor with four
     env = {"PATH": ":".join(dict.fromkeys(path)), "RAYON_NUM_THREADS": str(max(2, min(4, (os.cpu_count() or 4) // 2)))}

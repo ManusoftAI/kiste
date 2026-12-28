@@ -34,9 +34,10 @@ from typing import NamedTuple
 from urllib.parse import urlsplit
 
 from . import registry
+from .agent_setup import program
 from .client import Client, _direct
 from .settings import ROOT, Settings
-from .setup import address, program
+from .setup import address
 from .terminal import Ask, Stop, busy, say, talking
 
 RELEASE = "https://github.com/ManusoftAI/kiste/releases/latest/download/kiste-firmware.tar.gz"

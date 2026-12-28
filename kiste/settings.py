@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 ROOT = Path(__file__).resolve().parents[1]
+BRAIN, KIDS_BRAIN = "claude-code", "claude-container"   # if kiste.toml names none
 # Not left in os.environ: agent programs started by the server would inherit them
 SECRET = re.compile(r"KISTE_(\w+_)?(TOKEN|KEY|SECRET|PASSWORD)|VOICE_(KIDS_)?TOKEN")
 

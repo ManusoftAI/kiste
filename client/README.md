@@ -8,6 +8,9 @@ So far for the Mac only, and you build it yourself. Windows and Linux compile th
 The start looks like that of the box: the button to talk, below it the quota of your language model, the server in use and the settings. A click on the quota
 shows it as the box does, another click asks again. The arrow or Escape leads back from an answer.
 
+The [designs of the box](../docs/designs.md) are there, too: settings, *Window*, *Design*. They change colours, corners, font, wave and background; where things are stays the same.
+Your own designs from the memory card of the box do not count here yet.
+
 - Paste the connection that `kiste phone` shows on the server: `http://…/phone#…`. Several servers are possible, one is in use.
 - **Talk: ⌃ Space.** Hold it, or press it shortly to start and once more to send. Works in every program.
 - **Dictate: ⌥ Space.** The same, but what you say appears where the cursor is. The server recognises it and lets the brain correct what was misheard,

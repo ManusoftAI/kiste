@@ -1,12 +1,11 @@
 @font-face { font-family: Kiste; src: url(montserrat.woff2); font-weight: 100 900; }
-/* The screen of the box, 480 x 480, in its design Sunset. Places and sizes: VoiceApp.cpp */
+/* The screen of the box, 480 x 480. Places and sizes: VoiceApp.cpp. Colours: design.js sets those of the chosen design over these */
 :root {
   --bg: #000; --card: #1c1c1e; --pressed: #2c2c2e; --fg: #fff; --dim: #a1a1a6; --off: #48484a;
   --accent: #ff5a36; --ink: #fff; --bad: #ff453a; --warn: #ff9f0a; --ok: #30d158;
   --p0: #ff5a36; --p1: #f08a24; --p2: #ff3d7f; --p3: #a855f7;
   --red: #e5484d;
   --ring0: #ff9f43; --ring1: #b66bff;
-  --ball: linear-gradient(135deg, #ff9f43 5%, #ff5a36 35%, #ff3d7f 65%, #a855f7 95%);
 }
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
@@ -37,10 +36,10 @@ svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 .corner.right { right: 6px; }
 .muted { color: var(--warn); }
 /* What becomes of what is said: the big button, and the switch above it */
-.ask { --g: var(--ball); --glow: #ff5a3622; }
-.dictation { --g: linear-gradient(135deg, #ff3d7f 5%, #d946ef 50%, #a855f7 95%); --glow: #d946ef22; }
-.meeting { --g: linear-gradient(135deg, #38bdf8 5%, #3b82f6 50%, #6366f1 95%); --glow: #3b82f622; }
-.kids { --g: linear-gradient(135deg, #a3e635 5%, #22c55e 45%, #06b6d4 95%); --glow: #22c55e22; }
+.ask { --g: var(--g-ask); --glow: var(--glow-ask); }
+.dictation { --g: var(--g-dictation); --glow: var(--glow-dictation); }
+.meeting { --g: var(--g-meeting); --glow: var(--glow-meeting); }
+.kids { --g: var(--g-kids); --glow: var(--glow-kids); }
 .recording, .saving { --g: linear-gradient(135deg, #ff7a59 5%, #ef4444 50%, #be123c 95%); }
 #modes { left: 48px; top: 56px; width: 384px; height: 40px; padding: 3px; border-radius: 20px; background: var(--card); display: flex; }
 #modes button { flex: 1; border-radius: 17px; font-size: 18px; color: var(--dim); }
@@ -53,7 +52,7 @@ svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 #kinds button:active, #kinds [aria-checked=true] { background: var(--off); }
 #kinds span { width: 34px; height: 34px; border-radius: 50%; background: var(--g); color: var(--ink); display: grid; place-items: center; }
 #kinds svg { width: 20px; height: 16px; }
-#ball { left: 160px; top: 116px; width: 160px; height: 160px; border-radius: 50%; background: var(--g, var(--ball)); color: var(--ink); display: grid; place-items: center; box-shadow: 0 0 0 14px var(--glow, #ff5a3622); }
+#ball { left: 160px; top: 116px; width: 160px; height: 160px; border-radius: 50%; background: var(--g, var(--g-ask)); color: var(--ink); display: grid; place-items: center; box-shadow: 0 0 0 14px color-mix(in srgb, var(--glow, var(--glow-ask)) 13%, transparent); }
 #ball:active { filter: brightness(.8); }
 #ball svg { width: 55px; height: 44px; }
 #ball i { display: none; width: 52px; height: 52px; border-radius: 8px; background: #fff; }
@@ -73,9 +72,9 @@ svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 .frame #hint.bad { color: var(--bad); }
 #wave { left: 70px; top: 187px; width: 340px; height: 150px; }
 #think { left: 0; right: 0; top: 318px; display: flex; justify-content: center; gap: 20px; align-items: center; height: 32px; }
-#think i { width: 24px; height: 24px; border-radius: 50%; background: #ff5a36; animation: think 1.2s infinite ease-in-out; }
-#think i:nth-child(2) { background: #f08a24; animation-delay: .2s; }
-#think i:nth-child(3) { background: #ff3d7f; animation-delay: .4s; }
+#think i { width: 24px; height: 24px; border-radius: 50%; background: var(--p0); animation: think 1.2s infinite ease-in-out; }
+#think i:nth-child(2) { background: var(--p1); animation-delay: .2s; }
+#think i:nth-child(3) { background: var(--p2); animation-delay: .4s; }
 @keyframes think { 0%, 60%, 100% { transform: scale(1); } 30% { transform: scale(1.35); } }
 #state, #hint { left: 24px; width: 432px; text-align: center; white-space: pre-line; }
 #state { font-size: 28px; line-height: 34px; }
@@ -186,3 +185,16 @@ svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 #rings footer i.time { width: 2px; height: 12px; border-radius: 0; background: var(--fg); }
 #side { font-size: 16px; color: var(--dim); padding-right: 24px; }
 #page .good { color: var(--ok); } #page .bad { color: var(--bad); }
+/* What a design has besides its colours, `shape` in designs.js */
+.tile, .item, .do, .text, .big, #page input, #page .talk, #page .places button, #list, #modes, #bar, #again { box-shadow: inset 0 0 0 var(--border) var(--line); }
+.spot { width: 48px; height: 48px; border-radius: 14px; box-shadow: 0 0 0 1px var(--off); display: grid; place-items: center; flex: none; }
+.spot i { width: 26px; height: 26px; border-radius: 50%; }
+[data-shape~=square] :is(button, span, i, input, .text, .tile, .big, #modes, #kinds, #bar, #loud) { border-radius: 0 !important; }
+[data-shape~=mono] body { font-family: ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace; letter-spacing: -.05em; }
+[data-shape~=plain] .icon { background: none; color: var(--i); }
+[data-shape~=plain] .icon svg { width: 40px; height: 32px; }
+[data-shape~=glow] #ball { box-shadow: 0 0 22px color-mix(in srgb, var(--glow, var(--glow-ask)) 60%, transparent); }
+[data-shape~=glow] :is(.recording, .saving) #ball { box-shadow: none; }
+[data-shape~=scanlines] :is(body, #settings) { background: repeating-linear-gradient(var(--bg) 0 3px, color-mix(in srgb, var(--accent) 6%, var(--bg)) 3px 5px); }
+[data-shape~=stars] :is(body, #settings) { background: radial-gradient(circle at 12% 22%, #fff9 0 1px, transparent 1.5px), radial-gradient(circle at 82% 12%, #fff7 0 1px, transparent 1.5px), radial-gradient(circle at 88% 47%, #fff9 0 1px, transparent 1.5px),
+  radial-gradient(circle at 21% 61%, #fff6 0 1px, transparent 1.5px), radial-gradient(circle at 73% 71%, #fff8 0 1px, transparent 1.5px), radial-gradient(circle at 7% 87%, #fff7 0 1px, transparent 1.5px), radial-gradient(circle at 57% 92%, #fff6 0 1px, transparent 1.5px), var(--bg); }

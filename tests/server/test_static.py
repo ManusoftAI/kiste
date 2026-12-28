@@ -1,5 +1,6 @@
 """Checks of the source: no secrets in git, texts of the box complete and with letters that its fonts have."""
 import hashlib
+import importlib.util
 import json
 import re
 import subprocess
@@ -12,7 +13,7 @@ from kiste.box import SETTINGS
 ROOT = Path(__file__).resolve().parents[2]
 COMP = ROOT / "box/firmware/components"
 UI = [p for d in ("Settings", "VoiceApp", "UsageApp") for p in (COMP / d).rglob("*.[ch]pp")]
-UI += [*(COMP / "ServerApp").glob("*.c*"), *(COMP / "MeetingApp").glob("*.c*"), *(COMP / "box_config/lang").glob("*.h"), COMP / "UsageApp/usage_text.h"]
+UI += [*(COMP / "ServerApp").glob("*.c*"), *(COMP / "MeetingApp").glob("*.c*"), *(COMP / "HistoryApp").glob("*.c*"), COMP / "UsageApp/modes_view.c", *(COMP / "box_config/lang").glob("*.h"), COMP / "UsageApp/usage_text.h"]
 UI += [COMP / "VoiceApp/voice_engine.c", COMP / "VoiceApp/voice_engine.h", ROOT / "box/firmware/main/main.cpp"]
 
 
@@ -414,3 +415,10 @@ def test_vendors_are_named_in_their_adapters_only():
     found = [f"{f.relative_to(ROOT)}:{n}: {m[0]}" for f in files if str(f.relative_to(ROOT)) not in allowed
              for n, line in enumerate(f.read_text().splitlines(), 1) if (m := vendor.search(line))]
     assert len(files) > 30 and not found
+
+
+def test_the_app_has_the_designs_of_the_box():
+    spec = importlib.util.spec_from_file_location("designs", ROOT / "client/designs.py")
+    designs = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(designs)
+    assert designs.TO.read_text(encoding="utf-8") == designs.script(), "run client/designs.py"

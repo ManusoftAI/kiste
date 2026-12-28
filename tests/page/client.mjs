@@ -235,6 +235,18 @@ for (const locale of ["de-DE", "en-US"]) {
 
   await tile(4); await row(0); await p.waitForSelector('[aria-checked=true]'); await fits("6window");
   assert((await calls()).includes('on_top {"on":true}'));
+  // The designs of the box: every one is readable everywhere, and the choice stays
+  const names = await p.evaluate(() => DESIGNS.map(d => d.id)); assert(names.length >= 5);
+  for (const [i, name] of [...names.entries()].reverse()) {
+    await row(2 + i); assert.equal(await p.evaluate(() => localStorage.design), name); await fits("8" + name + "-choice");
+    assert.equal(await p.evaluate(() => getComputedStyle(document.body).color), await p.evaluate(() => { const e = document.createElement("i"); e.style.color = design.colors.fg; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; }));
+    await p.click("#back"); await fits("8" + name + "-tiles"); await p.click("#back");
+    for (const mode of ["ask", "kids", "dictation", "meeting"]) { await p.evaluate(m => set_mode(m), mode); await fits("8" + name + "-" + mode); }
+    await p.evaluate(() => set_mode("ask"));
+    for (const [look, v] of [["listen", LOOKS.listen], ["think", LOOKS.think], ["speak", LOOKS.speak]]) { await p.evaluate(v => tell(v), {...base, ...v}); await p.waitForTimeout(200); await fits("8" + name + "-" + look); }
+    await p.evaluate(v => tell(v), base); await p.click("#open"); await tile(4);
+  }
+  await calls();
   await p.click("#back"); await tile(5); await p.waitForFunction(() => document.querySelector("#page").textContent.includes("1a2b")); await fits("7about");
   for (let i = 0; i < 2; i++) await p.keyboard.press("Escape");
   assert(await p.isHidden("#settings"));

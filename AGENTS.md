@@ -95,6 +95,7 @@ box or phone ──recording──▶ api.py ─▶ voices.py ─▶ pipeline.py
 | the app for the computer: meetings | recording, sending: `client/core/src/meeting.rs`; its pages: `client/desktop/ui/meeting.js`, like `MeetingApp` on the box | `client/core/tests/meetings.rs`, `tests/page/client.mjs` |
 | the app for the computer: asking, dictating, meetings, kids mode on one screen, older conversations and what they were about | `client/desktop/ui/modes.js`, `conversations`, `Summaries` in `kiste/conversation.py` | `tests/page/client.mjs` |
 | the app for the computer: dictations, the switch that turns everything into text | `client/desktop/ui/dictation.js`, `Dictates` in `client/core/src/engine.rs`, the texts at the server: `Texts` in `kiste/dictation.py` | `tests/page/client.mjs`, `client/core/tests/stories.rs` |
+| the app for the computer: its designs, made from those of the box | `client/designs.py` writes `client/desktop/ui/designs.js`, `design.js` | `tests/server/test_static.py`, `tests/page/client.mjs` |
 | the app for the computer: window, settings, key, symbols | `client/desktop`, looks like the screens of the box, `client/desktop/ui` | `tests/page/client.mjs`, with `SHOT=<folder> tests/page/run.sh` it keeps pictures |
 | a setting | read it with `settings.str("table.key", default)`, explain it in `config.example/kiste.toml` | `tests/server/test_settings.py` |
 | recording, sending, reading out on the box | `box/firmware/components/VoiceApp/voice_engine.c` | `tests/box/test_engine.c`: one story each |

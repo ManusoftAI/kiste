@@ -1,7 +1,7 @@
 "use strict";
 const {invoke} = window.__TAURI__.core, {listen} = window.__TAURI__.event;
 const $ = id => document.getElementById(id);
-const LISTEN = ["#ff9f43", "#ff5a36", "#ff3d7f", "#d946ef", "#a855f7"], SPEAK = [...LISTEN].reverse();
+document.documentElement.lang = L === TEXTS.de ? "de" : "en";
 const mac = navigator.userAgent.includes("Mac"), TOP = 62;   // below the buttons of the window and the arrow back
 let view = {state: "ready", answer: []}, shown = "";
 
@@ -115,20 +115,44 @@ function place(now) {
 // ---------------------------------------------------------------- the wave, as wave_draw() in ui_parts.c
 
 let level = 0, frame = 0;
+
+const wave_colors = big => view.about || !["kids", "dictation"].includes(view.dictation ? "dictation" : mode) ? (big ? design.listen : design.speak) : design.looks[view.dictation ? "dictation" : mode];
+
+function wave_lines(g, w, h, phase, colors) {
+  [1, .7, .45].forEach((size, i) => {
+    g.beginPath();
+    for (let x = 0; x <= w; x += 3) {
+      const d = x / w * 2 - 1, y = h / 2 + Math.sin(x * 9 / w + phase * (.5 + i * .12) + i) * (h / 2 - 3) * Math.max(level, .06) * size * (1 - d * d) ** 2;
+      if (x) g.lineTo(x, y); else g.moveTo(x, y);
+    }
+    g.strokeStyle = colors[i];
+    g.globalAlpha = size;
+    g.lineWidth = 3;
+    g.stroke();
+  });
+  g.globalAlpha = 1;
+}
+
 setInterval(() => {
   const big = view.state === "listening";
   if (!big && view.state !== "speaking") return;
   level += ((view.paused ? 0 : view.level) - level) * 0.4;
   frame++;
   const c = $(big ? "wave" : "small"), g = c.getContext("2d"), n = big ? 11 : 15, wide = big ? 13 : 7, gap = big ? 10 : 6;
-  const w = c.width / 2, h = c.height / 2, phase = frame * 0.55, colors = big ? LISTEN : SPEAK;
+  const w = c.width / 2, h = c.height / 2, phase = frame * 0.55, colors = wave_colors(big);
   g.setTransform(2, 0, 0, 2, 0, 0);
   g.clearRect(0, 0, w, h);
+  if (design.wave === "lines") return wave_lines(g, w, h, phase, colors);
   for (let k = 0; k < n; k++) {
     const d = (k - (n - 1) / 2) / (n / 2);
     const shape = (1 - 0.75 * d * d) * (0.62 + 0.38 * Math.sin(k * 1.9 + phase) * Math.cos(k * 0.7 - phase * 0.6));
     const v = wide + (h - wide) * level * shape;
     g.fillStyle = colors[Math.floor(k * colors.length / n)];
+    if (design.wave === "blocks") {   // little squares, one above the other
+      const x = w / 2 - (n * (wide + gap) - gap) / 2 + k * (wide + gap), more = Math.round((v / 2 - wide / 2) / (wide + 3));
+      for (let j = -more; j <= more; j++) g.fillRect(x, h / 2 - wide / 2 + j * (wide + 3), wide, wide);
+      continue;
+    }
     g.beginPath();
     g.roundRect(w / 2 - (n * (wide + gap) - gap) / 2 + k * (wide + gap), h / 2 - v / 2, wide, v, wide / 2);
     g.fill();
@@ -453,7 +477,11 @@ const flip = (name, on, set) => item(name, {on, end: el("span", {className: "swi
 
 function windows() {
   draw(L.window, () => go(home), flip(L.onTop, p.on_top, async on => { await invoke("on_top", {on}); return p.on_top = on; }),
-    flip(L.autostart, p.autostart, async on => p.autostart = await invoke("autostart", {on})));
+    flip(L.autostart, p.autostart, async on => p.autostart = await invoke("autostart", {on})), line("label", L.design), ...design_rows(() => {
+      const at = $("page").scrollTop;
+      windows();
+      $("page").scrollTop = at;
+    }));
 }
 
 function about() {
@@ -473,7 +501,6 @@ $("quota").onclick = () => {
 // ---------------------------------------------------------------- start
 
 document.documentElement.classList.toggle("mac", mac);
-document.documentElement.lang = L === TEXTS.de ? "de" : "en";
 $("again").textContent = L.again;
 invoke("menu", {open: L.open, new: L.fresh, quit: L.quit});
 start_meetings();

@@ -385,6 +385,7 @@
    "answer": "Okay, neues Gespräch.",
    "audio": "answer.m4a",
    "created": "<volatile>",
+   "fixed": true,
    "id": "<id5>",
    "input": "input.wav",
    "new": false,

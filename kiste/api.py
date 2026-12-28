@@ -20,13 +20,12 @@ from starlette.requests import ClientDisconnect
 
 from . import audio as sound
 from . import phone
-from . import commands, conversation, version
+from . import commands, version
 from .commands import DO_FRESH_S
 from .jobs import is_done, now_iso
 from .server import Server
 
 MAX_UPLOAD = 50 * 1024 * 1024
-MOST_JOBS = 600   # so far back the older conversations go
 AUDIO_EXT = {"audio/mp4": ".m4a", "audio/x-m4a": ".m4a", "audio/m4a": ".m4a", "audio/aac": ".aac",
              "audio/wav": ".wav", "audio/x-wav": ".wav", "audio/mpeg": ".mp3", "audio/ogg": ".ogg",
              "audio/opus": ".opus", "audio/webm": ".webm"}
@@ -167,6 +166,7 @@ def create_app(server: Server) -> FastAPI:
         return FileResponse(path, media_type="application/octet-stream", filename=path.name)
 
     @app.post("/api/ask", dependencies=protected)
+    @app.post("/api/kids/ask", dependencies=protected)
     async def ask(
         request: Request,
         audio: Optional[UploadFile] = File(default=None),
@@ -192,6 +192,8 @@ def create_app(server: Server) -> FastAPI:
         after being offline. `new=1` starts a fresh conversation. Waits up to
         `wait` seconds (max 55) for the answer before returning the job state.
         """
+        if kids := of_kids(request):
+            about = inserts = can = None   # only the owner's business
         job_id, job = await existing(id or "", wait)
         if job:
             return public(job, request)
@@ -201,6 +203,8 @@ def create_app(server: Server) -> FastAPI:
         if about and not re.fullmatch(r"[a-z_]{1,20}:[\w-]{1,60}", about):
             raise HTTPException(400, "about must be app:key")
         job = {"id": job_id, "status": "queued", "created": now_iso(), "source": source or "", "new": yes(new or new_q)}
+        if kids:
+            job["kids"] = True
         if interrupted and re.fullmatch(r"[0-9a-f-]{36}", interrupted):   # box: this answer was cut short
             job["cut"] = {"job": interrupted, "heard": max(0, int(heard or 0))}
         if recorded_at and 1767225600 < recorded_at < time.time() + 300:   # box: Unix time, if its clock was set
@@ -282,32 +286,41 @@ def create_app(server: Server) -> FastAPI:
         server.owner.memory.reset()
         return {"ok": True}
 
-    def old_conversations() -> list[dict]:
-        memory = server.owner.memory
-        return conversation.conversations(jobs.recent("", MOST_JOBS), server.owner.brain.capabilities.sessions, memory.idle_min)
+    def of_kids(request: Request) -> bool:
+        """Under /api/kids everything is in the kids mode, whoever speaks. A path of its own: a server that does not know it must not answer as always."""
+        if kids := request.url.path.startswith("/api/kids/"):
+            if not server.kids.could_run():
+                raise HTTPException(409, "the kids mode is not set up")
+        return kids
 
-    def one_conversation(key: str) -> dict:
-        if not (one := next((c for c in old_conversations() if c["id"] == key), None)):
+    def one_conversation(key: str, kids: bool) -> dict:
+        if not (one := next((c for c in server.conversations(kids) if c["id"] == key), None)):
             raise HTTPException(404)
         return one
 
     @app.get("/api/conversations", dependencies=protected)
-    def conversations(limit: int = Query(default=50)) -> dict:
-        """What the owner has talked about, newest first: the first question of each, how many there are, when the last one was."""
-        memory, all_ = server.owner.memory, old_conversations()
-        now = memory.session() or (all_[-1]["id"] if all_ and memory.history() else "")
-        return {"conversations": [{"id": c["id"], "t": c["t"], "n": len(c["turns"]), "title": c["turns"][0]["question"][:200], "on": c["id"] == now}
-                                  for c in all_[::-1][:max(1, min(limit, 200))]]}
+    @app.get("/api/kids/conversations", dependencies=protected)
+    def conversations(request: Request, limit: int = Query(default=50)) -> dict:
+        """What was talked about, newest first: the first question of each, what it was about, how many there are, when the last one was."""
+        kids = of_kids(request)
+        memory, all_ = (server.kids if kids else server.owner).memory, server.conversations(kids)
+        now = memory.session() or (getattr(memory, "older", "") or all_[-1]["id"] if all_ and memory.history() else "")
+        server.summaries.wake()
+        return {"conversations": [{"id": c["id"], "t": c["t"], "n": len(c["turns"]), "title": c["turns"][0]["question"][:200],
+                                   "summary": server.summaries.get(c["id"]), "on": c["id"] == now} for c in all_[::-1][:max(1, min(limit, 200))]]}
 
     @app.get("/api/conversations/{key}", dependencies=protected)
-    def conversation_turns(key: str) -> dict:
-        return one_conversation(key)
+    @app.get("/api/kids/conversations/{key}", dependencies=protected)
+    def conversation_turns(request: Request, key: str) -> dict:
+        return one_conversation(key, of_kids(request))
 
     @app.post("/api/conversations/{key}/continue", dependencies=protected)
-    def continue_conversation(key: str) -> dict:
+    @app.post("/api/kids/conversations/{key}/continue", dependencies=protected)
+    def continue_conversation(request: Request, key: str) -> dict:
         """The next question belongs to it, from whatever device."""
-        turns = one_conversation(key)["turns"]
-        server.owner.memory.go_on(key, [(t["question"], t["answer"]) for t in turns])
+        kids = of_kids(request)
+        turns = one_conversation(key, kids)["turns"]
+        (server.kids if kids else server.owner).memory.go_on(key, [(t["question"], t["answer"]) for t in turns])
         return {"ok": True}
 
     # ------------------------------------------------------------------ answers

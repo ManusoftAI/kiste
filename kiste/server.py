@@ -3,13 +3,14 @@ from __future__ import annotations
 
 import logging
 import threading
+from contextlib import closing
 from pathlib import Path
 
 from . import apps, registry, restart
 from .arrivals import Arrivals
 from .box import Box, settings_for_box
 from .contracts import BrainError, Say, Turn, usage_shape
-from .conversation import HistoryMemory, Interruptions, SessionMemory
+from .conversation import HistoryMemory, Interruptions, SessionMemory, Summaries, conversations
 from .dictation import KEEP_DAYS, Dictation, Texts
 from .jobs import Jobs
 from .lesson import Lesson
@@ -24,6 +25,7 @@ from .words import WordList
 log = logging.getLogger("kiste")
 
 APP_IDLE_MIN = 12 * 60   # a conversation about something, e.g. a meeting: it goes on later the same day
+MOST_JOBS = 600   # so far back the older conversations go
 KIDS_IDLE_MIN = 10   # questions within this time belong to the same conversation
 KIDS_TURNS = 30     # so many of them are remembered: with fewer the same riddles come again
 
@@ -53,6 +55,8 @@ class Server:
                                    WordList(s.config / "words.txt"))
         self.texts = Texts(s.data / "dictations", s.float("dictation.keep_days", KEEP_DAYS))
         self.pipeline.correct, self.pipeline.texts = self.dictation.correct, self.texts
+        self.summaries = Summaries(s.data / "conversations.json", self._sum_up if s.on("owner.summaries", True) and self._quick(self.owner.brain) else None,
+                                   self.conversations)   # not those of the kids: they may have a brain of their own because nothing shall leave the house
         self._memories: dict[Path, object] = {}
         self.apps = apps.load(self._host)
         self.box = Box(s.data, s.path("firmware_dir", s.root / "box/dist"),
@@ -136,9 +140,19 @@ class Server:
         can = brain.capabilities
         return getattr(brain, "read", None) or (None if can.tools or can.web else brain.ask)
 
-    def _quick(self):
+    def conversations(self, kids: bool = False) -> list[dict]:
+        profile = self.kids if kids else self.owner
+        return conversations(self.jobs.recent("", MOST_JOBS), profile.brain.capabilities.sessions, profile.memory.idle_min, kids)
+
+    def _sum_up(self, instructions: str, text: str) -> str:
+        if not self.owner.could_run():
+            raise BrainError("failed", "the brain is not set up")
+        with closing(self._quick(self.owner.brain)(instructions, lambda: (text, 30.0))) as events:
+            return " ".join(e.text for e in events if isinstance(e, Say))
+
+    def _quick(self, brain=None):
         """The brain for a short text somebody waits for, see `quick` in contracts.py. None = it cannot promise to do nothing else."""
-        brain = self._corrector()
+        brain = brain or self._corrector()
         reader = self._reader(brain)
 
         def as_always(instructions, text):
@@ -207,7 +221,7 @@ class Server:
         for app in self.apps.values():
             app.start()
         for target, args in ((self.load_models, ()), (self.box.ping_loop, ()), (restart.watch, (self,)),
-                             (self.texts.purge_loop, ()), (self.kids.diary.purge_loop, (self.jobs.folder, FOREIGN))):
+                             (self.texts.purge_loop, ()), (self.summaries.loop, ()), (self.kids.diary.purge_loop, (self.jobs.folder, FOREIGN))):
             threading.Thread(target=target, args=args, daemon=True).start()
         if not self.owner.brain_ready():
             log.error("the brain is not set up, see the head of kiste/adapters/brain/")

@@ -465,7 +465,8 @@ class Pipeline:
                 self.voices.talked_at = time.time()
             timings["brain"] = round(time.monotonic() - now.answer.asked, 1)
             self.jobs.update(job_id, status="speaking", answer=answer, timings=timings,
-                             **({} if profile.foreign else {"session_id": session}))
+                             **({} if profile.foreign else {"session_id": session}),
+                             **({"older": older} if (older := getattr(profile.memory, "older", "")) else {}))
             t = time.monotonic()
             done = now.answer.reader
             if not answer.strip():
@@ -559,7 +560,7 @@ class Pipeline:
 
     def _fixed(self, job_id: str, answer: str, timings: dict) -> None:
         audio = self.voice.synthesize(answer, self.jobs.dir(job_id) / "answer.m4a")
-        self.jobs.update(job_id, status="done", answer=answer, audio=audio.name, timings=timings)
+        self.jobs.update(job_id, status="done", answer=answer, audio=audio.name, timings=timings, fixed=True)
 
     def _dictation(self, job: dict, text: str) -> Optional[str]:
         """What somebody wants to have written: "Dictate Dear Anna, ...". Only from a program that can insert it."""

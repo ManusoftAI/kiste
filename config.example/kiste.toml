@@ -21,6 +21,7 @@
 # follow_ups = true           # what you say while the brain is still at work reaches it at once, if it can do that: claude-code.
                               # false, or with another brain: it waits until the answer before is finished
 # follow_up_reply = true      # confirm that at once: "Got it, I pass it on."
+# summaries = true            # the list of older conversations shows what each was about. One short question to the brain when a conversation is over
 
 [dictation]
 # correct = true              # the brain corrects what was heard wrong before the text is inserted. It uses the quota like a short question

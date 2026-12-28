@@ -317,6 +317,7 @@
    "answer": "Okay, new conversation.",
    "audio": "answer.m4a",
    "created": "<volatile>",
+   "fixed": true,
    "id": "<id4>",
    "input": "input.wav",
    "new": false,

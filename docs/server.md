@@ -159,6 +159,8 @@ the voice is unchecked and must not delete or send anything because of them. Typ
 
 ## Kids mode
 
+The app for the computer has a button of its own for it: there everybody is answered like a child, whoever speaks, and even while the kids mode is off for other voices.
+
 Say "Kids mode on" or "Kids mode off", it counts at once and only from the owner. Or set `[kids] enabled`; whatever was changed last wins. Then
 other voices get a learning helper instead of a refusal. Claude then runs in a new container for
 every question, without files of the server, without memories, MCP servers or a shell; its only tool is web search.

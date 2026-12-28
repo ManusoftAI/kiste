@@ -47,10 +47,18 @@ is not stored, the text for some days. After a broken connection just send it ag
 ## Older conversations
 
 **`GET /api/conversations?limit=<n>`** lists what the owner has talked about, newest first:
-`{"conversations": [{"id": "…", "t": <Unix time of the last question>, "n": 3, "title": "the first question", "on": true}]}`. `on` is the one the next question
+`{"conversations": [{"id": "…", "t": <Unix time of the last question>, "n": 3, "title": "the first question", "summary": "what it was about", "on": true}]}`. `summary` is empty
+until the conversation has been quiet for some minutes, then show `title`. `on` is the one the next question
 belongs to. Not in there: the kids mode, and conversations about a meeting. Older servers answer 404.
 **`GET /api/conversations/{key}`** is one of them: `{"id": "…", "t": …, "turns": [{"t": …, "question": "…", "answer": "…"}]}`, oldest first.
 **`POST /api/conversations/{key}/continue`**: the next question belongs to this one, from whatever device.
+
+## The kids mode, whoever speaks
+
+**`POST /api/kids/ask`** takes the same as `/api/ask`, but always answers in the [kids mode](server.md#kids-mode), without looking at the voice, also if the owner has not switched it on for
+other voices. `about`, `inserts` and `can` do not count there. For a screen of their own, and to try it out. The path is another one on purpose: an older server answers 404 instead of
+treating the question like one of the owner. 409: no model is set up for the kids mode.
+**`GET /api/kids/conversations?limit=<n>`**, **`GET /api/kids/conversations/{key}`** and **`POST /api/kids/conversations/{key}/continue`** are as above, for what was asked in the kids mode.
 
 ## The job
 

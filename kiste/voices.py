@@ -55,6 +55,8 @@ class VoiceCheck:
             job = self.jobs.load(job_id) or {}
             if job.get("who"):
                 return job["who"]
+            if job.get("kids"):   # asked at their own screen: whoever it is, nobody gets more there than a child
+                return self.jobs.update(job_id, who="kids")["who"]
             if job.get("input") and self.lesson and self.lesson.running(job.get("source") or ""):
                 self.jobs.update(job_id, lesson=True)   # never a question for the brain, whoever is speaking
                 if self.lesson.unchecked:

@@ -140,6 +140,7 @@
    "answer": "Für heute sind alle Fragen aufgebraucht. Morgen geht es weiter!",
    "audio": "answer.m4a",
    "created": "<volatile>",
+   "fixed": true,
    "id": "<id2>",
    "input": "input.wav",
    "new": false,

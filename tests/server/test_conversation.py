@@ -11,7 +11,7 @@ from kiste import speech
 from kiste.adapters.brain import _claude
 from kiste.api import create_app
 from kiste.contracts import BrainError, Done, Say
-from kiste.conversation import HistoryMemory, conversations
+from kiste.conversation import HistoryMemory, Summaries, conversations
 from kiste.lang import de
 from kiste.pipeline import Spoken
 
@@ -205,3 +205,58 @@ def test_brains_without_sessions_have_them_too():
     memory = HistoryMemory(30, turns=1)
     memory.go_on("1", [("F1", "A1"), ("F2", "A2")])
     assert memory.history() == (("F2", "A2"),)
+
+
+def test_after_going_on_the_next_question_stays_in_the_old_one():
+    def job(i, minute, **more):
+        return {"id": str(i), "created": f"2026-12-01T{10 + minute // 60}:{minute % 60:02}:00+00:00", "status": "done", "who": "kids", "transcript": f"F{i}", "answer": f"A{i}", **more}
+    found = conversations([job(1, 0), job(2, 60), job(3, 120, older="1"), job(4, 121), job(5, 122, who="owner"), job(6, 123, fixed=True)], False, 10, kids=True)
+    assert [(c["id"], len(c["turns"])) for c in found] == [("2", 1), ("1", 3)]
+
+
+def test_a_conversation_gets_a_summary_when_it_is_over(tmp_path):
+    asked = []
+
+    def sum_up(_instructions, text):
+        asked.append(text)
+        if "Bombe" in text:
+            raise RuntimeError
+        return ' "Zaun streichen, am besten im\nMärz." '
+
+    def talk(key, *questions, ago=600):
+        return {"id": key, "t": time.time() - ago, "turns": [{"t": 0, "question": q, "answer": "A"} for q in questions]}
+    all_ = [talk("a", "Zaun?"), talk("b", "Bombe?"), talk("c", "Gerade eben?", ago=5)]
+    s = Summaries(tmp_path / "s.json", sum_up, lambda: all_)
+    s.work()
+    s.work()
+    assert (s.get("a"), s.get("b"), s.get("c"), len(asked)) == ("Zaun streichen, am besten im März", "", "", 2)
+    all_[0] = talk("a", "Zaun?", "Und wann?")
+    s.work()
+    assert len(asked) == 3 and "Und wann?" in asked[-1]
+    assert Summaries(tmp_path / "s.json", sum_up, list).get("a")
+    del all_[0]
+    s.work()
+    assert not s.get("a") and not json.loads((tmp_path / "s.json").read_text())
+
+
+def test_kids_mode_whoever_speaks(world):
+    w = world(VOICE_KIDS="off")
+    api = TestClient(create_app(w.server), headers={"Authorization": "Bearer t"})
+    w.pipeline.submit = w.pipeline.process
+    out = api.post("/api/kids/ask?wait=0", data={"text": "Was ist ein Vulkan?", "about": "meetings:1", "can": "4", "does": "open.meetings"}).json()
+    job = w.jobs.load(out["id"])
+    assert (job["who"], w.calls[-1][0], job.get("about"), job.get("can")) == ("kids", "kids", None, None)
+    w.jobs.update(out["id"], created="2026-12-01T10:00:00+00:00")
+    w.kids.memory.older = out["id"]
+    w.voice = (0.9, 3.0)   # clearly the owner
+    api.post("/api/kids/ask?wait=0", files={"audio": ("q.wav", b"RIFF", "audio/wav")})
+    assert w.calls[-1][0] == "kids" and not w.server.kids_switch.on()
+    api.post("/api/ask?wait=0", files={"audio": ("q.wav", b"RIFF", "audio/wav")})
+    assert w.calls[-1][0] == "owner", "only there"
+    kids, own = (api.get(f"/api/{p}conversations").json()["conversations"] for p in ("kids/", ""))
+    assert [(c["title"], c["n"], c["on"]) for c in kids] == [("Was ist ein Vulkan?", 2, True)] and [c["title"] for c in own] == ["Wie spät ist es?"]
+    assert api.get(f"/api/conversations/{kids[0]['id']}").status_code == 404, "never among those of the owner"
+    w.kids.memory.reset()
+    assert api.post(f"/api/kids/conversations/{kids[0]['id']}/continue").json() == {"ok": True} and w.kids.memory.history()[0][0] == "Was ist ein Vulkan?"
+    w.kids.brain.is_ready = False
+    assert api.post("/api/kids/ask", data={"text": "?"}).status_code == 409

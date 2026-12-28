@@ -3,6 +3,7 @@
 // Each has its list of what was before.
 
 const MODES = {ask: {icon: "mic", list: talks}, dictation: {icon: "pen", list: dictated}, meeting: {icon: "people", list: recordings}, kids: {icon: "smile", list: talks}};
+const TABS = ["ask", "dictation", "meeting"], BESIDE = ["kids"];   // a second one has its place on the other side
 let mode = "ask", hidden_modes = JSON.parse(localStorage.getItem("hidden_modes") || "[]");
 
 /// In dictation both keys dictate, whatever the window shows, and in the kids mode everybody is a child, until it is closed.
@@ -15,16 +16,10 @@ function set_mode(to) {
   show(view);
 }
 
-/// Every other way keeps its place. Where the one in use would be is the way back to asking.
 function draw_modes() {
-  const others = Object.keys(MODES).filter(name => name !== "ask" && (name === mode || !hidden_modes.includes(name)));
-  $("left").replaceChildren();
-  $("right").replaceChildren();
-  others.forEach((name, i) => {
-    const to = name === mode ? "ask" : name;
-    $(i % 2 ? "right" : "left").append(el("button", {className: to, onclick: () => set_mode(to)}, el("span", {}, symbol(MODES[to].icon)), L.modes[to]));
-  });
-  $("name").textContent = L.modes[mode];
+  $("modes").replaceChildren(...TABS.map(name => el("button", {textContent: L.modes[name], ariaChecked: name === mode, onclick: () => set_mode(name)})));
+  $("beside").replaceChildren(...BESIDE.filter(name => name === mode || !hidden_modes.includes(name)).map(name =>
+    el("button", {title: L.modes[name], ariaLabel: L.modes[name], ariaChecked: name === mode, onclick: () => set_mode(name === mode ? "ask" : name)}, symbol(MODES[name].icon))));
   icon("ball", MODES[mode].icon);
   $("list").textContent = L.lists[mode];
   $("list").onclick = () => open_page(MODES[mode].list);

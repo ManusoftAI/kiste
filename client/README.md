@@ -22,9 +22,8 @@ in the clipboard and in the window. Otherwise the clipboard is afterwards what i
 
 ### One screen for everything
 
-The big button does what its symbol says, the small ones beside it change that: **Ask** gets an answer, **Dictate** makes text of your words, **Meeting** records a conversation,
-**Kids** answers in the [kids mode](../docs/server.md#kids-mode), whoever speaks. Two fingers to the side change it as well, and Settings → Window says which ones are there. The button
-below leads to what was before: conversations, dictations, recordings, and what was asked in the kids mode. An older conversation shows what it was about; it can be read again, and
+The switch at the top says what becomes of your words: **Ask** gets an answer, **Dictate** makes text of them, **Meeting** records a conversation. Two fingers to the side change it as well.
+The small face beside the big button is the [kids mode](../docs/server.md#kids-mode), whoever speaks; a second click ends it, and Settings → Window can hide it. The button below leads to what was before: conversations, dictations, recordings, and what was asked in the kids mode. An older conversation shows what it was about; it can be read again, and
 **Go on with it** makes the next question belong to it, on the box too. Dictation and the kids mode end when the window is closed.
 
 A click into the window leaves the cursor in the program you are writing in. The window takes the keyboard only for the fields in the settings, or if you open the Kiste itself

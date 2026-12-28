@@ -8,7 +8,7 @@ let view = {state: "ready", answer: []}, shown = "";
 // ---------------------------------------------------------------- the four looks of the box: button, listen, think, text
 
 const LOOKS = {
-  button: ["quota", "where", "open", "mute", "name", "left", "right", "ball", "list", "state", "hint"],
+  button: ["quota", "where", "open", "mute", "modes", "beside", "ball", "list", "state", "hint"],
   listen: ["wave", "state", "hint"],
   think: ["mute", "think", "text", "state", "hint"],
   text: ["text", "hint", "bar"],
@@ -50,9 +50,9 @@ function show(v) {
     if (id === "drag") return true;
     if (id === "again") return v.unsent && now === "button";
     if (["time", "loud", "hold"].includes(id)) return busy && (id === "time" || meet.phase === "recording");
-    if (["left", "right"].includes(id)) return now === "button" && !v.about && v.error !== "setup";   // also with an error, or there would be no way out
-    if (["name", "list"].includes(id) && !frame) return false;
-    if (id === "name") return meet.phase === "idle";   // or there is the time of the recording
+    if (id === "modes") return now === "button" && !v.about && v.error !== "setup";   // also with an error, or there would be no way out
+    if (["beside", "list"].includes(id) && !frame) return false;
+    if (busy && id === "beside") return false;
     if (busy && ["list", "quota", "where", "open"].includes(id)) return false;
     if (id === "leave") return (v.state === "done" && !frame) || (!!v.about && now === "button");
     if (id === "rec") return meet.phase !== "idle" && !busy && now !== "text" && !on("leave");
@@ -95,7 +95,7 @@ function place(now) {
   const frame = $("talk").classList.contains("frame"), low = $("talk").matches(".recording, .saving");
   const y = {button: 300, listen: 56, think: 392, text: 316}[now];
   state.style.top = y + "px";
-  hint.style.top = (frame ? low ? 300 : 272 : now === "listen" ? 390 : now === "text" ? 368 - high : y + state.offsetHeight + (now === "button" ? 3 : 6)) + "px";
+  hint.style.top = (frame ? low ? 376 : 292 : now === "listen" ? 390 : now === "text" ? 368 - high : y + state.offsetHeight + (now === "button" ? 3 : 6)) + "px";
   const question = $("question").style;
   question.textAlign = now === "think" ? "center" : "";
   question.color = now === "think" ? "var(--fg)" : "";
@@ -454,7 +454,7 @@ const flip = (name, on, set) => item(name, {on, end: el("span", {className: "swi
 function windows() {
   draw(L.window, () => go(home), flip(L.onTop, p.on_top, async on => { await invoke("on_top", {on}); return p.on_top = on; }),
     flip(L.autostart, p.autostart, async on => p.autostart = await invoke("autostart", {on})),
-    line("label note", L.onStart), ...Object.keys(MODES).filter(m => m !== "ask").map(m => flip(L.modes[m], !hidden_modes.includes(m), on => offer_mode(m, on))));
+    ...BESIDE.map(m => flip(L.onStart.replace("%", L.modes[m]), !hidden_modes.includes(m), on => offer_mode(m, on))));
 }
 
 function about() {

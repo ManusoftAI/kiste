@@ -62,7 +62,7 @@ for (const locale of ["de-DE", "en-US"]) {
   const shot = async name => { if (SHOT) { await p.waitForTimeout(200); await p.screenshot({path: `${SHOT}/${lang}-${name}.png`}); } };
   // Nothing may be cut off at the side, whatever the language. Only the names of devices are, on the tiles
   const fits = async name => {
-    assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll("#page *, #title, #hint, #state, #name, .side button")].filter(e => e.offsetWidth && e.scrollWidth > e.clientWidth + 1 && !e.matches(".tile .detail, .tile, .tile > div, .item:has(.long) .name"))
+    assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll("#page *, #title, #hint, #state, #modes button")].filter(e => e.offsetWidth && e.scrollWidth > e.clientWidth + 1 && !e.matches(".tile .detail, .tile, .tile > div, .item:has(.long) .name"))
       .map(e => e.textContent)), [], `${lang} ${name}: too long`);
     await shot(name);
   };
@@ -102,7 +102,7 @@ for (const locale of ["de-DE", "en-US"]) {
   await p.click("#back"); await p.waitForSelector("#settings", {state: "hidden"});
 
   // One screen for all three, with a switch
-  const heading = async text => p.waitForFunction(t => document.querySelector("#title").textContent === t, text), to = i => p.click(`.side .${["ask", "dictation", "meeting", "kids"][i]}`);
+  const heading = async text => p.waitForFunction(t => document.querySelector("#title").textContent === t, text), to = i => p.click(i < 3 ? `#modes button >> nth=${i}` : "#beside button");
   const hint = () => p.textContent("#hint");
   await fits("7ask"); await calls();
   await to(2); await p.waitForSelector(".frame.meeting"); await fits("7meeting"); assert.deepEqual(await calls(), ['act {"what":"home"}']);
@@ -232,7 +232,7 @@ for (const locale of ["de-DE", "en-US"]) {
   await p.keyboard.press("Escape"); assert((await p.textContent("#page")).includes("⌃ ⌥ K")); await p.keyboard.press("Escape");
 
   await tile(4); await row(0); await p.waitForSelector('[aria-checked=true]'); await fits("6window");
-  await row(4); await p.waitForFunction(() => !document.querySelector(".side .kids")); await row(4); await p.waitForFunction(() => document.querySelector(".side .kids"));
+  await row(2); await p.waitForFunction(() => !document.querySelector("#beside button")); await row(2); await p.waitForFunction(() => document.querySelector("#beside button"));
   assert((await calls()).includes('on_top {"on":true}'));
   await p.click("#back"); await tile(5); await p.waitForFunction(() => document.querySelector("#page").textContent.includes("1a2b")); await fits("7about");
   for (let i = 0; i < 2; i++) await p.keyboard.press("Escape");

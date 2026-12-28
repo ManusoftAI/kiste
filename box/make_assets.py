@@ -6,7 +6,7 @@ import math
 import random
 import re
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 
 COMP = Path(__file__).resolve().parent / "firmware" / "components"
 GLASS = COMP / "box_glass" / "assets"
@@ -169,38 +169,6 @@ def boot_kiste():
     return img.resize((BOOT_W, BOOT_H), Image.LANCZOS)
 
 
-# ------------------------------------------------------------------ Round button of a design (box_ui/themes)
-
-BALL_R = 98
-
-
-def ball(size, bg, stops, halo=None, glow=None):
-    """Circle with a diagonal gradient on the ground of the design, with a dark ring or a glow around it."""
-    k = 3
-    c = size * k / 2
-    circle = lambda r: ImageDraw.Draw(m).ellipse([c - r * k, c - r * k, c + r * k, c + r * k], fill=255)
-    img = Image.new("RGB", (size * k, size * k), bg)
-    if halo:
-        m = Image.new("L", img.size, 0)
-        circle(size / 2 - 1)
-        img.paste(Image.new("RGB", img.size, halo), (0, 0), m)
-    if glow:
-        m = Image.new("L", img.size, 0)
-        circle(BALL_R)
-        m = m.filter(ImageFilter.GaussianBlur(11 * k)).point(lambda v: v * 6 // 10)
-        img.paste(Image.new("RGB", img.size, glow), (0, 0), m)
-    small = Image.new("RGB", (64, 64))
-    for y in range(64):
-        for x in range(64):
-            t = min(1, max(0, (x + y - 18) / 90)) * (len(stops) - 1)
-            i = min(int(t), len(stops) - 2)
-            small.putpixel((x, y), lerp(stops[i], stops[i + 1], t - i))
-    m = Image.new("L", img.size, 0)
-    circle(BALL_R)
-    img.paste(small.resize(img.size, Image.BICUBIC), (0, 0), m)
-    return img.resize((size, size), Image.LANCZOS)
-
-
 # ------------------------------------------------------------------ Hintergrund
 
 def background():
@@ -291,12 +259,6 @@ def main():
     boot = COMP.parent / "main/assets/img_boot_kiste.c"
     c_a8(boot_kiste(), "img_boot_kiste", boot, "boot picture")
     boot_kiste().save(boot.with_suffix(".png"))
-    BALLS = {
-        "sunset": ball(236, (0, 0, 0), [(0xFF, 0x9F, 0x43), (0xFF, 0x5A, 0x36), (0xFF, 0x3D, 0x7F), (0xA8, 0x55, 0xF7)], halo=(0x2B, 0x0F, 0x09)),
-        "neural": ball(264, (0x07, 0x09, 0x12), [(0xFF, 0x9D, 0x7A), (0xFF, 0x5A, 0x36), (0xD8, 0x58, 0x6C), (0x7C, 0x5C, 0xFF)], glow=(0xFF, 0x5A, 0x36)),
-    }
-    for name, img in BALLS.items():
-        c_rgb565(img, f"img_ball_{name}", COMP / f"box_ui/assets/img_ball_{name}.c", f"button of the design {name}", random.Random(1))
     print("ok")
 
 

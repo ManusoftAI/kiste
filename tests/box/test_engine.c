@@ -1794,6 +1794,25 @@ static void nothing_to_do(void) { CHECK(!take(), "only after the answer has been
 static void do_it_once(void) { CHECK(take() && !take(), "the command has to come once"); }
 static void wants_a_meeting(void) { strcpy(S->todo, "meeting.start"); }
 
+static void wants_two(void) { strcpy(S->todo, "brightness.down meeting.start"); }
+static void do_both(void)
+{
+    char what[24];
+    CHECK(ve_take_command(what, sizeof(what)) && strcmp(what, "brightness.down") == 0, "the first: %s", what);
+    do_it_once();
+}
+
+DECL(two_commands);
+STORY(two_commands)
+{
+    S->part_s = 5;
+    sim_at(1, wants_two);
+    speak(10, 3);
+    for (int t = 11; t <= 17; t++) sim_at(t, nothing_to_do);
+    sim_at(35, do_both);
+    sim_run(60);
+}
+
 DECL(command_after_the_answer);
 STORY(command_after_the_answer)
 {
@@ -1849,7 +1868,7 @@ int main(int argc, char **argv)
         T(card_fails_in_a_long_recording), T(other_box_asks), T(part_without_an_address), T(wav_with_a_wrong_length),
         T(meeting_in_peace), T(wifi_power_saving_stays_off), T(gong_only_with_the_answer), T(next_part_loaded_while_reading), T(second_question_while_loading_ahead), T(muted_while_loading_ahead),
         T(nothing_said_goes_on_with_the_answer), T(too_short_goes_on_with_the_answer), T(tapped_goes_on_with_the_answer), T(real_question_ends_the_answer),
-        T(talking_looks_for_wifi_at_once), T(talks_about_a_meeting), T(every_topic_starts_empty), T(gong_of_an_app), T(nobody_is_there), T(meeting_waits_for_the_answer), T(command_after_the_answer), T(command_is_forgotten),
+        T(talking_looks_for_wifi_at_once), T(talks_about_a_meeting), T(every_topic_starts_empty), T(gong_of_an_app), T(nobody_is_there), T(meeting_waits_for_the_answer), T(command_after_the_answer), T(two_commands), T(command_is_forgotten),
         T(card_ready_after_the_recording), T(woken_and_sent_at_once), T(woken_and_the_card_is_late), T(woken_and_no_card), T(pressed_before_the_receipt), T(sent_but_never_arrived), T(sent_soon),
         T(many_have_arrived), T(many_asleep), T(many_woken), T(many_not_listed), T(old_server_says_nothing), T(a_single_one_is_not_worth_it),
         T(arrived_muted), T(arrived_muted_and_dark), T(arrived_in_the_dark), T(arrived_interrupted), T(arrived_with_a_new_question),

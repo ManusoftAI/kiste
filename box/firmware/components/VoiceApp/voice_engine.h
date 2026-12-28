@@ -53,7 +53,7 @@ bool ve_use_server(int id);
 // Something else needs the microphone for long (meeting): no recording, no gong, no deep sleep, no update until false.
 // Answers that come meanwhile are announced afterwards. false = not now: a question or answer is running
 bool ve_set_aside(bool on);
-// What was asked for by voice and has to be done by the box ("meeting.start"), once, as soon as the answer has been read out.
+// What was asked for by voice and has to be done by the box ("meeting.start"), one after the other, each once, as soon as the answer has been read out.
 // Forgotten if a new question comes first
 bool ve_take_command(char *out, size_t n);
 bool ve_aside(void);

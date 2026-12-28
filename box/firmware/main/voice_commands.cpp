@@ -1,5 +1,5 @@
 // Does what was asked for by voice: "start a meeting", "open the settings", "louder". The server understands the sentence and
-// names one of these (kiste/commands.py), everything else is ignored. A new one needs a higher number for `can` in
+// names one of these (kiste/commands.py), everything else is ignored. Several come one after the other. A new one needs a higher number for `can` in
 // voice_engine.c, so that the server does not promise anything to an older box.
 #include "voice_commands.h"
 

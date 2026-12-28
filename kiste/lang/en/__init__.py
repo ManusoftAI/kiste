@@ -77,6 +77,7 @@ _KIDS = r"\b(?:kid'?s?'?|child(?:ren)?(?:'?s)?)\W?\s*mode\b"
 _ONLY = (r"^\W*(?:(?:hey|kiste|please|make|turn|speak|talk|can|could|you|be|get|a|bit|little|much|again|it|the)\W+)*")
 _SCREEN = r"(?:display|screen)\W+(?:(?:please|a|bit|little|much|again)\W+)*"
 _END = r"(?:\W+please)*\W*$"
+_MORE = r"|\b(?:louder|quieter|brighter|darker|dimmer|volume)\b"   # two wishes at once: the brain does both
 COMMANDS = {
     "learn": ((r"\b(?:(?:re)?learn|get\s+to\s+know|memori[sz]e|remember)\b", r"\bmy\s+voice\b(?!\s+(?:part|mail|message))"), _ASKING + r"|\b(?:is|are|song)\b"),
     "new": ((r"\b(?:(?:new|different)\s+(?:conversation|chat|topic)|start\s+over)\b", r"\b(?:start\w*|begin|open|make|let's|please|want|switch|change)\b"),
@@ -86,12 +87,12 @@ COMMANDS = {
     "kids_state": ((_KIDS, r"\b(?:is|are)\b"), r"\b(?:how|what|why|when|who|for|if|good|safe)\b"),
     # what the box does, see BOX in kiste/commands.py
     "do_meeting": ((r"\bmeeting\b(?!\W?(?:app|list))", r"\b(?:start\w*|begin|record\w*)\b"),
-                   _ASKING + r"|\b(?:is|are|calendar|appointment|at|until|tomorrow|later|with|for|about|of|open)\b"),
+                   _ASKING + _MORE + r"|\b(?:is|are|calendar|appointment|at|until|tomorrow|later|with|for|about|of|open)\b"),
     "do_meetings": ((r"\b(?:meetings|meeting\W?(?:app|list))\b", r"\b(?:open|show|go|start)\b"),
-                    _ASKING + r"|\b(?:is|are|calendar|appointments?|today|yesterday|week|tomorrow|with|for|about|of|at)\b"),
-    "do_settings": ((r"\bsettings\b", r"\b(?:open|show|go)\b"), _ASKING + r"|\b(?:is|are|of|for|in)\b"),
-    "do_setup": ((r"\b(?:qr\W?code|set\W?up)\b", r"\b(?:open|show|start)\b"), _ASKING + r"|\b(?:is|are|of|guests?|for\s+(?!(?:the\s+)?set))\b"),
-    "do_home": ((r"\b(?:home|start)\s+(?:screen|page)\b", r"\b(?:open|show|go|back)\b"), _ASKING + r"|\b(?:is|are|of)\b"),
+                    _ASKING + _MORE + r"|\b(?:is|are|calendar|appointments?|today|yesterday|week|tomorrow|with|for|about|of|at)\b"),
+    "do_settings": ((r"\bsettings\b", r"\b(?:open|show|go)\b"), _ASKING + _MORE + r"|\b(?:is|are|of|for|in)\b"),
+    "do_setup": ((r"\b(?:qr\W?code|set\W?up)\b", r"\b(?:open|show|start)\b"), _ASKING + _MORE + r"|\b(?:is|are|of|guests?|for\s+(?!(?:the\s+)?set))\b"),
+    "do_home": ((r"\b(?:home|start)\s+(?:screen|page)\b", r"\b(?:open|show|go|back)\b"), _ASKING + _MORE + r"|\b(?:is|are|of)\b"),
     "do_louder": ((_ONLY + r"(?:louder|volume\s+up|up\s+the\s+volume)" + _END,), r"$^"),
     "do_quieter": ((_ONLY + r"(?:quieter|volume\s+down|down\s+the\s+volume)" + _END,), r"$^"),
     "do_brighter": ((_ONLY + _SCREEN + r"brighter" + _END,), r"$^"),
@@ -214,7 +215,7 @@ that is notes which you keep and find again, follow docs/second-brain.md there
 change any settings yourself
 - you can operate the box yourself when {name} is using it and asks for it, however it was said or misheard: \
 `cd {root} && .venv/bin/python -m kiste do COMMAND`, without announcing it. COMMAND is volume.up, volume.down, brightness.up, brightness.down, \
-open.meetings, open.settings, open.setup (QR code for setting it up), open.home or meeting.start (records a meeting, only if that is clearly wanted). The box \
+open.meetings, open.settings, open.setup (QR code for setting it up), open.home or meeting.start (records a meeting, only if that is clearly wanted). For several wishes call it several times, for "much quieter" twice the same. The box \
 does it as soon as your answer has been read out, so answer briefly, such as "I am recording now." If it says "NOT possible", say why"""
 
 

@@ -1401,7 +1401,7 @@ static bool upload(char *job_id, char *created, const rq_item_t *m, bool from_fi
     int head_len = snprintf(head, sizeof(head),
                             "--%s\r\nContent-Disposition: form-data; name=\"id\"\r\n\r\n%s\r\n"
                             "--%s\r\nContent-Disposition: form-data; name=\"source\"\r\n\r\nbox\r\n"
-                            "--%s\r\nContent-Disposition: form-data; name=\"can\"\r\n\r\n1\r\n"   // commands: main/voice_commands.cpp
+                            "--%s\r\nContent-Disposition: form-data; name=\"can\"\r\n\r\n2\r\n"   // commands: main/voice_commands.cpp
                             "--%s\r\nContent-Disposition: form-data; name=\"device\"\r\n\r\n%s\r\n%s"
                             "--%s\r\nContent-Disposition: form-data; name=\"audio\"; filename=\"box.wav\"\r\n"
                             "Content-Type: audio/wav\r\n\r\n",
@@ -1526,9 +1526,9 @@ static bool part_give_up(const char *id, int part)
 // FA_GONE = the server does not know the job any more.
 // start_after: skip parts that were heard. *heard: afterwards the parts heard completely (absolute),
 // *while_speaking: with FA_INTERRUPTED, whether pressed while reading out (true) or while waiting (false).
-// What the server wants done after its answer ("meeting.start"), see ve_take_command
+// What the server wants done after its answer ("volume.down meeting.start"), see ve_take_command
 #define COMMAND_FRESH_US (20 * 1000000LL)
-static char s_command[24];      // under s_lock
+static char s_command[112];     // under s_lock
 static int64_t s_command_at;
 
 static void command_set(const char *what)
@@ -1545,8 +1545,11 @@ bool ve_take_command(char *out, size_t n)
     const bool wanted = !ve_recording() && esp_timer_get_time() - s_command_at < COMMAND_FRESH_US;   // a new question counts more
     if (wanted && ve_in_use()) return false;   // still reading out
     xSemaphoreTake(s_lock, portMAX_DELAY);
-    strlcpy(out, s_command, n);
-    s_command[0] = 0;
+    const size_t len = strcspn(s_command, " ");
+    snprintf(out, n, "%.*s", (int)len, s_command);
+    const char *rest = s_command + len + strspn(s_command + len, " ");
+    if (wanted) memmove(s_command, rest, strlen(rest) + 1);
+    else s_command[0] = 0;   // the others are not wanted any more either
     xSemaphoreGive(s_lock);
     return wanted;
 }

@@ -86,3 +86,23 @@ def test_unchecked_voice_starts_no_meeting(tmp_path):
     wishes = Wishes(tmp_path)
     wishes.open({"source": "box", "can": 1}, "short", False)
     assert wishes.ask("meeting.start") and wishes.ask("volume.up") is None and wishes.close() == "volume.up"
+
+
+def test_several_wishes(tmp_path):
+    from kiste.do import Wishes
+    wishes = Wishes(tmp_path)
+    wishes.open({"source": "box", "can": 2}, "owner", False)
+    assert [wishes.ask(x) for x in ("brightness.down", "volume.down", "volume.down")] == [None] * 3
+    assert wishes.close() == "brightness.down volume.down volume.down"
+    wishes.open({"source": "box", "can": 2}, "owner", False)
+    assert [bool(wishes.ask("volume.up")) for _ in range(6)] == [False] * 5 + [True]
+    wishes.open({"source": "box", "can": 1}, "owner", False)   # older box
+    assert wishes.ask("brightness.down") is None and "one thing" in wishes.ask("volume.down")
+    assert wishes.close() == "brightness.down"
+
+
+def test_two_wishes_in_one_sentence_go_to_the_brain():
+    from kiste.commands import command
+    from kiste.lang import en
+    assert command("Mach leiser und starte ein Meeting", de) is None and command("Leiser und dunkler bitte", de) is None
+    assert command("Be quieter and start a meeting", en) is None and command("Start a meeting", en) == "do_meeting"

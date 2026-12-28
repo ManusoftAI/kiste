@@ -59,7 +59,7 @@ These the server does by itself, at once and without the language model. The wor
 | Open something on the box | "Open the meetings", "Open the settings", "Show me the QR code", "Go to the start screen" | "Öffne die Meetings", "Öffne die Einstellungen", "Zeig mir den QR-Code", "Geh zum Startbildschirm" |
 | Volume and display of the box | "Louder", "Quieter", "Make the display brighter", "Make the display darker" | "Lauter", "Leiser", "Mach das Display heller", "Mach das Display dunkler" |
 
-The box does its part as soon as it has read out the short answer, and only for your voice. A recording that had to wait for Wi-Fi starts nothing any more. If you say it differently, the agent understands it and lets the box do it, which takes a few seconds longer. For that it has to be able to run commands, as `claude-code` can. A meeting is stopped with the key: while it is being recorded, the box does not listen to questions.
+The box does its part as soon as it has read out the short answer, and only for your voice. A recording that had to wait for Wi-Fi starts nothing any more. If you say it differently, or want several things at once ("The display is too bright, and a bit quieter please"), the agent understands it and lets the box do it, which takes a few seconds longer. For that it has to be able to run commands, as `claude-code` can. A meeting is stopped with the key: while it is being recorded, the box does not listen to questions.
 
 "Could you please learn my voice again?" and "My voice you must learn" are fine. Longer messages and questions about these things go to the agent. So does everything
 else, for example ["Set up a second brain for me"](second-brain.md).

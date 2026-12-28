@@ -81,6 +81,7 @@ _ONLY = (r"^\W*(?:(?:hey|okay|ok|so|die|der|diese|kiste|piste|christe|küste|wir
          r"viel|wieder|die\s+lautstärke|den\s+ton)\W+)*")
 _SCREEN = r"(?:das\s+display|den\s+bildschirm|display|bildschirm)\W+(?:(?:bitte|mal|noch|etwas|ein|bisschen|wenig|viel|wieder)\W+)*"
 _END = r"(?:\W+(?:bitte|machen|stellen|sprechen|reden|werden))*\W*$"
+_MORE = r"|\b(?:lauter|leiser|heller|dunkler)\b"   # two wishes at once: the brain does both
 COMMANDS = {
     "learn": ((r"\b(?:(?:an|ein|kennen)?lern\w*|leine|lehne|merke?|speichere?)\b", r"\b(?:meine?r?\s+stimme|stimme\s+(?:\w+\s+)?\w*lernen)\b"),
               _ASKING + r"|\b(?:ist|sind|zu|lied|text)\b"),
@@ -92,13 +93,13 @@ COMMANDS = {
     "kids_state": ((_KIDS, r"\b(?:ist|bist|läuft)\b"), r"\b(?:wie|was|warum|wieso|wann|wer|für|wenn|gut|sicher)\b"),
     # what the box does, see BOX in kiste/commands.py
     "do_meeting": ((r"\b(?:meeting|besprechung|sitzung)\b(?!\W?(?:app|liste))", r"\b(?:start\w*|beginn\w*|fang\w*|anfangen|nimm|aufnehmen|aufzunehmen|(?:auf|mit)(?:zu)?zeichn\w*|zeichne\w*|mitschneiden)\b"),
-                   _ASKING + _LATER + r"|\b(?:kalender|termin\w*|mit\s+(?!(?:de[mr]|einem|einer)\s+(?:meeting|besprechung|sitzung))|für|über|von|öffne)\b"),
+                   _ASKING + _MORE + _LATER + r"|\b(?:kalender|termin\w*|mit\s+(?!(?:de[mr]|einem|einer)\s+(?:meeting|besprechung|sitzung))|für|über|von|öffne)\b"),
     "do_meetings": ((r"\b(?:meetings|besprechungen|meeting\W?(?:app|liste))\b", r"\b(?:öffne\w*|zeig\w*|geh\w*|start\w*)\b"),
-                    _ASKING + _LATER + r"|\b(?:kalender|termin\w*|heute|gestern|woche|mit|für|über|von)\b"),
-    "do_settings": ((r"\beinstellungen\b", r"\b(?:öffne\w*|zeig\w*|geh\w*)\b"), _ASKING + _LATER + r"|\b(?:von|vom|der|für|im)\b"),
+                    _ASKING + _MORE + _LATER + r"|\b(?:kalender|termin\w*|heute|gestern|woche|mit|für|über|von)\b"),
+    "do_settings": ((r"\beinstellungen\b", r"\b(?:öffne\w*|zeig\w*|geh\w*)\b"), _ASKING + _MORE + _LATER + r"|\b(?:von|vom|der|für|im)\b"),
     "do_setup": ((r"\b(?:qr\W?code|einrichtung\w*|einrichten)\b", r"\b(?:öffne\w*|zeig\w*|start\w*)\b"),
-                 _ASKING + _LATER + r"|\b(?:von|vom|gast\w*|gäste\w*|für\s+(?!(?:die\s+)?einricht))\b"),
-    "do_home": ((r"\b(?:startbildschirm|startseite|hauptbildschirm)\b", r"\b(?:öffne\w*|zeig\w*|geh\w*|zurück)\b"), _ASKING + _LATER + r"|\b(?:von|vom|der)\b"),
+                 _ASKING + _MORE + _LATER + r"|\b(?:von|vom|gast\w*|gäste\w*|für\s+(?!(?:die\s+)?einricht))\b"),
+    "do_home": ((r"\b(?:startbildschirm|startseite|hauptbildschirm)\b", r"\b(?:öffne\w*|zeig\w*|geh\w*|zurück)\b"), _ASKING + _MORE + _LATER + r"|\b(?:von|vom|der)\b"),
     "do_louder": ((_ONLY + r"lauter" + _END,), r"$^"),
     "do_quieter": ((_ONLY + r"leiser" + _END,), r"$^"),
     "do_brighter": ((_ONLY + _SCREEN + r"heller" + _END,), r"$^"),
@@ -225,7 +226,7 @@ stell nichts selbst um
 - du kannst die Kiste selbst bedienen, wenn {name} sie gerade benutzt und darum bittet, egal wie es gesagt oder verhört wurde ("die Kiste machen wir \
 leiser"): `cd {root} && .venv/bin/python -m kiste do BEFEHL`, ohne Ankündigung vorher. BEFEHL ist volume.up, volume.down, brightness.up, \
 brightness.down, open.meetings, open.settings, open.setup (QR-Code zum Einrichten), open.home oder meeting.start (nimmt ein Meeting auf, nur wenn das klar \
-gewünscht ist). Die Kiste macht es, sobald deine Antwort vorgelesen ist, also antworte nur kurz, etwa „Ich nehme jetzt auf.“. Steht da „NOT possible“, sag, warum"""
+gewünscht ist). Bei mehreren Wünschen ruf es mehrmals auf, für „viel leiser“ auch zweimal dasselbe. Die Kiste macht es, sobald deine Antwort vorgelesen ist, also antworte nur kurz, etwa „Ich nehme jetzt auf.“. Steht da „NOT possible“, sag, warum"""
 
 
 def diary_hint(name, folder) -> str:

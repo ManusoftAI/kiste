@@ -29,7 +29,7 @@ typedef struct {   // survives a simulated restart (shared memory)
     bool alone;                       // the alarm woke the box, nobody is there
     char who[12];                     // the server sorts the next recording like this
     int parts;                        // parts of the answer to the next recording
-    char todo[24];                    // the server wants this done after the answer
+    char todo[112];                   // the server wants this done after the answer
     bool say_nothing;                 // the server hears nothing in the next recording
     int part_s;                       // each of them this many seconds long, 0 = 1
     int64_t sound_at, worst_gap;      // last sound, longest silence between two sounds (us)

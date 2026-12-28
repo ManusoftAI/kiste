@@ -23,6 +23,9 @@ public:
     // Opens the app for a conversation of its own about something, see ve_talk_about, and records the first question
     // at once. It ends when the app is left: the left key then leads back to the app that opened it
     static void openAbout(const char *about, const char *title);
+    // Before something else is opened by voice: the question was asked in the dark, and the voice app would open on top
+    // of it as soon as the display goes on
+    static void stayBack(void);
     void drop_recording(void);   // leaving the app: a recording must not go on unseen
     // Woken from deep sleep by the side key: call at the very beginning of app_main. Starts voice engine
     // and key as soon as the audio chips are ready (~0.8 s), while the display still needs ~2.5 s.

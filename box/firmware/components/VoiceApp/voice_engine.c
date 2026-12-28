@@ -121,7 +121,7 @@ static bool s_rq_ready;                  // queue on the card has been read
 static void (*s_fg_cb)(void);
 static char s_last[40];                  // "created" of the last answer that is done (NVS)
 static bool s_gong;                      // a gong before the next part of the answer (box was dark)
-static bool s_fg_pending;                // bring the voice app to the front as soon as somebody wakes the display
+static volatile bool s_fg_pending;                // bring the voice app to the front as soon as somebody wakes the display
 // Interrupting without loss: answers the box was still waiting for when the key was pressed again are read out
 // in order after the new recording (first the old ones, then the new one). Who interrupts while an answer is read
 // out has stopped it on purpose: the rest is not caught up, but the server tells the model what was not heard.
@@ -301,6 +301,7 @@ void ve_set_foreground_cb(void (*cb)(void)) { s_fg_cb = cb; }
 
 static volatile bool s_aside;   // the microphone belongs to the meeting app
 bool ve_aside(void) { return s_aside; }
+void ve_stay_back(void) { s_fg_pending = false; }
 
 // Wi-Fi power saving is off as long as the box is awake, it is asleep two minutes later anyway. At one access point the
 // box sometimes got nothing for minutes although connected, another client there did (24 Dec 2026). Switching with every

@@ -1,4 +1,5 @@
 // Voice app for the box (Brookesia). Flow/network/audio are in voice_engine.c.
+#include <atomic>
 #include <cstdio>
 #include "box_lang.h"
 #include <cstring>
@@ -674,6 +675,14 @@ void VoiceApp::leftKey(void *)
     }
 }
 
+static std::atomic<bool> s_open_pending{false};   // used in the dark: voice app to the front as soon as the display goes on
+
+void VoiceApp::stayBack(void)
+{
+    s_open_pending = false;
+    ve_stay_back();
+}
+
 void VoiceApp::buttonTask(void *arg)
 {
     // stable = released: if the key is already pressed at the start (waking up from
@@ -682,12 +691,11 @@ void VoiceApp::buttonTask(void *arg)
     int64_t sampled_at = esp_timer_get_time();
     // Woken from deep sleep by the side key and already released (short press): treat it like a short
     // press with a dark box -> recording runs until the next press (pling as soon as the microphone runs).
-    bool open_pending = false;   // used in the dark: voice app to the front as soon as the display goes on
     if (box_power_woke_by_key() && sampled == 1 && _instance) {
         box_power_keep_dark();
         _instance->keyDown();
         _instance->keyUp();
-        open_pending = true;
+        s_open_pending = true;
     }
     int home_stable = 1, home_sampled = 1;
     bool left_pending = false;
@@ -695,11 +703,10 @@ void VoiceApp::buttonTask(void *arg)
     for (;;) {
         int64_t t = esp_timer_get_time();
 
-        if (open_pending && box_power_screen() != BOX_SCREEN_OFF && _instance &&
+        if (s_open_pending && box_power_screen() != BOX_SCREEN_OFF && _instance &&
             esp_lv_adapter_lock(20) == ESP_OK) {
-            _instance->openSelf();
+            if (s_open_pending.exchange(false)) _instance->openSelf();   // stayBack() may have come while waiting for the lock
             esp_lv_adapter_unlock();
-            open_pending = false;
         }
 
         // left key: one step back. If the display is off, it only goes on, because nobody sees what they are leaving
@@ -737,14 +744,14 @@ void VoiceApp::buttonTask(void *arg)
                 // read out or waited for (follow-up); the interrupted answer does not get lost.
                 if (box_power_screen() == BOX_SCREEN_OFF) {
                     box_power_keep_dark();
-                    open_pending = true;
+                    s_open_pending = true;
                     self->keyDown();
                 } else {
                     self->keyDown();   // first of all: drawing (long text) and updates sometimes hold the LVGL lock for long
                     box_power_wake();
                     // The key always belongs to the voice app: open it from everywhere. Above, as soon as the display is free:
                     // waiting for it here made a short press look like a long one, and the recording ended at once
-                    open_pending = true;
+                    s_open_pending = true;
                 }
             } else if (self) {
                 self->keyUp();

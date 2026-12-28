@@ -57,6 +57,8 @@ bool ve_set_aside(bool on);
 // Forgotten if a new question comes first
 bool ve_take_command(char *out, size_t n);
 bool ve_aside(void);
+// Something else was opened by voice: do not bring the voice app to the front when the display goes on
+void ve_stay_back(void);
 // From now on the questions are about something from an app ("meetings:<id>"): a conversation of its own at the server.
 // title is shown meanwhile, a finished conversation about something else disappears. Ends with NULL, or by itself 10 min after the last word: a later question means something else
 void ve_talk_about(const char *about, const char *title);

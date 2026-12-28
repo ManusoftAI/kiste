@@ -239,6 +239,22 @@ def test_keys_always_get_their_memory():
         assert not re.findall(r"^ *xTaskCreate(?!Static)\w*\(", (COMP / name).read_text(), re.M), f"{name}: nobody notices when there is no memory"
 
 
+def test_what_is_opened_by_voice_is_not_covered():
+    """"Start a meeting" with a dark box: the light went on, the voice app opened on top of the meeting, and because the
+    keys do nothing while it records, there was no way back to it."""
+    commands = (ROOT / "box/firmware/main/voice_commands.cpp").read_text()
+    show = commands[commands.index("static void show(void)"):]
+    show = show[:show.index("\n}")]
+    assert 0 < show.index("VoiceApp::stayBack()") < show.index("box_power_wake()")
+    others = commands.replace(show, "")
+    assert re.findall(r"box_power_wake\(\);(.*)", others) == ["   // dimmed, it would start from the wrong value"], "use show()"
+    keys = (COMP / "VoiceApp/VoiceApp.cpp").read_text()
+    assert "if (s_open_pending.exchange(false)) _instance->openSelf();" in keys
+    meeting = (COMP / "MeetingApp/MeetingApp.cpp").read_text()
+    behind = meeting[meeting.index("if (!in_front(timer)) {"):meeting.index("if (const int wish = s_wish)")]
+    assert "st.state != MEET_IDLE" in behind and "sendAppEvent" in behind
+
+
 def test_branch_build_removes_what_was_removed():
     """The build folder kept deleted components and compiled them."""
     assert re.search(r"^rsync .*--delete\b", (ROOT / "box/branch.sh").read_text(), re.M)

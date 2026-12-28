@@ -12,6 +12,7 @@
 #include "bsp_board_extra.h"
 #include "esp_log.h"
 #if BOX_HAS_VoiceApp
+#include "VoiceApp.hpp"
 #include "voice_engine.h"
 #endif
 #if BOX_HAS_MeetingApp
@@ -23,9 +24,18 @@ using namespace esp_brookesia::apps;
 
 static systems::phone::Phone *s_phone;
 
+// Light on for what was asked for. In this order: with the light, the voice app would come and cover it
+static void show(void)
+{
+#if BOX_HAS_VoiceApp
+    VoiceApp::stayBack();
+#endif
+    box_power_wake();
+}
+
 static void open(systems::base::App *app)
 {
-    box_power_wake();
+    show();
     systems::base::Context::AppEventData ev = {
         .id = app->getId(), .type = systems::base::Context::AppEventType::START, .data = nullptr,
     };
@@ -51,7 +61,7 @@ static void look(lv_timer_t *)
         Settings::requestSetup();
         open(Settings::requestInstance());
     } else if (is("open.home")) {
-        box_power_wake();
+        show();
         if (s_phone->getManager().getActiveApp()) s_phone->sendNavigateEvent(systems::base::Manager::NavigateType::HOME);
         else box_power_go_home();   // from a page with tiles
     }

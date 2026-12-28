@@ -185,6 +185,17 @@ static void refresh(lv_timer_t *timer)
         const ve_state_t is = ve_get_state();
         if (is != was && is == VE_DONE && s_screen == PAGE) meeting_list_ask();
         was = is;
+        // While it records, the keys do nothing but switch on the light: behind another app nobody could stop it
+        static int n;
+        meet_status_t st;
+        meeting_get(&st);
+        if (st.state != MEET_IDLE && n++ % 5 == 0) {   // every 0.5 s, until it is in front
+            auto *app = static_cast<MeetingApp *>(lv_timer_get_user_data(timer));
+            systems::base::Context::AppEventData ev = {
+                .id = app->getId(), .type = systems::base::Context::AppEventType::START, .data = nullptr,
+            };
+            app->getSystemContext()->sendAppEvent(&ev);
+        }
         return;
     }
     if (const int wish = s_wish) {   // not earlier: only now the display belongs to this app

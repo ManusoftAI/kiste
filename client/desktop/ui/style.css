@@ -25,7 +25,7 @@ svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 .low { top: 378px; width: 144px; height: 84px; display: grid; place-items: center; border-radius: 28px; z-index: 2; }
 .low:active { background: var(--pressed); }
 .low > svg { width: 50px; height: 40px; }
-#quota, #leave { left: 24px; } #leave { color: var(--dim); }
+#quota { left: 24px; }
 #more { right: 0; top: 150px; width: 48px; height: 80px; display: grid; place-items: center; color: var(--off); z-index: 2; }
 #more svg { transform: scaleX(-1); height: 20px; }
 .dots { position: absolute; left: 190px; bottom: 0; width: 100px; height: 22px; display: flex; justify-content: center; align-items: center; gap: 8px; z-index: 3; }
@@ -72,7 +72,9 @@ svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 #settings { position: fixed; inset: 0; z-index: 3; background: var(--bg); font-size: 20px; line-height: 26px; }
 #settings header { height: 64px; padding-left: 12px; display: flex; align-items: center; }
 .mac #settings header { padding-left: 146px; }
-#back { width: 44px; height: 56px; display: grid; place-items: center; color: var(--dim); }
+#back, #leave { width: 44px; height: 56px; display: grid; place-items: center; color: var(--dim); }
+#leave { left: 12px; top: 4px; z-index: 2; }   /* where #back is */
+.mac #leave { left: 146px; }
 #title { flex: 1; font: inherit; font-size: 24px; white-space: nowrap; }
 #page { position: absolute; inset: 64px 0 0; padding: 4px 20px 20px; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 10px; }
 #page::-webkit-scrollbar { display: none; }

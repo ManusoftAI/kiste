@@ -161,7 +161,7 @@ function start_meetings() {
   document.addEventListener("visibilitychange", look_at_news);
   $("more").onclick = $("dots").onclick = () => open_page(apps);
   $("rec").onclick = () => open_page(recorder);
-  $("leave").onclick = leave;
+  $("leave").onclick = home_again;
   let turned = 0;   // two fingers to the side, as on the box with one
   addEventListener("wheel", e => {
     if (Math.abs(e.deltaX) < 25 || Math.abs(e.deltaX) < Math.abs(e.deltaY) || Date.now() - turned < 600) return;

@@ -2,7 +2,7 @@
 const {invoke} = window.__TAURI__.core, {listen} = window.__TAURI__.event;
 const $ = id => document.getElementById(id);
 const LISTEN = ["#ff9f43", "#ff5a36", "#ff3d7f", "#d946ef", "#a855f7"], SPEAK = [...LISTEN].reverse();
-const mac = navigator.userAgent.includes("Mac"), TOP = mac ? 62 : 36;   // below the buttons of the window
+const mac = navigator.userAgent.includes("Mac"), TOP = 62;   // below the buttons of the window and the arrow back
 let view = {state: "ready", answer: []}, shown = "";
 
 // ---------------------------------------------------------------- the four looks of the box: button, listen, think, text
@@ -47,8 +47,8 @@ function show(v) {
   const on = id => {
     if (id === "drag") return true;
     if (id === "again") return v.unsent && now === "button";
-    if (id === "rec") return meet.phase !== "idle" && now !== "text";
-    if (id === "leave") return !!v.about && now === "button";
+    if (id === "leave") return v.state === "done" || (!!v.about && now === "button");
+    if (id === "rec") return meet.phase !== "idle" && now !== "text" && !on("leave");
     return LOOKS[now].includes(id) && !(id === "where" && v.unsent) && !(v.about && ["quota", "where", "more", "dots"].includes(id));
   };
   for (const e of $("talk").children) e.classList.toggle("on", on(e.id));
@@ -60,8 +60,8 @@ function show(v) {
     icon(id, v.muted ? "mute" : "loud");
   }
   $("pause").classList.toggle("muted", v.paused);
-  icon("pause", v.state === "done" ? "back" : v.paused ? "play" : "pause");
-  $("pause").style.visibility = v.state === "speaking" || v.state === "done" ? "" : "hidden";
+  icon("pause", v.paused ? "play" : "pause");
+  $("pause").style.visibility = v.state === "speaking" ? "" : "hidden";
   $("small").style.display = v.state === "speaking" ? "" : "none";
   $("middle").querySelector("svg").style.display = v.state === "speaking" ? "none" : "";
   // Only what is new: a selection in the text must survive
@@ -163,7 +163,7 @@ addEventListener("keyup", e => {
   }
 });
 $("mute").onclick = $("mute2").onclick = () => act("mute");
-$("pause").onclick = () => view.state === "done" ? home_again() : act("pause");
+$("pause").onclick = () => act("pause");
 function home_again() {
   if (view.about) leave();
   else act("home");

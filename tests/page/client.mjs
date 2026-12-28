@@ -74,10 +74,10 @@ for (const locale of ["de-DE", "en-US"]) {
   await p.mouse.click(240, 300);
   await p.keyboard.down("Space"); await p.keyboard.up("Space"); await p.keyboard.press("Escape");
   assert.deepEqual(await calls(), ["down", "up", "down", "up", "down", "up", "stop"].map(what => `act {"what":"${what}"}`));
-  // Back from an answer, by the arrow or Escape. While it is read out the same place pauses it
+  // Back from an answer, by the arrow or Escape. While it is read out there is a pause instead
   for (const [state, what] of [["speaking", "pause"], ["done", "home"]]) {
     await p.evaluate(v => tell(v), {...base, state, answer: ["Yes."]});
-    await p.click("#pause"); await p.keyboard.press("Escape");
+    await p.click(state === "done" ? "#leave" : "#pause"); await p.keyboard.press("Escape");
     assert.deepEqual(await calls(), [what, state === "done" ? "home" : "stop"].map(what => `act {"what":"${what}"}`));
   }
   await p.evaluate(v => tell(v), base);
@@ -110,7 +110,7 @@ for (const locale of ["de-DE", "en-US"]) {
   await p.click(".talk"); await p.waitForSelector("#settings", {state: "hidden"});
   assert.deepEqual(await calls(), ['about {"what":"meetings:ccc"}']);
   // The conversation about it, and back to its page: by the arrow, or because nothing was said
-  for (const end of [() => p.click("#pause"), v => p.evaluate(v => tell(v), {...v, state: "ready"})]) {
+  for (const end of [() => p.click("#leave"), v => p.evaluate(v => tell(v), {...v, state: "ready"})]) {
     const v = {...base, about: "meetings:ccc"};
     await p.evaluate(v => tell(v), {...v, state: "listening"});
     if (end.length === 0) await p.evaluate(v => tell(v), {...v, state: "done", answer: ["Anna."]});

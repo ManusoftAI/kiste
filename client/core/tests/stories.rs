@@ -22,6 +22,8 @@ struct Script {
     empty: bool,
     /// It began with "Dictate".
     dictated: &'static str,
+    /// What to do after the answer.
+    wants: &'static str,
     refuse: u16,
 }
 
@@ -152,6 +154,9 @@ fn answer(path: &str, body: &[u8], kiste: &Shared<Kiste>) -> (u16, Vec<u8>) {
                 });
                 if more == "no" && !script.dictated.is_empty() {
                     json["dictated"] = script.dictated.into();
+                }
+                if more == "no" && !script.wants.is_empty() {
+                    json["do"] = script.wants.into();
                 }
                 return (200, json.to_string().into_bytes());
             }
@@ -764,4 +769,27 @@ fn everything_is_a_dictation() {
     sleep(ms(450));
     t.engine.send(Command::Up);
     t.until("the second", |v| v.answer == ["Two."]);
+}
+
+#[test]
+fn does_it_after_the_answer() {
+    let t = table(200, &[Script { wants: "open.meetings server.2", ..parts(2) }, Script { wants: "server.1", ..parts(2) }]);
+    let done: Shared<Vec<String>> = Arc::default();
+    let list = done.clone();
+    t.engine.send(Command::Acts("server open.meetings", Box::new(move |what| list.lock().unwrap().push(what.into()))));
+    t.engine.send(Command::Servers("[1]".into()));
+    t.talk();
+    t.state(State::Speaking);
+    assert!(done.lock().unwrap().is_empty(), "not into the answer");
+    t.state(State::Done);
+    assert_eq!(*done.lock().unwrap(), ["open.meetings", "server.2"]);
+    let asked = t.asked(0);
+    assert_eq!((asked["does"].as_str(), asked["servers"].as_str(), asked["can"].as_str()), ("server open.meetings", "[1]", "4"));
+    // Whoever stops the answer does not want it any more
+    t.talk();
+    t.state(State::Speaking);
+    t.engine.send(Command::Stop);
+    t.until("stopped", |v| v.state != State::Speaking);
+    sleep(ms(300));
+    assert_eq!(done.lock().unwrap().len(), 2);
 }

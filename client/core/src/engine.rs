@@ -22,6 +22,8 @@ const FETCH_TRIES: u32 = 30;
 /// Somebody waits for the text in front of another program.
 const DICTATE_TRIES: u32 = 3;
 
+pub type Doer = Box<dyn Fn(&str) + Send>;
+
 pub enum Command {
     Down,
     Up,
@@ -48,6 +50,10 @@ pub enum Command {
     /// Sends the question again that did not get to the server.
     Again,
     Server(Option<Client>),
+    /// What it can be told to do by voice, and who does it once the answer has been read out.
+    Acts(&'static str, Doer),
+    /// The servers one can change to by voice, as in docs/protocol.md.
+    Servers(String),
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
@@ -109,7 +115,7 @@ enum News {
     Sent,
     Question(String),
     Part { text: String, clip: Clip, empty: bool },
-    End { empty: bool },
+    End { empty: bool, wants: Option<String> },
     Dictated(String),
     Failed(Failure, Option<Ask>),
 }
@@ -130,6 +136,8 @@ struct Talk {
     cut: Option<Box<Talk>>,
     empty: bool,
     end: bool,
+    /// What to do after the answer.
+    wants: Option<String>,
     failed: Option<Failure>,
     unsent: Option<Ask>,
     /// Where the user was, in case it turns out to be a dictation.
@@ -194,6 +202,8 @@ impl Engine {
             dictating: false,
             by: false,
             dictates: false,
+            acts: None,
+            servers: String::new(),
             literal: false,
             pages,
             writing: VecDeque::new(),
@@ -237,6 +247,8 @@ struct Desk {
     by: bool,
     /// Everything is a dictation.
     dictates: bool,
+    acts: Option<(&'static str, Doer)>,
+    servers: String,
     literal: bool,
     /// To the thread that turns them into text, one after the other, so that they keep their order.
     pages: Sender<Page>,
@@ -368,6 +380,8 @@ impl Desk {
                 self.sound.silence();
                 self.clear_error();
             }
+            Command::Acts(does, act) => self.acts = Some((does, act)),
+            Command::Servers(all) => self.servers = all,
         }
     }
 
@@ -536,7 +550,7 @@ impl Desk {
         let about = Some(self.view.about.clone()).filter(|a| !a.is_empty());
         let program = if matches!(question, Question::Wav(_)) { self.cursor.front() } else { None };
         let inserts = if program.is_none() { "" } else if self.literal { "literal" } else { "1" };
-        let ask = Ask { id: id.clone(), question, inserts, new: std::mem::take(&mut self.view.new), about, cut: cut.as_ref().map(|c| (c.id.clone(), c.heard)) };
+        let ask = Ask { id: id.clone(), question, inserts, new: std::mem::take(&mut self.view.new), about, cut: cut.as_ref().map(|c| (c.id.clone(), c.heard)), does: self.acts.as_ref().map_or("", |a| a.0), servers: self.servers.clone() };
         self.start(Talk { id, question: text, cut, program, ..Talk::default() }, Some(ask), 0);
     }
 
@@ -577,8 +591,9 @@ impl Desk {
                 talk.texts.push(text);
                 talk.clips.push_back(clip);
             }
-            News::End { empty } => {
+            News::End { empty, wants } => {
                 talk.empty |= empty;
+                talk.wants = wants;
                 talk.end = true;
             }
             News::Failed(failure, ask) => {
@@ -620,6 +635,9 @@ impl Desk {
             self.view.paused = false;
             self.view.question = std::mem::take(&mut talk.question);
             self.view.answer = std::mem::take(&mut talk.texts);
+            if let (Some(wants), Some((_, act))) = (&talk.wants, &self.acts) {
+                wants.split_whitespace().for_each(act);
+            }
             if let Some(failure) = talk.failed.clone() {
                 self.sound.tone(Tone::Dull);
                 self.failed(&failure);
@@ -727,12 +745,12 @@ impl Work {
         }
         self.tell(News::Sent);
         match self.fetch(after) {
-            Ok(empty) => self.tell(News::End { empty }),
+            Ok((empty, wants)) => self.tell(News::End { empty, wants }),
             Err(failure) => self.tell(News::Failed(failure, None)),
         }
     }
 
-    fn fetch(&mut self, mut after: usize) -> Result<bool, Failure> {
+    fn fetch(&mut self, mut after: usize) -> Result<(bool, Option<String>), Failure> {
         loop {
             let asked = Instant::now();
             // The question is shown as soon as it is understood, and the server only answers early for a part
@@ -743,7 +761,7 @@ impl Work {
                 self.tell(News::Question(text));
             }
             if self.dead() {
-                return Ok(false);
+                return Ok((false, None));
             }
             let empty = next.empty == "yes";
             if next.ready == "yes" {
@@ -754,10 +772,10 @@ impl Work {
             }
             if let Some(text) = next.dictated.filter(|t| !t.is_empty()) {
                 self.tell(News::Dictated(text));
-                return Ok(false);
+                return Ok((false, None));
             }
             if next.more != "yes" {
-                return Ok(empty);
+                return Ok((empty, next.wants));
             }
             if next.ready != "yes" && asked.elapsed() < Duration::from_millis(200) {
                 thread::sleep(Duration::from_millis(200)); // a server that does not wait must not be flooded

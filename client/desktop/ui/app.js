@@ -297,6 +297,7 @@ const called = s => s.name || (local(s.url) ? L.here : L.places[s.place] || L.pl
 async function load() {
   [servers, active] = await invoke("servers");
   icon("where", servers[active]?.place || "other");
+  invoke("called", {names: servers.map(called)});
   show(view);
   usage = null;
   ring();

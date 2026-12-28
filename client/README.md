@@ -20,6 +20,11 @@ It also works with the key for questions, if you begin with "Dictate": "Dictate 
 Dictation never presses Enter. If you have changed to another program meanwhile, or the cursor is in a field for a password, nothing is inserted: the text is
 in the clipboard and in the window. Otherwise the clipboard is afterwards what it was before. The server never keeps the recording, and the text for 7 days.
 
+### By voice
+
+As on the box: "Connect me to the Mac", "Start a meeting", "Show my meetings", "Open the dictations", "Open the settings", "Go to the start screen", on a Mac also
+"Louder" and "Quieter", which change the volume of the computer. It happens as soon as the answer has been read out. While the page with the dictations is open, such a sentence is text like any other.
+
 ### Dictations
 
 The arrow at the right edge leads to the apps, there to **Dictations**: the texts of the last 7 days, from all your devices at this server. A click copies one and shows all of

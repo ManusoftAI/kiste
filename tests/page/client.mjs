@@ -40,6 +40,7 @@ function pretend(base) {   // runs in the page: what main.rs does
   };
   window.__TAURI__ = {core: {invoke: async (n, x) => { calls.push([n, x]); return does[n]?.(x); }}, event: {listen: async (n, f) => { heard[n] = v => f({payload: v}); }}};
   window.tell = v => heard.view(v);
+  window.voice = v => heard.do(v);
   window.heard_hidden = () => heard.hidden();
   window.meet = v => heard.meeting({...meet, ...v});
   window.news = v => heard.news(v);
@@ -154,6 +155,15 @@ for (const locale of ["de-DE", "en-US"]) {
   await p.click(".app:nth-child(2)"); await p.waitForSelector("#note"); await calls();
   await p.evaluate(() => heard_hidden()); await p.waitForSelector("#settings", {state: "hidden"});
   assert((await calls()).includes('dictates {"on":false}'), "nobody would know that both keys still dictate");
+
+  // By voice
+  for (const [what, there] of [["open.dictations", "#note"], ["open.meetings", ".item"], ["meeting.start", "#meet"], ["open.settings", ".tiles"]]) {
+    await p.evaluate(w => voice(w), what); await p.waitForSelector(there);
+  }
+  await calls(); await p.evaluate(() => voice("open.home")); await p.waitForSelector("#settings", {state: "hidden"});
+  assert.deepEqual(await calls(), ['act {"what":"home"}']);
+  await p.evaluate(() => voice("server.2")); await p.waitForTimeout(100);
+  assert((await calls()).some(c => c.startsWith('called {"names":["')));
 
   // The symbol of the server in use leads to the choice, one click changes over
   await p.click("#where"); await p.waitForSelector(".bad"); await fits("1servers");

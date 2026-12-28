@@ -67,6 +67,17 @@ function dictation_show() {
   push.querySelector(".meter i").style.width = (listening ? view.level * 100 : 0) + "%";
 }
 
+/// Asked for by voice, as in `do` of docs/protocol.md.
+function do_it(what) {
+  if (what === "meeting.start") open_page(recorder);
+  else if (what === "open.meetings") open_page(recordings);
+  else if (what === "open.dictations") open_page(dictations);
+  else if (what === "open.settings") settings();
+  else if (what === "open.home") { close(); home_again(); }
+  else if (what.startsWith("server.")) load();
+}
+
 function start_dictations() {
+  listen("do", e => do_it(e.payload));
   listen("hidden", () => { if (page?.texts) close(); });   // nobody would know that both keys still dictate
 }

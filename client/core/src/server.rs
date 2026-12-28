@@ -18,6 +18,9 @@ pub struct Ask {
     pub inserts: &'static str,
     /// An answer the user talked into: its id, and how many parts were heard completely.
     pub cut: Option<(String, usize)>,
+    /// What this device can be told to do by voice, and the servers it can change to, see docs/protocol.md.
+    pub does: &'static str,
+    pub servers: String,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -40,6 +43,9 @@ pub struct Next {
     pub transcript: Option<String>,
     /// It was no question, this belongs where the cursor stands.
     pub dictated: Option<String>,
+    /// To be done after the answer, as in `open.meetings server.2`.
+    #[serde(rename = "do")]
+    pub wants: Option<String>,
 }
 
 /// One line of the list of meetings, see docs/protocol.md.
@@ -136,6 +142,11 @@ impl Client {
         }
         if !ask.inserts.is_empty() {
             field("inserts", "", ask.inserts.as_bytes());
+        }
+        if !ask.does.is_empty() {
+            field("can", "", b"4");
+            field("does", "", ask.does.as_bytes());
+            field("servers", "", ask.servers.as_bytes());
         }
         if ask.new {
             field("new", "", b"1");

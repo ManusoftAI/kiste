@@ -187,6 +187,51 @@ fn use_server(at: usize, app: State<App>) {
     }
 }
 
+/// The window knows what the servers are called, also those without a name.
+#[tauri::command]
+fn called(names: Vec<String>, app: State<App>) {
+    let settings = lock(&app.settings);
+    let all = settings.servers.iter().zip(names).enumerate().take(8).map(|(i, (s, name))| {
+        serde_json::json!({"id": i + 1, "name": name, "place": if s.place == "other" { "" } else { &s.place }, "on": i == settings.active})
+    });
+    app.engine.send(Command::Servers(serde_json::Value::Array(all.collect()).to_string()));
+}
+
+/// What can be asked for by voice, as on the box, see `do` in docs/protocol.md.
+const DOES: &str = if cfg!(target_os = "macos") {
+    "server meeting.start open.meetings open.dictations open.settings open.home volume.up volume.down"
+} else {
+    "server meeting.start open.meetings open.dictations open.settings open.home"
+};
+
+/// After the answer has been read out. The window turns to the page.
+fn do_it(what: &str, handle: &AppHandle) {
+    match what {
+        "volume.up" | "volume.down" => louder(if what == "volume.up" { 12 } else { -12 }),
+        "meeting.start" => {
+            record(true, handle.state(), handle.state());
+            if let Some(window) = handle.get_webview_window("main") {
+                let _ = window.show(); // nobody should be recorded without seeing it
+            }
+        }
+        "open.meetings" | "open.dictations" | "open.settings" | "open.home" => open(handle),
+        _ => {
+            if let Some(id) = what.strip_prefix("server.").and_then(|id| id.parse::<usize>().ok()).filter(|id| *id > 0) {
+                use_server(id - 1, handle.state());
+            }
+        }
+    }
+    let _ = handle.emit("do", what);
+}
+
+/// The volume of the computer, in percent. Some devices have none, such as a screen: then nothing happens.
+fn louder(by: i32) {
+    std::thread::spawn(move || {
+        let script = format!("set volume output volume ((output volume of (get volume settings)) + ({by}))");
+        let _ = std::process::Command::new("osascript").args(["-e", &script]).output();
+    });
+}
+
 #[tauri::command]
 fn remove_server(at: usize, app: State<App>) {
     let mut settings = lock(&app.settings);
@@ -321,6 +366,15 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             let _ = window.show();
         }
     });
+    let acting = handle.clone();
+    engine.send(Command::Acts(
+        DOES,
+        Box::new(move |what| {
+            // Not on the thread of the engine: it must never wait for the settings
+            let (what, handle) = (what.to_string(), acting.clone());
+            let _ = acting.run_on_main_thread(move || do_it(&what, &handle));
+        }),
+    ));
     engine.send(Command::Mute(settings.muted));
     engine.send(Command::Literal(settings.literal));
     for (keys, dictating) in [(&settings.shortcut, false), (&settings.dictate, true)] {
@@ -362,7 +416,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
-            act, about, dictates, dictations, forget_dictation, copy, meeting, record, meetings, view, page, servers, set_server, use_server, remove_server, reachable, server_version, usage, on_top, choose, autostart, shortcut, correct, menu
+            act, about, dictates, called, dictations, forget_dictation, copy, meeting, record, meetings, view, page, servers, set_server, use_server, remove_server, reachable, server_version, usage, on_top, choose, autostart, shortcut, correct, menu
         ])
         .setup(setup)
         .on_window_event(|window, event| {

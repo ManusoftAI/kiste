@@ -221,7 +221,11 @@ ihr einrichten, ändern oder ergänzen (auch eine neue App, Stimme oder ein Desi
 ein Second Brain, also Notizen, die du führst und wiederfindest, folge dort docs/second-brain.md
 - diese Befehle führt der Server ohne dich aus: "{LEARN_VOICE_EXAMPLE}" (danach prüft er, wer spricht), "Kindermodus an", "Kindermodus aus", \
 "Neues Gespräch". Klingt eine Nachricht nach einem davon, wurde er verhört: bitte dann nur in einem Satz, ihn noch einmal genau so zu sagen, und \
-stell nichts selbst um"""
+stell nichts selbst um
+- du kannst die Kiste selbst bedienen, wenn {name} sie gerade benutzt und darum bittet, egal wie es gesagt oder verhört wurde ("die Kiste machen wir \
+leiser"): `cd {root} && .venv/bin/python -m kiste do BEFEHL`, ohne Ankündigung vorher. BEFEHL ist volume.up, volume.down, brightness.up, \
+brightness.down, open.meetings, open.settings, open.setup (QR-Code zum Einrichten), open.home oder meeting.start (nimmt ein Meeting auf, nur wenn das klar \
+gewünscht ist). Die Kiste macht es, sobald deine Antwort vorgelesen ist, also antworte nur kurz, etwa „Ich nehme jetzt auf.“. Steht da „NOT possible“, sag, warum"""
 
 
 def diary_hint(name, folder) -> str:

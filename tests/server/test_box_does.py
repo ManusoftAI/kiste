@@ -42,3 +42,47 @@ def test_only_the_owner_starts_a_meeting(w, voice):
 def test_elsewhere_the_brain_answers(w):
     job = ask(w, "Kiste, starte ein Meeting.", source="iphone")
     assert "do" not in job and len(w.calls) == 1
+
+
+# ------------------------------------------------------------------ the brain wants something
+
+def wants(w, what, said):
+    """The brain runs `kiste do` while it answers."""
+    ask_brain = w.owner.brain.ask
+
+    def ask(turn):
+        said.append(w.pipeline.wishes.ask(what))
+        yield from ask_brain(turn)
+    w.owner.brain.ask = ask
+
+
+def test_brain_lets_the_box_do_it(w):
+    wants(w, "volume.down", said := [])
+    job = ask(w, "Es ist mir gerade ein wenig zu laut geworden hier bei dir.")
+    assert said == [None] and job["do"] == "volume.down" and job["status"] == "done"
+    assert w.pipeline.wishes.ask("volume.down"), "after the answer nothing is taken any more"
+
+
+@pytest.mark.parametrize("fields", [dict(source="iphone"), dict(can=0), dict(recorded_at=1), dict(about="meetings:1")],
+                         ids=["phone", "old firmware", "late", "about a meeting"])
+def test_brain_is_told_why_not(w, fields):
+    wants(w, "meeting.start", said := [])
+    if "recorded_at" in fields:
+        fields = dict(recorded_at=int(time.time()) - 3600)
+    job = ask(w, "Kannst du unser Gespräch jetzt bitte für mich mitschneiden, als Meeting?", **fields)
+    assert "do" not in job and (said and said[0] or "about" in fields)
+
+
+def test_command_line(tmp_path, monkeypatch, capsys):
+    from kiste import do
+    monkeypatch.setenv("KISTE_DATA", str(tmp_path))
+    assert do.main(["volume.down"]) == 1 and "NOT possible" in capsys.readouterr().out
+    do.Wishes(tmp_path).open({"source": "box", "can": 1}, "owner", False)
+    assert do.main(["volume.down"]) == 0 and do.main(["format.card"]) == 2 and do.Wishes(tmp_path).close() == "volume.down"
+
+
+def test_unchecked_voice_starts_no_meeting(tmp_path):
+    from kiste.do import Wishes
+    wishes = Wishes(tmp_path)
+    wishes.open({"source": "box", "can": 1}, "short", False)
+    assert wishes.ask("meeting.start") and wishes.ask("volume.up") is None and wishes.close() == "volume.up"

@@ -211,7 +211,11 @@ extend something about it (also a new app, voice or design), read AGENTS.md ther
 that is notes which you keep and find again, follow docs/second-brain.md there
 - the server carries out these commands without you: "{LEARN_VOICE_EXAMPLE}" (after that it checks who is speaking), "Kids mode on", "Kids mode off", \
 "New conversation". If a message sounds like one of them, it was misheard: then only ask in one sentence to say it again just like that, and do not \
-change any settings yourself"""
+change any settings yourself
+- you can operate the box yourself when {name} is using it and asks for it, however it was said or misheard: \
+`cd {root} && .venv/bin/python -m kiste do COMMAND`, without announcing it. COMMAND is volume.up, volume.down, brightness.up, brightness.down, \
+open.meetings, open.settings, open.setup (QR code for setting it up), open.home or meeting.start (records a meeting, only if that is clearly wanted). The box \
+does it as soon as your answer has been read out, so answer briefly, such as "I am recording now." If it says "NOT possible", say why"""
 
 
 def diary_hint(name, folder) -> str:

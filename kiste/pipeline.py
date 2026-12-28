@@ -12,6 +12,7 @@ from datetime import datetime
 from typing import Callable, Optional, Sequence
 
 from .commands import BOX, CAN_DO, command
+from .do import Wishes
 from .contracts import BrainError, Done, FollowUps, Say, Turn
 from .conversation import Interruptions
 from .jobs import Jobs, is_done
@@ -62,6 +63,7 @@ class Pipeline:
         """topic("app:key") -> apps.Topic, or LookupError with what to say. follow_ups, follow_up_reply: see [owner] in kiste.toml"""
         self.follow_ups = follow_ups and owner.brain.capabilities.follow_ups
         self.follow_up_reply = follow_up_reply
+        self.wishes = Wishes(jobs.folder.parent)   # what the brain lets the box do
         self._running: Optional[Running] = None
         self._waiting: set[str] = set()    # questions of the owner in the queue: nothing said later may overtake them
         self._ahead = threading.Lock()     # what is said while the brain works is taken in one by one
@@ -379,8 +381,11 @@ class Pipeline:
             if profile.diary:
                 entry = profile.diary.question(text)
             now.asked.append(text)
+            if not profile.foreign:
+                self.wishes.open(job, who, bool(more) or self.late(job))
             session = self._ask(profile, prompt, fresh, say, now.follow_ups)
             now.follow_ups.close()   # from here on it stays the same answer
+            todo = None if profile.foreign else self.wishes.close()
             if missed:
                 say(self._missed_recordings(missed))
             job_id, timings, started = now.answer.job_id, now.answer.timings, now.answer.started
@@ -408,10 +413,11 @@ class Pipeline:
                 timings["tts"] = round(time.monotonic() - t, 1)   # what was still left to voice at the end
                 if done.first_audio:
                     timings["first_audio"] = round(done.first_audio - started, 1)
-            self.jobs.update(job_id, status="done", audio=audio.name, timings=timings)
+            self.jobs.update(job_id, status="done", audio=audio.name, timings=timings, **({"do": todo} if todo else {}))
             log.info("job %s done (%s) %s", job_id, profile.name, timings)
         except Exception as e:
             now.follow_ups.close()
+            self.wishes.close()
             with now.lock:
                 answer = now.answer
             if answer:

@@ -73,7 +73,7 @@ while one is playing, then there are no gaps. Errors come as one part, so this l
 the recording (`text` says so): the box then goes on with the answer that was interrupted by it, after the last part that was heard.
 
 `do` in the last message is something the box itself does after reading out: `meeting.start`, `open.meetings`, `open.settings`,
-`open.setup`, `open.home`, `volume.up`, `volume.down`, `brightness.up`, `brightness.down`. It is only there for a minute, never for
+`open.setup`, `open.home`, `volume.up`, `volume.down`, `brightness.up`, `brightness.down`. It comes from a sentence the server knows, or from the agent with `kiste do`. It is only there for a minute, never for
 recordings that had to wait, and only for a client with `source` `box` that has sent `can`. Ignore what you do not know.
 
 The sound itself is at `GET /api/jobs/<id>/parts/<n>`, the whole answer at `GET /api/jobs/<id>/audio` once it is done. It is m4a, or

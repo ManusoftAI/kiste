@@ -96,7 +96,8 @@ pub struct Engine {
 }
 
 enum Input {
-    Command(Command),
+    /// With the moment it was given: opening a microphone may take a second, and a key pressed shortly must not count as held.
+    Command(Command, Instant),
     News(String, News),
     Written(u64, Result<Written, (Failure, Vec<u8>)>),
     Quit,
@@ -107,6 +108,7 @@ enum News {
     Question(String),
     Part { text: String, clip: Clip, empty: bool },
     End { empty: bool },
+    Dictated(String),
     Failed(Failure, Option<Ask>),
 }
 
@@ -128,6 +130,8 @@ struct Talk {
     end: bool,
     failed: Option<Failure>,
     unsent: Option<Ask>,
+    /// Where the user was, in case it turns out to be a dictation.
+    program: Option<i64>,
     wanted: Wanted,
 }
 
@@ -135,11 +139,17 @@ struct Talk {
 struct Page {
     number: u64,
     client: Client,
-    wav: Vec<u8>,
+    what: ToWrite,
     literal: bool,
     /// Where it belongs. None: it comes too late to be inserted.
     program: Option<i64>,
     dead: Arc<AtomicBool>,
+}
+
+enum ToWrite {
+    Wav(Vec<u8>),
+    /// The server has already done its part.
+    Text(String),
 }
 
 struct Written {
@@ -176,6 +186,7 @@ impl Engine {
             client,
             show: Box::new(show),
             began: Instant::now(),
+            at: Instant::now(),
             key: Key::default(),
             recording: None,
             dictating: false,
@@ -195,7 +206,7 @@ impl Engine {
     }
 
     pub fn send(&self, command: Command) {
-        let _ = self.tx.send(Input::Command(command));
+        let _ = self.tx.send(Input::Command(command, Instant::now()));
     }
 }
 
@@ -212,6 +223,8 @@ struct Desk {
     client: Option<Client>,
     show: Box<dyn Fn(&View) + Send>,
     began: Instant,
+    /// When the command was given that is being carried out.
+    at: Instant,
     key: Key,
     recording: Option<Instant>,
     /// What the recording is for, or the last one was.
@@ -237,7 +250,10 @@ impl Desk {
         loop {
             let busy = self.recording.is_some() || !self.talks.is_empty();
             match rx.recv_timeout(Duration::from_millis(if busy { 50 } else { 500 })) {
-                Ok(Input::Command(c)) => self.command(c),
+                Ok(Input::Command(c, at)) => {
+                    self.at = at;
+                    self.command(c);
+                }
                 Ok(Input::News(id, news)) => self.news(&id, news),
                 Ok(Input::Written(number, result)) => self.written(number, result),
                 Err(RecvTimeoutError::Timeout) => {}
@@ -324,7 +340,7 @@ impl Desk {
                     if self.connected() {
                         self.clear_error();
                         let wav = self.unwritten.take().expect("it was there");
-                        self.dictate(wav, None); // the cursor may be anywhere by now
+                        self.dictate(ToWrite::Wav(wav), None); // the cursor may be anywhere by now
                     }
                 } else if self.connected()
                     && let Some(mut talk) = self.unsent.take()
@@ -364,7 +380,7 @@ impl Desk {
     }
 
     fn now(&self) -> u64 {
-        self.began.elapsed().as_millis() as u64
+        self.at.duration_since(self.began).as_millis() as u64
     }
 
     fn connected(&mut self) -> bool {
@@ -446,7 +462,7 @@ impl Desk {
         if self.dictating {
             self.go_on(cut);
             let program = self.cursor.here().ok();
-            self.dictate(wav, program);
+            self.dictate(ToWrite::Wav(wav), program);
         } else {
             self.ask(Question::Wav(wav), String::new(), cut);
         }
@@ -454,11 +470,11 @@ impl Desk {
 
     // ------------------------------------------------------------------ dictation
 
-    fn dictate(&mut self, wav: Vec<u8>, program: Option<i64>) {
+    fn dictate(&mut self, what: ToWrite, program: Option<i64>) {
         let Some(client) = self.client.clone() else { return };
         self.count += 1;
         let wanted = Wanted::default();
-        let _ = self.pages.send(Page { number: self.count, client, wav, literal: self.literal, program, dead: wanted.0.clone() });
+        let _ = self.pages.send(Page { number: self.count, client, what, literal: self.literal, program, dead: wanted.0.clone() });
         self.writing.push_back((self.count, wanted));
     }
 
@@ -503,8 +519,10 @@ impl Desk {
         self.clear_error();
         let id = uuid::Uuid::new_v4().to_string();
         let about = Some(self.view.about.clone()).filter(|a| !a.is_empty());
-        let ask = Ask { id: id.clone(), question, new: std::mem::take(&mut self.view.new), about, cut: cut.as_ref().map(|c| (c.id.clone(), c.heard)) };
-        self.start(Talk { id, question: text, cut, ..Talk::default() }, Some(ask), 0);
+        let program = if matches!(question, Question::Wav(_)) { self.cursor.front() } else { None };
+        let inserts = if program.is_none() { "" } else if self.literal { "literal" } else { "1" };
+        let ask = Ask { id: id.clone(), question, inserts, new: std::mem::take(&mut self.view.new), about, cut: cut.as_ref().map(|c| (c.id.clone(), c.heard)) };
+        self.start(Talk { id, question: text, cut, program, ..Talk::default() }, Some(ask), 0);
     }
 
     fn start(&mut self, mut talk: Talk, ask: Option<Ask>, after: usize) {
@@ -528,10 +546,17 @@ impl Desk {
     }
 
     fn news(&mut self, id: &str, news: News) {
+        if let News::Dictated(text) = news {
+            let Some(at) = self.talks.iter().position(|t| t.id == id && !t.wanted.0.load(Relaxed)) else { return };
+            let talk = self.talks.remove(at).expect("it was there");
+            self.go_on(talk.cut);
+            return self.dictate(ToWrite::Text(text), talk.program);
+        }
         let Some(talk) = self.talks.iter_mut().find(|t| t.id == id && !t.wanted.0.load(Relaxed)) else { return };
         match news {
             News::Sent => talk.sent = true,
             News::Question(text) => talk.question = text,
+            News::Dictated(_) => {}
             News::Part { text, clip, empty } => {
                 talk.empty |= empty;
                 talk.texts.push(text);
@@ -623,14 +648,16 @@ impl Desk {
 
 fn write(pages: Receiver<Page>, cursor: Arc<dyn Cursor>, tx: Sender<Input>) {
     for page in pages {
-        let result = retry(&page.client, &page.dead, DICTATE_TRIES, || page.client.dictate(&page.wav, page.literal));
+        let result = match page.what {
+            ToWrite::Text(text) => Ok(text),
+            ToWrite::Wav(wav) => {
+                retry(&page.client, &page.dead, DICTATE_TRIES, || page.client.dictate(&wav, page.literal)).map(|d| d.text).map_err(|e| (e, wav))
+            }
+        };
         if page.dead.load(Relaxed) {
             continue;
         }
-        let result = match result {
-            Ok(said) => Ok(Written { inserted: !said.text.is_empty() && cursor.write(&said.text, page.program), text: said.text }),
-            Err(failure) => Err((failure, page.wav)),
-        };
+        let result = result.map(|text| Written { inserted: !text.is_empty() && cursor.write(&text, page.program), text });
         if tx.send(Input::Written(page.number, result)).is_err() {
             return;
         }
@@ -708,6 +735,10 @@ impl Work {
                 let clip = Clip::from_wav(&wav).ok_or_else(|| Failure::Refused(200, "no WAV".into()))?;
                 self.tell(News::Part { text: next.text.unwrap_or_default(), clip, empty });
                 after = next.part.max(after + 1);
+            }
+            if let Some(text) = next.dictated.filter(|t| !t.is_empty()) {
+                self.tell(News::Dictated(text));
+                return Ok(false);
             }
             if next.more != "yes" {
                 return Ok(empty);

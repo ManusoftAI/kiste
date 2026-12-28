@@ -9,10 +9,14 @@ The start looks like that of the box: the button to talk, below it the quota of 
 shows it as the box does, another click asks again. The arrow or Escape leads back from an answer.
 
 - Paste the connection that `kiste phone` shows on the server: `http://…/phone#…`. Several servers are possible, one is in use.
-- **Talk: ⌃ ⌥ K.** Hold it, or press it shortly to start and once more to send. Works in every program.
-- **Dictate: ⌃ ⌥ D.** The same, but what you say appears where the cursor is. The server recognises it and lets the brain correct what was misheard,
+- **Talk: ⌃ Space.** Hold it, or press it shortly to start and once more to send. Works in every program.
+- **Dictate: ⌥ Space.** The same, but what you say appears where the cursor is. The server recognises it and lets the brain correct what was misheard,
   punctuation and "uh"; that takes a few seconds. If the brain is too slow or changes too much, you get what was heard. Without correction: Settings → Keys.
-- Both keys can be changed under Settings → Keys.
+- Both keys can be changed under Settings → Keys. On other systems they are Ctrl Alt K and Ctrl Alt D.
+- With a Bluetooth headset the built-in microphone listens, unless the lid is closed: a headset takes a second or more to begin. Settings → Microphone
+  chooses another one, for example if you walk around.
+
+It also works with the key for questions, if you begin with "Dictate": "Dictate Dear Anna, …". That takes a server of the same age.
 
 Dictation never presses Enter. If you have changed to another program meanwhile, or the cursor is in a field for a password, nothing is inserted: the text is
 in the clipboard and in the window. Otherwise the clipboard is afterwards what it was before. The server keeps neither the recording nor the text.

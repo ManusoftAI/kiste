@@ -34,6 +34,10 @@ pub struct Settings {
     file: PathBuf,
 }
 
+/// On Windows and many a Linux, Alt and Space open the menu of a window.
+const TALK: &str = if cfg!(target_os = "macos") { "Control+Space" } else { "Control+Alt+KeyK" };
+const DICTATE: &str = if cfg!(target_os = "macos") { "Alt+Space" } else { "Control+Alt+KeyD" };
+
 impl Default for Settings {
     fn default() -> Self {
         Settings {
@@ -42,8 +46,8 @@ impl Default for Settings {
             link: None,
             on_top: false,
             devices: Devices::default(),
-            shortcut: "Control+Alt+KeyK".into(),
-            dictate: "Control+Alt+KeyD".into(),
+            shortcut: TALK.into(),
+            dictate: DICTATE.into(),
             literal: false,
             muted: false,
             file: PathBuf::new(),

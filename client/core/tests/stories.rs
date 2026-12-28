@@ -20,6 +20,8 @@ struct Script {
     /// Until the first part is there.
     think: u64,
     empty: bool,
+    /// It began with "Dictate".
+    dictated: &'static str,
     refuse: u16,
 }
 
@@ -142,11 +144,14 @@ fn answer(path: &str, body: &[u8], kiste: &Shared<Kiste>) -> (u16, Vec<u8>) {
                 let ready = there > after;
                 let part = if ready { after + 1 } else { after };
                 let more = if there < script.parts || there > part { "yes" } else { "no" };
-                let json = serde_json::json!({
+                let mut json = serde_json::json!({
                     "ready": if ready { "yes" } else { "no" }, "part": part, "more": more, "transcript": format!("question {number}"),
                     "url": format!("http://elsewhere/api/jobs/{id}/parts/{part}"), "text": format!("text {number}.{part}"),
                     "empty": if script.empty { "yes" } else { "" }
                 });
+                if more == "no" && !script.dictated.is_empty() {
+                    json["dictated"] = script.dictated.into();
+                }
                 return (200, json.to_string().into_bytes());
             }
         }
@@ -170,6 +175,8 @@ fn form(body: &[u8]) -> HashMap<String, String> {
 
 struct Ears {
     room: Vec<f32>,
+    /// How long the microphone takes to begin.
+    slow: Duration,
     /// How long a clip takes.
     each: Duration,
     queue: VecDeque<usize>,
@@ -194,6 +201,8 @@ struct Pretend(Shared<Ears>);
 
 impl Sound for Pretend {
     fn listen(&mut self) -> Result<(), &'static str> {
+        let slow = self.0.lock().unwrap().slow;
+        sleep(slow);
         if self.0.lock().unwrap().room.is_empty() { Err("microphone") } else { Ok(()) }
     }
     fn heard(&mut self) -> Result<Clip, &'static str> {
@@ -269,6 +278,7 @@ fn table(each: u64, scripts: &[Script]) -> Table {
     let (kiste, link) = serve(scripts);
     let ears = Arc::new(Mutex::new(Ears {
         room: vec![0.1; 48000],
+        slow: ms(0),
         each: ms(each),
         queue: VecDeque::new(),
         since: Instant::now(),
@@ -682,4 +692,47 @@ fn talking_about_a_meeting() {
     let k = t.kiste.lock().unwrap();
     assert_eq!(k.asked[0]["about"], "meetings:abc");
     assert!(!k.asked[1].contains_key("about"));
+}
+
+#[test]
+fn a_question_that_is_a_dictation() {
+    let t = table(30, &[Script { dictated: "Dear Anna,", ..Script::default() }]);
+    t.talk();
+    let v = t.state(State::Done);
+    assert_eq!((t.written(), v.answer, v.question.as_str()), (vec!["Dear Anna,".to_string()], vec!["Dear Anna,".to_string()], ""));
+    let k = t.kiste.lock().unwrap();
+    assert!(k.asked[0]["inserts"] == "1" && k.dictated.is_empty());
+}
+
+#[test]
+fn a_question_that_is_a_dictation_into_an_answer() {
+    let t = table(200, &[parts(4), Script { dictated: "Dear Anna,", ..Script::default() }]);
+    t.talk();
+    t.state(State::Speaking);
+    t.talk();
+    t.until("written", |_| !t.written().is_empty());
+    let v = t.until("the answer goes on", |v| v.state == State::Done && v.answer.len() == 4);
+    assert_eq!(v.answer[3], "text 1.4");
+}
+
+#[test]
+fn a_question_from_where_nothing_can_be_inserted() {
+    let t = table(30, &[parts(1)]);
+    t.desktop.lock().unwrap().program = Err("system");
+    t.talk();
+    t.state(State::Done);
+    assert!(!t.kiste.lock().unwrap().asked[0].contains_key("inserts"));
+}
+
+#[test]
+fn a_short_press_while_the_microphone_wakes_up() {
+    let t = table(30, &[parts(1)]);
+    t.ears.lock().unwrap().slow = ms(600); // a headset with Bluetooth
+    t.engine.send(Command::Down);
+    t.engine.send(Command::Up);
+    t.until("it goes on", |v| v.state == State::Listening && v.latched);
+    sleep(ms(150));
+    assert_eq!(t.view().state, State::Listening, "it was not held");
+    t.engine.send(Command::Down);
+    t.state(State::Done);
 }

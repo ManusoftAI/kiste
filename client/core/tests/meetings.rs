@@ -105,13 +105,18 @@ struct Room {
 }
 
 fn room(rates: &[u32], comes: Vec<Option<Vec<f32>>>) -> Room {
+    let mut room = closed_room(rates, comes);
+    room.start();
+    room
+}
+
+/// The app is not running yet.
+fn closed_room(rates: &[u32], comes: Vec<Option<Vec<f32>>>) -> Room {
     let folder = std::env::temp_dir().join(format!("kiste-meetings-{:?}-{}", thread::current().id(), std::process::id()));
     let _ = fs::remove_dir_all(&folder);
     let (kiste, link) = serve();
     let ears = Arc::new(Mutex::new(Ears { rates: rates.to_vec().into(), comes: comes.into(), deaf: false }));
-    let mut room = Room { meetings: None, kiste, link, ears, news: Arc::default(), folder };
-    room.start();
-    room
+    Room { meetings: None, kiste, link, ears, news: Arc::default(), folder }
 }
 
 impl Room {
@@ -236,8 +241,7 @@ fn another_microphone_in_the_middle() {
 
 #[test]
 fn the_app_died() {
-    let mut r = room(&[16000], vec![Some(vec![0.1; 16000 * 5])]);
-    r.meetings = None;
+    let mut r = closed_room(&[], vec![]);
     // As it is left behind: a finished piece, and one in the middle of a sample
     let dir = r.folder.join("abc");
     fs::create_dir_all(&dir).unwrap();

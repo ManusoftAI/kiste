@@ -14,6 +14,8 @@ pub struct Ask {
     pub new: bool,
     /// A conversation of its own about something, as in `meetings:<id>`.
     pub about: Option<String>,
+    /// If it begins with "Dictate", its text can be inserted: "1", or "literal" for one that is not corrected. Empty: it cannot.
+    pub inserts: &'static str,
     /// An answer the user talked into: its id, and how many parts were heard completely.
     pub cut: Option<(String, usize)>,
 }
@@ -36,6 +38,8 @@ pub struct Next {
     pub url: String,
     pub text: Option<String>,
     pub transcript: Option<String>,
+    /// It was no question, this belongs where the cursor stands.
+    pub dictated: Option<String>,
 }
 
 /// One line of the list of meetings, see docs/protocol.md.
@@ -129,6 +133,9 @@ impl Client {
         field("device", "", self.device.as_bytes());
         if let Some(about) = &ask.about {
             field("about", "", about.as_bytes());
+        }
+        if !ask.inserts.is_empty() {
+            field("inserts", "", ask.inserts.as_bytes());
         }
         if ask.new {
             field("new", "", b"1");

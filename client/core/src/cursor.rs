@@ -3,6 +3,10 @@ pub trait Cursor: Send + Sync {
     /// The program the user is in. "access": the system does not let us write there yet; it has been asked to.
     /// "system": it cannot be done here.
     fn here(&self) -> Result<i64, &'static str>;
+    /// The same without asking the user for anything. None: it cannot be done here.
+    fn front(&self) -> Option<i64> {
+        self.here().ok()
+    }
     /// Puts the text where the cursor stands, if the user is still in this program. False: it is only in the clipboard.
     fn write(&self, text: &str, program: Option<i64>) -> bool;
 }

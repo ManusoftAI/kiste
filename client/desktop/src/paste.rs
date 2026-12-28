@@ -55,6 +55,10 @@ mod mac {
             Ok(in_front())
         }
 
+        fn front(&self) -> Option<i64> {
+            Some(in_front())
+        }
+
         fn write(&self, text: &str, program: Option<i64>) -> bool {
             autoreleasepool(|_| {
                 let secret = unsafe { IsSecureEventInputEnabled() } != 0;

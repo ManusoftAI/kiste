@@ -2873,7 +2873,8 @@ void ve_init(void)
     if (xTaskCreatePinnedToCoreWithCaps(ahead_task, "voice_ahead", 8192, NULL, 4, &s_ahead_task, 1, MALLOC_CAP_SPIRAM) != pdPASS)
         s_ahead_task = NULL;
     // internal stack: I2S/codec, HTTP and MP3 decoder
-    xTaskCreatePinnedToCore(engine_task, "voice", 16384, NULL, 5, NULL, 1);
+    if (xTaskCreatePinnedToCore(engine_task, "voice", 16384, NULL, 5, NULL, 1) != pdPASS)
+        ESP_LOGE(TAG, "no memory for recording and reading out");
 #if CONFIG_BOX_SYSTEM_SOUNDS
     s_jingle_done = xSemaphoreCreateBinary();
     box_service_set_ota_start_cb(ota_started);
@@ -2894,6 +2895,7 @@ void ve_init(void)
 #endif
 #if BOX_STATUS_REPORT
     // only HTTP, so its stack is in PSRAM (internal RAM is scarce)
-    xTaskCreatePinnedToCoreWithCaps(status_task, "box_status", 6656, NULL, 2, NULL, 1, MALLOC_CAP_SPIRAM);
+    if (xTaskCreatePinnedToCoreWithCaps(status_task, "box_status", 6656, NULL, 2, NULL, 1, MALLOC_CAP_SPIRAM) != pdPASS)
+        ESP_LOGE(TAG, "no memory to report to the server");
 #endif
 }

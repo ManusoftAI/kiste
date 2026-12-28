@@ -227,6 +227,18 @@ def test_panel_commands_hold_the_display_lock():
     assert seen >= 4
 
 
+def test_keys_always_get_their_memory():
+    """After an update the web server once took the last large piece of internal memory. The task of the keys could not be
+    created, nothing said so, and the box could only be switched on and off."""
+    keys = (COMP / "VoiceApp/VoiceApp.cpp").read_text()
+    assert "xTaskCreateStatic(buttonTask," in keys
+    service = (COMP / "box_service/box_service.c").read_text()
+    start = service[service.index("void box_service_start(void)"):]
+    assert "web_start" not in start[:start.index("\n}")]
+    for name in ("VoiceApp/VoiceApp.cpp", "VoiceApp/voice_engine.c", "box_service/box_service.c", "box_service/box_sdlog.c", "box_power/box_power.c"):
+        assert not re.findall(r"^ *xTaskCreate(?!Static)\w*\(", (COMP / name).read_text(), re.M), f"{name}: nobody notices when there is no memory"
+
+
 def test_branch_build_removes_what_was_removed():
     """The build folder kept deleted components and compiled them."""
     assert re.search(r"^rsync .*--delete\b", (ROOT / "box/branch.sh").read_text(), re.M)

@@ -503,23 +503,20 @@ static void wg_task(void *arg)
     }
 }
 
-// While everything starts, the internal memory is in pieces and may have no room for the stack of the web server;
-// a few seconds later there is plenty
-static bool s_web;
+// Not while everything starts: the internal memory is in pieces then, and the stack of the web server took the last
+// large one. Nothing was left for the keys, the box could only be switched on and off. A few seconds later there is plenty
 static bool web_start(void);
-static void web_retry(void)
+static void web_start_later(void)
 {
     for (int i = 0; i < 10; i++) {
-        vTaskDelay(pdMS_TO_TICKS(3000));   // the first attempt is over by then
-        if (s_web) return;
-        s_web = web_start();
-        if (s_web) ESP_LOGI(TAG, "web server started late");
+        vTaskDelay(pdMS_TO_TICKS(3000));
+        if (web_start()) return;
     }
 }
 
 static void ota_task(void *arg)
 {
-    web_retry();
+    web_start_later();
     for (;;) {
         bool reached = true;   // without Wi-Fi or a server there is nothing to hurry for
         if (xEventGroupWaitBits(s_net, BIT_GOT_IP, pdFALSE, pdTRUE, pdMS_TO_TICKS(60000)) & BIT_GOT_IP) {
@@ -677,9 +674,8 @@ void box_service_start(void)
         xEventGroupSetBits(s_net, BIT_GOT_IP);
     }
     // Stack in internal RAM: while flash is written, the cache (and so PSRAM) is off for a moment
-    xTaskCreate(ota_task, "box_ota", 8192, NULL, 3, &s_ota_task);
+    if (xTaskCreate(ota_task, "box_ota", 8192, NULL, 3, &s_ota_task) != pdPASS)
+        ESP_LOGE(TAG, "no memory for updates and the web server");
     // WireGuard: X25519 needs space when it is created, so 8 KB
-    xTaskCreate(wg_task, "box_wg", 8192, NULL, 3, &s_wg_task);
-
-    s_web = web_start();
+    if (xTaskCreate(wg_task, "box_wg", 8192, NULL, 3, &s_wg_task) != pdPASS) ESP_LOGE(TAG, "no memory for WireGuard");
 }

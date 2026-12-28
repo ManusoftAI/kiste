@@ -598,7 +598,8 @@ void VoiceApp::earlyStart()
     }
     requestInstance();
     ve_init();
-    xTaskCreate(early_task, "mv_early", 4096, nullptr, 5, nullptr);
+    if (xTaskCreate(early_task, "mv_early", 4096, nullptr, 5, nullptr) != pdPASS)
+        ESP_LOGE("key", "no memory to listen to the side key early");
 }
 
 void VoiceApp::startButton()
@@ -616,7 +617,11 @@ void VoiceApp::startButton()
         .intr_type = GPIO_INTR_DISABLE,
     };
     gpio_config(&cfg);
-    xTaskCreate(buttonTask, "mv_key", 4096, nullptr, 5, nullptr);
+    // Fixed memory: at the end of the start there was sometimes none left, and both keys were dead until the next start
+    static StackType_t stack[4096];
+    static StaticTask_t task;
+    xTaskCreateStatic(buttonTask, "mv_key", sizeof(stack), nullptr, 5, stack, &task);
+    ESP_LOGI("key", "both keys ready");
 }
 
 void VoiceApp::openAbout(const char *about, const char *title)

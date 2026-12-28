@@ -198,7 +198,8 @@ void box_sdlog_start(void)
         nvs_close(h);
     }
     // internal stack: file system and SD driver
-    xTaskCreatePinnedToCore(sdlog_task, "box_sdlog", 4096, NULL, 2, NULL, 0);
+    if (xTaskCreatePinnedToCore(sdlog_task, "box_sdlog", 4096, NULL, 2, NULL, 0) != pdPASS)
+        ESP_LOGE(TAG, "no memory for the log on the microSD");
 }
 
 // Find earlier starts whose log is not (completely) on the server yet. The card is taken (lease).

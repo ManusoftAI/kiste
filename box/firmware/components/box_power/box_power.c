@@ -661,7 +661,8 @@ void box_power_start(void)
     axp_poll_usb();
     sleep_stats_report();
     s_last_activity_us = esp_timer_get_time();
-    xTaskCreate(power_task, "box_power", 4096, NULL, 4, NULL);
+    if (xTaskCreate(power_task, "box_power", 4096, NULL, 4, NULL) != pdPASS)
+        ESP_LOGE(TAG, "no memory: the PWR key does nothing, the display stays on");
     int dim, dark, sleep;
     cfg_screen_times(&dim, &dark, &sleep);
     ESP_LOGI(TAG, "running: dim %d s, off %d s, deep sleep %d s (battery)", dim, dark, sleep);

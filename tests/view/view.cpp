@@ -14,6 +14,7 @@ const char *cfg_lang(void) { const char *l = getenv("KISTE_LANG"); return l ? l 
 #include "meeting_view.h"
 #include "meeting_list_view.h"
 #include "meeting_page_view.h"
+#include "history_view.h"
 #include "swipe.h"
 }
 #include "touch_queue.h"
@@ -47,7 +48,7 @@ int main(){
   if(mode&&(opened||kinds[TOUCH_LEFT]!=50))bad=1;printf("%s: 50 fast swipes -> app opened %d, left %d, taps %d\n",mode?"new":"old",opened,kinds[TOUCH_LEFT],kinds[TOUCH_TAP]);}
  opened=0;for(int n=0;n<50;n++){touch_put(&q,true,200,150,T);T+=80;touch_put(&q,false,0,0,T);T+=60;lv_indev_read(in);T+=300;}if(opened!=50)bad=1;printf("new: 50 taps -> opened %d\n",opened);
  // --- meeting: a tap starts it, only holding the button for 2 s ends it
- static int starts,stops,lists; r=fresh();meeting_view_create(r,[]{starts++;},[]{stops++;},[]{lists++;});meeting_view_t m={};m.battery=82;m.note=tr("Records until you stop it, also without Wi-Fi");
+ static int starts,stops,lists; r=fresh();meeting_view_create(r,[]{starts++;},[]{stops++;},[]{lists++;});meeting_view_t m={};m.battery=82;m.note=tr("Records until you stop it,\nalso without Wi-Fi");
  auto finger=[&](int ms,int y=264){touch_put(&q,true,240,y,T);for(int k=0;k<ms;k+=100){T+=100;lv_indev_read(in);meeting_view_set(&m);}touch_put(&q,false,0,0,T);T+=60;lv_indev_read(in);T+=300;lv_indev_read(in);meeting_view_set(&m);};
  auto tap=[&](int y){touch_put(&q,true,240,y,T);T+=80;lv_indev_read(in);touch_put(&q,false,0,0,T);T+=60;lv_indev_read(in);T+=300;lv_indev_read(in);};
  meeting_view_set(&m);shot("m1.ppm");finger(100);bool ok=starts==1&&!stops;
@@ -65,6 +66,14 @@ finger(100,440);ok=ok&&lists==1&&starts==1;
  snprintf(w[4].state,sizeof w[4].state,tr("%s, sound for %d days"),tr("Speakers open"),2);
  meeting_list_view_set(w,8,tr("No connection to the server, the list may be old."));shot("l2.ppm");lv_obj_scroll_to_y(lv_obj_get_child(r,1),4000,LV_ANIM_OFF);shot("l3.ppm");meeting_list_view_set(w,7,"");shot("l4.ppm");lv_obj_scroll_to_y(lv_obj_get_child(r,1),0,LV_ANIM_OFF);lv_obj_update_layout(r);tap(66+88+40);ok=ok&&opened_row==1;}
  r=fresh();meeting_page_view_create(r,[]{talks++;});{meeting_page_t p={};p.title="Budget 2027, Dachrinne und Lieferzeit der Rinnenhalter";p.when="13:36  ·  1:02:05";p.state=tr("Speakers open");p.color=UI_WARN;p.talk=true;p.note=tr("Tap and talk: ask about it, have it summarised, filed or deleted, or say \"name the speakers\".");meeting_page_view_set(&p);shot("p1.ppm");tap(310);ok=ok&&talks==1;p.title=tr("Meeting");p.talk=false;p.state=tr("Is being written down …");p.color=UI_DIM;p.note=tr("Only with a connection to the server.");meeting_page_view_set(&p);shot("p2.ppm");tap(310);ok=ok&&talks==1;p.talk=true;p.state=tr("Nobody spoke");p.note=tr("There is nothing to read. Tap and say \"delete it\" if you do not need it.");meeting_page_view_set(&p);shot("p3.ppm");tap(310);ok=ok&&talks==2;}
+ // --- what was before: conversations and dictations
+ {static int row,taps;row=-1;static history_row_t w[6]={};const char*ti[]={"Dachrinne am Gartenhaus: Material und Lieferzeit","Vulkane","Rezept für Linsensuppe mit Kokosmilch und Ingwer für sechs Personen, dazu eine Einkaufsliste","Termine nächste Woche","ZOE","Reifen"};
+ for(int k=0;k<6;k++){strcpy(w[k].text,ti[k]);char q1[24];snprintf(q1,sizeof q1,tr("  ·  %d questions"),k+2);char day[24];snprintf(day,sizeof day,tr("%s, %d %s"),tr_day(k),24,tr_month(11));snprintf(w[k].detail,sizeof w[k].detail,"%s  13:%d%s",day,10+k,q1);w[k].on=k==0;}
+ r=fresh();history_list_create(r,tr("Conversations"),UI_ASK,[](int i){row=i;});history_list_set(w,6,"");shot("h1.ppm");tap(66+100+40);ok=ok&&row==1;
+ r=fresh();history_list_create(r,tr("Dictations"),UI_DICTATION,[](int i){row=i;});for(auto&x:w){x.on=false;if(char*p=strstr(x.detail,"  \xC2\xB7"))*p=0;}history_list_set(w,2,"Deleted after 7 days");shot("h2.ppm");
+ static hp_turn_t u[3];for(auto&x:u){strcpy(x.question,"Wie lang dauert die Lieferung der Rinnenhalter?");strcpy(x.answer,"Ungefähr zwei Wochen, steht in der Bestellung vom 12. Dezember. Bis dahin reicht das alte Stück mit der Klammer.");}
+ for(auto look:{UI_ASK,UI_KIDS}){r=fresh();history_page_create(r,w[0].detail,look,tr("Go on with it"),[]{taps++;});history_page_turns(u,3);shot(look==UI_ASK?"h3.ppm":"h4.ppm");}tap(428);ok=ok&&taps==1;
+ r=fresh();history_page_create(r,w[1].detail,UI_DICTATION,tr("Delete"),[]{taps++;});history_page_note(tr("One moment …"));tap(428);ok=ok&&taps==1;history_page_text(u[0].answer);shot("h5.ppm");tap(428);history_page_button(tr("Delete?"),true);shot("h6.ppm");ok=ok&&taps==2;}
  char mt[16];meeting_time(mt,16,59);ok=ok&&!strcmp(mt,"0:59");meeting_time(mt,16,7325);ok=ok&&!strcmp(mt,"2:02:05");
  printf("meeting: starts %d, stops %d %s\n",starts,stops,ok?"ok":"WRONG");bad|=!ok;
  return bad;}

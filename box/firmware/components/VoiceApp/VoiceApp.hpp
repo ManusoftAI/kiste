@@ -1,5 +1,6 @@
 #pragma once
 
+#include "box_ui.h"
 #include "key_logic.h"
 #include "systems/phone/esp_brookesia_phone_app.hpp"
 
@@ -67,6 +68,7 @@ private:
     lv_obj_t *_corner = nullptr;  // sound, when there is no bar
     lv_obj_t *_corner_label = nullptr;
     int _view = -1;
+    ui_look_t _look = UI_ASK;   // ask, dictate or kids: its colours
     lv_obj_t *_pause = nullptr;
     lv_obj_t *_pause_label = nullptr;
     lv_obj_t *_place = nullptr;   // where the server is, if not at home

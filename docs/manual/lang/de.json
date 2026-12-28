@@ -9,7 +9,7 @@
     ["Zuhören", "Die Antwort kommt Satz für Satz und steht auf dem Display. Noch eine Frage oder etwas vergessen? Einfach wieder drücken, auch mittendrin."]
   ],
   "banner": "Das war die ganze Anleitung. Auf den nächsten Seiten steht nur noch, was du alles sagen kannst.",
-  "hold": "Lieber wie ein Funkgerät? Taste halten, sprechen, loslassen.",
+  "hold": "Lieber wie ein Funkgerät? Taste halten, sprechen, loslassen. Oben auf dem Display wählst du, was aus deinen Worten wird: eine Frage, ein Diktat oder ein Meeting. Darunter steht, was vorher war.",
   "say_title": "Sag es einfach",
   "say_intro": "Fast alles geht per Sprache. Der genaue Wortlaut ist egal: „Kiste, meine Stimme lernen du musst“ klappt auch.",
   "say": [
@@ -38,8 +38,8 @@
   "meeting_title": "Meetings: hinlegen, starten, reden",
   "meeting_intro": "Die Kiste nimmt auf, dein Rechner schreibt mit: wer was gesagt hat, dazu Titel und Protokoll.",
   "meeting_steps": [
-    "<b>Starten</b><br>„Starte ein Meeting“ sagen, oder nach links wischen und „Meeting“ antippen",
-    "<b>Beenden</b><br>„Stopp“ oder die rechte Taste zwei Sekunden halten",
+    "<b>Starten</b><br>„Starte ein Meeting“ sagen, oder oben „Meeting“ antippen und dann den runden Knopf",
+    "<b>Beenden</b><br>Den runden Knopf oder die rechte Taste zwei Sekunden halten",
     "<b>Weggehen</b><br>Ein Gong meldet, wenn alles fertig ist"
   ],
   "meeting_note": "Frag vorher alle, ob das in Ordnung ist: Ohne Einverständnis aufzunehmen ist in Deutschland strafbar. Für eine Stunde Meeting braucht der Rechner etwa 10 bis 20 Minuten. Du brauchst eine microSD-Karte. Namen und Beschlüsse bitte kurz prüfen, die Kiste hört aus der Entfernung nicht alles richtig.",

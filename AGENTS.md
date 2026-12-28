@@ -99,7 +99,8 @@ box or phone ──recording──▶ api.py ─▶ voices.py ─▶ pipeline.py
 | a setting | read it with `settings.str("table.key", default)`, explain it in `config.example/kiste.toml` | `tests/server/test_settings.py` |
 | recording, sending, reading out on the box | `box/firmware/components/VoiceApp/voice_engine.c` | `tests/box/test_engine.c`: one story each |
 | recordings that wait | `box/firmware/components/VoiceApp/rec_queue.c` | `tests/box/test_queue.c` |
-| the start screen, tiles, idle picture | `box/firmware/components/UsageApp/` | `tests/view/view.sh` draws them |
+| the start screen, tiles, idle picture. The switch ask, dictate, meeting, kids: `modes_view.c`; its colours and the button: `ui_look_t`, `ui_ball_create` in `box_ui` | `box/firmware/components/UsageApp/` | `KISTE_LOOKS=1 tests/view/film.sh --stills` draws and taps it |
+| older conversations and dictations on the box | `box/firmware/components/HistoryApp/` | `tests/box/test_history.c`, `tests/view/view.sh` |
 | a settings page | `box/firmware/components/Settings/ui/` | only on the box |
 | the setup page for the phone | `box/firmware/components/box_service/setup.html`, `box_config/setup_api.c` | `tests/page` |
 | texts of the box | English in the code inside `tr("…")`, others in `box/firmware/components/box_config/lang/` | `tests/server/test_static.py` |

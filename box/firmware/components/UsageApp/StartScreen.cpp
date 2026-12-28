@@ -1,9 +1,10 @@
-// Start screen of the box: clock, button to talk, quota, server, settings. The design says whether as one large
-// round button (page_ball), as tiles (page_tiles) or below a large clock (page_clock).
+// Start screen of the box: the switch for what becomes of what is said (modes_view.c), the button for it, the list of what was before,
+// quota, server, settings. The same as the window of the app for the computer. The design says whether with one large round button
+// (page_ball), as tiles (page_tiles) or below a large clock (page_clock).
 //
 // It is a layer of its own above Brookesia's icon grid (lv_layer_top), Waveshare's code stays
-// unchanged, the grid is never seen. Swipe left = pages with large tiles (tiles_view.c), swipe
-// right or BOOT = back.
+// unchanged, the grid is never seen. Swipe left = the next one of the switch, and behind the last one pages with large tiles (tiles_view.c),
+// swipe right = back, BOOT = to the beginning.
 // Swipes are recognised at the touch input itself (press/release), not with LVGL gestures: those ended up
 // at lv_layer_top instead of here.
 // An app opened from here returns to the same page when it is closed.
@@ -23,6 +24,7 @@
 #include "VoiceApp.hpp"
 #include "idle_view.h"
 #include "tiles_view.h"
+#include "modes_view.h"
 #include "swipe.h"
 #include "esp_log.h"
 #include "box_config.h"
@@ -41,7 +43,6 @@ namespace esp_brookesia::apps {
 using systems::base::App;
 using systems::base::Context;
 
-#define SYM_MIC "\xEF\x84\xB0"        // FontAwesome microphone (in the ui_font_*)
 #define SYM_GEAR LV_SYMBOL_SETTINGS
 
 static std::atomic<int> s_page{0};         // 0 = start page, from 1 on the pages with tiles
@@ -50,11 +51,17 @@ static int s_server;                      // server seen last (cfg_server_id)
 static Context *s_ctx;
 static App *s_voice, *s_usage, *s_settings;
 static lv_obj_t *s_first;                            // the start page without the header
-static lv_obj_t *s_with;                             // on the voice button: with which server, if not the first
+static lv_obj_t *s_talk, *s_ball, *s_symbol, *s_word;   // the button to talk: a card with a symbol and a word, or a round one
+static lv_obj_t *s_hint;                             // two lines below its word: what waits, with which server, or what it does
+static lv_obj_t *s_list;                             // word on the button for the list
+static App *s_meeting, *s_lists;                     // may be missing
+static void (*s_meeting_wish)(bool record), (*s_lists_wish)(ui_look_t look);
+static bool s_meets;                                 // the switch is on "meeting". Everything else is known to the voice engine
+static ui_look_t s_look;                             // what is shown
+static char s_with[48], s_wait[64];                  // see s_hint
 static lv_obj_t *s_layer, *s_root, *s_clock, *s_date, *s_card_name;
 static lv_obj_t *s_status, *s_wg, *s_wifi, *s_bat;   // status line at the top right
 static lv_obj_t *s_place;                            // status line: where the server is, if not at home
-static lv_obj_t *s_held;                             // on the voice button: an answer waits for the owner
 static lv_obj_t *s_val[2], *s_sub[2];
 static lv_obj_t *s_mini;                             // design with the round button: the first quota inside a small ring
 static lv_obj_t *s_server_icon;
@@ -76,6 +83,8 @@ static lv_obj_t *label(lv_obj_t *parent, const lv_font_t *font, uint32_t color, 
 
 static void update_clock(void);
 static void update_usage(bool force);
+static void update_hint(void);
+static void pick(ui_look_t look);
 
 static lv_point_t s_down;   // where the finger touched the screen
 
@@ -102,9 +111,22 @@ static void click_cb(lv_event_t *e)
     open_app(static_cast<App *>(lv_event_get_user_data(e)));
 }
 
+static ui_look_t look_now(void)
+{
+    if (s_meets) return UI_MEETING;
+    const ve_mode_t m = ve_get_mode();
+    return m == VE_KIDS ? UI_KIDS : m == VE_DICTATE ? UI_DICTATION : UI_ASK;
+}
+
 // The button to talk: a tap records until the next tap, holding it records until the finger is gone
 static void talk_cb(lv_event_t *e)
 {
+    if (s_meets) {
+        if (lv_event_get_code(e) != LV_EVENT_SHORT_CLICKED) return;
+        s_meeting_wish(true);
+        open_app(s_meeting);
+        return;
+    }
     const bool held = lv_event_get_code(e) == LV_EVENT_LONG_PRESSED;
     if (held) {
         lv_point_t p;
@@ -113,6 +135,13 @@ static void talk_cb(lv_event_t *e)
     }
     VoiceApp::talk(held);
     open_app(s_voice);
+}
+
+static void list_cb(lv_event_t *)
+{
+    if (s_meets) s_meeting_wish(false);
+    else s_lists_wish(look_now());
+    open_app(s_meets ? s_meeting : s_lists);
 }
 
 static void talk_button(lv_obj_t *b)
@@ -128,7 +157,7 @@ static void header_place(void)
     const bool big = s_big && s_page == 0;
     if (big) lv_obj_add_flag(s_clock, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_remove_flag(s_clock, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_align(s_status, big ? LV_ALIGN_TOP_MID : LV_ALIGN_TOP_RIGHT, big ? 0 : -24, big ? 122 : 30);
+    lv_obj_align(s_status, big ? LV_ALIGN_TOP_MID : LV_ALIGN_TOP_RIGHT, big ? 0 : -24, big ? 104 : 30);
 }
 
 static void page_show(void)
@@ -175,6 +204,10 @@ static void indev_cb(lv_event_t *e)
         s_no_tap = kind != TOUCH_TAP;
         static const char *const names[] = {"tap", "swipe left", "swipe right", "neither"};
         ESP_LOGI("start", "touch %d/%d: %s", (int)(p.x - s_down.x), (int)(p.y - s_down.y), names[kind]);
+        if (modes_choosing()) return modes_choose(kind == TOUCH_TAP);   // the tap itself is still to come
+        if (kind != TOUCH_LEFT && kind != TOUCH_RIGHT) return;
+        const ui_look_t now = look_now(), to = s_page ? now : modes_beside(now, kind == TOUCH_LEFT ? 1 : -1, s_meeting);
+        if (to != now) return pick(to);
         if (kind == TOUCH_LEFT && s_page < tiles_pages()) s_page++;
         if (kind == TOUCH_RIGHT && s_page > 0) s_page--;
         page_show();
@@ -187,6 +220,7 @@ static void go_home(void)   // BOOT key without an open app (from the key task, 
 {
     s_page = 0;
     page_show();
+    pick(UI_ASK);
 }
 
 static void update_clock(void)
@@ -234,7 +268,8 @@ static void update_clock(void)
         snprintf(wait, sizeof(wait), "%d %s", held, held == 1 ? tr("answer waiting") : tr("answers waiting"));
     }
     if (ve_has_new()) snprintf(wait, sizeof(wait), tr("New answer"));
-    if (strcmp(lv_label_get_text(s_held), wait) != 0) lv_label_set_text(s_held, wait);
+    strcpy(s_wait, wait);
+    update_hint();
     idle_view_set(lv_label_get_text(s_clock), line, pct >= 0 && pct <= cfg_tune(TUNE_battery_warning) && !chg, wait);
     lv_obj_set_style_text_color(s_bat, lv_color_hex(pct >= 0 && pct <= cfg_tune(TUNE_battery_warning) && !chg ? UI_BAD : UI_FG), 0);
 }
@@ -395,18 +430,77 @@ static void server_check(void)   // switched?
     shown = s;
     s_server = id;
     shown_place = place;
-    char with[48] = "";
+    s_with[0] = 0;
     if (cfg_server() != cfg_server_home() || place == PLACE_WORK) {
-        snprintf(with, sizeof(with), tr("%s  with %s"), ui_place_symbol(place), cfg_server()->name);
+        snprintf(s_with, sizeof(s_with), tr("%s  with %s"), ui_place_symbol(place), cfg_server()->name);
     }
     lv_label_set_text(s_place, place == PLACE_HOME || !cfg_server()->url[0] ? "" : ui_place_symbol(place));
-    lv_label_set_text(s_with, with);
+    update_hint();
     if (!switched) return;
     s_cache_loaded = s_cache_valid = false;
     usage_server_changed();
 }
 
 static void draw(void);
+
+static const char *word_of(ui_look_t look)
+{
+    const bool command = ui_theme()->commands;   // no language: a command
+    switch (look) {
+    case UI_DICTATION: return command ? "> dictate_" : tr("Dictate");
+    case UI_MEETING: return command ? "> record_" : tr("Record");
+    case UI_KIDS: return command ? "> kids_" : tr("Kids");
+    default: return command ? "> ask_" : tr("Ask");
+    }
+}
+
+static void update_hint(void)
+{
+    if (!s_hint) return;
+    const char *does = s_look == UI_DICTATION ? tr("Whatever you say becomes text,\nalso with the key")
+                       : s_look == UI_MEETING ? tr("Records until you stop it,\nalso without Wi-Fi")
+                       : s_look == UI_KIDS ? tr("Answers everybody like a child") : tr("Hold the key to talk\nor press it shortly");
+    char line[192];
+    const bool news = s_wait[0] || s_with[0];
+    if (news) snprintf(line, sizeof(line), "%s%s%s", s_wait, s_wait[0] && s_with[0] ? "\n" : "", s_with);
+    else snprintf(line, sizeof(line), "%s", does);
+    if (strcmp(lv_label_get_text(s_hint), line) != 0) lv_label_set_text(s_hint, line);
+    if (s_ball) lv_obj_set_style_text_color(s_hint, lv_color_hex(s_wait[0] ? UI_WARN : UI_DIM), 0);
+}
+
+static void show_look(void)
+{
+    s_look = look_now();
+    modes_set(s_look);
+    if (s_ball) {
+        ui_ball_look(s_ball, s_look);
+    } else {
+        ui_accent_look(s_talk, s_look);
+        lv_label_set_text(s_symbol, ui_look_symbol(s_look));
+        lv_label_set_text(s_word, word_of(s_look));
+    }
+    if (s_list) {
+        lv_label_set_text(s_list, s_look == UI_DICTATION ? tr("Dictations") : s_look == UI_MEETING ? tr("Recordings") : tr("Conversations"));
+        if (s_meets ? s_meeting : s_lists) lv_obj_remove_flag(lv_obj_get_parent(s_list), LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(lv_obj_get_parent(s_list), LV_OBJ_FLAG_HIDDEN);
+    }
+    update_hint();
+}
+
+static void pick(ui_look_t look)
+{
+    s_meets = look == UI_MEETING && s_meeting;
+    ve_set_mode(look == UI_KIDS ? VE_KIDS : look == UI_DICTATION ? VE_DICTATE : VE_ASK);
+    modes_choose(false);
+    show_look();
+}
+
+void start_screen_pick(ui_look_t look)
+{
+    if (!s_root) return;
+    s_page = 0;
+    pick(look);
+}
 
 static void server_icon(void)
 {
@@ -425,6 +519,7 @@ static void timer_cb(lv_timer_t *)
         lv_obj_delete(old);
     }
     server_check();
+    if (s_look != look_now()) show_look();   // it has ended by itself
     // Visible when no app is open
     const App *app = s_ctx ? s_ctx->getManager().getActiveApp() : nullptr;
     const bool show = app == nullptr;
@@ -555,86 +650,80 @@ static void symbol_row(int y, int h, bool card)
     symbol_button(x, y, w, h, SYM_GEAR, 3, s_settings, card);
 }
 
-static void talk_card(int y, int h, int radius, int left)
+static void talk_card(int y, int w, int h, int radius, int left)
 {
-    lv_obj_t *talk = lv_obj_create(s_first);
-    lv_obj_set_pos(talk, 24, y);
-    lv_obj_set_size(talk, 432, h);
-    ui_card(talk, radius);
-    ui_accent(talk);
-    talk_button(talk);
-    lv_obj_t *mic = label(talk, ui_font(40), UI_INK, SYM_MIC);
-    lv_obj_align(mic, LV_ALIGN_LEFT_MID, left, 0);
-    lv_obj_t *t = label(talk, ui_font(28), UI_INK, ui_theme()->commands ? "> talk_" : tr("Talk"));   // no language: a command
-    lv_obj_align(t, LV_ALIGN_LEFT_MID, left + 54, 0);
-    s_with = label(talk, ui_font(16), UI_INK, "");
-    lv_obj_set_width(s_with, 432 - left - 54 - 24);
-    lv_label_set_long_mode(s_with, LV_LABEL_LONG_DOT);
-    lv_obj_align(s_with, LV_ALIGN_LEFT_MID, left + 56, 29);
-    s_held = label(talk, ui_font(16), UI_INK, "");
-    lv_obj_align(s_held, LV_ALIGN_LEFT_MID, left + 56, -29);
+    s_talk = lv_obj_create(s_first);
+    lv_obj_set_pos(s_talk, 24, y);
+    lv_obj_set_size(s_talk, w, h);
+    ui_card(s_talk, radius);
+    talk_button(s_talk);
+    s_symbol = label(s_talk, ui_font(40), UI_INK, "");
+    lv_obj_align(s_symbol, LV_ALIGN_LEFT_MID, left, 0);
+    s_word = label(s_talk, ui_font(28), UI_INK, "");
+    lv_obj_align(s_word, LV_ALIGN_LEFT_MID, left + 60, -22);
+    s_hint = label(s_talk, ui_font(16), UI_INK, "");
+    lv_obj_set_size(s_hint, w - left - 60 - 8, 2 * lv_font_get_line_height(ui_font(16)));
+    lv_label_set_long_mode(s_hint, LV_LABEL_LONG_DOT);
+    lv_obj_align(s_hint, LV_ALIGN_LEFT_MID, left + 60, 18);
 }
 
-static void page_tiles(void)   // quota, below it a large button and the symbols
+static void list_button(int x, int y, int w, int h)
 {
-    quota_card(button(s_first, 24, 66, 432, 168, s_usage));
-    lv_obj_t *talk = lv_obj_create(s_first);
-    lv_obj_set_pos(talk, 24, 248);
-    lv_obj_set_size(talk, 312, 208);
-    ui_card(talk, 28);
-    ui_accent(talk);
-    talk_button(talk);
-    lv_obj_t *mic = label(talk, ui_font(40), UI_INK, SYM_MIC);
-    lv_obj_align(mic, LV_ALIGN_LEFT_MID, 26, 0);
-    lv_obj_t *t = label(talk, ui_font(28), UI_INK, ui_theme()->commands ? "> talk_" : tr("Talk"));   // no language: a command
-    lv_obj_align(t, LV_ALIGN_LEFT_MID, 82, 2);
-    s_with = label(talk, ui_font(16), UI_INK, "");
-    lv_obj_set_width(s_with, 206);
-    lv_label_set_long_mode(s_with, LV_LABEL_LONG_DOT);
-    lv_obj_align(s_with, LV_ALIGN_LEFT_MID, 84, 32);
-    s_held = label(talk, ui_font(16), UI_INK, "");
-    lv_obj_align(s_held, LV_ALIGN_BOTTOM_LEFT, 26, -22);
+    lv_obj_t *b = lv_obj_create(s_first);
+    lv_obj_set_pos(b, x, y);
+    lv_obj_set_size(b, w, h);
+    ui_card(b, h / 2);
+    lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_bg_color(b, lv_color_hex(UI_PRESSED), LV_STATE_PRESSED);
+    lv_obj_add_event_cb(b, list_cb, LV_EVENT_CLICKED, nullptr);
+    s_list = label(b, ui_font(20), UI_FG, "");
+    lv_obj_center(s_list);
+}
+
+static void page_tiles(void)   // the button and the list, beside them the symbols, below the quota
+{
+    talk_card(124, 312, 104, 28, 16);
+    list_button(24, 238, 312, 44);
     if (tiles_first()) {
-        s_server_icon = symbol_button(348, 248, 108, 98, tiles_first()->symbol, 2, nullptr, true);
-        symbol_button(348, 358, 108, 98, SYM_GEAR, 3, s_settings, true);
+        s_server_icon = symbol_button(348, 124, 108, 74, tiles_first()->symbol, 2, nullptr, true);
+        symbol_button(348, 208, 108, 74, SYM_GEAR, 3, s_settings, true);
     } else {
-        symbol_button(348, 248, 108, 208, SYM_GEAR, 3, s_settings, true);
+        symbol_button(348, 124, 108, 158, SYM_GEAR, 3, s_settings, true);
     }
+    quota_card(button(s_first, 24, 294, 432, 168, s_usage));
+    modes_create(s_first, 66, s_meeting, pick);
 }
 
 static void page_clock(void)   // large clock, the button to talk, symbols
 {
     s_big = label(s_first, ui_font(88), UI_FG, "--:--");
-    lv_obj_align(s_big, LV_ALIGN_TOP_MID, 0, 26);
-    talk_card(164, 140, 70, 104);
-    symbol_row(320, 124, true);
+    lv_obj_align(s_big, LV_ALIGN_TOP_MID, 0, 10);
+    talk_card(190, 432, 104, 52, 40);
+    list_button(120, 306, 240, 44);
+    symbol_row(362, 98, true);
+    modes_create(s_first, 130, s_meeting, pick);
 }
 
 static void page_ball(void)   // one large round button, small symbols below
 {
-    lv_obj_t *ball = ui_ball_create(s_first);
-    lv_obj_align(ball, LV_ALIGN_CENTER, 0, -50);
-    talk_button(ball);
-    s_with = label(s_first, ui_font(16), UI_DIM, "");
-    s_held = label(s_first, ui_font(16), UI_WARN, "");
-    lv_obj_t *t = label(s_first, ui_font(20), UI_FG, ui_theme()->commands ? "> talk_" : tr("Talk"));
-    lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 312);
-    int y = 338;
-    for (lv_obj_t *l : {s_with, s_held}) {
-        lv_obj_set_width(l, 400);
-        lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
-        lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_align(l, LV_ALIGN_TOP_MID, 0, y);
-        y += 20;
-    }
-    symbol_row(378, 84, false);
+    s_ball = ui_ball_create(s_first, 160);
+    lv_obj_align(s_ball, LV_ALIGN_CENTER, 0, -32);
+    talk_button(s_ball);
+    s_hint = label(s_first, ui_font(16), UI_DIM, "");
+    lv_obj_set_size(s_hint, 400, 2 * lv_font_get_line_height(ui_font(16)));
+    lv_label_set_long_mode(s_hint, LV_LABEL_LONG_DOT);
+    lv_obj_set_style_text_align(s_hint, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_align(s_hint, LV_ALIGN_TOP_MID, 0, 303);
+    list_button(120, 353, 240, 42);
+    symbol_row(396, 72, false);
+    modes_create(s_first, 62, s_meeting, pick);
 }
 
 static void draw(void)
 {
     s_theme = ui_theme();
     s_fresh = true;
-    s_mini = s_server_icon = s_big = nullptr;
+    s_mini = s_server_icon = s_big = s_talk = s_ball = s_symbol = s_word = s_hint = s_list = nullptr;
     // In Brookesia's system layer (above status bar and gesture bar)
     s_root = lv_obj_create(s_layer);
     lv_obj_remove_style_all(s_root);
@@ -669,6 +758,7 @@ static void draw(void)
     if (ui_theme()->home == UI_HOME_BALL) page_ball();
     else if (ui_theme()->home == UI_HOME_CLOCK) page_clock();
     else page_tiles();
+    show_look();
     server_icon();
 
     tiles_create(s_root);
@@ -679,6 +769,18 @@ static void draw(void)
     server_check();
     update_clock();
     update_usage(true);
+}
+
+void start_screen_set_meeting(App *app, void (*wish)(bool record))
+{
+    s_meeting = app;
+    s_meeting_wish = wish;
+}
+
+void start_screen_set_lists(App *app, void (*wish)(ui_look_t look))
+{
+    s_lists = app;
+    s_lists_wish = wish;
 }
 
 void start_screen_begin(systems::phone::Phone *phone, App *voice, App *usage, App *settings)

@@ -7,7 +7,7 @@ F="$(cd "$HERE/../../box/firmware" && pwd)"; C="$F/components"
 M="$(readlink -f "$F/managed_components/lvgl__lvgl")"
 OUT="${KISTE_CACHE:-$HOME/.cache/kiste}/view"; mkdir -p "$OUT/lvgl"
 CJ="$(readlink -f "$F/managed_components/espressif__cjson/cJSON")"
-I=(-I"$CJ" -I"$HERE" -I"$M" -I"$C/box_ui/include" -I"$C/box_config/include" -I"$C/UsageApp" -I"$C/ServerApp" -I"$C/MeetingApp" -I"$C/Settings/ui" -I"$F/main"
+I=(-I"$CJ" -I"$HERE" -I"$M" -I"$C/box_ui/include" -I"$C/box_config/include" -I"$C/UsageApp" -I"$C/ServerApp" -I"$C/MeetingApp" -I"$C/HistoryApp" -I"$C/Settings/ui" -I"$F/main"
    -DLV_CONF_INCLUDE_SIMPLE -DLV_LVGL_H_INCLUDE_SIMPLE)
 cc_all() { (cd "$1" && shift && printf '%s\0' "$@" | xargs -0 -P 3 -n 8 gcc -O1 -w "${I[@]}" -c 2> >(grep 'error:' >&2)); }
 if [ ! -e "$OUT/lv.a" ]; then   # LVGL itself: only once
@@ -16,7 +16,7 @@ if [ ! -e "$OUT/lv.a" ]; then   # LVGL itself: only once
   ar rcs "$OUT/lv.a" "$OUT"/lvgl/*.o
 fi
 mkdir -p "$OUT/o"
-cc_all "$OUT/o" "$CJ/cJSON.c" "$C"/box_ui/*.c "$C"/box_ui/{assets,fonts}/*.c "$C/box_config/box_lang.c" "$C/UsageApp/tiles_view.c" "$C/ServerApp/server_view.c" "$C/MeetingApp/meeting_view.c" "$C/MeetingApp/meeting_list_view.c" "$C/MeetingApp/meeting_page_view.c" \
+cc_all "$OUT/o" "$CJ/cJSON.c" "$C"/box_ui/*.c "$C"/box_ui/fonts/*.c "$C/box_config/box_lang.c" "$C/UsageApp/tiles_view.c" "$C/ServerApp/server_view.c" "$C/MeetingApp/meeting_view.c" "$C/MeetingApp/meeting_list_view.c" "$C/MeetingApp/meeting_page_view.c" "$C/HistoryApp/history_view.c" \
   "$C"/Settings/assets/{wifi_1,wifi_4,logo}.c "$C"/VoiceApp/fonts/ui_font_{16,20,24,28,40}.c
 cd "$OUT"
 docker run --rm --user "$(id -u):$(id -g)" --entrypoint /bin/bash -v "$HERE:$HERE:ro" -v "$F:$F:ro" -v "$M:$M:ro" -v "$OUT:$OUT" \

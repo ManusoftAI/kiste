@@ -22,6 +22,9 @@
 #if BOX_HAS_MeetingApp
 #include "MeetingApp.hpp"
 #endif
+#if BOX_HAS_HistoryApp
+#include "HistoryApp.hpp"
+#endif
 
 using namespace esp_brookesia;
 using namespace esp_brookesia::apps;
@@ -77,8 +80,14 @@ static void look(lv_timer_t *)
 #endif
 #if BOX_HAS_MeetingApp
     else if (is("meeting.start") || is("open.meetings")) {
-        MeetingApp::byVoice(is("meeting.start"));
+        MeetingApp::ask(is("meeting.start"));
         open(MeetingApp::requestInstance());
+    }
+#endif
+#if BOX_HAS_HistoryApp
+    else if (is("open.dictations")) {
+        HistoryApp::which(UI_DICTATION);
+        open(HistoryApp::requestInstance());
     }
 #endif
 #endif

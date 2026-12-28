@@ -15,6 +15,7 @@ set(main_requires
         UsageApp
         ServerApp
         MeetingApp
+        HistoryApp
 )
 list(REMOVE_ITEM main_requires ${BOX_DISABLED_APPS})
 

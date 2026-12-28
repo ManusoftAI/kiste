@@ -89,8 +89,18 @@ else, for example ["Set up a second brain for me"](second-brain.md).
 
 ## The screens
 
-The **start screen** has the button to talk, the quota of your language model, the server in use and the settings. Press the left key to
-go back. [Meetings](#meetings) and apps of your own have tiles on a page behind it, swipe left. At the top: date, WireGuard, Wi-Fi, battery. The clock follows the time zone of
+The **start screen** has a switch for what becomes of what you say, the button for it, the list of what was before, and below the quota of your language model,
+the server in use and the settings. Press the left key to go back. [The app for the computer](../client/README.md) is laid out the same.
+
+| Switch | The button and the talk key | The list |
+|---|---|---|
+| **Ask** | asks your agent | **Conversations:** what each was about. Tap one to read it, *Go on with it* continues it at once, also one you started on another device |
+| **Ask**, tapped again: **Kids** | [kids mode](server.md#kids-mode), whoever speaks: patient answers, no access to your files. Needs a model for it on the server | the conversations of the children |
+| **Dictate** | whatever you say becomes text, corrected, and is not answered | **Dictations** of the last 7 days from all your devices. Copy or insert them in the app for the computer, delete them here with two taps |
+| **Meeting** | the button [records a meeting](#meetings), the talk key still asks | **Recordings** |
+
+Swiping left and right changes the switch as well. After 10 minutes without a word, and after deep sleep, it is back at *Ask*, so that the key never does something unexpected in the dark; the left key
+takes you there at once. If somebody else spoke last, your conversations and dictations stay hidden until you have asked something yourself. Apps of your own have tiles on a page behind it, swipe on. At the top: date, WireGuard, Wi-Fi, battery. The clock follows the time zone of
 the first server.
 
 - **Quota** shows how much of your limits is used and when they start again, or the money spent. Tap it for details.
@@ -132,7 +142,7 @@ about it like about anything else. You need a memory card in the box. For title 
 
 **Ask everybody first.** In many countries, Germany among them, recording people without their consent is a crime. The box does not remind you.
 
-**Record.** Swipe left on the start screen, tap **Meeting**, then the button. It records at once and until you stop it: hold the button or the talk key for 2 seconds, a ring on the display fills meanwhile. Put
+**Record.** Tap **Meeting** at the top of the start screen, then the button. It records at once and until you stop it: hold the button or the talk key for 2 seconds, a ring on the display fills meanwhile. Put
 the box in the middle of the table; who sits close and speaks one after the other is understood best. After 20 seconds only a red dot and the time are
 left, after a minute the display goes off, any key shows it again. Meanwhile there are no questions and no gong. It works without Wi-Fi, starts with at least
 10 % battery, and saves and ends by itself at 5 %.
@@ -142,7 +152,7 @@ minutes are there, the box sounds the gong, also if nobody spoke. Look at it, an
 awake in the dark for up to two minutes, and the gong often comes within half a minute. Otherwise it sleeps and wakes up now and then without light to ask. Between 22:00 and 8:00 and with the sound off there is no gong: then you see it the next time you use the box. After several
 hours, or with a battery below 15 %, it no longer wakes up by itself.
 
-**Look.** *Recordings* in the app lists the ones of this box with their state: on the card, on its way, being written down, speakers open, written down.
+**Look.** *Recordings* below the button lists the ones of this box with their state: on the card, on its way, being written down, speakers open, written down.
 
 **Talk about it.** Tap a recording, then **Talk about it**. It listens at once, tap the display when you are done. It is a conversation of its own and
 answers only your voice, once the server [has learned it](server.md#whose-voice). It ends when you leave it with the left key, which leads back to the recording, or to the list if you have deleted it.

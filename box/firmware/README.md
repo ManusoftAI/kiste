@@ -6,7 +6,8 @@ ESP-IDF 6.1 on a Waveshare ESP32-S3-Touch-AMOLED-2.16. Build it with [`box/build
 | Component | |
 |---|---|
 | `VoiceApp` | the voice engine: record, send, play, queue on the memory card. `voice_engine.c` is the heart |
-| `UsageApp` | start screen, pages with tiles, quota, idle screen |
+| `UsageApp` | start screen with the switch ask, dictate, meeting, pages with tiles, quota, idle screen |
+| `HistoryApp` | older conversations, to go on with, and dictations |
 | `ServerApp`, `Settings` | choose a server; Wi-Fi, sound, display, storage, power, setup |
 | `box_config` | everything that is stored: servers, networks, WireGuard, design, language. Texts in `lang/` |
 | `box_service` | updates, status report, log, WireGuard, the setup page |

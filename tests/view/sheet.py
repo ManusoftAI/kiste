@@ -19,8 +19,8 @@ def box(screen: Image.Image) -> Image.Image:
 if names := sys.argv[3:]:
     page = Image.new("RGB", (22 + 350 * len(names), 22 + 350 * 3), (240, 233, 226))
     for x, name in enumerate(names):
-        for y, screen in enumerate((1, 4, 5)):
-            b = box(Image.open(sorted(Path(sys.argv[1]).glob(f"{name}-*.ppm"))[screen]))
+        for y, screen in enumerate(("1home", "4think", "5speak")):
+            b = box(Image.open(Path(sys.argv[1]) / f"{name}-{screen}.ppm"))
             page.paste(b, (22 + x * 350, 22 + y * 350), b)
     page.save(sys.argv[2], quality=88, method=6)
     sys.exit()

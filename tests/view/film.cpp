@@ -21,6 +21,7 @@ extern "C" {
 #include "box_lang.h"
 #include "box_ui.h"
 #include "tiles_view.h"
+#include "modes_view.h"
 #include "idle_view.h"
 }
 using namespace esp_brookesia;
@@ -76,6 +77,15 @@ void ve_set_foreground_cb(void (*)(void)) {}
 void ve_read_late(void) {}
 void ve_forget_shown(void) {}
 bool ve_hold_awake(void) { return false; }
+static ve_mode_t mode;
+void ve_set_mode(ve_mode_t m) { mode = m; }
+ve_mode_t ve_get_mode(void) { return mode; }
+bool ve_stranger(void) { return false; }
+void ve_talk_about(const char *, const char *) {}
+bool ve_about(char *title, size_t) { *title = 0; return false; }
+void ve_stay_back(void) {}
+bool ve_command_waiting(void) { return false; }
+int cfg_tune(int) { return 20; }
 }
 namespace esp_brookesia::apps {
 void usage_view(UsageView &v)
@@ -114,6 +124,7 @@ static bool still(const char *design, const char *what)
 
 // Finger on the button of the start screen: tap, hold, swipe, and an answer that waits
 static struct { int x, y; bool down; } finger;
+static int wished, listed = -1;
 static bool touches(systems::phone::Phone &phone, apps::VoiceApp *voice)
 {
     lv_indev_t *in = lv_indev_create();
@@ -130,7 +141,7 @@ static bool touches(systems::phone::Phone &phone, apps::VoiceApp *voice)
         phone.manager.active = nullptr;
         voice->_key = {}; now_st = {}; started = sent = 0; has_new = waits;
         run_for(300);
-        for (int t = 0; t <= ms; t += 20) { finger = {200 + dx * t / ms, 300, true}; run_for(20); if (t == 500 && !dx) { phone.manager.active = voice; voice->run(); } }
+        for (int t = 0; t <= ms; t += 20) { finger = {200 + dx * t / ms, 208, true}; run_for(20); if (t == 500 && !dx) { phone.manager.active = voice; voice->run(); } }
         finger.down = false;
         run_for(300);
         const bool good = started == want_start && sent == want_sent && voice->_key.state == want_key;
@@ -140,9 +151,36 @@ static bool touches(systems::phone::Phone &phone, apps::VoiceApp *voice)
     };
     test("tap", 100, 0, false, 1, 0, KEY_LATCHED);
     test("hold", 2000, 0, false, 1, 1, KEY_IDLE);
+    auto is = [&](const char *what, bool good) { fprintf(stderr, "%s%s\n", what, good ? "" : "  WRONG"); ok &= good; };
+    auto tap = [&](int x, int y) { finger = {x, y, true}; run_for(80); finger.down = false; run_for(300); };
     test("swipe", 200, -150, false, 0, 0, KEY_IDLE);
+    is("the first swipe leads to dictation", mode == VE_DICTATE);
+    test("tap, dictation", 100, 0, false, 1, 0, KEY_LATCHED);
     test("slow swipe", 900, -150, false, 0, 0, KEY_IDLE);
-    test("swipe back", 200, 150, false, 0, 0, KEY_IDLE);   // otherwise the next taps miss the button
+    is("the second one to the meetings, the key asks", mode == VE_ASK);
+    test("tap, meeting", 100, 0, false, 0, 0, KEY_IDLE);
+    is("it was asked to record", wished == 1);
+    test("swipe back", 200, 150, false, 0, 0, KEY_IDLE);
+    is("back at dictation", mode == VE_DICTATE);
+    phone.manager.active = nullptr;
+    run_for(300);
+    tap(240, 372);
+    is("the list of the dictations", listed == UI_DICTATION);
+    tap(90, 86);
+    is("the switch: ask", mode == VE_ASK);
+    tap(90, 86);
+    tap(120, 195);
+    is("behind it: the kids mode", mode == VE_KIDS);
+    tap(90, 86);
+    started = 0;
+    tap(240, 260);
+    is("a tap beside the choice only closes it", mode == VE_KIDS && !started);
+    test("tap, kids", 100, 0, false, 1, 0, KEY_LATCHED);
+    phone.manager.active = nullptr;
+    run_for(300);
+    tap(90, 86);
+    tap(120, 140);
+    is("and out of it again", mode == VE_ASK);
     test("tap, an answer waits", 100, 0, true, 0, 0, KEY_IDLE);
     test("tap", 100, 0, false, 1, 0, KEY_LATCHED);   // and then away with the left key
     cancelled = 0;
@@ -169,7 +207,7 @@ static bool touches(systems::phone::Phone &phone, apps::VoiceApp *voice)
     idle("voice app, dimmed", true);
     ok &= still("touch", "idle");
     resting = false;   // the touch switches the light on
-    finger = {240, 300, true};
+    finger = {240, 208, true};
     run_for(300);
     idle("finger still down", true);
     finger.down = false;
@@ -197,6 +235,7 @@ static bool touches(systems::phone::Phone &phone, apps::VoiceApp *voice)
 static int stills(systems::phone::Phone &phone, apps::VoiceApp *voice, int n, char **files)
 {
     bool ok = true;
+    const bool looks = getenv("KISTE_LOOKS");   // more pictures: not only asking
     for (int i = 0; i < n; i++) {
         static char text[8192];
         FILE *f = fopen(files[i], "rb");
@@ -218,6 +257,16 @@ static int stills(systems::phone::Phone &phone, apps::VoiceApp *voice, int n, ch
         run_for(1500);
         ok &= still(t->id, "1home");
         now_st = {};
+        if (looks) {   // the other ones of the switch
+            static const struct { ui_look_t look; const char *name; } others[] = {{UI_KIDS, "1kids"}, {UI_DICTATION, "1dictate"}, {UI_MEETING, "1meeting"}, {UI_ASK, "1x"}};
+            for (auto &o : others) {
+                apps::start_screen_pick(o.look);
+                if (o.look == UI_ASK) modes_choose(true);
+                run_for(300);
+                ok &= still(t->id, o.look == UI_ASK ? "1ways" : o.name);
+            }
+            modes_choose(false);
+        }
         auto look = [&](const char *name, ve_state_t s, const char *question, const char *answer) {
             now_st.state = s; now_st.seq++;
             snprintf(now_st.transcript, sizeof now_st.transcript, "%s", question);
@@ -242,6 +291,15 @@ static int stills(systems::phone::Phone &phone, apps::VoiceApp *voice, int n, ch
         now_st = {}; now_st.late = now_st.hidden = true;
         look("8late", VE_DONE, "", "");
         now_st = {};
+        if (looks) {
+            static const struct { ve_mode_t mode; const char *name; } others[] = {{VE_KIDS, "9kids"}, {VE_DICTATE, "9dictate"}};
+            for (auto &o : others) {
+                now_st = {}; now_st.seq = 100 + o.mode; mode = now_st.mode = o.mode; now_st.level = 75; now_st.rec_ms = 3000;
+                look(o.name, VE_RECORDING, "", "");
+            }
+            mode = VE_ASK;
+            now_st = {};
+        }
         voice->close();
         lv_obj_clean(lv_screen_active());   // Brookesia does that
         phone.manager.active = nullptr;
@@ -279,6 +337,8 @@ int main(int argc, char **argv)
     auto *voice = apps::VoiceApp::requestInstance();
     apps::start_screen_add_tile(LV_SYMBOL_HOME, "Server", voice, [](char *o, size_t n) { snprintf(o, n, "Home\n%s", tr("reachable")); },
                                 []() -> const char * { return ui_place_symbol(1); });
+    apps::start_screen_set_meeting(voice, [](bool record) { wished = record ? 1 : 2; });
+    apps::start_screen_set_lists(voice, [](ui_look_t look) { listed = look; });
     apps::start_screen_begin(&phone, voice, voice, voice);
     if (only_stills) return stills(phone, voice, argc - 2, argv + 2);
 

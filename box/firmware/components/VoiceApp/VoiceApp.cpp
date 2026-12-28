@@ -29,7 +29,6 @@
 #define APP_NAME tr("Talk")
 
 LV_IMG_DECLARE(img_app_voice);
-#define SYM_MIC "\xEF\x84\xB0"   // U+F130, it is in ui_font_*
 #define BAR_Y 376                 // bar below the answer: pause, wave, sound
 #define BAR_H 80
 
@@ -126,9 +125,9 @@ bool VoiceApp::run(void)
     lv_obj_add_event_cb(_circle, circleCb, LV_EVENT_RELEASED, this);
     lv_obj_add_event_cb(_circle, circleCb, LV_EVENT_PRESS_LOST, this);   // finger slipped away: counts as released
 
-    _icon = ui_ball_create(screen);
+    _icon = ui_ball_create(screen, 160);
     lv_obj_remove_flag(_icon, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_align(_icon, LV_ALIGN_CENTER, 0, -50);
+    lv_obj_align(_icon, LV_ALIGN_CENTER, 0, -32);   // as on the start page
     _wave = ui_wave_create(screen, 340, 150, true, false);
     lv_obj_align(_wave, LV_ALIGN_CENTER, 0, 22);
     _think = ui_think_create(screen);
@@ -173,7 +172,7 @@ bool VoiceApp::run(void)
     _pause = key(_bar, 0, 0, 100, BAR_H, pauseCb, this, &_pause_label);
     _bar_wave = ui_wave_create(_bar, 200, 50, false, true);
     lv_obj_center(_bar_wave);
-    _bar_mic = label(_bar, ui_font(28), UI_ACCENT, SYM_MIC);
+    _bar_mic = label(_bar, ui_font(28), UI_ACCENT, ui_look_symbol(UI_ASK));
     lv_obj_center(_bar_mic);
     lv_obj_t *mute = key(_bar, 324, 0, 100, BAR_H, muteCb, this, &_mute_label);
     (void)mute;
@@ -352,10 +351,13 @@ void VoiceApp::refresh(bool force)
 
     char state[160];
     const char *hint = "";
+    const bool idle = st.state == VE_IDLE || st.state == VE_ERROR || st.state == VE_SAVED;
+    const ve_mode_t mode = idle ? ve_get_mode() : st.mode;
     switch (st.state) {
     case VE_IDLE:
         snprintf(state, sizeof(state), tr("Ready"));
-        hint = tr("Hold the key to talk\nor press it shortly");
+        hint = mode == VE_DICTATE ? tr("Whatever you say becomes text,\nalso with the key")
+               : mode == VE_KIDS ? tr("Answers everybody like a child") : tr("Hold the key to talk\nor press it shortly");
         break;
     case VE_RECORDING:
         snprintf(state, sizeof(state), "%s\n%lu:%02lu", ui_theme()->commands ? "> listen_" : tr("Listening"), (unsigned long)(st.rec_ms / 60000),
@@ -375,6 +377,10 @@ void VoiceApp::refresh(bool force)
     case VE_THINKING:
         snprintf(state, sizeof(state), st.replay ? tr("Getting the answer …") : ui_theme()->think == UI_THINK_NET ? tr("Neurons firing …") : tr("Thinking …"));
         hint = st.replay ? tr("Missed answer") : tr("Press: ask something else");
+        if (mode == VE_DICTATE) {
+            snprintf(state, sizeof(state), tr("Writing it down …"));
+            hint = "";
+        }
         break;
     case VE_SPEAKING:
         snprintf(state, sizeof(state), st.muted ? tr("Answer") : st.paused ? tr("Paused") : tr("Talking …"));
@@ -402,12 +408,14 @@ void VoiceApp::refresh(bool force)
     static char about[128];
     const bool topic = ve_about(about, sizeof(about) - 8);
     if (topic && st.state == VE_DONE && !st.late) hint = tr("Press the key to go on, left key: back");
+    if (!topic && mode != VE_ASK) strlcpy(about, mode == VE_KIDS ? tr("Kids") : tr("Dictate"), sizeof(about));
+    const bool title = topic || mode != VE_ASK;
     const char *where = place == PLACE_HOME || !cfg_server()->url[0] ? "" : ui_place_symbol(place);
-    if (topic && where[0]) {
+    if (title && where[0]) {
         strlcat(about, "  ", sizeof(about));
         strlcat(about, where, sizeof(about));
     }
-    if (strcmp(lv_label_get_text(_place), topic ? about : where) != 0) lv_label_set_text(_place, topic ? about : where);
+    if (strcmp(lv_label_get_text(_place), title ? about : where) != 0) lv_label_set_text(_place, title ? about : where);
     if (topic && st.state == VE_IDLE) hint = tr("Ask about it, or say what\nshould happen with it");
     // When idle, add what is waiting (answers for the owner only as a number, never the content) and the battery
     static char hint_buf[256];
@@ -448,6 +456,15 @@ void VoiceApp::refresh(bool force)
     if (strcmp(lv_label_get_text(_state), state) != 0) lv_label_set_text(_state, state);
     if (strcmp(lv_label_get_text(_hint), hint) != 0) lv_label_set_text(_hint, hint);
     if (strcmp(lv_label_get_text(_transcript), st.transcript) != 0) lv_label_set_text(_transcript, st.transcript);
+    const ui_look_t look = mode == VE_KIDS ? UI_KIDS : mode == VE_DICTATE ? UI_DICTATION : UI_ASK;
+    if (look != _look || force) {
+        _look = look;
+        ui_ball_look(_icon, look);
+        ui_wave_look(_wave, look);
+        ui_wave_look(_bar_wave, look);
+        lv_obj_set_style_text_color(_bar_mic, lv_color_hex(look == UI_ASK ? UI_ACCENT : ui_look_color(look)), LV_PART_MAIN);
+        lv_label_set_text(_bar_mic, ui_look_symbol(look));
+    }
     setView(view, st.late && st.hidden);
     show(_pause, st.state == VE_SPEAKING || st.state == VE_THINKING);
     show(_bar_wave, st.state == VE_SPEAKING);

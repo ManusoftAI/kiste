@@ -50,7 +50,7 @@ static const char *note_text(const meet_status_t &st)
     case MEET_AUDIO: return tr("The microphone does not work right now.");
     default: break;
     }
-    if (!st.seconds) return tr("Records until you stop it, also without Wi-Fi");
+    if (!st.seconds) return tr("Records until you stop it,\nalso without Wi-Fi");
     switch (meeting_upload_state()) {
     case MEET_SENDING: return tr("On its way to the server …");
     case MEET_WAITING: return tr("It is on the microSD card and goes to the server when there is Wi-Fi.");
@@ -124,6 +124,7 @@ static ml_item_t *s_items;      // what the list shows
 static int s_items_n;
 static ml_item_t s_page;        // the one that is open
 static bool s_direct;           // it opened by itself, after the gong: there is no list behind it
+static bool s_list_first;       // it was opened with the list: no recorder behind that one
 
 static void show_screen(int screen);
 
@@ -175,7 +176,7 @@ static bool in_front(lv_timer_t *timer)
 }
 
 static void show_screen(int which);
-static volatile int s_wish;   // asked for by voice: 1 = record, 2 = the list
+static volatile int s_wish;   // what it was opened for: 1 = record, 2 = the list
 
 // After the gong, with this app still open, mostly on "Saved": turn to the meeting it was about. A page that is being read
 // stays, unless the display was off since: then somebody comes because of the gong. Without light no timer runs, that is
@@ -227,6 +228,7 @@ static void refresh(lv_timer_t *timer)
         meeting_get(&st);
         if (st.state == MEET_IDLE) {
             const int to = wish == 1 ? RECORDER : LIST;
+            s_list_first = to == LIST;
             if (s_screen != to) show_screen(to);
             if (wish == 1) meeting_start();   // if it does not work, the screen says why
         }
@@ -271,11 +273,6 @@ MeetingApp *MeetingApp::requestInstance()
 bool MeetingApp::init(void) { return meeting_upload_start(); }
 
 MeetingApp::MeetingApp() : App(tr("Meeting"), &img_app_voice, true, false, false) {}
-
-void MeetingApp::tileStatus(char *out, size_t n)
-{
-    snprintf(out, n, "%s", tr("Record a conversation"));
-}
 
 static void later(int which)
 {
@@ -329,7 +326,7 @@ static void look_for_news(lv_timer_t *timer)
     ctx->sendAppEvent(&ev);
 }
 
-void MeetingApp::byVoice(bool record) { s_wish = record ? 1 : 2; }
+void MeetingApp::ask(bool record) { s_wish = record ? 1 : 2; }
 
 void MeetingApp::ready(void)
 {
@@ -341,7 +338,7 @@ bool MeetingApp::run(void)
 {
     close();
     s_direct = s_open_news && meeting_news(&s_page, true);
-    s_open_news = false;
+    s_open_news = s_list_first = false;
     show_screen(s_direct ? PAGE : RECORDER);
     s_timer = lv_timer_create(refresh, 100, this);
     refresh(nullptr);
@@ -350,7 +347,7 @@ bool MeetingApp::run(void)
 
 bool MeetingApp::back(void)
 {
-    if (s_screen != RECORDER && !s_direct) {
+    if (s_screen != RECORDER && !s_direct && !(s_screen == LIST && s_list_first)) {
         show_screen(s_screen == PAGE ? LIST : RECORDER);
         refresh(nullptr);
         return true;

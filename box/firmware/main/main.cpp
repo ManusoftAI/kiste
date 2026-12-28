@@ -47,6 +47,9 @@
 #if BOX_HAS_MeetingApp
 #include "MeetingApp.hpp"
 #endif
+#if BOX_HAS_HistoryApp
+#include "HistoryApp.hpp"
+#endif
 #include "bsp_board_extra.h"
 #include "rtc_service.h"
 #include "storage_service.h"
@@ -731,6 +734,9 @@ extern "C" void app_main(void)
 #if BOX_HAS_MeetingApp
         {"Meeting", []() -> systems::base::App * { return MeetingApp::requestInstance(); }},
 #endif
+#if BOX_HAS_HistoryApp
+        {"Conversations", []() -> systems::base::App * { return HistoryApp::requestInstance(); }},
+#endif
 #if BOX_HAS_Settings
         {"Settings", []() -> systems::base::App * { return Settings::requestInstance(); }},
 #endif
@@ -755,7 +761,10 @@ extern "C" void app_main(void)
         Settings::setServerPage(ServerApp::show, ServerApp::hide);
 #endif
 #if BOX_HAS_MeetingApp
-        start_screen_add_tile("\xEF\x84\xB0", tr("Meeting"), MeetingApp::requestInstance(), MeetingApp::tileStatus);
+        start_screen_set_meeting(MeetingApp::requestInstance(), MeetingApp::ask);
+#endif
+#if BOX_HAS_HistoryApp
+        start_screen_set_lists(HistoryApp::requestInstance(), HistoryApp::which);
 #endif
         start_screen_begin(phone, VoiceApp::requestInstance(), UsageApp::requestInstance(),
                            Settings::requestInstance());

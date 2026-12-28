@@ -7,6 +7,8 @@
 typedef int esp_err_t; typedef int portMUX_TYPE; typedef int gpio_num_t; typedef uint32_t nvs_handle_t;
 #define ESP_OK 0
 #define ESP_LOGI(...) ((void)0)
+#define ESP_LOGE(...) ((void)0)
+#define pdPASS 1
 #define portMUX_INITIALIZER_UNLOCKED 0
 #define portENTER_CRITICAL(x) ((void)0)
 #define portEXIT_CRITICAL(x) ((void)0)
@@ -25,7 +27,9 @@ static inline int gpio_get_level(int) { return 1; }
 static inline int gpio_config(const gpio_config_t *) { return 0; }
 static inline void vTaskDelay(int) {}
 static inline void vTaskDelete(void *) {}
-static inline void xTaskCreate(void (*)(void *), const char *, int, void *, int, void *) {}
+static inline int xTaskCreate(void (*)(void *), const char *, int, void *, int, void *) { return pdPASS; }
+typedef uint8_t StackType_t; typedef int StaticTask_t;
+static inline void xTaskCreateStatic(void (*)(void *), const char *, int, void *, int, StackType_t *, StaticTask_t *) {}
 static inline int nvs_flash_init() { return 0; }
 static inline int nvs_open(const char *, int, nvs_handle_t *) { return -1; }
 static inline int nvs_get_blob(nvs_handle_t, const char *, void *, size_t *) { return -1; }

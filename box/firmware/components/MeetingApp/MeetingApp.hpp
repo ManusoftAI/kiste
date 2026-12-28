@@ -8,8 +8,7 @@ class MeetingApp: public systems::phone::App {
 public:
     static MeetingApp *requestInstance();
     static void ready(void);   // the start screen is up: from now on it may open by itself after the gong
-    static void byVoice(bool record);   // before it is opened: start recording, or show the list
-    static void tileStatus(char *out, size_t n);
+    static void ask(bool record);   // before it is opened, from the start screen or by voice: start recording, or show the list
 
 protected:
     MeetingApp();

@@ -6,13 +6,13 @@
 #include "box_ui.h"
 
 #define RED 0xE5484D   // recording is red in every design
-#define BUTTON 176
+#define BUTTON 160
 #define SHIFT_MS 5000  // the dark picture moves a bit, against burn-in
 
-static lv_obj_t *s_title, *s_time, *s_level, *s_ring, *s_button, *s_symbol, *s_word, *s_note, *s_battery, *s_list;
+static lv_obj_t *s_title, *s_time, *s_level, *s_ring, *s_button, *s_note, *s_battery, *s_list;
 static lv_obj_t *s_dark, *s_dark_group, *s_dark_time;
 static void (*s_start)(void), (*s_stop)(void), (*s_open_list)(void);
-static bool s_recording, s_working, s_held, s_sent, s_key_sent;
+static bool s_recording, s_working, s_held, s_sent, s_key_sent, s_dimmed;
 static uint32_t s_down, s_blink;
 
 void meeting_time(char *out, size_t n, uint32_t s)
@@ -90,17 +90,14 @@ void meeting_view_create(lv_obj_t *screen, void (*start)(void), void (*stop)(voi
     lv_obj_align(s_level, LV_ALIGN_TOP_MID, 0, 134);
     lv_obj_set_style_bg_color(s_level, lv_color_hex(UI_OFF), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(s_level, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(s_level, lv_color_hex(UI_ACCENT), LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(s_level, lv_color_hex(ui_look_color(UI_REC)), LV_PART_INDICATOR);
 
-    s_button = round_shape(screen, BUTTON, RED);
+    s_button = ui_ball_create(screen, ui_theme()->round ? BUTTON : BUTTON * 3 / 4);   // a square has to fit into the ring
+    ui_ball_look(s_button, UI_MEETING);
+    s_dimmed = false;
     lv_obj_align(s_button, LV_ALIGN_CENTER, 0, 24);
     lv_obj_add_flag(s_button, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(s_button, button_cb, LV_EVENT_ALL, NULL);
-    s_symbol = round_shape(s_button, 56, 0xFFFFFF);
-    lv_obj_remove_flag(s_symbol, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_align(s_symbol, LV_ALIGN_CENTER, 0, -18);
-    s_word = text(s_button, ui_font(24), 0xFFFFFF, "");
-    lv_obj_align(s_word, LV_ALIGN_CENTER, 0, 42);
     s_ring = lv_arc_create(screen);   // fills while the button is held
     lv_obj_set_size(s_ring, BUTTON + 36, BUTTON + 36);
     lv_obj_align(s_ring, LV_ALIGN_CENTER, 0, 24);
@@ -179,9 +176,11 @@ void meeting_view_set(const meeting_view_t *v)
         snprintf(s, sizeof(s), "%d%%", v->battery);
         set_text(s_battery, s);
     }
-    set_text(s_word, v->working ? "…" : v->recording ? tr("Stop") : tr("Start"));
-    lv_obj_set_style_radius(s_symbol, v->recording ? 8 : LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_opa(s_button, v->working ? LV_OPA_50 : LV_OPA_COVER, 0);
+    ui_ball_look(s_button, v->recording ? UI_REC : UI_MEETING);
+    if (v->working != s_dimmed) {
+        s_dimmed = v->working;
+        lv_obj_set_style_opa(s_button, s_dimmed ? LV_OPA_50 : LV_OPA_COVER, 0);
+    }
     int held = s_held ? (int)lv_tick_elaps(s_down) : 0;
     if (held >= MEETING_HOLD_MS) {
         s_held = false;

@@ -29,7 +29,7 @@
 {"Recording", "Aufnahme"},
 {"Start", "Start"},
 {"Stop", "Stopp"},
-{"Hold for 2 seconds to stop", "Zum Beenden 2 Sekunden halten"},
+{"To stop, hold the button\nor the right key for 2 seconds", "Zum Beenden Knopf oder\nrechte Taste 2 Sekunden halten"},
 {"Records until you stop it, also without Wi-Fi", "Nimmt auf, bis du stoppst, auch ohne WLAN"},
 {"It is on the microSD card and goes to the server when there is Wi-Fi.", "Liegt auf der microSD-Karte und geht zum Server, sobald WLAN da ist."},
 {"On its way to the server …", "Wird zum Server übertragen …"},

@@ -1,4 +1,5 @@
 // Voice app for the box (Brookesia). Flow/network/audio are in voice_engine.c.
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include "box_lang.h"
@@ -683,6 +684,14 @@ void VoiceApp::stayBack(void)
     ve_stay_back();
 }
 
+static std::atomic<uint32_t> s_aside_down{0};   // when the side key was pressed during a meeting, 0 = it is not
+
+uint32_t VoiceApp::heldAside(void)
+{
+    const uint32_t down = s_aside_down;
+    return down ? std::max<uint32_t>(now_ms() - down, 1) : 0;
+}
+
 void VoiceApp::buttonTask(void *arg)
 {
     // stable = released: if the key is already pressed at the start (waking up from
@@ -736,6 +745,7 @@ void VoiceApp::buttonTask(void *arg)
         } else if (lvl != stable && t - sampled_at >= 30000) {
             stable = lvl;
             VoiceApp *self = _instance;
+            s_aside_down = lvl == 0 && ve_aside() ? std::max<uint32_t>(now_ms(), 1) : 0;
             if (lvl == 0 && ve_aside()) {
                 box_power_wake();
             } else if (self && lvl == 0) {

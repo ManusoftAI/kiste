@@ -12,7 +12,7 @@
 static lv_obj_t *s_title, *s_time, *s_level, *s_ring, *s_button, *s_symbol, *s_word, *s_note, *s_battery, *s_list;
 static lv_obj_t *s_dark, *s_dark_group, *s_dark_time;
 static void (*s_start)(void), (*s_stop)(void), (*s_open_list)(void);
-static bool s_recording, s_working, s_held, s_sent;
+static bool s_recording, s_working, s_held, s_sent, s_key_sent;
 static uint32_t s_down, s_blink;
 
 void meeting_time(char *out, size_t n, uint32_t s)
@@ -76,7 +76,7 @@ void meeting_view_create(lv_obj_t *screen, void (*start)(void), void (*stop)(voi
     s_start = start;
     s_stop = stop;
     s_open_list = list;
-    s_recording = s_working = s_held = s_sent = false;
+    s_recording = s_working = s_held = s_sent = s_key_sent = false;
     ui_set_background(screen);
     lv_obj_remove_flag(screen, LV_OBJ_FLAG_SCROLLABLE);
     s_title = text(screen, ui_font(28), UI_FG, tr("Meeting"));
@@ -187,6 +187,14 @@ void meeting_view_set(const meeting_view_t *v)
         s_held = false;
         s_sent = true;   // letting go now must not start the next one
         s_stop();
+    }
+    if (!v->key_ms) s_key_sent = false;
+    if (v->recording && (int)v->key_ms > held) {
+        held = (int)v->key_ms;
+        if (held >= MEETING_HOLD_MS && !s_key_sent) {
+            s_key_sent = true;
+            s_stop();
+        }
     }
     if (held > MEETING_HOLD_MS) held = MEETING_HOLD_MS;
     if (lv_arc_get_value(s_ring) != held) lv_arc_set_value(s_ring, held);

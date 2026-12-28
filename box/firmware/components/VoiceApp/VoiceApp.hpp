@@ -26,6 +26,8 @@ public:
     // Before something else is opened by voice: the question was asked in the dark, and the voice app would open on top
     // of it as soon as the display goes on
     static void stayBack(void);
+    // While a meeting is recorded the side key does not talk: for how many ms has it been held? 0 = it is not pressed
+    static uint32_t heldAside(void);
     void drop_recording(void);   // leaving the app: a recording must not go on unseen
     // Woken from deep sleep by the side key: call at the very beginning of app_main. Starts voice engine
     // and key as soon as the audio chips are ready (~0.8 s), while the display still needs ~2.5 s.

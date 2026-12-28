@@ -37,7 +37,7 @@
   "meeting_intro": "The Kiste records, your computer writes it down: who said what, with a title and minutes.",
   "meeting_steps": [
     "<b>Start</b><br>Swipe left, “Meeting”, “Start”",
-    "<b>Stop</b><br>Hold “Stop” for two seconds",
+    "<b>Stop</b><br>Hold “Stop” or the right key for two seconds",
     "<b>Walk away</b><br>A gong tells you when all is ready"
   ],
   "meeting_note": "Ask everybody first: in many countries, recording people without their consent is a crime. For one hour of meeting the computer needs about 10 to 20 minutes. You need a microSD card. Please check names and decisions, from a distance the Kiste does not hear everything correctly.",

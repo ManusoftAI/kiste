@@ -51,9 +51,11 @@ int main(){
  auto finger=[&](int ms,int y=264){touch_put(&q,true,240,y,T);for(int k=0;k<ms;k+=100){T+=100;lv_indev_read(in);meeting_view_set(&m);}touch_put(&q,false,0,0,T);T+=60;lv_indev_read(in);T+=300;lv_indev_read(in);meeting_view_set(&m);};
  auto tap=[&](int y){touch_put(&q,true,240,y,T);T+=80;lv_indev_read(in);touch_put(&q,false,0,0,T);T+=60;lv_indev_read(in);T+=300;lv_indev_read(in);};
  meeting_view_set(&m);shot("m1.ppm");finger(100);bool ok=starts==1&&!stops;
- m.recording=true;m.seconds=3845;m.level=60;m.note=tr("Hold for 2 seconds to stop");finger(100);finger(1500);finger(100,440);ok=ok&&starts==1&&!stops&&!lists;
+ m.recording=true;m.seconds=3845;m.level=60;m.note=tr("To stop, hold the button\nor the right key for 2 seconds");finger(100);finger(1500);finger(100,440);ok=ok&&starts==1&&!stops&&!lists;
  touch_put(&q,true,240,264,T);for(int k=0;k<14;k++){T+=100;lv_indev_read(in);meeting_view_set(&m);}shot("m2.ppm");for(int k=0;k<8;k++){T+=100;lv_indev_read(in);meeting_view_set(&m);}ok=ok&&stops==1;
  m.recording=false;touch_put(&q,false,0,0,T);T+=60;lv_indev_read(in);T+=300;lv_indev_read(in);ok=ok&&starts==1&&stops==1;
+ // the side key: not before 2 s, once for each press, and not when nothing is recorded
+ {auto key=[&](int ms){for(int k=100;k<=ms;k+=100){T+=100;m.key_ms=k;meeting_view_set(&m);}m.key_ms=0;meeting_view_set(&m);};m.recording=true;key(1900);ok=ok&&stops==1;key(4000);ok=ok&&stops==2;m.recording=false;key(3000);ok=ok&&stops==2&&starts==1;stops=1;}
  m.recording=true;m.dark=true;meeting_view_set(&m);finger(2500);shot("m3.ppm",700);ok=ok&&stops==1;
  m.recording=m.dark=false;m.saved=true;m.note=tr("It is on the microSD card and goes to the server when there is Wi-Fi.");meeting_view_set(&m);shot("m5.ppm");m.saved=false;m.bad=true;m.note=tr("Ended because the battery is almost empty. The recording is saved.");meeting_view_set(&m);shot("m4.ppm");
 finger(100,440);ok=ok&&lists==1&&starts==1;

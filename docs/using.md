@@ -59,7 +59,7 @@ These the server does by itself, at once and without the language model. The wor
 | Open something on the box | "Open the meetings", "Open the settings", "Show me the QR code", "Go to the start screen" | "Öffne die Meetings", "Öffne die Einstellungen", "Zeig mir den QR-Code", "Geh zum Startbildschirm" |
 | Volume and display of the box | "Louder", "Quieter", "Make the display brighter", "Make the display darker" | "Lauter", "Leiser", "Mach das Display heller", "Mach das Display dunkler" |
 
-The box does its part as soon as it has read out the short answer, and only for your voice. A recording that had to wait for Wi-Fi starts nothing any more. If you say it differently, or want several things at once ("The display is too bright, and a bit quieter please"), the agent understands it and lets the box do it, which takes a few seconds longer. For that it has to be able to run commands, as `claude-code` can. A meeting is stopped on the display (hold the button for 2 seconds): while it is being recorded, the box does not listen to questions.
+The box does its part as soon as it has read out the short answer, and only for your voice. A recording that had to wait for Wi-Fi starts nothing any more. If you say it differently, or want several things at once ("The display is too bright, and a bit quieter please"), the agent understands it and lets the box do it, which takes a few seconds longer. For that it has to be able to run commands, as `claude-code` can. A meeting is stopped by hand (hold the button on the display or the talk key for 2 seconds): while it is being recorded, the box does not listen to questions.
 
 "Could you please learn my voice again?" and "My voice you must learn" are fine. Longer messages and questions about these things go to the agent. So does everything
 else, for example ["Set up a second brain for me"](second-brain.md).
@@ -80,7 +80,7 @@ else, for example ["Set up a second brain for me"](second-brain.md).
 
 | | |
 |---|---|
-| **Talk key** (side) | talk, wake up |
+| **Talk key** (side) | talk, wake up. While a meeting is recorded: hold for 2 seconds to stop it |
 | **Left key** (BOOT) | one step back; wake up |
 | **PWR** | display on or off, also while it reads. Hold for 4 seconds: switch off. It cannot wake the box from deep sleep, use the talk key |
 
@@ -125,7 +125,7 @@ about it like about anything else. You need a memory card in the box. For title 
 
 **Ask everybody first.** In many countries, Germany among them, recording people without their consent is a crime. The box does not remind you.
 
-**Record.** Swipe left on the start screen, tap **Meeting**, then the button. It records at once and until you stop it: hold the button for 2 seconds. Put
+**Record.** Swipe left on the start screen, tap **Meeting**, then the button. It records at once and until you stop it: hold the button or the talk key for 2 seconds, a ring on the display fills meanwhile. Put
 the box in the middle of the table; who sits close and speaks one after the other is understood best. After 20 seconds only a red dot and the time are
 left, after a minute the display goes off, any key shows it again. Meanwhile there are no questions and no gong. It works without Wi-Fi, starts with at least
 10 % battery, and saves and ends by itself at 5 %.

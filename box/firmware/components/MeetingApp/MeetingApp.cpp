@@ -34,7 +34,7 @@ static unsigned s_have;         // version of the list on the display
 
 static const char *note_text(const meet_status_t &st)
 {
-    if (st.state == MEET_RECORDING) return tr("Hold for 2 seconds to stop");
+    if (st.state == MEET_RECORDING) return tr("To stop, hold the button\nor the right key for 2 seconds");
     if (st.state == MEET_SAVING) return tr("Saving …");
     if (st.state == MEET_STARTING) return "";
     switch (st.note) {
@@ -232,6 +232,7 @@ static void refresh(lv_timer_t *timer)
     v.seconds = st.seconds;
     v.level = st.level;
     v.battery = pct;
+    v.key_ms = VoiceApp::heldAside();
     v.note = note_text(st);
     v.bad = st.state == MEET_IDLE && st.note != MEET_OK;
     meeting_view_set(&v);

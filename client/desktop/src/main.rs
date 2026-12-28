@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 //! The window, the symbol in the menu bar and the keys that work everywhere. Everything else is in kiste-core.
+mod panel;
 mod paste;
 mod settings;
 
@@ -84,10 +85,30 @@ fn forget_dictation(id: &str, app: State<App>) -> bool {
     client_at(at, &app).is_some_and(|c| c.forget_dictation(id).is_ok())
 }
 
-/// The window was only needed for a click: the cursor belongs to the program the user writes in.
+/// What was asked before, None: this server does not know that, or does not answer.
+#[tauri::command(async)]
+fn conversations(app: State<App>) -> Option<serde_json::Value> {
+    let at = lock(&app.settings).active;
+    client_at(at, &app)?.conversations().ok()
+}
+
+#[tauri::command(async)]
+fn conversation(id: &str, app: State<App>) -> Option<serde_json::Value> {
+    let at = lock(&app.settings).active;
+    client_at(at, &app)?.conversation(id).ok()
+}
+
+/// The next question belongs to this one.
+#[tauri::command(async)]
+fn go_on(id: &str, app: State<App>) -> bool {
+    let at = lock(&app.settings).active;
+    client_at(at, &app).is_some_and(|c| c.go_on(id).is_ok())
+}
+
+/// A field for text, or something to copy: now the window needs the keyboard, see panel.rs.
 #[tauri::command]
-fn go_back() {
-    paste::go_back();
+fn typing(window: WebviewWindow) {
+    let _ = window.set_focus();
 }
 
 #[tauri::command]
@@ -390,6 +411,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     if let Some(window) = handle.get_webview_window("main") {
+        panel::leaves_the_cursor(&window);
         window.set_zoom(0.5)?; // the 480 x 480 of the box on half as many points: its real size, and on a good screen no pixel is lost
         window.set_always_on_top(settings.on_top)?;
     }
@@ -423,7 +445,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
-            act, about, dictates, called, dictations, forget_dictation, copy, go_back, meeting, record, meetings, view, page, servers, set_server, use_server, remove_server, reachable, server_version, usage, on_top, choose, autostart, shortcut, correct, menu
+            act, about, dictates, called, dictations, forget_dictation, conversations, conversation, go_on, typing, copy, meeting, record, meetings, view, page, servers, set_server, use_server, remove_server, reachable, server_version, usage, on_top, choose, autostart, shortcut, correct, menu
         ])
         .setup(setup)
         .on_window_event(|window, event| {

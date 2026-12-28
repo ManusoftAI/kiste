@@ -1,43 +1,20 @@
 "use strict";
-// What was dictated in the last days. While this page is open, everything that is said is a dictation, with both keys.
+// What was dictated in the last days, to read and copy.
 
-let texts = null, open_text = "", copied = "", asked_mode = false, was_writing = false;
+let texts = null, open_text = "", copied = "", was_writing = false;
 
-function dictate_here() {
-  const on = !!page?.dictates;
-  if (on === asked_mode) return;
-  asked_mode = on;
-  invoke("dictates", {on});
-  if (!on) act("home");   // the last one does not wait on the start screen
-}
-
-function dictations() {
-  page = Object.assign(() => dictations(), {dictates: true});
-  draw(L.dictations, () => go(apps), big_button(el("button", {id: "push", onpointerdown: press}, el("i"), el("span")), L.lastDays, () => go(dictated)));
-  dictation_show();
-}
-
-/// With every news of the engine.
+/// With every news of the engine: a new one belongs into the list.
 function dictation_show() {
-  const {state, seconds, error, answer} = view, writing = state === "writing", listening = state === "listening";
+  const writing = view.state === "writing";
   if (was_writing && !writing && page?.texts) read_texts();
   was_writing = writing;
-  const box = page?.dictates && $("meet");
-  if (!box) return;
-  const find = what => box.querySelector(what), wrong = error && error !== "copied" && !listening && !writing;
-  box.className = "words " + (listening ? "recording" : writing ? "saving" : "idle");
-  find(".time").textContent = listening ? length(seconds) : "";
-  $("loud").firstChild.style.width = (listening ? view.level * 100 : 0) + "%";
-  find("#push span").textContent = listening ? L.stop : writing ? "…" : L.dictateHere;
-  find(".say").textContent = writing ? L.writing : listening ? "" : wrong ? (L.errors[error] || L.errors.refused).replace("\n", ". ") : answer.length ? answer.join(" ") : L.dictateNote;
-  find(".say").classList.toggle("bad", !!wrong);
 }
 
 // ---------------------------------------------------------------- the list
 
 function dictated() {
-  page = Object.assign(() => dictated(), {dictates: true, texts: show_texts});
-  draw(L.dictations, () => go(dictations), el("div", {id: "texts"}));
+  page = Object.assign(() => dictated(), {texts: show_texts});
+  draw(L.dictations, close, el("div", {id: "texts"}));
   show_texts();
   read_texts();
 }
@@ -72,19 +49,4 @@ async function copy_text(d) {
   open_text = copied = d.id;
   show_texts();
   setTimeout(() => { if (copied === d.id) { copied = ""; show_texts(); } }, 2000);
-}
-
-/// Asked for by voice, as in `do` of docs/protocol.md.
-function do_it(what) {
-  if (what === "meeting.start") open_page(recorder);
-  else if (what === "open.meetings") open_page(recordings);
-  else if (what === "open.dictations") open_page(dictations);
-  else if (what === "open.settings") settings();
-  else if (what === "open.home") { close(); home_again(); }
-  else if (what.startsWith("server.")) load();
-}
-
-function start_dictations() {
-  listen("do", e => do_it(e.payload));
-  listen("hidden", () => { if (page?.dictates) close(); });   // nobody would know that both keys still dictate
 }

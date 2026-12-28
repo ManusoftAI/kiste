@@ -8,7 +8,7 @@ let view = {state: "ready", answer: []}, shown = "";
 // ---------------------------------------------------------------- the four looks of the box: button, listen, think, text
 
 const LOOKS = {
-  button: ["quota", "where", "open", "more", "dots", "mute", "ball", "state", "hint"],
+  button: ["quota", "where", "open", "mute", "modes", "ball", "list", "state", "hint"],
   listen: ["wave", "state", "hint"],
   think: ["mute", "think", "text", "state", "hint"],
   text: ["text", "hint", "bar"],
@@ -18,7 +18,7 @@ function look_of(v) {
   if (v.state === "listening") return "listen";
   if (v.state === "sending" || v.state === "thinking") return v.answer.length ? "text" : "think";
   if (v.state === "writing") return "think";
-  if (v.state === "speaking" || v.state === "done") return "text";
+  if (v.state === "speaking" || (v.state === "done" && (mode !== "dictation" || v.about))) return "text";   // a dictation is read in its frame
   return "button";
 }
 
@@ -29,32 +29,37 @@ function words(v) {
   case "writing": return [L.writing, ""];
   case "thinking": return [L.thinking, L.thinkingHint];
   case "speaking": return ["", L.speakingHint];
-  case "done": return ["", v.error ? L.errors[v.error].replace("\n", ". ") : L.doneHint];
+  case "done": if (look_of(v) === "button") break;
+    return ["", v.error ? L.errors[v.error].replace("\n", ". ") : L.doneHint];
   case "error": {
     const [head, ...rest] = (L.errors[v.error] || L.error).split("\n");
     return [head, [...rest, v.detail && v.error === "refused" ? v.detail : ""].filter(Boolean).join("\n")];
   }
   }
-  return [L.talk, L.readyHint];
+  return ["", in_frame(v)];
 }
 
 function show(v) {
   const over = v.about && v.state === "ready" && view.about && view.state !== "ready";   // nothing said, or thrown away
   view = v;
   if (over) return leave();
-  const now = look_of(v), [state, hint] = words(v);
+  const now = look_of(v), [state, hint] = words(v), frame = now === "button" && v.state !== "error", busy = frame && mode === "meeting" && meet.phase !== "idle";
   $("talk").dataset.look = now;
+  $("talk").className = now !== "button" ? "" : frame ? `frame ${mode} ${busy ? meet.phase : ""}` : `error ${mode === "dictation" ? mode : ""}`;
   const on = id => {
     if (id === "drag") return true;
     if (id === "again") return v.unsent && now === "button";
-    if (id === "leave") return v.state === "done" || (!!v.about && now === "button");
-    if (id === "rec") return meet.phase !== "idle" && now !== "text" && !on("leave");
-    return LOOKS[now].includes(id) && !(id === "where" && v.unsent) && !(v.about && ["quota", "where", "more", "dots"].includes(id));
+    if (["time", "loud", "hold"].includes(id)) return busy && (id === "time" || meet.phase === "recording");
+    if (["modes", "list"].includes(id) && !frame) return false;
+    if (busy && ["list", "quota", "where", "open"].includes(id)) return false;
+    if (id === "leave") return (v.state === "done" && !frame) || (!!v.about && now === "button");
+    if (id === "rec") return meet.phase !== "idle" && !busy && now !== "text" && !on("leave");
+    return LOOKS[now].includes(id) && !(id === "where" && v.unsent) && !(v.about && ["quota", "where"].includes(id));
   };
   for (const e of $("talk").children) e.classList.toggle("on", on(e.id));
   $("state").textContent = state;
-  $("state").classList.toggle("start", v.state === "ready");
-  $("hint").textContent = v.new && now !== "listen" ? L.newHint : hint;
+  $("hint").classList.toggle("bad", frame && !!(mode === "meeting" ? meet.error && meet.phase === "idle" : v.error));
+  $("hint").textContent = v.new && now !== "listen" && !(frame && mode !== "ask") ? L.newHint : hint;
   for (const id of ["mute", "mute2"]) {
     $(id).classList.toggle("muted", v.muted);
     icon(id, v.muted ? "mute" : "loud");
@@ -75,6 +80,8 @@ function show(v) {
   }
   place(now);
   dictation_show();
+  $("time").textContent = busy ? length(meet.seconds) : "";
+  $("loud").firstChild.style.width = meet.level * 100 + "%";
 }
 
 function icon(id, name) {
@@ -83,9 +90,10 @@ function icon(id, name) {
 
 function place(now) {
   const state = $("state"), hint = $("hint"), text = $("text"), high = hint.textContent ? hint.offsetHeight : 0;
-  const y = {button: view.state === "ready" ? 310 : 300, listen: 56, think: 392, text: 316}[now];
+  const frame = $("talk").classList.contains("frame"), low = $("talk").matches(".recording, .saving");
+  const y = {button: 300, listen: 56, think: 392, text: 316}[now];
   state.style.top = y + "px";
-  hint.style.top = (now === "listen" ? 390 : now === "text" ? 368 - high : y + state.offsetHeight + (now === "button" ? 3 : 6)) + "px";
+  hint.style.top = (frame ? low ? 376 : 292 : now === "listen" ? 390 : now === "text" ? 368 - high : y + state.offsetHeight + (now === "button" ? 3 : 6)) + "px";
   const question = $("question").style;
   question.textAlign = now === "think" ? "center" : "";
   question.color = now === "think" ? "var(--fg)" : "";
@@ -139,10 +147,10 @@ function release() {
   const was = down;
   down = false;
   if (was) act("up");
-  if (was && page?.dictates) invoke("go_back");   // the text belongs where the cursor was before this click
 }
 
-for (const id of ["ball", "middle"]) $(id).addEventListener("pointerdown", press);
+$("middle").addEventListener("pointerdown", press);
+$("ball").addEventListener("pointerdown", () => mode === "meeting" && $("talk").classList.contains("frame") ? hold() : press());
 for (const id of ["wave", "state", "think", "talk"]) $(id).addEventListener("pointerdown", e => {
   if (e.target.id === id && (view.state === "listening" || (view.state === "thinking" && e.offsetY + (id === "talk" ? 0 : 480) >= 270))) press();
 });
@@ -156,7 +164,7 @@ addEventListener("keydown", e => {
   }
   if (e.code === "Space") {
     e.preventDefault();
-    if (!e.repeat) press();
+    if (!e.repeat && !(mode === "meeting" && $("talk").classList.contains("frame"))) press();
   } else if (e.key === "Escape") view.state === "done" ? home_again() : view.about && view.state === "error" ? leave() : act("stop");
 });
 addEventListener("keyup", e => {
@@ -289,8 +297,7 @@ function draw(title, back, ...content) {
 function go(to, ...with_) {
   wanted = "";
   page = to;
-  to(...with_);
-  dictate_here();
+  return to(...with_);
 }
 
 const local = url => /^https?:\/\/(localhost|127\.|\[::1\])/.test(url);
@@ -321,7 +328,6 @@ function close() {
   $("settings").hidden = true;
   $("page").replaceChildren();   // a pasted connection does not stay there
   page = null;
-  dictate_here();
   look_at_news();
 }
 
@@ -422,7 +428,7 @@ function keys() {
 function key(which, error) {
   page = () => key(which);
   draw(L[which], () => go(keys), el("p", {className: wanted ? "big wait" : "big", textContent: wanted ? L.press : nice(p[which])}), error && line("note bad", error), line("note", L[which + "Hint"]),
-    el("div", {className: "pair"}, button(wanted ? L.cancel : L.newKey, () => { wanted = wanted ? "" : which; key(which); }, !wanted)));
+    el("div", {className: "pair"}, button(wanted ? L.cancel : L.newKey, () => { wanted = wanted ? "" : which; if (wanted) invoke("typing"); key(which); }, !wanted)));
 }
 
 async function new_key(e) {

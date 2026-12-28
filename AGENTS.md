@@ -75,7 +75,7 @@ box or phone ──recording──▶ api.py ─▶ voices.py ─▶ pipeline.py
 |---|---|---|
 | what the server says itself, the instructions for the model | `kiste/lang/<code>/__init__.py`, every language | `tests/server/test_settings.py`, `tests/flow` |
 | how text is made speakable: numbers, times, Markdown | `kiste/speech.py`, `kiste/lang/<code>` | `tests/server/test_speech_text.py` |
-| when a new conversation starts, what is remembered | `kiste/conversation.py` | `tests/server/test_conversation.py` |
+| when a new conversation starts, what is remembered, older ones | `kiste/conversation.py` | `tests/server/test_conversation.py` |
 | what is understood without the brain: learn my voice, new conversation, kids mode on | `kiste/commands.py`, `COMMANDS` in `kiste/lang/<code>` | `tests/server/test_commands.py` |
 | "Learn my voice", the five sentences | `kiste/lesson.py`, `kiste/lang/<code>` | `tests/server/test_lesson.py` |
 | who is answered, voice check, kids mode | `kiste/voices.py`, `speaker.py`, `kiste/profiles.py` | `tests/server/test_voices.py`, `tests/server/test_speaker.py` |
@@ -93,7 +93,8 @@ box or phone ──recording──▶ api.py ─▶ voices.py ─▶ pipeline.py
 | asking with an iPhone, `kiste phone` | `kiste/phone.py`, `kiste/phone.html`, `shortcut/build_shortcut.py` | `tests/server/test_phone.py`, `tests/page` |
 | the app for the computer: talking, servers, sound | `client/core` (no window in it, for every system) | `cargo test` in `client`, `client/core/tests/stories.rs` |
 | the app for the computer: meetings | recording, sending: `client/core/src/meeting.rs`; its pages: `client/desktop/ui/meeting.js`, like `MeetingApp` on the box | `client/core/tests/meetings.rs`, `tests/page/client.mjs` |
-| the app for the computer: dictations, the page that turns everything into text | `client/desktop/ui/dictation.js`, `Dictates` in `client/core/src/engine.rs`, the texts at the server: `Texts` in `kiste/dictation.py` | `tests/page/client.mjs`, `client/core/tests/stories.rs` |
+| the app for the computer: the switch between asking, dictating and meetings, older conversations | `client/desktop/ui/modes.js`, `conversations` in `kiste/conversation.py` | `tests/page/client.mjs` |
+| the app for the computer: dictations, the switch that turns everything into text | `client/desktop/ui/dictation.js`, `Dictates` in `client/core/src/engine.rs`, the texts at the server: `Texts` in `kiste/dictation.py` | `tests/page/client.mjs`, `client/core/tests/stories.rs` |
 | the app for the computer: window, settings, key, symbols | `client/desktop`, looks like the screens of the box, `client/desktop/ui` | `tests/page/client.mjs`, with `SHOT=<folder> tests/page/run.sh` it keeps pictures |
 | a setting | read it with `settings.str("table.key", default)`, explain it in `config.example/kiste.toml` | `tests/server/test_settings.py` |
 | recording, sending, reading out on the box | `box/firmware/components/VoiceApp/voice_engine.c` | `tests/box/test_engine.c`: one story each |

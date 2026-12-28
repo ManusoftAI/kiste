@@ -20,18 +20,13 @@ svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 #talk { position: relative; width: 480px; height: 480px; margin: auto; }
 #talk > * { position: absolute; }
 #talk > *:not(.on) { visibility: hidden; }
-.corner { top: 6px; width: 84px; height: 72px; display: grid; place-items: center; z-index: 2; }
+.corner { top: 0; width: 84px; height: 56px; display: grid; place-items: center; z-index: 2; }
 /* As symbol_row() in StartScreen.cpp */
-.low { top: 378px; width: 144px; height: 84px; display: grid; place-items: center; border-radius: 28px; z-index: 2; }
+.low { top: 392px; width: 144px; height: 78px; display: grid; place-items: center; border-radius: 28px; z-index: 2; }
 .low:active { background: var(--pressed); }
 .low > svg { width: 50px; height: 40px; }
 #quota { left: 24px; }
-#more { right: 0; top: 150px; width: 48px; height: 80px; display: grid; place-items: center; color: var(--off); z-index: 2; }
-#more svg { transform: scaleX(-1); height: 20px; }
-.dots { position: absolute; left: 190px; bottom: 0; width: 100px; height: 22px; display: flex; justify-content: center; align-items: center; gap: 8px; z-index: 3; }
-.dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--off); }
-.dots .here { background: var(--fg); }
-#rec { left: 170px; top: 14px; width: 140px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 20px; z-index: 2; }
+#rec { left: 170px; top: 8px; width: 140px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 20px; z-index: 2; }
 #rec i { width: 14px; height: 14px; border-radius: 50%; background: var(--red); }
 #where { left: 168px; color: var(--p2); } #open { left: 312px; color: var(--p3); }
 .ring { overflow: visible; fill: none; }
@@ -41,10 +36,32 @@ svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 #drag { left: 0; top: 0; right: 90px; height: 60px; z-index: 1; }
 .corner.right { right: 6px; }
 .muted { color: var(--warn); }
-#ball { left: 140px; top: 90px; width: 200px; height: 200px; border-radius: 50%; background: var(--ball); color: var(--ink); display: grid; place-items: center;
-  box-shadow: 0 0 0 18px #ff5a3622; }
+/* What it does with what is said: one screen for all three */
+#modes { left: 48px; top: 56px; width: 384px; height: 40px; padding: 3px; border-radius: 20px; background: var(--card); display: flex; }
+#modes button { flex: 1; border-radius: 17px; font-size: 18px; color: var(--dim); }
+#modes [aria-checked=true] { background: var(--off); color: var(--fg); }
+#ball { left: 160px; top: 116px; width: 160px; height: 160px; border-radius: 50%; background: var(--ball); color: var(--ink); display: grid; place-items: center; box-shadow: 0 0 0 14px #ff5a3622; }
 #ball:active { filter: brightness(.8); }
 #ball svg { width: 50px; height: 40px; }
+#ball i { display: none; width: 52px; height: 52px; border-radius: 50%; background: #fff; }
+.dictation #ball { background: linear-gradient(135deg, #ff3d7f 5%, #d946ef 50%, #a855f7 95%); box-shadow: 0 0 0 14px #d946ef22; }
+.meeting #ball { background: var(--red); box-shadow: 0 0 0 14px #e5484d22; }
+.meeting #ball svg { display: none; } .meeting #ball i { display: block; }
+.recording #ball, .saving #ball { top: 184px; box-shadow: none; }
+.recording #ball i { border-radius: 8px; }
+.saving #ball { opacity: .5; }
+.error #ball { left: 140px; top: 90px; width: 200px; height: 200px; }
+#time { left: 0; width: 480px; top: 104px; text-align: center; font-size: 36px; line-height: 40px; }
+#loud { left: 120px; top: 150px; width: 240px; height: 8px; border-radius: 4px; background: var(--off); overflow: hidden; }
+#loud i { display: block; height: 100%; background: var(--accent); transition: width .1s; }
+#hold { left: 142px; top: 166px; }
+#hold svg { width: 196px; height: 196px; }
+#hold .fill { stroke: var(--red); stroke-dashoffset: 1; }
+#hold.held .fill { stroke-dashoffset: 0; transition: stroke-dashoffset 2s linear; }
+#list { left: 120px; top: 344px; width: 240px; height: 42px; border-radius: 21px; background: var(--card); font-size: 18px; }
+#list:active { background: var(--pressed); }
+.frame #hint { font-size: 18px; line-height: 24px; max-height: 48px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.frame #hint.bad { color: var(--bad); }
 #wave { left: 70px; top: 187px; width: 340px; height: 150px; }
 #think { left: 0; right: 0; top: 318px; display: flex; justify-content: center; gap: 20px; align-items: center; height: 32px; }
 #think i { width: 24px; height: 24px; border-radius: 50%; background: #ff5a36; animation: think 1.2s infinite ease-in-out; }
@@ -92,6 +109,8 @@ svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 .icon { width: 48px; height: 48px; border-radius: 14px; background: var(--i); color: var(--ink); display: grid; place-items: center; flex: none; }
 .item { width: 100%; min-height: 78px; padding: 0 14px; display: flex; align-items: center; gap: 14px; }
 .item .name { font-size: 22px; line-height: 30px; }
+.item .name.asked { font-size: 20px; line-height: 26px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.item:has(.asked) { padding-top: 10px; padding-bottom: 10px; }
 .item .detail { font-size: 18px; line-height: 24px; }
 .item > svg { color: var(--accent); }
 .item .pen { width: 52px; height: 60px; display: grid; place-items: center; color: var(--dim); margin-right: -8px; }
@@ -114,31 +133,7 @@ svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 .note { font-size: 18px; line-height: 24px; padding: 0 4px; white-space: pre-line; overflow-wrap: break-word; }
 .big { font-size: 40px; line-height: 110px; text-align: center; background: var(--card); border-radius: 22px; }
 .big.wait { font-size: 22px; color: var(--accent); }
-/* As tiles_view.c, meeting_view.c, meeting_list_view.c, meeting_page_view.c */
-.apps { position: fixed; left: 24px; top: 66px; display: grid; grid-template-columns: 210px 210px; grid-auto-rows: 189px; gap: 12px; }
-.app { background: var(--card); border-radius: 28px; padding: 18px 20px; display: flex; flex-direction: column; align-items: flex-start; }
-.app:active { background: var(--pressed); }
-.app .name { font-size: 28px; line-height: 34px; margin-top: 10px; }
-.app .detail { font-size: 16px; line-height: 20px; margin-top: 10px; }
-#page .dots { position: fixed; }
-#meet { position: fixed; inset: 64px 0 0; text-align: center; }
-#meet > * { position: absolute; }
-#meet .time { left: 0; right: 0; top: 8px; font-size: 40px; line-height: 48px; }
-#loud { left: 120px; top: 70px; width: 240px; height: 8px; border-radius: 4px; background: var(--off); overflow: hidden; }
-#loud i { display: block; height: 100%; background: var(--accent); transition: width .1s; }
-#hold { left: 134px; top: 94px; width: 212px; height: 212px; }
-#hold .fill { stroke: var(--red); stroke-dashoffset: 1; }
-#hold.held .fill { stroke-dashoffset: 0; transition: stroke-dashoffset 2s linear; }
-#page #push { left: 152px; top: 112px; width: 176px; height: 176px; border-radius: 50%; background: var(--red); color: #fff; font-size: 24px; text-align: center; }
-#push i { display: block; width: 56px; height: 56px; margin: 8px auto 10px; border-radius: 50%; background: #fff; }
-.recording #push i { border-radius: 8px; }
-.saving #push { opacity: .5; }
-#meet:not(.recording) > :is(#loud, #hold) { visibility: hidden; }
-#meet .say { left: 24px; width: 432px; top: 300px; font-size: 18px; line-height: 24px; color: var(--dim); }
-#meet.recording .say { top: 322px; }
-#page #meet .all { left: 120px; top: 358px; width: 240px; height: 50px; border-radius: 25px; background: var(--card); text-align: center; }
-#page #meet .all:active { background: var(--pressed); }
-#meet:not(.idle) .all { visibility: hidden; }
+/* As meeting_list_view.c, meeting_page_view.c */
 .item .long { align-self: flex-start; margin-top: 14px; font-size: 16px; color: var(--dim); }
 .item:has(.long) .detail { font-size: 16px; }
 .item .detail span { color: var(--dim); }
@@ -152,8 +147,6 @@ svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 #one .small { padding: 0 40px; font-size: 16px; line-height: 21px; }
 #page .warn { color: var(--warn); }
 /* The dictations */
-#meet.words .say { top: 304px; max-height: 48px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-#meet.words.saving #push { opacity: 1; }
 .text { background: var(--card); border-radius: 22px; padding: 14px 18px; margin-bottom: 10px; }
 .text:active { background: var(--pressed); }
 .text .said { font-size: 20px; line-height: 26px; overflow-wrap: anywhere; white-space: pre-line; }
@@ -161,6 +154,13 @@ svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 .text .detail { font-size: 16px; line-height: 20px; margin-top: 6px; }
 .text .good { color: var(--ok); }
 #page .text button { margin-top: 10px; height: 40px; padding: 0 18px; border-radius: 20px; background: var(--pressed); }
+/* One conversation from before */
+.turn { padding: 0 6px 8px; -webkit-user-select: text; user-select: text; overflow-wrap: anywhere; white-space: pre-line; }
+.turn .asked { color: var(--dim); font-size: 18px; line-height: 24px; }
+.turn .answered { font-size: 20px; line-height: 27px; margin-top: 4px; }
+#page .on-with { position: sticky; bottom: 0; height: 58px; border-radius: 29px; background: var(--card); text-align: center; display: flex; justify-content: center; align-items: center; gap: 12px; box-shadow: 0 0 0 10px var(--bg); }
+#page .on-with:active { background: var(--pressed); }
+.on-with svg { color: var(--accent); }
 /* As UsageApp.cpp */
 #rings { position: fixed; inset: 64px 0 0; }
 #rings .ring { position: absolute; left: 90px; top: 4px; width: 300px; height: 300px; }

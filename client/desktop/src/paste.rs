@@ -6,16 +6,13 @@
 pub use Nowhere as Paste;
 
 #[cfg(target_os = "macos")]
-pub use mac::{Paste, go_back, watch};
+pub use mac::{Paste, watch};
 
 #[cfg(not(target_os = "macos"))]
 pub struct Nowhere;
 
 #[cfg(not(target_os = "macos"))]
 pub fn watch(_: tauri::AppHandle) {}
-
-#[cfg(not(target_os = "macos"))]
-pub fn go_back() {}
 
 #[cfg(not(target_os = "macos"))]
 impl kiste_core::Cursor for Nowhere {
@@ -83,13 +80,6 @@ mod mac {
         let now = in_front();
         let before = BEFORE.load(Relaxed);
         if now == us() && before > 0 { before } else { now }
-    }
-
-    /// Gives the cursor back to the program the user came from, if we are in front.
-    pub fn go_back() {
-        if in_front() == us() {
-            activate(target());
-        }
     }
 
     fn activate(program: i64) {

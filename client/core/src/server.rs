@@ -214,6 +214,28 @@ impl Client {
         serde_json::from_slice(&self.get("/api/dictations", 8)?).map_err(|e| Failure::Refused(200, e.to_string()))
     }
 
+    /// What was asked before, newest first, see docs/protocol.md.
+    pub fn conversations(&self) -> Result<serde_json::Value, Failure> {
+        serde_json::from_slice(&self.get("/api/conversations", 8)?).map_err(|e| Failure::Refused(200, e.to_string()))
+    }
+
+    pub fn conversation(&self, id: &str) -> Result<serde_json::Value, Failure> {
+        serde_json::from_slice(&self.get(&format!("/api/conversations/{id}"), 8)?).map_err(|e| Failure::Refused(200, e.to_string()))
+    }
+
+    /// The next question belongs to this one.
+    pub fn go_on(&self, id: &str) -> Result<(), Failure> {
+        let answer = self
+            .agent
+            .post(format!("{}/api/conversations/{id}/continue", self.link.url))
+            .config()
+            .timeout_global(Some(Duration::from_secs(8)))
+            .build()
+            .header("Authorization", format!("Bearer {}", self.link.token))
+            .send_empty();
+        read(answer).map(|_| ())
+    }
+
     pub fn forget_dictation(&self, id: &str) -> Result<(), Failure> {
         let answer = self
             .agent

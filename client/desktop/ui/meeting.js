@@ -1,5 +1,5 @@
 "use strict";
-// The page of apps behind the start, and the first of them: meetings, as MeetingApp.cpp and its views on the box. Loaded before app.js, which starts it.
+// Meetings, as MeetingApp.cpp and its views on the box. Loaded before app.js, which starts it.
 
 let meet = {phase: "idle", seconds: 0, level: 0, error: "", waiting: 0, sending: false};
 let fresh = null;     // written down, and nobody has looked at it yet
@@ -21,60 +21,32 @@ function condition(m) {
   return m.state !== "names" || m.days < 0 || m.days > 3 ? said : `${said}, ${m.days < 2 ? L.soundToday : L.soundDays.replace("%", m.days)}`;
 }
 
-// ---------------------------------------------------------------- apps
-
-function apps() {
-  const tile = (symbol, i, name, status, open) => el("button", {className: "app", onclick: open}, square(symbol, i), line("name", name), line("detail", status));
-  draw("", close, el("div", {className: "apps"}, tile("mic", 1, L.meeting, meet.phase === "idle" ? L.meetingHint : L.running, () => go(recorder)),
-    tile("pen", 2, L.dictations, L.dictationsHint, () => go(dictations))),
-    el("button", {className: "dots", ariaLabel: L.back, onclick: close}, el("i"), el("i", {className: "here"})));
-}
-
 function open_page(to, ...with_) {
   $("settings").hidden = false;
   go(to, ...with_);
 }
 
-// ---------------------------------------------------------------- recording
+// ---------------------------------------------------------------- recording, in the frame of modes.js
 
-/// The same for everything that listens: time, level, a big button, what to know, and the way to the list.
-function big_button(push, all, open, ring = "") {
-  return el("div", {id: "meet"}, line("time", ""), el("div", {id: "loud"}, el("i")), ring, push, line("say", ""), el("button", {className: "all", textContent: all, onclick: open}));
+let held = 0, stopped = false;
+
+/// Pressed: starts it, and only 2 seconds stop it. Letting go must not start the next one.
+function hold() {
+  stopped = false;
+  if (meet.phase !== "recording") return;
+  $("hold").classList.add("held");
+  held = setTimeout(() => { let_go(); stopped = true; invoke("record", {on: false}); }, HOLD_MS);
 }
 
-function recorder() {
-  const ring = circles(212, [[null, "--off", 212, 10]]);
-  ring.id = "hold";
-  const fill = ring.firstChild.cloneNode();
-  for (const [k, v] of Object.entries({pathLength: 1, "stroke-dasharray": 1, class: "fill", style: ""})) fill.setAttribute(k, v);
-  ring.append(fill);
-  const push = el("button", {id: "push"}, el("i"), el("span"));
-  let timer = 0, sent = false;
-  const release = () => { clearTimeout(timer); ring.classList.remove("held"); };
-  push.onpointerdown = () => {
-    sent = false;
-    if (meet.phase !== "recording") return;
-    ring.classList.add("held");
-    timer = setTimeout(() => { release(); sent = true; invoke("record", {on: false}); }, HOLD_MS);
-  };
-  push.onpointerup = push.onpointerleave = release;
-  push.onclick = () => { if (meet.phase === "idle" && !sent) invoke("record", {on: true}); };   // letting go must not start the next one
-  draw("", () => go(apps), big_button(push, L.recordings, () => go(recordings), ring));
-  recorder_show();
+function let_go() {
+  clearTimeout(held);
+  $("hold").classList.remove("held");
 }
 
-function recorder_show() {
-  const box = $("meet"), {phase, seconds, error} = meet, find = what => box.querySelector(what);
-  if (!box) return;
-  const saved = phase === "idle" && !error && seconds;
-  box.className = phase;
-  $("title").textContent = phase !== "idle" ? L.recording : saved ? L.saved : L.meeting;
-  find(".time").textContent = phase !== "idle" || seconds ? length(seconds) : "";
-  $("loud").firstChild.style.width = meet.level * 100 + "%";
-  find("#push span").textContent = phase === "saving" ? "…" : phase === "recording" ? L.stop : L.start;
-  find(".say").textContent = phase === "recording" ? L.holdToStop : phase === "saving" ? L.saving : error ? L.errors[error].replace("\n", ". ")
-    : !saved ? L.records : meet.sending ? L.onItsWay : meet.waiting ? L.staysHere : L.isThere;
-  find(".say").classList.toggle("bad", !!error && phase === "idle");
+function meeting_hint() {
+  const {phase, seconds, error} = meet;
+  return phase === "recording" ? L.holdToStop : phase === "saving" ? L.saving : phase === "idle" && error ? L.errors[error].replace("\n", ". ")
+    : phase !== "idle" ? "" : !seconds ? L.records : meet.sending ? L.onItsWay : meet.waiting ? L.staysHere : L.isThere;
 }
 
 // ---------------------------------------------------------------- the list, and one of them
@@ -91,7 +63,7 @@ setInterval(() => { if (page?.fresh && !document.hidden) look(); }, 5000);
 function recordings() {
   const show = () => {
     const at = $("page").scrollTop, all = listing?.meetings || [];
-    draw(L.recordings, () => go(recorder), ...all.map((m, i) => {
+    draw(L.recordings, close, ...all.map((m, i) => {
       const state = line(`detail ${COLORS[m.state] || ""}`, condition(m)), title = m.title || when(m);
       if (m.title && !(m.state === "names" && m.days >= 0 && m.days <= 3)) state.prepend(el("span", {}, when(m) + " · "));
       return item(title, {icon: square(STATES[m.state] || "ok", i), detail: state, end: el("span", {className: "long", textContent: m.s ? length(m.s) : ""}), onclick: () => go(one, m)});
@@ -123,6 +95,7 @@ function one(m, back = () => go(recordings)) {
 
 function talk_about(m) {
   topic = m;
+  set_mode("meeting");
   invoke("about", {what: "meetings:" + m.id});
   close();
 }
@@ -138,7 +111,7 @@ function leave() {
 // ---------------------------------------------------------------- news
 
 function look_at_news() {
-  if (!fresh || document.hidden || view.state !== "ready" || meet.phase !== "idle" || !($("settings").hidden || page === recorder)) return;
+  if (!fresh || document.hidden || view.state !== "ready" || meet.phase !== "idle" || !$("settings").hidden) return;
   const m = fresh;
   fresh = null;
   open_page(one, m, close);
@@ -146,14 +119,9 @@ function look_at_news() {
 
 function start_meetings() {
   const show_meet = v => {
-    const other = v.phase !== meet.phase;
     meet = v;
-    recorder_show();
     $("rec").lastChild.textContent = length(v.seconds);
-    if (other) {
-      show(view);
-      if (page === apps) apps();
-    }
+    show(view);
   };
   listen("meeting", e => show_meet(e.payload));
   invoke("meeting").then(show_meet);
@@ -164,15 +132,12 @@ function start_meetings() {
     look_at_news();
   });
   document.addEventListener("visibilitychange", look_at_news);
-  $("more").onclick = $("dots").onclick = () => open_page(apps);
-  $("rec").onclick = () => open_page(recorder);
+  const ring = circles(196, [[null, "--off", 196, 9]]), fill = ring.firstChild.cloneNode();
+  for (const [k, v] of Object.entries({pathLength: 1, "stroke-dasharray": 1, class: "fill", style: ""})) fill.setAttribute(k, v);
+  ring.append(fill);
+  $("hold").append(ring);
+  $("ball").onpointerup = $("ball").onpointerleave = let_go;
+  $("ball").onclick = () => { if (mode === "meeting" && $("talk").classList.contains("frame") && meet.phase === "idle" && !stopped) invoke("record", {on: true}); };
   $("leave").onclick = home_again;
-  start_dictations();
-  let turned = 0;   // two fingers to the side, as on the box with one
-  addEventListener("wheel", e => {
-    if (Math.abs(e.deltaX) < 25 || Math.abs(e.deltaX) < Math.abs(e.deltaY) || Date.now() - turned < 600) return;
-    turned = Date.now();
-    if (e.deltaX > 0 && $("settings").hidden && look_of(view) === "button") open_page(apps);
-    else if (e.deltaX < 0 && page === apps) close();
-  }, {passive: true});
+  start_modes();
 }

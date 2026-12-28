@@ -20,24 +20,32 @@ It also works with the key for questions, if you begin with "Dictate": "Dictate 
 Dictation never presses Enter. If you have changed to another program meanwhile, or the cursor is in a field for a password, nothing is inserted: the text is
 in the clipboard and in the window. Otherwise the clipboard is afterwards what it was before. The server never keeps the recording, and the text for 7 days.
 
+### One screen for everything
+
+The switch at the top says what becomes of your words: **Ask** gets an answer, **Dictate** makes text of them, **Meeting** records a conversation. The big button does it, the one
+below leads to what was before: conversations, dictations, recordings. Two fingers to the side switch as well. An older conversation can be read again, and **Go on with it** makes
+the next question belong to it, on the box too.
+
+A click into the window leaves the cursor in the program you are writing in. Only the fields in the settings take the keyboard.
+
 ### By voice
 
 As on the box: "Connect me to the Mac", "Start a meeting", "Show my meetings", "Open the dictations", "Open the settings", "Go to the start screen", on a Mac also
-"Louder" and "Quieter", which change the volume of the computer. It happens as soon as the answer has been read out. While the page with the dictations is open, such a sentence is text like any other.
+"Louder" and "Quieter", which change the volume of the computer. It happens as soon as the answer has been read out. While it is switched to **Dictate**, such a sentence is text like any other.
 
 ### Dictations
 
-The arrow at the right edge leads to the apps, there to **Dictations**: a big button to talk, and behind **Last days** the texts of the last 7 days, from all your devices at this server. A click copies one and
-shows all of it, with a button to delete it. While this page is open, everything you say is a dictation, with both keys and without saying "Dictate". It goes where the cursor is,
-also after a click on the button: then into the program you were in before. And into the list in any case. Leaving the page or closing the window ends that.
+**Dictate** at the top of the start screen, and behind **Dictations** the texts of the last 7 days, from all your devices at this server. A click copies one and
+shows all of it, with a button to delete it. While the switch is there, everything you say is a dictation, with both keys and without saying "Dictate". It goes where the cursor is,
+also after a click on the button: then into the program you were in before. And into the list in any case. Switching back or closing the window ends that.
 
 ### Meetings
 
-The arrow at the right edge, or two fingers to the left, leads to the apps. **Meeting** works as [on the box](../docs/using.md#meetings): ask everybody first, one click starts,
+**Meeting** at the top of the start screen works as [on the box](../docs/using.md#meetings): ask everybody first, one click starts,
 holding the button for 2 seconds ends it, and the server writes it down. Under *Recordings* are all meetings of this server, those of the boxes too; open one to talk about it.
 
 - It records the microphone. What comes out of the computer, like the others in an online meeting, is not in it, unless the loudspeaker is on.
-- You can go on working, dictate and ask meanwhile. A red dot on the start screen says that it is recording.
+- You can go on working, dictate and ask meanwhile. A red dot at the top says that it is recording, and leads back to it.
 - It is on the disk at once, about 6 MB a minute until five minutes are complete, then 2 MB. If the app or the computer dies, only the last moment is missing.
 - It goes only to the server that was in use when it began, and waits here until that answers. The copy here is deleted when everything is written down.
 - If the headset is unplugged, it goes on with the next microphone.
@@ -56,5 +64,5 @@ Rust and `cargo install tauri-cli`, then in `client/desktop`: `cargo tauri build
 | | |
 |---|---|
 | `core` | everything without a window: server, sound, order of the answers, dictation. `cargo test -p kiste-core` |
-| `desktop/src` | window, menu bar, keys, `paste.rs` inserts the text |
+| `desktop/src` | window, menu bar, keys, `paste.rs` inserts the text, `panel.rs` leaves the cursor where it is |
 | `desktop/ui` | what the window shows, `tests/page/client.mjs` tries it out |

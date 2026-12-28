@@ -24,6 +24,7 @@
 
 [dictation]
 # correct = true              # the brain corrects what was heard wrong before the text is inserted. It uses the quota like a short question
+# keep_days = 7               # so long the texts can be read again, 0 = not at all. The recording is never kept
 
 [speaker]
 # check = "on"                # not set = on once you have said "Learn my voice"; off = everybody, log = only measure

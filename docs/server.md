@@ -65,10 +65,11 @@ If a word is still wrong, try the way it is spoken in a line of its own, or a lo
 ## Dictation
 
 `kiste/dictation.py`, for programs that insert what you say where the cursor stands, such as the app for the computer. It is no question: no answer,
-no job, no recording is kept, and the conversation does not know of it.
+no job, no recording is kept, and the conversation does not know of it. The texts can be read again for 7 days in `data/dictations`, `keep_days` under
+`[dictation]` changes that, `0` keeps none.
 
-- **Or as a question:** one that begins with "Dictate …" is a dictation as well, if the program that asks can insert text. The box cannot yet. Here the job
-  stays with its text, but without the recording.
+- **Or as a question:** one that begins with "Dictate …" is a dictation as well, if the program that asks can insert text. The box cannot yet. The job
+  stays, but without the recording and the words.
 - **Corrected by the brain:** words that were heard wrong, punctuation, "um", and what you take back yourself ("on Tuesday, no, Wednesday"). It gets the words
   of `config/words.txt`, but no tools, and is told to write down questions and instructions instead of following them.
 - **It has little time:** 3 seconds, longer texts a little more. If it takes longer, fails or returns something quite different, you get the text as it was

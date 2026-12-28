@@ -250,13 +250,28 @@ def create_app(server: Server) -> FastAPI:
         return await run(job, wait, request)
 
     @app.post("/api/dictate", dependencies=protected)
-    async def dictate(request: Request, literal: str = Query(default="")) -> dict:
-        """The body is a recording, the answer its text, corrected by the brain. No job, and nothing is kept."""
+    async def dictate(request: Request, literal: str = Query(default=""), id: str = Query(default=""), device: str = Query(default="")) -> dict:
+        """The body is a recording, the answer its text, corrected by the brain. No job, and the recording is not kept."""
         ctype = request.headers.get("content-type", "").split(";")[0].strip().lower()
         with tempfile.TemporaryDirectory(prefix="kiste-") as folder:
             recording = Path(folder) / f"input{AUDIO_EXT.get(ctype, '.wav')}"
             await store(recording, request.stream(), "empty body")
-            return await anyio.to_thread.run_sync(server.dictation.write, recording, yes(literal), limiter=waiting)
+            out = await anyio.to_thread.run_sync(server.dictation.write, recording, yes(literal), limiter=waiting)
+        if out["text"]:
+            out["id"] = server.texts.add(out["text"], id, re.sub(r"[^\w-]", "", device)[:40])
+        return out
+
+    @app.get("/api/dictations", dependencies=protected)
+    def dictations(limit: int = Query(default=100), chars: int = Query(default=0)) -> dict:
+        """The texts of the last days, newest first. `chars` cuts them, for a small display."""
+        out = server.texts.all()[:max(1, min(limit, 500))]
+        return {"days": server.texts.days, "dictations": [d | {"text": d["text"][:chars] + "…"} if 0 < chars < len(d["text"]) else d for d in out]}
+
+    @app.delete("/api/dictations/{key}", dependencies=protected)
+    def forget_dictation(key: str) -> dict:
+        if not server.texts.delete(key):
+            raise HTTPException(404)
+        return {"ok": True}
 
     @app.post("/api/conversation/new", dependencies=protected)
     def new_conversation():
@@ -302,7 +317,7 @@ def create_app(server: Server) -> FastAPI:
         if job.get("empty"):
             out["empty"] = "yes"
         if job.get("dictated") and done:
-            out["dictated"] = job["dictated"]
+            out["dictated"] = server.texts.get(job_id)
         if job.get("do") and done and age_s(job) < DO_FRESH_S:
             out["do"] = job["do"]
         if len(parts) > after:

@@ -10,7 +10,7 @@ from .arrivals import Arrivals
 from .box import Box, settings_for_box
 from .contracts import BrainError, Say, Turn, usage_shape
 from .conversation import HistoryMemory, Interruptions, SessionMemory
-from .dictation import Dictation
+from .dictation import KEEP_DAYS, Dictation, Texts
 from .jobs import Jobs
 from .lesson import Lesson
 from .lexicon import Lexicon
@@ -51,7 +51,8 @@ class Server:
         self.pipeline.took = self.arrivals.learn
         self.dictation = Dictation(self.pipeline.hear, self._quick() if s.on("dictation.correct", True) else None,
                                    WordList(s.config / "words.txt"))
-        self.pipeline.correct = self.dictation.correct
+        self.texts = Texts(s.data / "dictations", s.float("dictation.keep_days", KEEP_DAYS))
+        self.pipeline.correct, self.pipeline.texts = self.dictation.correct, self.texts
         self._memories: dict[Path, object] = {}
         self.apps = apps.load(self._host)
         self.box = Box(s.data, s.path("firmware_dir", s.root / "box/dist"),
@@ -188,7 +189,7 @@ class Server:
         for app in self.apps.values():
             app.start()
         for target, args in ((self.load_models, ()), (self.box.ping_loop, ()), (restart.watch, (self,)),
-                             (self.kids.diary.purge_loop, (self.jobs.folder, FOREIGN))):
+                             (self.texts.purge_loop, ()), (self.kids.diary.purge_loop, (self.jobs.folder, FOREIGN))):
             threading.Thread(target=target, args=args, daemon=True).start()
         if not self.owner.brain_ready():
             log.error("the brain is not set up, see the head of kiste/adapters/brain/")

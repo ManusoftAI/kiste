@@ -1,4 +1,4 @@
-"""Speech that becomes text in another program: corrected, but never answered, and never kept."""
+"""Speech that becomes text in another program: corrected, but never answered, and only the text is kept, for some days."""
 import json
 import threading
 import time
@@ -55,7 +55,8 @@ def test_corrected(dictate, w):
     quick = Quick(RIGHT)
     (w.server.settings.config).mkdir(exist_ok=True)
     (w.server.settings.config / "words.txt").write_text("Kiste\nRulantica\n")
-    assert dictate(quick) == {"text": RIGHT, "heard": HEARD, "corrected": True}
+    out = dictate(quick)
+    assert out.pop("id") and out == {"text": RIGHT, "heard": HEARD, "corrected": True}
     text, seconds = quick.texts[0]
     assert HEARD in text and 3 < seconds < 4 and "Kiste, Rulantica" in quick.instructions
     assert not w.calls and not list(w.jobs.folder.iterdir()), "no question, no job, no recording"
@@ -73,7 +74,8 @@ def test_the_brain_starts_while_the_words_are_still_being_heard(w):
 @pytest.mark.parametrize("quick", [
     Quick("Das Wetter wird morgen schön, mit bis zu zwanzig Grad und wenig Wind aus dem Süden."), Quick(""), Quick(error=BrainError("limit"))])
 def test_left_as_heard(dictate, quick):
-    assert dictate(quick) == {"text": HEARD, "heard": HEARD, "corrected": False}
+    out = dictate(quick)
+    assert (out["text"], out["heard"], out["corrected"]) == (HEARD, HEARD, False)
 
 
 def test_too_slow(dictate, monkeypatch):
@@ -158,7 +160,8 @@ def test_said_like_a_question(w):
     w.server.dictation.quick, w.heard = Quick("Ich brauche Milch."), "Kiste, diktiere ich brauche Milsch."
     api = TestClient(create_app(w.server), headers={"Authorization": "Bearer t"})
     job = w.ask(source="desktop", inserts="1")
-    assert (job["status"], job["answer"], job["dictated"]) == ("done", "", "Ich brauche Milch.")
+    assert (job["status"], job["answer"], job["transcript"]) == ("done", "", ""), "the text goes with the dictations after some days"
+    assert w.server.texts.get(job["id"]) == "Ich brauche Milch."
     assert not w.calls and not w.spoken and not list(w.jobs.dir(job["id"]).glob("input*")), "nobody is asked, and the recording is gone"
     out = api.get(f"/api/jobs/{job['id']}/next").json()
     assert (out["dictated"], out["more"], out["ready"]) == ("Ich brauche Milch.", "no", "no")
@@ -172,7 +175,7 @@ def test_a_question_where_nothing_can_be_inserted(w, fields):
 
 def test_said_like_a_question_literally_or_without_text(w):
     w.server.dictation.quick, w.heard = Quick("Nein."), "Diktiere, äh, ich brauche Milch."
-    assert w.ask(source="desktop", inserts="literal")["dictated"] == "Äh, ich brauche Milch."
+    assert w.server.texts.get(w.ask(source="desktop", inserts="literal")["id"]) == "Äh, ich brauche Milch."
     w.heard = "Diktiere."
     job = w.ask(source="desktop", inserts="1")
     assert "dictated" not in job and job["answer"] == de.DICTATE_EMPTY
@@ -181,3 +184,39 @@ def test_said_like_a_question_literally_or_without_text(w):
 def test_a_child_cannot_dictate(w):
     w.heard = "Diktiere ich brauche Milch."
     assert "dictated" not in w.ask(source="desktop", inserts="1", who="kids")
+
+
+# ------------------------------------------------------------------ to read again
+
+KEY = "11111111-2222-3333-4444-555555555555"
+
+
+def test_the_last_ones_can_be_read_again(dictate, w):
+    api = TestClient(create_app(w.server), headers={"Authorization": "Bearer t"})
+    assert dictate(Quick(RIGHT), id=KEY, device="mac")["id"] == KEY
+    dictate(Quick(RIGHT), id=KEY, device="mac")   # sent again, the answer was lost
+    w.server.texts.add("Und noch einer.")
+    out = api.get("/api/dictations").json()
+    assert out["days"] == 7 and {d["text"] for d in out["dictations"]} == {RIGHT, "Und noch einer."} and len(out["dictations"]) == 2
+    assert api.get("/api/dictations", params={"chars": 5, "limit": 1}).json()["dictations"][0]["text"][5:] == "…"
+    assert api.delete(f"/api/dictations/{KEY}").status_code == 200 and api.delete(f"/api/dictations/{KEY}").status_code == 404
+    assert [d["text"] for d in api.get("/api/dictations").json()["dictations"]] == ["Und noch einer."]
+    assert TestClient(create_app(w.server)).get("/api/dictations").status_code == 401
+
+
+def test_deleted_after_some_days(tmp_path, monkeypatch):
+    texts, never = dictation.Texts(tmp_path / "a"), dictation.Texts(tmp_path / "b", 0)
+    texts.add("Alt.", KEY)
+    never.add("Geheim.", KEY)
+    assert never.all() == [] and never.get(KEY) == "Geheim.", "only until it has been handed over"
+    now = time.time()
+    monkeypatch.setattr(dictation.time, "time", lambda: now + 6.9 * 86400)
+    assert len(texts.all()) == 1 and never.all() == [] and never.get(KEY) == ""
+    monkeypatch.setattr(dictation.time, "time", lambda: now + 7.1 * 86400)
+    assert texts.all() == [] and not list((tmp_path / "a").iterdir())
+
+
+@pytest.mark.parametrize("key", ["../../x", "..", "x" * 36])
+def test_no_way_out_of_the_folder(tmp_path, key):
+    texts = dictation.Texts(tmp_path)
+    assert texts.get(key) == "" and not texts.delete(key) and texts.add("A.", key) != key

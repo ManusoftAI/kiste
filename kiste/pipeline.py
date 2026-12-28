@@ -569,7 +569,8 @@ class Pipeline:
         return text[m.end():] if m else None
 
     def _dictated(self, job: dict, text: str, timings: dict) -> bool:
-        """It is no question: the brain corrects it, the conversation does not know of it, and the recording goes."""
+        """It is no question: the brain corrects it, the conversation does not know of it, and the recording goes. The text is
+        only where all dictations are, which are deleted after some days."""
         if (said := self._dictation(job, text)) is None:
             return False
         if not said:
@@ -580,7 +581,8 @@ class Pipeline:
         if job["inserts"] != "literal":
             said = self.correct(said)
         timings["correct"] = round(time.monotonic() - t, 1)
-        self.jobs.update(job["id"], status="done", answer="", dictated=said, timings=timings)
+        self.texts.add(said, job["id"], job.get("device") or job.get("source") or "")
+        self.jobs.update(job["id"], status="done", transcript="", answer="", dictated=True, timings=timings)
         return True
 
     def _box_does(self, job: dict, wish: str, who: str, timings: dict) -> None:

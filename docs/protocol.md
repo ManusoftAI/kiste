@@ -36,8 +36,12 @@ stored and the voice is checked.
 
 **`POST /api/dictate`** turns speech into text for another program and asks nobody. The body is the audio with its `Content-Type`, the
 answer `{"text": "…", "heard": "…", "corrected": true}`: `text` is what to insert, `heard` what the speech recognition understood, `corrected` false if both
-are the same because there was no correction. `text` is empty if nobody spoke. With `literal=1` nothing is corrected. The call returns when the text is ready. Nothing is
-stored, so after a broken connection just send it again. Older servers answer 404. See [dictation](server.md#dictation).
+are the same because there was no correction. `text` is empty if nobody spoke. With `literal=1` nothing is corrected. The call returns when the text is ready. The recording
+is not stored, the text for some days. After a broken connection just send it again, with the same UUID as `id` it stays one. `device` is a name for this device. Older servers answer 404. See [dictation](server.md#dictation).
+
+**`GET /api/dictations?limit=<n>&chars=<n>`** returns what was dictated in the last days, by all devices, newest first:
+`{"days": 7, "dictations": [{"id": "…", "t": <Unix time>, "text": "…", "device": "mac"}]}`. `chars` cuts long texts.
+**`DELETE /api/dictations/<id>`** deletes one.
 
 ## The job
 
@@ -78,7 +82,8 @@ repeat:
 `text` is what is said in this part. With `more` = "yes" and `ready` = "no" the time was simply over: ask again. Fetch the next part
 while one is playing, then there are no gaps. Errors come as one part, so this loop is all you need. `empty` = "yes" is only there if nothing was said in
 the recording (`text` says so): the box then goes on with the answer that was interrupted by it, after the last part that was heard.
-`dictated` is only there if you have sent `inserts`: the text to insert. It comes at the end, without any part, and the recording is already deleted.
+`dictated` is only there if you have sent `inserts`: the text to insert. It comes at the end, without any part. The recording is already deleted, and the job forgets the words (`transcript` is empty): they are only in
+`/api/dictations`, under the id of the job.
 
 `do` in the last message is something the box itself does after reading out: `meeting.start`, `open.meetings`, `open.settings`,
 `open.setup`, `open.home`, `volume.up`, `volume.down`, `brightness.up`, `brightness.down`. It comes from a sentence the server knows, or from the agent with `kiste do`. With `can` `2` there may be several, up to five with a space between them, to be done in this order, with `3` also `server.<id>`: change to that one of its `servers`. It is only there for a minute, never for

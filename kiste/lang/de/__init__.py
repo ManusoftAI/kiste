@@ -77,7 +77,7 @@ _ASKING = r"\b(?:wie|was|warum|wieso|wann|wer|ob|nicht|nie|kein\w*|hast|hat|habe
 _KIDS = r"\b(?:kinder?\W?(?:mod\w*|mot[ou]s|sicherung)|modus\s+für\s+(?:die\s+)?kinder)\b"
 _LATER = r"|\b(?:ist|bist|läuft|bis|für\s+(?!(?:die\s+)?kinder)\w+|um|uhr|morgen|später|wenn)\b"
 # Nothing but these around it: "Mach die Musik lauter" is about something else
-_ONLY = (r"^\W*(?:(?:hey|kiste|bitte|mach\w*|sprich|sprech\w*|rede\w*|stell\w*|werde?|kannst|könntest|du|dich|mal|noch|etwas|ein|bisschen|wenig|"
+_ONLY = (r"^\W*(?:(?:hey|okay|ok|so|die|der|diese|kiste|piste|christe|küste|wir|ich|dir|möchte|will|jetzt|sei|bitte|mach\w*|sprich|sprech\w*|rede\w*|stell\w*|werde?|kannst|könntest|du|dich|mal|noch|etwas|ein|bisschen|wenig|"
          r"viel|wieder|die\s+lautstärke|den\s+ton)\W+)*")
 _SCREEN = r"(?:das\s+display|den\s+bildschirm|display|bildschirm)\W+(?:(?:bitte|mal|noch|etwas|ein|bisschen|wenig|viel|wieder)\W+)*"
 _END = r"(?:\W+(?:bitte|machen|stellen|sprechen|reden|werden))*\W*$"

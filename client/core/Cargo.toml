@@ -20,3 +20,7 @@ uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
 serde_json = "1"
+
+[[example]]
+name = "devices"
+required-features = ["sound"]

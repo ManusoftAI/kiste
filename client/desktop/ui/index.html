@@ -1,1 +1,58 @@
-<!doctype html><title>Kiste</title>
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Kiste</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 15a4 4 0 0 0 4-4V5a4 4 0 0 0-8 0v6a4 4 0 0 0 4 4z"/><path d="M19 11a1 1 0 0 0-2 0 5 5 0 0 1-10 0 1 1 0 0 0-2 0 7 7 0 0 0 6 6.9V20H8.500a1 1 0 0 0 0 2h7a1 1 0 0 0 0-2H13v-2.100A7 7 0 0 0 19 11z"/></symbol>
+  <symbol id="i-loud" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9z"/><path d="M15 8.500a5 5 0 0 1 0 7M17.5 5.500a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9z"/><path d="M16 9.500l5 5m0-5l-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M10.3 2h3.400l.5 2.6 1.9.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.9 2.6.5v3.400l-2.6.5-.8 1.9 1.5 2.2-2.4 2.4-2.2-1.5-1.9.8-.5 2.600h-3.400l-.5-2.6-1.9-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.900L2 13.700v-3.400l2.6-.5.8-1.9-1.5-2.2 2.4-2.4 2.2 1.5 1.9-.8zM12 15.500a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<main id="talk">
+  <button class="corner left" id="open"><svg><use href="#i-gear"/></svg></button>
+  <button class="corner right" id="mute"><svg><use href="#i-loud"/></svg></button>
+  <button id="ball"><svg><use href="#i-mic"/></svg></button>
+  <canvas id="wave" width="680" height="300"></canvas>
+  <div id="think"><i></i><i></i><i></i></div>
+  <div id="text"><p id="question"></p><div id="answer"></div></div>
+  <div id="state"></div>
+  <div id="hint"></div>
+  <button id="again"></button>
+  <div id="bar">
+    <button id="pause"><svg><use href="#i-pause"/></svg></button>
+    <button id="middle"><canvas id="small" width="400" height="100"></canvas><svg><use href="#i-mic"/></svg></button>
+    <button id="mute2"><svg><use href="#i-loud"/></svg></button>
+  </div>
+</main>
+
+<section id="settings" hidden>
+  <header><button id="close"><svg><use href="#i-back"/></svg></button><h1></h1></header>
+  <div class="card">
+    <label for="link" id="t-server"></label>
+    <p id="server"></p>
+    <input id="link" type="password" autocomplete="off" spellcheck="false">
+    <button id="connect" class="main"></button>
+    <p id="result"></p>
+  </div>
+  <div class="card">
+    <label for="mics" id="t-mic"></label><select id="mics"></select>
+    <label for="speakers" id="t-speaker"></label><select id="speakers"></select>
+  </div>
+  <div class="card">
+    <label id="t-key"></label><button id="keys"></button>
+    <label class="row"><span id="t-auto"></span><input id="auto" type="checkbox"></label>
+  </div>
+  <p id="version"></p>
+</section>
+<script src="texts.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

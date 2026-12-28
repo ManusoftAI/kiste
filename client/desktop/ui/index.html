@@ -17,7 +17,8 @@
 </svg>
 
 <main id="talk">
-  <button class="corner left" id="open"><svg><use href="#i-gear"/></svg></button>
+  <div id="drag" class="on" data-tauri-drag-region></div>
+  <button class="corner low" id="open"><svg><use href="#i-gear"/></svg></button>
   <button class="corner right" id="mute"><svg><use href="#i-loud"/></svg></button>
   <button id="ball"><svg><use href="#i-mic"/></svg></button>
   <canvas id="wave" width="680" height="300"></canvas>
@@ -34,7 +35,7 @@
 </main>
 
 <section id="settings" hidden>
-  <header><button id="close"><svg><use href="#i-back"/></svg></button><h1></h1></header>
+  <header data-tauri-drag-region><button id="close"><svg><use href="#i-back"/></svg></button><h1 data-tauri-drag-region></h1></header>
   <div class="card">
     <label for="link" id="t-server"></label>
     <p id="server"></p>

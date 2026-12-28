@@ -284,16 +284,21 @@ const lv_image_dsc_t {name} = {{
 ''')
 
 
-c_argb(icon_usage(), "img_app_usage", COMP / "UsageApp/assets/img_app_usage.c", "icon of the quota app")
-c_argb(icon_voice(), "img_app_voice", COMP / "VoiceApp/assets/img_app_voice.c", "icon of the voice app")
-c_argb(icon_settings(), "img_app_settings", COMP / "Settings/assets/img_app_settings.c", "icon of the settings")
-boot = COMP.parent / "main/assets/img_boot_kiste.c"
-c_a8(boot_kiste(), "img_boot_kiste", boot, "boot picture")
-boot_kiste().save(boot.with_suffix(".png"))
-BALLS = {
-    "sunset": ball(236, (0, 0, 0), [(0xFF, 0x9F, 0x43), (0xFF, 0x5A, 0x36), (0xFF, 0x3D, 0x7F), (0xA8, 0x55, 0xF7)], halo=(0x2B, 0x0F, 0x09)),
-    "neural": ball(264, (0x07, 0x09, 0x12), [(0xFF, 0x9D, 0x7A), (0xFF, 0x5A, 0x36), (0xD8, 0x58, 0x6C), (0x7C, 0x5C, 0xFF)], glow=(0xFF, 0x5A, 0x36)),
-}
-for name, img in BALLS.items():
-    c_rgb565(img, f"img_ball_{name}", COMP / f"box_ui/assets/img_ball_{name}.c", f"button of the design {name}", random.Random(1))
-print("ok")
+def main():
+    c_argb(icon_usage(), "img_app_usage", COMP / "UsageApp/assets/img_app_usage.c", "icon of the quota app")
+    c_argb(icon_voice(), "img_app_voice", COMP / "VoiceApp/assets/img_app_voice.c", "icon of the voice app")
+    c_argb(icon_settings(), "img_app_settings", COMP / "Settings/assets/img_app_settings.c", "icon of the settings")
+    boot = COMP.parent / "main/assets/img_boot_kiste.c"
+    c_a8(boot_kiste(), "img_boot_kiste", boot, "boot picture")
+    boot_kiste().save(boot.with_suffix(".png"))
+    BALLS = {
+        "sunset": ball(236, (0, 0, 0), [(0xFF, 0x9F, 0x43), (0xFF, 0x5A, 0x36), (0xFF, 0x3D, 0x7F), (0xA8, 0x55, 0xF7)], halo=(0x2B, 0x0F, 0x09)),
+        "neural": ball(264, (0x07, 0x09, 0x12), [(0xFF, 0x9D, 0x7A), (0xFF, 0x5A, 0x36), (0xD8, 0x58, 0x6C), (0x7C, 0x5C, 0xFF)], glow=(0xFF, 0x5A, 0x36)),
+    }
+    for name, img in BALLS.items():
+        c_rgb565(img, f"img_ball_{name}", COMP / f"box_ui/assets/img_ball_{name}.c", f"button of the design {name}", random.Random(1))
+    print("ok")
+
+
+if __name__ == "__main__":
+    main()

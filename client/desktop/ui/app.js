@@ -2,6 +2,7 @@
 const {invoke} = window.__TAURI__.core, {listen} = window.__TAURI__.event;
 const $ = id => document.getElementById(id);
 const LISTEN = ["#ff9f43", "#ff5a36", "#ff3d7f", "#d946ef", "#a855f7"], SPEAK = [...LISTEN].reverse();
+const mac = navigator.userAgent.includes("Mac"), TOP = mac ? 62 : 36;   // below the buttons of the window
 let view = {state: "ready", answer: []}, shown = "";
 
 // ---------------------------------------------------------------- the four looks of the box: button, listen, think, text
@@ -39,7 +40,7 @@ function show(v) {
   view = v;
   const now = look(v), [state, hint] = words(v);
   $("talk").dataset.look = now;
-  for (const e of $("talk").children) e.classList.toggle("on", LOOKS[now].includes(e.id) || (e.id === "again" && v.unsent && now === "button"));
+  for (const e of $("talk").children) e.classList.toggle("on", e.id === "drag" || LOOKS[now].includes(e.id) || (e.id === "again" && v.unsent && now === "button"));
   $("state").textContent = state;
   $("hint").textContent = v.new && now !== "listen" ? L.newHint : hint;
   for (const id of ["mute", "mute2"]) {
@@ -82,8 +83,8 @@ function place(now) {
   } else {
     const down = text.scrollHeight - text.scrollTop - text.clientHeight < 60;
     text.style.maxHeight = "";
-    text.style.top = "36px";
-    text.style.height = 368 - high - 8 - 36 + "px";
+    text.style.top = TOP + "px";
+    text.style.height = 368 - high - 8 - TOP + "px";
     if (down) text.scrollTop = text.scrollHeight;
   }
 }
@@ -156,7 +157,6 @@ addEventListener("contextmenu", e => { if (!getSelection().toString()) e.prevent
 // ---------------------------------------------------------------- settings
 
 let wanted = false;   // the next keys are the new shortcut
-const mac = navigator.userAgent.includes("Mac");
 const NAMES = mac ? {Control: "⌃", Alt: "⌥", Shift: "⇧", Super: "⌘"} : {Control: "Ctrl", Super: "Win"};
 const nice = keys => keys.split("+").map(k => NAMES[k] || k.replace(/^(Key|Digit)/, "")).join(mac ? " " : " + ");
 
@@ -172,6 +172,7 @@ function fill(select, devices, chosen) {
 }
 
 async function settings() {
+  invoke("room", {settings: true});
   $("settings").hidden = false;
   result("", false);
   const p = await invoke("page");
@@ -186,6 +187,7 @@ async function settings() {
 
 function close() {
   $("settings").hidden = true;
+  invoke("room", {settings: false});
   $("link").value = "";
 }
 
@@ -236,6 +238,7 @@ function done(keys) {
 
 // ---------------------------------------------------------------- start
 
+document.documentElement.classList.toggle("mac", mac);
 document.documentElement.lang = L === TEXTS.de ? "de" : "en";
 for (const [id, text] of Object.entries({"t-server": L.server, connect: L.connect, "t-mic": L.microphone, "t-speaker": L.speaker, "t-key": L.key, "t-auto": L.autostart, again: L.again}))
   $(id).textContent = text;

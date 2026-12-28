@@ -8,7 +8,7 @@ use settings::Settings;
 use std::sync::{Arc, Mutex, MutexGuard};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
-use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
+use tauri::{AppHandle, Emitter, LogicalSize, Manager, State, WebviewWindow, WindowEvent};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
@@ -126,6 +126,19 @@ fn shortcut(keys: &str, handle: AppHandle, app: State<App>) -> bool {
     true
 }
 
+/// The display of the box in its real size: its 480 x 480 on half as many points, so on a good screen no pixel is lost.
+/// The settings need more room than that.
+fn size(window: &WebviewWindow, settings: bool) -> tauri::Result<()> {
+    let (width, height, zoom) = if settings { (360.0, 440.0, 0.8) } else { (240.0, 240.0, 0.5) };
+    window.set_zoom(zoom)?;
+    window.set_size(LogicalSize::new(width, height))
+}
+
+#[tauri::command]
+fn room(settings: bool, window: WebviewWindow) -> tauri::Result<()> {
+    size(&window, settings)
+}
+
 /// The window knows the language, so it brings the texts of the menu.
 #[tauri::command]
 fn menu(open: &str, new: &str, quit: &str, handle: AppHandle) -> tauri::Result<()> {
@@ -162,6 +175,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     if let Err(e) = handle.global_shortcut().register(settings.shortcut.as_str()) {
         eprintln!("shortcut {}: {e}", settings.shortcut);
     }
+    if let Some(window) = handle.get_webview_window("main") {
+        size(&window, false)?;
+    }
     app.manage(App { engine, settings: Mutex::new(settings), devices, view });
 
     TrayIconBuilder::with_id("kiste")
@@ -192,7 +208,7 @@ fn main() {
                 })
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![act, view, page, connect, choose, autostart, shortcut, menu])
+        .invoke_handler(tauri::generate_handler![act, view, page, connect, choose, autostart, shortcut, menu, room])
         .setup(setup)
         .on_window_event(|window, event| {
             // The key works without the window, so closing it does not end the app

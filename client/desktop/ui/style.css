@@ -17,8 +17,11 @@ svg { width: 28px; height: 28px; fill: currentColor; display: block; }
 #talk > * { position: absolute; }
 #talk > *:not(.on) { visibility: hidden; }
 .corner { top: 6px; width: 84px; height: 72px; display: grid; place-items: center; z-index: 2; }
-.corner.left { left: 6px; color: var(--dim); }
-.corner.left svg { width: 24px; height: 24px; }
+.corner.low { top: 402px; right: 6px; color: var(--dim); }
+.corner.low svg { width: 26px; height: 26px; }
+/* The Mac puts its three buttons over the upper left corner */
+#drag { left: 0; top: 0; right: 90px; height: 60px; z-index: 1; }
+.mac #settings header { padding-top: 26px; }
 .corner.right { right: 6px; }
 .muted { color: var(--warn); }
 #ball { left: 140px; top: 90px; width: 200px; height: 200px; border-radius: 50%; background: var(--ball); color: var(--ink); display: grid; place-items: center;

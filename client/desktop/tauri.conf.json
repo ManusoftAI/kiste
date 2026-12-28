@@ -6,7 +6,7 @@
   "app": {
     "withGlobalTauri": true,
     "windows": [
-      { "label": "main", "title": "Kiste", "width": 480, "height": 480, "resizable": false, "maximizable": false, "backgroundColor": "#000000", "theme": "Dark" }
+      { "label": "main", "title": "Kiste", "width": 240, "height": 240, "resizable": false, "titleBarStyle": "Overlay", "hiddenTitle": true, "maximizable": false, "backgroundColor": "#000000", "theme": "Dark" }
     ],
     "security": { "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost" }
   },

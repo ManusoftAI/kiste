@@ -210,6 +210,23 @@ def test_apps_of_the_box_exist():
         assert set(re.findall(r"BOX_HAS_(\w+)", f.read_text(errors="ignore"))) <= apps, f.name
 
 
+def test_panel_commands_hold_the_display_lock():
+    """The SPI driver has one lock bit for the panel, not one for each task. A command from a second task while a
+    picture was sent made the start hang: no display, no keys, only the voice still worked."""
+    seen = 0
+    for f in [*(ROOT / "box/firmware/main").glob("*.c*"), *COMP.rglob("*.c"), *COMP.rglob("*.cpp")]:
+        depth = 0
+        for n, line in enumerate(f.read_text(errors="ignore").splitlines(), 1):
+            line = re.sub(r"//.*", "", line)
+            if line.startswith("}"):
+                depth = 0
+            depth += len(re.findall(r"\besp_lv_adapter_lock\(", line)) - len(re.findall(r"\besp_lv_adapter_unlock\(", line))
+            if re.search(r"\besp_lcd_panel_(io_tx_\w+|disp_on_off|disp_sleep|draw_bitmap)\(", line):
+                seen += 1
+                assert depth > 0, f"{f.name}:{n} sends to the panel without esp_lv_adapter_lock"
+    assert seen >= 4
+
+
 def test_branch_build_removes_what_was_removed():
     """The build folder kept deleted components and compiled them."""
     assert re.search(r"^rsync .*--delete\b", (ROOT / "box/branch.sh").read_text(), re.M)

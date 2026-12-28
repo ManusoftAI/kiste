@@ -6,6 +6,7 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_lcd_panel_io.h"
+#include "esp_lv_adapter.h"
 #include "esp_spiffs.h"
 #include "dev_display_lcd.h"
 #include "dev_fs_fat.h"
@@ -112,8 +113,12 @@ esp_err_t bsp_display_brightness_set(int brightness_percent)
                         ESP_ERR_INVALID_ARG, TAG, "Invalid brightness state/value");
     const uint8_t value = (uint8_t)(brightness_percent * 255 / 100);
     /* CO5300 QSPI encodes an 8-bit command in the low byte of the 32-bit IO command. */
-    ESP_RETURN_ON_ERROR(esp_lcd_panel_io_tx_param(s_lcd->io_handle, 0x02005100, &value, 1),
-                        TAG, "Set panel brightness failed");
+    /* Kiste: the SPI driver has one lock bit for the panel, not one for each task. Without this lock a command during
+     * a picture transfer leaves one of the two tasks waiting forever, or ends in an assert. */
+    ESP_RETURN_ON_ERROR(esp_lv_adapter_lock(-1), TAG, "Cannot lock display");
+    const esp_err_t err = esp_lcd_panel_io_tx_param(s_lcd->io_handle, 0x02005100, &value, 1);
+    esp_lv_adapter_unlock();
+    ESP_RETURN_ON_ERROR(err, TAG, "Set panel brightness failed");
     s_brightness = value;
     return ESP_OK;
 }

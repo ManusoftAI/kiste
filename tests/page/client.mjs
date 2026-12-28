@@ -2,20 +2,22 @@
 import {chromium} from "playwright";
 import {strict as assert} from "node:assert";
 const SHOT = process.env.SHOT, b = await chromium.launch();
-const base = {state: "ready", latched: false, paused: false, muted: false, new: false, seconds: 0, level: 0, question: "", answer: [], error: "", detail: "", unsent: false};
+const base = {state: "ready", dictation: false, latched: false, paused: false, muted: false, new: false, seconds: 0, level: 0, question: "", answer: [], error: "", detail: "", unsent: false};
 const q = "Habe ich das Gartenhaus je fertig gebaut?", a = "In deiner Notiz vom März steht: dieses Wochenende, ganz sicher.";
 const LOOKS = {
   ready: {}, listen: {state: "listening", latched: true, seconds: 3, level: .6}, think: {state: "thinking", question: q},
   speak: {state: "speaking", question: q, answer: [a, "In denen vom April, Mai und Juni auch."], level: .5},
   done: {state: "done", question: q, answer: [a, a, a, a, a]}, silent: {state: "error", error: "silent"}, unsent: {state: "error", error: "unreachable", unsent: true},
   setup: {state: "error", error: "setup"}, muted: {muted: true, new: true}, sending: {state: "sending"},
+  dictate: {state: "listening", dictation: true, latched: true, seconds: 3, level: .6}, writing: {state: "writing"}, copied: {state: "done", answer: [a], error: "copied"},
+  access: {state: "error", error: "access"}, system: {state: "error", error: "system"}, old: {state: "error", error: "old", unsent: true},
 };
 
 function pretend(base) {   // runs in the page: what main.rs does
   window.calls = [];
   const servers = [{name: "", place: "home", url: "http://10.0.0.5:10041"}, {name: "", place: "work", url: "http://127.0.0.1:10041"}];
   let active = 0;
-  const p = {shortcut: "Control+Alt+KeyK", autostart: false, on_top: false, version: "0.3.0", devices: {microphone: "a", speaker: null},
+  const p = {shortcut: "Control+Alt+KeyK", dictate: "Control+Alt+KeyD", correct: true, autostart: false, on_top: false, version: "0.3.0", devices: {microphone: "a", speaker: null},
     microphones: [["a", "MacBook Pro-Mikrofon"], ["b", "AirPods Pro"]], speakers: [["c", "AirPods Pro"]]};
   const does = {
     view: () => base, page: () => structuredClone(p), servers: () => [structuredClone(servers), active], reachable: ({at}) => at !== 1, server_version: () => "0.3.0 (1a2b3c4, 2026-12-28)",
@@ -85,7 +87,9 @@ for (const locale of ["de-DE", "en-US"]) {
   assert((await calls()).includes('choose {"devices":{"microphone":"b","speaker":null}}'));
   await p.click("#back"); await tile(2); await fits("4speaker"); await p.click("#back");
 
-  await tile(3); await fits("5key");
+  await tile(3); await fits("5keys"); await row(2); await p.waitForSelector('[aria-checked=false]');
+  assert((await calls()).includes('correct {"on":false}'));
+  await row(0); await fits("5talk"); await p.click("#back"); await row(1); await fits("5dictate");
   for (const [keys, sent] of [["Control+Shift+KeyX", true], ["KeyJ", false], ["Control+Shift+KeyJ", true]]) {
     if (!await p.isVisible(".wait")) await p.click(".do");
     await p.keyboard.press(keys);
@@ -93,7 +97,8 @@ for (const locale of ["de-DE", "en-US"]) {
     if (keys.endsWith("X")) await fits("5taken");
   }
   assert.equal(await p.textContent(".big"), "⌃ ⇧ J");
-  await p.keyboard.press("Escape");
+  assert((await calls()).includes('shortcut {"which":"dictate","keys":"Control+Shift+KeyJ"}'));
+  await p.keyboard.press("Escape"); assert((await p.textContent("#page")).includes("⌃ ⌥ K")); await p.keyboard.press("Escape");
 
   await tile(4); await row(0); await p.waitForSelector('[aria-checked=true]'); await fits("6window");
   assert((await calls()).includes('on_top {"on":true}'));

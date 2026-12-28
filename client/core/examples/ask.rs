@@ -34,7 +34,7 @@ fn main() {
     client.check().expect("the server");
     let (tx, rx) = channel();
     let began = Instant::now();
-    let engine = Engine::start(Box::new(Quiet), Some(client), move |v| drop(tx.send(v.clone())));
+    let engine = Engine::start(Box::new(Quiet), std::sync::Arc::new(()), Some(client), move |v| drop(tx.send(v.clone())));
     engine.send(Command::Text(question));
     let mut shown = 0;
     while let Ok(v) = rx.recv_timeout(Duration::from_secs(120)) {

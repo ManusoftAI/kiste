@@ -1,0 +1,18 @@
+//! What the engine needs to put text into other programs. Every system does it in its own way, a phone perhaps not at all.
+pub trait Cursor: Send + Sync {
+    /// The program the user is in. "access": the system does not let us write there yet; it has been asked to.
+    /// "system": it cannot be done here.
+    fn here(&self) -> Result<i64, &'static str>;
+    /// Puts the text where the cursor stands, if the user is still in this program. False: it is only in the clipboard.
+    fn write(&self, text: &str, program: Option<i64>) -> bool;
+}
+
+/// For programs that only talk.
+impl Cursor for () {
+    fn here(&self) -> Result<i64, &'static str> {
+        Err("system")
+    }
+    fn write(&self, _: &str, _: Option<i64>) -> bool {
+        false
+    }
+}

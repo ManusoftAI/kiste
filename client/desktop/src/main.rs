@@ -1,8 +1,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-//! The window, the symbol in the menu bar and the key that works everywhere. Everything else is in kiste-core.
+//! The window, the symbol in the menu bar and the keys that work everywhere. Everything else is in kiste-core.
+mod paste;
 mod settings;
 
 use kiste_core::{Client, Command, Computer, Devices, Engine, Failure, Link, View};
+use paste::Paste;
 use serde::Serialize;
 use settings::{Server, Settings};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -32,6 +34,8 @@ fn client(link: &Link) -> Client {
 #[derive(Serialize)]
 struct Page {
     shortcut: String,
+    dictate: String,
+    correct: bool,
     autostart: bool,
     on_top: bool,
     microphones: Vec<(String, String)>,
@@ -70,6 +74,8 @@ fn page(handle: AppHandle, app: State<App>) -> Page {
     let settings = lock(&app.settings);
     Page {
         shortcut: settings.shortcut.clone(),
+        dictate: settings.dictate.clone(),
+        correct: !settings.literal,
         autostart: handle.autolaunch().is_enabled().unwrap_or(false),
         on_top: settings.on_top,
         microphones,
@@ -181,18 +187,44 @@ fn autostart(on: bool, handle: AppHandle) -> bool {
     auto.is_enabled().unwrap_or(false)
 }
 
-/// Another key. If it is taken, the old one stays.
+/// Another key for "shortcut" (talk) or "dictate". If it is taken, the old one stays.
 #[tauri::command]
-fn shortcut(keys: &str, handle: AppHandle, app: State<App>) -> bool {
+fn shortcut(which: &str, keys: &str, handle: AppHandle, app: State<App>) -> bool {
     let mut settings = lock(&app.settings);
-    let _ = handle.global_shortcut().unregister_all();
-    if handle.global_shortcut().register(keys).is_err() {
-        let _ = handle.global_shortcut().register(settings.shortcut.as_str());
-        return false;
+    let dictating = which == "dictate";
+    let old = if dictating { settings.dictate.clone() } else { settings.shortcut.clone() };
+    if keys == old {
+        return true;
     }
-    settings.shortcut = keys.into();
+    if bind(&handle, keys, dictating).is_err() {
+        return false; // also if it is our other one
+    }
+    let _ = handle.global_shortcut().unregister(old.as_str());
+    *if dictating { &mut settings.dictate } else { &mut settings.shortcut } = keys.into();
     settings.save();
     true
+}
+
+fn bind(handle: &AppHandle, keys: &str, dictating: bool) -> Result<(), tauri_plugin_global_shortcut::Error> {
+    if handle.global_shortcut().is_registered(keys) {
+        return Err(tauri_plugin_global_shortcut::Error::GlobalHotkey("taken".into()));
+    }
+    handle.global_shortcut().on_shortcut(keys, move |handle, _, event| {
+        handle.state::<App>().engine.send(match (event.state(), dictating) {
+            (ShortcutState::Pressed, false) => Command::Down,
+            (ShortcutState::Released, false) => Command::Up,
+            (ShortcutState::Pressed, true) => Command::DictateDown,
+            (ShortcutState::Released, true) => Command::DictateUp,
+        })
+    })
+}
+
+#[tauri::command]
+fn correct(on: bool, app: State<App>) {
+    let mut settings = lock(&app.settings);
+    settings.literal = !on;
+    settings.save();
+    app.engine.send(Command::Literal(!on));
 }
 
 /// The window knows the language, so it brings the texts of the menu.
@@ -223,13 +255,23 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let devices = Arc::new(Mutex::new(settings.devices.clone()));
     let view: Arc<Mutex<View>> = Arc::default();
     let (seen, window) = (view.clone(), handle.clone());
-    let engine = Engine::start(Box::new(Computer::new(devices.clone())), settings.server().map(|s| client(&s.link)), move |v| {
-        *lock(&seen) = v.clone();
+    let engine = Engine::start(Box::new(Computer::new(devices.clone())), Arc::new(Paste), settings.server().map(|s| client(&s.link)), move |v| {
+        let before = std::mem::replace(&mut *lock(&seen), v.clone()).error;
         let _ = window.emit("view", v);
+        // Whoever dictates looks at another program and would not learn what has become of the text
+        if before != v.error
+            && matches!(v.error.as_str(), "copied" | "access" | "old")
+            && let Some(window) = window.get_webview_window("main")
+        {
+            let _ = window.show();
+        }
     });
     engine.send(Command::Mute(settings.muted));
-    if let Err(e) = handle.global_shortcut().register(settings.shortcut.as_str()) {
-        eprintln!("shortcut {}: {e}", settings.shortcut);
+    engine.send(Command::Literal(settings.literal));
+    for (keys, dictating) in [(&settings.shortcut, false), (&settings.dictate, true)] {
+        if let Err(e) = bind(&handle, keys, dictating) {
+            eprintln!("shortcut {keys}: {e}");
+        }
     }
     if let Some(window) = handle.get_webview_window("main") {
         window.set_zoom(0.5)?; // the 480 x 480 of the box on half as many points: its real size, and on a good screen no pixel is lost
@@ -255,22 +297,13 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|handle, _, _| open(handle)))
         .plugin(tauri_plugin_autostart::Builder::new().build())
-        .plugin(
-            tauri_plugin_global_shortcut::Builder::new()
-                .with_handler(|handle, _, event| {
-                    handle.state::<App>().engine.send(match event.state() {
-                        ShortcutState::Pressed => Command::Down,
-                        ShortcutState::Released => Command::Up,
-                    })
-                })
-                .build(),
-        )
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
-            act, view, page, servers, set_server, use_server, remove_server, reachable, server_version, on_top, choose, autostart, shortcut, menu
+            act, view, page, servers, set_server, use_server, remove_server, reachable, server_version, on_top, choose, autostart, shortcut, correct, menu
         ])
         .setup(setup)
         .on_window_event(|window, event| {
-            // The key works without the window, so closing it does not end the app
+            // The keys work without the window, so closing it does not end the app
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
                 let _ = window.hide();

@@ -25,6 +25,10 @@ pub struct Settings {
     pub on_top: bool,
     pub devices: Devices,
     pub shortcut: String,
+    /// The key that dictates.
+    pub dictate: String,
+    /// Dictated text stays as it was heard.
+    pub literal: bool,
     pub muted: bool,
     #[serde(skip)]
     file: PathBuf,
@@ -39,6 +43,8 @@ impl Default for Settings {
             on_top: false,
             devices: Devices::default(),
             shortcut: "Control+Alt+KeyK".into(),
+            dictate: "Control+Alt+KeyD".into(),
+            literal: false,
             muted: false,
             file: PathBuf::new(),
         }
@@ -140,7 +146,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("kiste-settings-{}", std::process::id()));
         let file = dir.join("settings.json");
         let mut s = Settings::load(file.clone());
-        assert!(s.server().is_none() && !s.shortcut.is_empty());
+        assert!(s.server().is_none() && !s.shortcut.is_empty() && !s.dictate.is_empty());
         s.put(None, server("a"));
         s.muted = true;
         s.save();
@@ -153,7 +159,7 @@ mod tests {
         assert!(Settings::load(file.clone()).server().is_none());
         std::fs::write(&file, r#"{"link": {"url": "http://a", "token": "t"}, "muted": true}"#).unwrap();
         let old = Settings::load(file);
-        assert!(old.muted && old.server().unwrap().link == server("a").link, "the one server from before there could be several");
+        assert!(old.muted && !old.dictate.is_empty() && old.server().unwrap().link == server("a").link, "the one server from before there could be several");
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

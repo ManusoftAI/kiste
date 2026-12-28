@@ -35,6 +35,9 @@ struct Kiste {
     jobs: HashMap<String, Job>,
     asked: Vec<HashMap<String, String>>,
     fetched: Vec<usize>,
+    /// What the next dictations become: text or an error.
+    texts: VecDeque<Result<&'static str, u16>>,
+    dictated: Vec<String>,
     down: bool,
 }
 
@@ -91,6 +94,18 @@ fn one_call(stream: &TcpStream, kiste: &Shared<Kiste>) -> Option<()> {
 }
 
 fn answer(path: &str, body: &[u8], kiste: &Shared<Kiste>) -> (u16, Vec<u8>) {
+    if path.starts_with("/api/dictate") {
+        assert!(Clip::from_wav(body).is_some());
+        let mut k = kiste.lock().unwrap();
+        k.dictated.push(path.into());
+        let next = k.texts.pop_front().unwrap_or(Err(404));
+        drop(k);
+        sleep(ms(50));
+        return match next {
+            Ok(text) => (200, serde_json::json!({"text": text, "heard": "", "corrected": true}).to_string().into_bytes()),
+            Err(code) => (code, br#"{"error":"no"}"#.to_vec()),
+        };
+    }
     if path.starts_with("/api/ask") {
         let mut k = kiste.lock().unwrap();
         let script = k.scripts.pop_front().unwrap_or_default();
@@ -218,12 +233,35 @@ impl Sound for Pretend {
     }
 }
 
+// ---------------------------------------------------------------------- another program
+
+struct Desktop {
+    program: Result<i64, &'static str>,
+    text: Vec<String>,
+    copied: Vec<String>,
+}
+
+struct Pen(Shared<Desktop>);
+
+impl Cursor for Pen {
+    fn here(&self) -> Result<i64, &'static str> {
+        self.0.lock().unwrap().program
+    }
+    fn write(&self, text: &str, program: Option<i64>) -> bool {
+        let mut desktop = self.0.lock().unwrap();
+        let fine = program.is_some() && desktop.program.ok() == program;
+        if fine { desktop.text.push(text.into()) } else { desktop.copied.push(text.into()) }
+        fine
+    }
+}
+
 // ---------------------------------------------------------------------- the table
 
 struct Table {
     engine: Engine,
     kiste: Shared<Kiste>,
     ears: Shared<Ears>,
+    desktop: Shared<Desktop>,
     views: Shared<Vec<View>>,
 }
 
@@ -238,11 +276,12 @@ fn table(each: u64, scripts: &[Script]) -> Table {
         heard: vec![],
         tones: vec![],
     }));
+    let desktop = Arc::new(Mutex::new(Desktop { program: Ok(1), text: vec![], copied: vec![] }));
     let views: Shared<Vec<View>> = Arc::default();
     let seen = views.clone();
     let client = Client::new(link, "desktop", "test").impatient();
-    let engine = Engine::start(Box::new(Pretend(ears.clone())), Some(client), move |v| seen.lock().unwrap().push(v.clone()));
-    Table { engine, kiste, ears, views }
+    let engine = Engine::start(Box::new(Pretend(ears.clone())), Arc::new(Pen(desktop.clone())), Some(client), move |v| seen.lock().unwrap().push(v.clone()));
+    Table { engine, kiste, ears, desktop, views }
 }
 
 impl Table {
@@ -487,4 +526,123 @@ fn is_it_there_and_which_version() {
     assert_eq!(Client::new(Link { token: "old".into(), ..link.clone() }, "desktop", "test").version(), None);
     kiste.lock().unwrap().down = true;
     assert!(!Client::new(link, "desktop", "test").reachable(), "a new one: the old one still has an open line");
+}
+
+// ---------------------------------------------------------------------- dictation
+
+/// A server that makes these texts of the next dictations.
+fn dictation(texts: &[Result<&'static str, u16>]) -> Table {
+    let t = table(30, &[]);
+    t.kiste.lock().unwrap().texts = texts.to_vec().into();
+    t
+}
+
+impl Table {
+    fn dictate(&self) {
+        self.engine.send(Command::DictateDown);
+        self.engine.send(Command::DictateUp);
+        self.until("dictating", |v| v.state == State::Listening && v.dictation);
+        self.engine.send(Command::DictateDown);
+        self.engine.send(Command::DictateUp);
+        self.until("dictated", |v| v.state != State::Listening);
+    }
+
+    fn written(&self) -> Vec<String> {
+        self.desktop.lock().unwrap().text.clone()
+    }
+}
+
+#[test]
+fn dictated_text_goes_into_the_program() {
+    let t = dictation(&[Ok("Hello."), Ok("And bye.")]);
+    t.dictate();
+    t.state(State::Writing);
+    t.dictate(); // the first one is still on its way
+    let v = t.until("both", |v| v.state == State::Done && v.answer == ["And bye."]);
+    assert_eq!(t.written(), ["Hello.", "And bye."]);
+    assert!(v.error.is_empty() && !v.dictation);
+    let k = t.kiste.lock().unwrap();
+    assert!(k.asked.is_empty() && k.dictated == ["/api/dictate", "/api/dictate"], "it is no question");
+}
+
+#[test]
+fn dictated_as_it_was_heard() {
+    let t = dictation(&[Ok("Uh, hello.")]);
+    t.engine.send(Command::Literal(true));
+    t.dictate();
+    t.state(State::Done);
+    assert_eq!(t.kiste.lock().unwrap().dictated, ["/api/dictate?literal=1"]);
+}
+
+#[test]
+fn never_into_another_program() {
+    let t = dictation(&[Ok("Dear Anna,")]);
+    t.dictate();
+    t.desktop.lock().unwrap().program = Ok(2);
+    let v = t.state(State::Done);
+    assert_eq!((v.error.as_str(), v.answer), ("copied", vec!["Dear Anna,".to_string()]));
+    assert!(t.written().is_empty());
+}
+
+#[test]
+fn may_not_write_there() {
+    let t = dictation(&[]);
+    t.desktop.lock().unwrap().program = Err("access");
+    t.engine.send(Command::DictateDown);
+    t.until("said so", |v| v.state == State::Error && v.error == "access");
+    assert!(t.views.lock().unwrap().iter().all(|v| v.state != State::Listening), "before anybody has talked in vain");
+}
+
+#[test]
+fn a_dictation_is_not_lost() {
+    let t = dictation(&[Err(503), Err(503), Err(503), Ok("At last.")]);
+    t.dictate();
+    t.until("given up", |v| v.error == "unreachable" && v.unsent);
+    t.engine.send(Command::Again);
+    let v = t.state(State::Done);
+    assert_eq!((v.error.as_str(), v.unsent), ("copied", false), "the window was clicked, the cursor is somewhere else");
+    assert_eq!(t.desktop.lock().unwrap().copied, ["At last."]);
+}
+
+#[test]
+fn a_server_that_cannot_do_it() {
+    let t = dictation(&[]);
+    t.dictate();
+    t.until("said so", |v| v.state == State::Error && v.error == "old");
+}
+
+#[test]
+fn nothing_dictated_and_stopped() {
+    let t = dictation(&[Ok(""), Ok("Never mind.")]);
+    t.dictate();
+    t.state(State::Ready);
+    t.dictate();
+    t.engine.send(Command::Stop);
+    t.state(State::Ready);
+    sleep(ms(150));
+    assert!(t.written().is_empty() && t.view().answer.is_empty());
+}
+
+#[test]
+fn the_answer_goes_on_after_a_dictation() {
+    let t = table(100, &[parts(3)]);
+    t.kiste.lock().unwrap().texts = [Ok("Note.")].into();
+    t.talk();
+    t.until("second part", |v| v.state == State::Speaking && t.heard().len() == 1);
+    t.dictate();
+    t.state(State::Done);
+    t.until("written", |_| t.written() == ["Note."]);
+    assert_eq!(t.heard(), [101, 102, 103], "only the part it broke into comes again");
+}
+
+#[test]
+fn either_key_ends_it_but_the_first_one_decides() {
+    let t = dictation(&[Ok("Still a text.")]);
+    t.engine.send(Command::DictateDown);
+    t.engine.send(Command::DictateUp);
+    t.state(State::Listening);
+    t.engine.send(Command::Down);
+    t.engine.send(Command::Up);
+    t.state(State::Done);
+    assert_eq!(t.written(), ["Still a text."]);
 }

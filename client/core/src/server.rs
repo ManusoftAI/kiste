@@ -36,6 +36,12 @@ pub struct Next {
     pub transcript: Option<String>,
 }
 
+/// What was dictated. Empty: nobody spoke.
+#[derive(Debug, Deserialize)]
+pub struct Dictated {
+    pub text: String,
+}
+
 #[derive(Clone)]
 pub struct Client {
     agent: ureq::Agent,
@@ -117,6 +123,20 @@ impl Client {
             .header("Content-Type", format!("multipart/form-data; boundary={line}"))
             .send(&body[..]);
         read(answer).map(|_| ())
+    }
+
+    /// Turns a recording into text. The server keeps nothing of it, so it may be sent again.
+    pub fn dictate(&self, wav: &[u8], literal: bool) -> Result<Dictated, Failure> {
+        let answer = self
+            .agent
+            .post(format!("{}/api/dictate{}", self.link.url, if literal { "?literal=1" } else { "" }))
+            .config()
+            .timeout_global(Some(Duration::from_secs(300))) // ten minutes of speech take it more than one
+            .build()
+            .header("Authorization", format!("Bearer {}", self.link.token))
+            .header("Content-Type", "audio/wav")
+            .send(wav);
+        serde_json::from_slice(&read(answer)?).map_err(|e| Failure::Refused(200, e.to_string()))
     }
 
     /// Waits up to `wait` seconds for the part of the answer after number `after`.

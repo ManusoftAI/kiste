@@ -17,14 +17,16 @@ const LOOKS = {
 function look(v) {
   if (v.state === "listening") return "listen";
   if (v.state === "sending" || v.state === "thinking") return v.answer.length ? "text" : "think";
+  if (v.state === "writing") return "think";
   if (v.state === "speaking" || v.state === "done") return "text";
   return "button";
 }
 
 function words(v) {
   switch (v.state) {
-  case "listening": return [`${L.listening}\n${Math.floor(v.seconds / 60)}:${String(v.seconds % 60).padStart(2, "0")}`, v.latched ? L.latched : v.seconds ? L.held : ""];
+  case "listening": return [`${v.dictation ? L.dictating : L.listening}\n${Math.floor(v.seconds / 60)}:${String(v.seconds % 60).padStart(2, "0")}`, v.latched ? (v.dictation ? L.latchedWrite : L.latched) : v.seconds ? (v.dictation ? L.heldWrite : L.held) : ""];
   case "sending": return [L.sending, ""];
+  case "writing": return [L.writing, ""];
   case "thinking": return [L.thinking, L.thinkingHint];
   case "speaking": return ["", L.speakingHint];
   case "done": return ["", v.error ? L.errors[v.error].replace("\n", ". ") : L.doneHint];
@@ -158,7 +160,7 @@ addEventListener("contextmenu", e => { if (!getSelection().toString()) e.prevent
 // ---------------------------------------------------------------- settings: tiles, and behind each one a page
 
 let page = null, p = null, servers = [], active = 0;   // page: the open one, a function that draws it
-let wanted = false;   // the next keys are the new shortcut
+let wanted = "";   // "shortcut" or "dictate": the next keys are the new ones for it
 const PLACES = ["home", "work", "cloud", "other"];
 const NAMES = mac ? {Control: "⌃", Alt: "⌥", Shift: "⇧", Super: "⌘"} : {Control: "Ctrl", Super: "Win"};
 const nice = keys => keys.split("+").map(k => NAMES[k] || k.replace(/^(Key|Digit)/, "")).join(mac ? " " : " + ");
@@ -196,7 +198,7 @@ function draw(title, back, ...content) {
 }
 
 function go(to, ...with_) {
-  wanted = false;
+  wanted = "";
   page = to;
   return to(...with_);
 }
@@ -230,7 +232,7 @@ function home() {
     [servers[active]?.place || "other", L.server, servers[active] ? called(servers[active]) : L.none, choose],
     ["mic", L.microphone, p && device(p.microphones, p.devices.microphone), () => sounds("microphone")],
     ["loud", L.speaker, p && device(p.speakers, p.devices.speaker), () => sounds("speaker")],
-    ["keyboard", L.key, p && nice(p.shortcut), key],
+    ["keyboard", L.keys, p && nice(p.shortcut), keys],
     ["window", L.window, p && (p.on_top ? L.onTopShort : L.normal), windows],
     ["info", L.about, p && "Kiste " + p.version, about],
   ];
@@ -312,28 +314,37 @@ function sounds(which) {
   }})));
 }
 
-function key(error) {
-  draw(L.key, () => go(home), el("p", {className: wanted ? "big wait" : "big", textContent: wanted ? L.press : nice(p.shortcut)}), error && line("note bad", error), line("note", L.keyHint),
-    el("div", {className: "pair"}, button(wanted ? L.cancel : L.newKey, () => { wanted = !wanted; key(); }, !wanted)));
+function keys() {
+  const row = (which, symbol, i) => item(L[which], {icon: square(symbol, i), detail: line("detail", nice(p[which])), onclick: () => go(key, which)});
+  draw(L.keys, () => go(home), row("shortcut", "mic", 0), row("dictate", "pen", 1),
+    flip(L.correct, p.correct, async on => { await invoke("correct", {on}); return p.correct = on; }));
+}
+
+function key(which, error) {
+  page = () => key(which);
+  draw(L[which], () => go(keys), el("p", {className: wanted ? "big wait" : "big", textContent: wanted ? L.press : nice(p[which])}), error && line("note bad", error), line("note", L[which + "Hint"]),
+    el("div", {className: "pair"}, button(wanted ? L.cancel : L.newKey, () => { wanted = wanted ? "" : which; key(which); }, !wanted)));
 }
 
 async function new_key(e) {
   e.preventDefault();
-  if (e.key === "Escape") return go(key);
+  const which = wanted, here = page;
+  if (e.key === "Escape") return go(key, which);
   if (/^(Control|Alt|Shift|Meta)/.test(e.code) || !e.code || e.repeat) return;
   const keys = [e.ctrlKey && "Control", e.altKey && "Alt", e.shiftKey && "Shift", e.metaKey && "Super", e.code].filter(Boolean);
   if (keys.length < 2 && !/^F\d+$/.test(e.code)) return;   // a letter alone could not be typed any more
-  wanted = false;
-  const all = keys.join("+"), fine = await invoke("shortcut", {keys: all});
-  if (fine) p.shortcut = all;
-  if (page === key) key(fine ? "" : L.taken);
+  wanted = "";
+  const all = keys.join("+"), fine = await invoke("shortcut", {which, keys: all});
+  if (fine) p[which] = all;
+  if (page === here) key(which, fine ? "" : L.taken);
 }
 
+const flip = (name, on, set) => item(name, {on, end: el("span", {className: "switch"}), onclick: async e => {
+  const row = e.currentTarget;
+  row.ariaChecked = await set(row.ariaChecked !== "true");
+}});
+
 function windows() {
-  const flip = (name, on, set) => item(name, {on, end: el("span", {className: "switch"}), onclick: async e => {
-    const row = e.currentTarget;
-    row.ariaChecked = await set(row.ariaChecked !== "true");
-  }});
   draw(L.window, () => go(home), flip(L.onTop, p.on_top, async on => { await invoke("on_top", {on}); return p.on_top = on; }),
     flip(L.autostart, p.autostart, async on => p.autostart = await invoke("autostart", {on})));
 }

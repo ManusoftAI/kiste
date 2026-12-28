@@ -1,6 +1,7 @@
 //! From the key to the answer. One thread owns the state; every question has a thread of its own that sends it and fetches the
 //! parts of its answer. Talking into an answer cuts it short, talking while the model still thinks adds something: then both
-//! answers are played in their order.
+//! answers are played in their order. A dictation is no question: its text goes into the program the user is in.
+use crate::cursor::Cursor;
 use crate::key::{Act, Key};
 use crate::server::{Ask, Client, Failure, Question};
 use crate::sound::{Clip, Sound, Tone};
@@ -18,10 +19,17 @@ const MAX_RECORDING: Duration = Duration::from_secs(590);
 const MIN_SECONDS: f32 = 0.25;
 const SEND_TRIES: u32 = 6;
 const FETCH_TRIES: u32 = 30;
+/// Somebody waits for the text in front of another program.
+const DICTATE_TRIES: u32 = 3;
 
 pub enum Command {
     Down,
     Up,
+    /// The same for the key that dictates.
+    DictateDown,
+    DictateUp,
+    /// Dictated text is inserted as it was heard, without correction.
+    Literal(bool),
     Text(String),
     /// Throws the recording away, or ends the answer.
     Stop,
@@ -43,6 +51,8 @@ pub enum State {
     Sending,
     Thinking,
     Speaking,
+    /// What was dictated becomes text.
+    Writing,
     Done,
     Error,
 }
@@ -51,6 +61,8 @@ pub enum State {
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct View {
     pub state: State,
+    /// The recording becomes text for another program.
+    pub dictation: bool,
     /// The key was only pressed shortly, the next press sends.
     pub latched: bool,
     pub paused: bool,
@@ -62,7 +74,8 @@ pub struct View {
     pub level: f32,
     pub question: String,
     pub answer: Vec<String>,
-    /// "microphone", "silent", "speaker", "unreachable", "token", "refused", "setup"
+    /// "microphone", "silent", "speaker", "unreachable", "token", "refused", "setup", "access" (may not write into other programs), "system" (cannot),
+    /// "old" (this server cannot take dictation), "copied" (the text is in the clipboard and in `answer`)
     pub error: String,
     /// What the server says about it.
     pub detail: String,
@@ -77,6 +90,7 @@ pub struct Engine {
 enum Input {
     Command(Command),
     News(String, News),
+    Written(u64, Result<Written, (Failure, Vec<u8>)>),
     Quit,
 }
 
@@ -109,6 +123,22 @@ struct Talk {
     wanted: Wanted,
 }
 
+/// A dictation on its way to text.
+struct Page {
+    number: u64,
+    client: Client,
+    wav: Vec<u8>,
+    literal: bool,
+    /// Where it belongs. None: it comes too late to be inserted.
+    program: Option<i64>,
+    dead: Arc<AtomicBool>,
+}
+
+struct Written {
+    text: String,
+    inserted: bool,
+}
+
 /// Tells the thread of a question to stop, at the latest when nobody has the question any more.
 #[derive(Default)]
 struct Wanted(Arc<AtomicBool>);
@@ -126,16 +156,26 @@ impl Drop for Wanted {
 }
 
 impl Engine {
-    pub fn start(sound: Box<dyn Sound>, client: Option<Client>, show: impl Fn(&View) + Send + 'static) -> Engine {
+    pub fn start(sound: Box<dyn Sound>, cursor: Arc<dyn Cursor>, client: Option<Client>, show: impl Fn(&View) + Send + 'static) -> Engine {
         let (tx, rx) = channel();
+        let (pages, to_write) = channel();
+        let (written, writes) = (tx.clone(), cursor.clone());
+        thread::spawn(move || write(to_write, writes, written));
         let desk = Desk {
             tx: tx.clone(),
             sound,
+            cursor,
             client,
             show: Box::new(show),
             began: Instant::now(),
             key: Key::default(),
             recording: None,
+            dictating: false,
+            literal: false,
+            pages,
+            writing: VecDeque::new(),
+            unwritten: None,
+            count: 0,
             cut: None,
             talks: VecDeque::new(),
             unsent: None,
@@ -160,11 +200,21 @@ impl Drop for Engine {
 struct Desk {
     tx: Sender<Input>,
     sound: Box<dyn Sound>,
+    cursor: Arc<dyn Cursor>,
     client: Option<Client>,
     show: Box<dyn Fn(&View) + Send>,
     began: Instant,
     key: Key,
     recording: Option<Instant>,
+    /// What the recording is for, or the last one was.
+    dictating: bool,
+    literal: bool,
+    /// To the thread that turns them into text, one after the other, so that they keep their order.
+    pages: Sender<Page>,
+    writing: VecDeque<(u64, Wanted)>,
+    /// A dictation that did not get to the server.
+    unwritten: Option<Vec<u8>>,
+    count: u64,
     /// Cut short by the recording that is running.
     cut: Option<Box<Talk>>,
     /// Their answers are played in this order.
@@ -181,6 +231,7 @@ impl Desk {
             match rx.recv_timeout(Duration::from_millis(if busy { 50 } else { 500 })) {
                 Ok(Input::Command(c)) => self.command(c),
                 Ok(Input::News(id, news)) => self.news(&id, news),
+                Ok(Input::Written(number, result)) => self.written(number, result),
                 Err(RecvTimeoutError::Timeout) => {}
                 Ok(Input::Quit) | Err(RecvTimeoutError::Disconnected) => return,
             }
@@ -191,18 +242,12 @@ impl Desk {
     }
 
     fn command(&mut self, command: Command) {
-        let now = self.began.elapsed().as_millis() as u64;
         match command {
-            Command::Down => match self.key.down(now, self.recording.is_some()) {
-                Act::Start => self.listen(),
-                Act::Send => self.send_recording(),
-                Act::Nothing => {}
-            },
-            Command::Up => {
-                if self.key.up(now) == Act::Send && self.recording.is_some() {
-                    self.send_recording();
-                }
-            }
+            Command::Down => self.down(false),
+            Command::Up => self.up(false),
+            Command::DictateDown => self.down(true),
+            Command::DictateUp => self.up(true),
+            Command::Literal(on) => self.literal = on,
             Command::Text(text) => {
                 let text = text.trim();
                 if !text.is_empty() && self.recording.is_none() && self.connected() {
@@ -217,6 +262,7 @@ impl Desk {
                     self.cut = None;
                 } else {
                     self.talks.clear();
+                    self.writing.clear();
                 }
                 self.sound.silence();
                 self.view.paused = false;
@@ -237,7 +283,13 @@ impl Desk {
             }
             Command::New => self.view.new = !self.view.new,
             Command::Again => {
-                if self.connected()
+                if self.unwritten.is_some() {
+                    if self.connected() {
+                        self.clear_error();
+                        let wav = self.unwritten.take().expect("it was there");
+                        self.dictate(wav, None); // the cursor may be anywhere by now
+                    }
+                } else if self.connected()
                     && let Some(mut talk) = self.unsent.take()
                     && let Some(ask) = talk.unsent.take()
                 {
@@ -249,10 +301,32 @@ impl Desk {
             Command::Server(client) => {
                 self.client = client;
                 self.talks.clear();
+                self.writing.clear();
                 self.sound.silence();
                 self.clear_error();
             }
         }
+    }
+
+    fn down(&mut self, dictating: bool) {
+        match self.key.down(self.now(), self.recording.is_some()) {
+            Act::Start => {
+                self.dictating = dictating;
+                self.listen();
+            }
+            Act::Send => self.send_recording(), // whichever key it was: the first one decided what becomes of it
+            Act::Nothing => {}
+        }
+    }
+
+    fn up(&mut self, dictating: bool) {
+        if dictating == self.dictating && self.key.up(self.now()) == Act::Send && self.recording.is_some() {
+            self.send_recording();
+        }
+    }
+
+    fn now(&self) -> u64 {
+        self.began.elapsed().as_millis() as u64
     }
 
     fn connected(&mut self) -> bool {
@@ -293,6 +367,11 @@ impl Desk {
             self.key = Key::Idle;
             return;
         }
+        if self.dictating
+            && let Err(what) = self.cursor.here()
+        {
+            return self.no_recording(what); // better now than after a long text
+        }
         self.cut = self.cut_short();
         match self.sound.listen() {
             Ok(()) => {
@@ -325,8 +404,59 @@ impl Desk {
             return self.no_recording("silent"); // the system does not let us listen, and does not say so
         }
         self.sound.tone(Tone::Over);
-        let cut = self.cut.take();
-        self.ask(Question::Wav(clip.at_rate(16000).to_wav()), String::new(), cut);
+        let (cut, wav) = (self.cut.take(), clip.at_rate(16000).to_wav());
+        if self.dictating {
+            self.go_on(cut);
+            let program = self.cursor.here().ok();
+            self.dictate(wav, program);
+        } else {
+            self.ask(Question::Wav(wav), String::new(), cut);
+        }
+    }
+
+    // ------------------------------------------------------------------ dictation
+
+    fn dictate(&mut self, wav: Vec<u8>, program: Option<i64>) {
+        let Some(client) = self.client.clone() else { return };
+        self.count += 1;
+        let wanted = Wanted::default();
+        let _ = self.pages.send(Page { number: self.count, client, wav, literal: self.literal, program, dead: wanted.0.clone() });
+        self.writing.push_back((self.count, wanted));
+    }
+
+    fn written(&mut self, number: u64, result: Result<Written, (Failure, Vec<u8>)>) {
+        let before = self.writing.len();
+        self.writing.retain(|(n, _)| *n != number);
+        if self.writing.len() == before {
+            return; // stopped
+        }
+        match result {
+            Ok(w) if w.text.is_empty() => self.sound.tone(Tone::Dull),
+            Ok(w) => {
+                self.view.question.clear();
+                self.view.answer = vec![w.text];
+                if !w.inserted {
+                    self.sound.tone(Tone::Dull);
+                    self.error("copied", "");
+                }
+            }
+            Err((failure, wav)) => {
+                self.sound.tone(Tone::Dull);
+                match failure {
+                    Failure::Refused(404, _) => self.error("old", ""),
+                    failure => self.failed(&failure),
+                }
+                self.unwritten = Some(wav);
+            }
+        }
+    }
+
+    fn failed(&mut self, failure: &Failure) {
+        match failure {
+            Failure::Unreachable(why) => self.error("unreachable", why),
+            Failure::Refused(401, why) => self.error("token", why),
+            Failure::Refused(_, why) => self.error("refused", why),
+        }
     }
 
     // ------------------------------------------------------------------ questions
@@ -413,11 +543,7 @@ impl Desk {
             self.view.answer = std::mem::take(&mut talk.texts);
             if let Some(failure) = talk.failed.clone() {
                 self.sound.tone(Tone::Dull);
-                match failure {
-                    Failure::Unreachable(why) => self.error("unreachable", &why),
-                    Failure::Refused(401, why) => self.error("token", &why),
-                    Failure::Refused(_, why) => self.error("refused", &why),
-                }
+                self.failed(&failure);
                 if talk.unsent.is_some() {
                     self.unsent = Some(talk);
                 }
@@ -427,7 +553,8 @@ impl Desk {
 
     fn draw(&mut self) {
         let v = &mut self.view;
-        v.unsent = self.unsent.is_some();
+        v.unsent = self.unsent.is_some() || self.unwritten.is_some();
+        v.dictation = self.dictating && self.recording.is_some();
         v.latched = self.key == Key::Latched;
         v.seconds = self.recording.map_or(0, |r| r.elapsed().as_secs());
         let speaking = self.sound.waiting() > 0;
@@ -441,13 +568,45 @@ impl Desk {
             Some(_) if speaking => State::Speaking,
             Some(talk) if !talk.sent && talk.given == 0 => State::Sending,
             Some(_) => State::Thinking,
-            None if !v.error.is_empty() => State::Error,
+            None if !self.writing.is_empty() => State::Writing,
+            None if !v.error.is_empty() && v.error != "copied" => State::Error,
             None if !v.answer.is_empty() => State::Done,
             None => State::Ready,
         };
         if self.shown.as_ref() != Some(v) {
             (self.show)(v);
             self.shown = Some(v.clone());
+        }
+    }
+}
+
+// ---------------------------------------------------------------------- dictations, one after the other
+
+fn write(pages: Receiver<Page>, cursor: Arc<dyn Cursor>, tx: Sender<Input>) {
+    for page in pages {
+        let result = retry(&page.client, &page.dead, DICTATE_TRIES, || page.client.dictate(&page.wav, page.literal));
+        if page.dead.load(Relaxed) {
+            continue;
+        }
+        let result = match result {
+            Ok(said) => Ok(Written { inserted: !said.text.is_empty() && cursor.write(&said.text, page.program), text: said.text }),
+            Err(failure) => Err((failure, page.wav)),
+        };
+        if tx.send(Input::Written(page.number, result)).is_err() {
+            return;
+        }
+    }
+}
+
+/// Again after a while, if that may help.
+fn retry<T>(client: &Client, dead: &AtomicBool, tries: u32, what: impl Fn() -> Result<T, Failure>) -> Result<T, Failure> {
+    let mut n = 0;
+    loop {
+        n += 1;
+        match what() {
+            Err(Failure::Unreachable(_)) if n < tries && !dead.load(Relaxed) => thread::sleep(client.pause),
+            Err(Failure::Refused(500.., _)) if n < 3 && !dead.load(Relaxed) => thread::sleep(client.pause),
+            result => return result,
         }
     }
 }
@@ -474,17 +633,8 @@ impl Work {
         self.dead.load(Relaxed)
     }
 
-    /// Again after a second, if that may help.
     fn retry<T>(&self, tries: u32, what: impl Fn() -> Result<T, Failure>) -> Result<T, Failure> {
-        let mut n = 0;
-        loop {
-            n += 1;
-            match what() {
-                Err(Failure::Unreachable(_)) if n < tries && !self.dead() => thread::sleep(self.client.pause),
-                Err(Failure::Refused(500.., _)) if n < 3 && !self.dead() => thread::sleep(self.client.pause),
-                result => return result,
-            }
-        }
+        retry(&self.client, &self.dead, tries, what)
     }
 
     fn run(mut self, ask: Option<Ask>, after: usize) {

@@ -36,12 +36,12 @@
     "Alex is talking to you by voice right now (a small voice box … sha256:5927b0b74c229600da16a33c8001866bf57eb04eeaab1494fe3da0b5229ccfb7",
     "--resume",
     "<id2>",
+    "--fork-session",
     "--effort",
     "medium",
-    "--input-format",
-    "stream-json"
+    "--",
+    "[Kiste: Alex interrupted the reading of your last answer with this new message. Not heard any more: «It is <clock>, Dr. Miller comes on January 9 at 9 am. That costs $5.» If it held something important (a result, a question), work it in briefly, otherwise ignore it.]\n[Kiste: Alex recorded this message at <clock>; the box was offline and could only send it now. The answer is heard later, so no announcements and no interim updates. Answer in a way that fits now. Say in the first sentence what it was about, such as \"About the shopping: …\".]\nAnd tomorrow?"
    ],
-   "asked": "[Kiste: Alex interrupted the reading of your last answer with this new message. Not heard any more: «It is <clock>, Dr. Miller comes on January 9 at 9 am. That costs $5.» If it held something important (a result, a question), work it in briefly, otherwise ignore it.]\n[Kiste: Alex recorded this message at <clock>; the box was offline and could only send it now. The answer is heard later, so no announcements and no interim updates. Answer in a way that fits now. Say in the first sentence what it was about, such as \"About the shopping: …\".]\nAnd tomorrow?",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"
@@ -286,7 +286,7 @@
     "part1.m4a"
    ],
    "recorded_at": "<volatile>",
-   "session_id": "<id2>",
+   "session_id": "forked-session",
    "source": "box",
    "speaker": {
     "failed": false,
@@ -552,7 +552,7 @@
     "id": "<id3>",
     "parts": 1,
     "ready": "yes",
-    "session_id": "<id2>",
+    "session_id": "forked-session",
     "source": "box",
     "speaker": {
      "failed": false,

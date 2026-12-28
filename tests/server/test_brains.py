@@ -188,8 +188,20 @@ def test_codex_goes_on(tmp_path):
     brain = codex(tmp_path, START, item("agent_message", text="Ja."), KISTE_CODEX_MODEL="m", KISTE_CODEX_SANDBOX="workspace-write")
     assert list(brain.ask(Turn("Hallo", session=SID)))[-1] == Done(SID)
     assert argv(tmp_path)[-4:] == ["resume", SID, "--", "Hallo"] and "workspace-write" in argv(tmp_path)
+    list(brain.ask(Turn("Hallo", session=SID, fork=True)))
+    assert argv(tmp_path)[-4:] == ["fork", SID, "--", "Hallo"]
+    list(brain.ask(Turn("Hallo", fork=True)))
+    assert "fork" not in argv(tmp_path)
     with pytest.raises(ValueError, match="codex.sandbox"):
         codex(tmp_path, KISTE_CODEX_SANDBOX="yolo")
+
+
+def test_old_codex_cannot_copy_a_session(tmp_path):
+    """The answer comes all the same, in a new one."""
+    brain = codex(tmp_path, end=f"echo \"error: unexpected argument '{SID}' found\" >&2; exit 2")
+    with pytest.raises(BrainError) as e:
+        list(brain.ask(Turn("Hallo", session=SID, fork=True)))
+    assert e.value.kind == "session_lost"
 
 
 @pytest.mark.parametrize("events,end,kind", [

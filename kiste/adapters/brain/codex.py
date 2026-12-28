@@ -35,7 +35,7 @@ def error(message: str) -> BrainError:
 
 
 class Codex:
-    capabilities = Capabilities(sessions=True, tools=True)
+    capabilities = Capabilities(sessions=True, tools=True, forks=True)
 
     def __init__(self, program, folder, model, sandbox, timeout):
         self.program, self.folder, self.model, self.sandbox, self.timeout = program, folder, model, sandbox, timeout
@@ -46,7 +46,7 @@ class Codex:
         if self.model:
             cmd += ["--model", self.model]
         if turn.session:
-            cmd += ["resume", turn.session]
+            cmd += ["fork" if turn.fork else "resume", turn.session]
         return [*cmd, "--", turn.text]
 
     def ask(self, turn):
@@ -64,6 +64,8 @@ class Codex:
                     failure = (event.get("error") or {}).get("message") or "failed"
         if agent.timed_out.is_set():
             raise BrainError("timeout")
+        if turn.session and turn.fork and agent.code == 2 and not failure:   # an old Codex that does not know `exec fork`
+            raise BrainError("session_lost", agent.stderr.strip()[-500:])
         if failure or agent.code:
             raise error(failure or agent.stderr.strip()[-500:] or f"exit {agent.code}")
         yield Done(session)

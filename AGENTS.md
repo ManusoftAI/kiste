@@ -57,8 +57,9 @@ box or phone ──recording──▶ api.py ─▶ voices.py ─▶ pipeline.py
                       data/jobs/<id>/            stt adapter, brain adapter
 ```
 
-- **A question is a job**: a folder with the recording, `job.json` and the parts of the answer. One worker thread takes them one after the other. Only what the
-  owner says while the brain is still at work goes straight to it, and the rest of the answer then belongs to that job: `_pass_on` in `pipeline.py`.
+- **A question is a job**: a folder with the recording, `job.json` and the parts of the answer. One worker thread takes them one after the other, a second one
+  those that were sent late. Only what the owner says while the brain is still at work goes straight to it, and the rest of the answer then belongs
+  to that job: `_pass_on` in `pipeline.py`.
   The box sends a job under an ID it made up, so it can repeat an upload, and then asks for part 1, 2, 3 …
 - **A brain is a generator.** It yields `Say(text)` whenever there is something to speak, and `Done` at the end. The first sentence is spoken while the
   model still thinks. If the generator is closed, the program behind it has to die, `agent_process.py` does that.
@@ -80,7 +81,7 @@ box or phone ──recording──▶ api.py ─▶ voices.py ─▶ pipeline.py
 | who is answered, voice check, kids mode | `kiste/voices.py`, `speaker.py`, `kiste/profiles.py` | `tests/server/test_voices.py`, `tests/server/test_speaker.py` |
 | the way of a question, errors, order | `kiste/pipeline.py`, `kiste/jobs.py` | `tests/server/test_robust.py`, `tests/flow` |
 | something said while the brain works | `_pass_on` in `kiste/pipeline.py`, `FollowUps` in `kiste/contracts.py`, `follow_up_note` in `kiste/lang/<code>` | `tests/server/test_follow_ups.py`, `tests/flow` |
-| recordings the box sends late, one answer for all | `process_late` in `kiste/pipeline.py`; that they have arrived and how long it takes: `kiste/arrivals.py`, `tell_arrived` in `voice_engine.c` | `tests/server/test_late.py`, `tests/box/test_engine.c` |
+| recordings the box sends late, one answer for all, on a worker of their own (`late_queue`), and what the conversation remembers of both | `process_late` in `kiste/pipeline.py`, `SessionMemory`; that they have arrived and how long it takes: `kiste/arrivals.py`, `tell_arrived` in `voice_engine.c` | `tests/server/test_late.py`, `test_late_aside.py`, `tests/box/test_engine.c` |
 | a call of the HTTP interface | `kiste/api.py` and `docs/protocol.md` | `tests/server/test_api.py` |
 | recorded meetings: transcript, minutes, talking about them | `kiste/apps/meetings/`, on the box `MeetingApp` | `tests/server/test_meetings.py`, `test_transcript.py`, `test_minutes.py`, `test_samples.py`, `tests/box/test_meeting.c` |
 | Claude Code, Codex, other models | `kiste/adapters/brain/` | `tests/server/test_brains.py` |

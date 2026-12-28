@@ -20,6 +20,9 @@ Audio or text → speech recognition → who is speaking? → language model →
   has to end first. This needs a brain that can do it (`follow_ups` in its capabilities): Claude Code can; Codex and the OpenAI-compatible ones answer one question after the
   other. It only counts for the owner, at the same device and in the same conversation; a new conversation always waits. Under `[owner]` in `config/kiste.toml`,
   `follow_ups = false` switches it off and `follow_up_reply = false` only the confirmation.
+- **Recordings sent late** have a worker of their own, in a copy of the conversation, so whoever asks something meanwhile neither waits nor gets both mixed
+  up. The conversation goes on with whichever is finished first, and the other question and answer are told to it with the next message. This needs `forks` in the
+  capabilities of the brain, or one that keeps no sessions.
 
 The HTTP interface is described in [protocol.md](protocol.md).
 

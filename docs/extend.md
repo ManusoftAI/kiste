@@ -54,6 +54,8 @@ def create(settings):
 - Can your model take more messages while it works? Promise `follow_ups=True`, call `turn.follow_ups.open(send)` when it is ready for them and `.close()` before you
   finish. `send(text)` is called from another thread. `turn.follow_ups` is None if the user has switched it off. Without the promise, what is said meanwhile
   waits and becomes the next question.
+- Can it go on in a copy of a session, while somebody else goes on with the session itself? Promise `forks=True` and look at `turn.fork`. Then a question is
+  answered at once, even while recordings sent late are still being worked on. Without the promise it waits.
 - `usage()` fills the quota tile of the box, see `usage_shape()`.
 
 Look at `openai_compatible.py` for streaming and at `codex.py` for a program with sessions.

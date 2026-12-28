@@ -6,7 +6,8 @@ import logging
 import queue
 import threading
 import time
-from contextlib import closing
+from collections import deque
+from contextlib import closing, contextmanager
 from dataclasses import replace
 from datetime import datetime
 from typing import Callable, Optional, Sequence
@@ -28,6 +29,7 @@ LATE_AFTER_S = 120   # from this delay on, the brain is told when the question w
 # have to tap through the answers one by one, no longer knowing what each belongs to.
 GATHER_S = 8         # no further recording for this long: that was all (weak Wi-Fi needs 5 s for a long one)
 GATHER_MAX_S = 60
+GAP_MAX_S = 300      # what was sent late waits at most this long for a pause in the conversation
 MAX_TRIES = 3   # a question during which the server died this often is not tried again: it may be the reason
 
 
@@ -56,6 +58,31 @@ class Running:
         self.said: list[str] = []      # in all of its answers
 
 
+class InTurn:
+    """A lock that is given out in the order of the tickets. A plain one goes to whichever thread happens to wake up first."""
+
+    def __init__(self):
+        self._line: deque[object] = deque()
+        self._moved = threading.Condition()
+
+    def ticket(self) -> object:
+        mine = object()
+        with self._moved:
+            self._line.append(mine)
+        return mine
+
+    @contextmanager
+    def turn(self, ticket: object):
+        with self._moved:
+            self._moved.wait_for(lambda: self._line[0] is ticket)
+        try:
+            yield
+        finally:
+            with self._moved:
+                self._line.popleft()
+                self._moved.notify_all()
+
+
 class Pipeline:
     def __init__(self, jobs: Jobs, stt, voice: Voice, lang, voices: VoiceCheck, owner: Profile, kids: Profile,
                  interruptions: Interruptions, lesson: Lesson, switch_kids, topic=None, follow_ups: bool = True,
@@ -66,15 +93,19 @@ class Pipeline:
         self.wishes = Wishes(jobs.folder.parent)   # what the brain lets the box do
         self._running: Optional[Running] = None
         self._waiting: set[str] = set()    # questions of the owner in the queue: nothing said later may overtake them
-        self._ahead = threading.Lock()     # what is said while the brain works is taken in one by one
+        self._ahead = InTurn()             # what is said while the brain works is taken in one by one, as it came
         self.topic = topic
         self.took: Callable[[int, float], None] = lambda recordings, seconds: None   # told how long recordings sent late took
         self.lesson, self.switch_kids = lesson, switch_kids
         self.jobs, self.stt, self.voice, self.lang, self.voices = jobs, stt, voice, lang, voices
         self.owner, self.kids, self.interruptions = owner, kids, interruptions
         self.queue: "queue.Queue[str]" = queue.Queue()
+        # Recordings sent late have a worker of their own: their answer takes minutes, and whoever asks something meanwhile should
+        # neither wait for it nor get both mixed up. Not with a brain that cannot go on with one session twice.
+        can = owner.brain.capabilities
+        self.late_queue: Optional["queue.Queue[str]"] = queue.Queue() if can.forks or not can.sessions else None
+        self._apart = threading.local()    # .on: this is that worker
         self._ears = threading.Lock()      # the speech recognition is used by the worker and by submit()
-        self._next: Optional[str] = None   # taken from the queue while gathering, but not part of it
         self._last = time.monotonic()   # when the last question was finished
 
     def submit(self, job_id: str) -> None:
@@ -83,21 +114,23 @@ class Pipeline:
         job = self.jobs.load(job_id) or {}
         now = self._running
         if now and self._adds_to(job, now.job):
-            threading.Thread(target=self._submit_ahead, args=(job_id, now), daemon=True).start()
+            threading.Thread(target=self._submit_ahead, args=(job_id, self._ahead.ticket(), now), daemon=True).start()
         elif (job.get("who") == "short" and job.get("input") and not job.get("lesson") and not self.late(job)
                 and self.queue.unfinished_tasks):
-            threading.Thread(target=self._submit_ahead, args=(job_id,), daemon=True).start()
+            threading.Thread(target=self._submit_ahead, args=(job_id, self._ahead.ticket()), daemon=True).start()
         else:
             self._put(job_id, job)
 
     def _put(self, job_id: str, job: dict) -> None:
+        if self.late_queue is not None and self.late(job):
+            return self.late_queue.put(job_id)
         if job.get("who") not in FOREIGN:
             self._waiting.add(job_id)
         self.queue.put(job_id)
 
-    def _submit_ahead(self, job_id: str, now: Optional[Running] = None) -> None:
+    def _submit_ahead(self, job_id: str, ticket: object, now: Optional[Running] = None) -> None:
         job: dict = {}
-        with self._ahead:
+        with self._ahead.turn(ticket):
             try:
                 started = time.monotonic()
                 job = self.jobs.load(job_id) or {}
@@ -117,7 +150,7 @@ class Pipeline:
     def _adds_to(self, job: dict, running: dict) -> bool:
         """The same person at the same device, in the same conversation. Everything else waits for its turn."""
         return bool(self.follow_ups and job.get("who") in ("owner", "short") and running.get("who") in ("owner", "short")
-                    and not (job.get("new") or job.get("lesson") or self.late(job))
+                    and not (job.get("new") or job.get("lesson") or self.late(job) or self.late(running))
                     and all((job.get(k) or "") == (running.get(k) or "") for k in ("source", "device", "about")))
 
     def _pass_on(self, job: dict, text: str, timings: dict, started: float, now: Running) -> bool:
@@ -165,12 +198,17 @@ class Pipeline:
 
     def idle_s(self) -> float:
         """Seconds since the last question was finished, 0 while one is running or waiting, or a voice is being learned."""
-        return 0.0 if self.queue.unfinished_tasks or self.lesson.running(self.lesson.source or "") else time.monotonic() - self._last
+        return 0.0 if self.open_questions() or self.lesson.running(self.lesson.source or "") else time.monotonic() - self._last
+
+    def open_questions(self) -> int:
+        return self.queue.unfinished_tasks + (self.late_queue.unfinished_tasks if self.late_queue is not None else 0)
 
     # ------------------------------------------------------------------ worker
 
     def start(self) -> None:
         threading.Thread(target=self.work, daemon=True).start()
+        if self.late_queue is not None:
+            threading.Thread(target=self.work, args=(self.late_queue,), daemon=True).start()
         for job in self.jobs.all():
             if is_done(job):
                 continue
@@ -181,13 +219,16 @@ class Pipeline:
             log.info("requeue %s", job["id"])
             self._put(job["id"], job)
 
-    def work(self) -> None:
+    def work(self, source: Optional["queue.Queue[str]"] = None) -> None:
+        source = source or self.queue
+        self._apart.on = source is self.late_queue
+        following: Optional[str] = None   # taken from the queue while gathering, but not part of it
         while True:
-            job_id, self._next = self._next or self.queue.get(), None
+            job_id, following = following or source.get(), None
             ids = [job_id]
             started = time.monotonic()
             try:
-                self._gather(ids)
+                following = self._gather(ids, source)
                 self._waiting.difference_update(ids)
                 for i in ids:   # before anything else: also a recording that brings down the speech recognition counts
                     if (job := self.jobs.load(i)) and not is_done(job):
@@ -210,7 +251,7 @@ class Pipeline:
                 self._last = time.monotonic()
                 self._waiting.difference_update(ids)   # also if gathering failed
                 for _ in ids:
-                    self.queue.task_done()
+                    source.task_done()
 
     # ------------------------------------------------------------------ recordings that were sent late
 
@@ -220,22 +261,22 @@ class Pipeline:
         at = (job or {}).get("recorded_at")
         return bool(at) and datetime.fromisoformat(job["created"]).timestamp() - at >= LATE_AFTER_S
 
-    def _gather(self, ids: list[str]) -> None:
-        """Adds what else the same box is sending late. Ends at once when somebody asks who is waiting for the answer."""
+    def _gather(self, ids: list[str], source: "queue.Queue[str]") -> Optional[str]:
+        """Adds what else the same box is sending late. Ends at once when somebody asks who is waiting for the answer: returned."""
         first = self.jobs.load(ids[0])
         if not self.late(first) or is_done(first):
-            return
+            return None
         end = time.monotonic() + GATHER_MAX_S
         while (left := min(GATHER_S, end - time.monotonic())) > 0:
             try:
-                job_id = self.queue.get(timeout=left)
+                job_id = source.get(timeout=left)
             except queue.Empty:
-                return
+                return None
             job = self.jobs.load(job_id)
             if not self.late(job) or any(job.get(k) != first.get(k) for k in ("source", "device")):
-                self._next = job_id
-                return
+                return job_id
             ids.append(job_id)
+        return None
 
     def process_late(self, ids: list[str]) -> None:
         """The owner's questions together, in one answer that belongs to the first of them. Commands and other voices on their own.
@@ -307,14 +348,23 @@ class Pipeline:
         job = self.jobs.load(job_id)
         if not job or is_done(job):
             return
-        now = self._running = Running(job)
+        now, apart = Running(job), getattr(self._apart, "on", False)
+        if not apart:   # nothing is added to what was sent late
+            self._running = now
         try:
-            self._process(job, now, more, missed)
+            self._process(job, now, more, missed, apart)
         finally:
             now.follow_ups.close()
-            self._running = None
+            if not apart:
+                self._running = None
 
-    def _process(self, job: dict, now: Running, more: Sequence[dict], missed: Sequence[dict]) -> None:
+    def _wait_for_a_gap(self) -> None:
+        """The copy of the conversation is made when nobody is talking, or half a question would be in it."""
+        end = time.monotonic() + GAP_MAX_S
+        while self.queue.unfinished_tasks and time.monotonic() < end:
+            time.sleep(0.1)
+
+    def _process(self, job: dict, now: Running, more: Sequence[dict], missed: Sequence[dict], apart: bool) -> None:
         job_id = job["id"]
         started = time.monotonic()
         entry = play = None
@@ -383,11 +433,17 @@ class Pipeline:
             if profile.diary:
                 entry = profile.diary.question(text)
             now.asked.append(text)
-            if not profile.foreign:
+            if apart and not profile.foreign:
+                self._wait_for_a_gap()
+            acts = not (profile.foreign or apart)   # the wishes belong to whoever is talking right now
+            if acts:
                 self.wishes.open(job, who, bool(more) or self.late(job))
-            session = self._ask(profile, prompt, fresh, say, now.follow_ups)
+            since, notes = profile.memory.mark(), profile.memory.meanwhile()
+            if notes and not fresh:
+                prompt = self.lang.meanwhile_note(self.owner.called, notes) + "\n" + prompt
+            session = self._ask(profile, prompt, fresh, say, None if apart else now.follow_ups)
             now.follow_ups.close()   # from here on it stays the same answer
-            todo = None if profile.foreign else self.wishes.close()
+            todo = self.wishes.close() if acts else None
             if missed:
                 say(self._missed_recordings(missed))
             job_id, timings, started = now.answer.job_id, now.answer.timings, now.answer.started
@@ -397,7 +453,7 @@ class Pipeline:
                     raise RuntimeError("empty answer")
                 profile.diary.answer(entry, answer)
                 entry = None
-            profile.memory.remember("\n".join(now.asked), " ".join(now.said), session)
+            profile.memory.remember("\n".join(now.asked), " ".join(now.said), session, since, len(notes))
             if job.get("about"):
                 self.voices.talked_at = time.time()
             timings["claude"] = round(time.monotonic() - now.answer.asked, 1)
@@ -419,7 +475,8 @@ class Pipeline:
             log.info("job %s done (%s) %s", job_id, profile.name, timings)
         except Exception as e:
             now.follow_ups.close()
-            self.wishes.close()
+            if not apart:
+                self.wishes.close()
             with now.lock:
                 answer = now.answer
             if answer:
@@ -463,11 +520,12 @@ class Pipeline:
         self.jobs.update(job["id"], transcript=text, timings=timings)
         return text
 
-    def _ask(self, profile: Profile, prompt: str, fresh: bool, say, follow_ups: FollowUps) -> Optional[str]:
-        """Returns the session to go on with."""
+    def _ask(self, profile: Profile, prompt: str, fresh: bool, say, follow_ups: Optional[FollowUps]) -> Optional[str]:
+        """Returns the session to go on with. Without `follow_ups` in a copy of the session: somebody else may go on with it."""
         turn = Turn(prompt, profile.instructions, None if fresh else profile.memory.session(),
                     self.lang.CONVERSATION_TITLE.format(now=datetime.now()), () if fresh else profile.memory.history(),
-                    follow_ups if self.follow_ups and not profile.foreign else None)
+                    follow_ups if self.follow_ups and not profile.foreign else None,
+                    follow_ups is None and profile.brain.capabilities.forks)
         try:
             return self._run(profile, turn, say)
         except BrainError as e:

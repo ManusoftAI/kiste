@@ -141,7 +141,7 @@ def create_app(server: Server) -> FastAPI:
 
     @app.get("/health")
     def health() -> dict:
-        return {"ok": True, "queue": pipeline.queue.qsize()}
+        return {"ok": True, "queue": pipeline.queue.qsize() + (pipeline.late_queue.qsize() if pipeline.late_queue is not None else 0)}
 
     @app.get("/phone")
     def phone_page() -> FileResponse:

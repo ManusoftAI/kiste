@@ -80,7 +80,7 @@ class World:
         self.jobs, self.pipeline, self.box = self.server.jobs, self.server.pipeline, self.server.box
         self.owner, self.kids, self.lang = self.server.owner, self.server.kids, self.server.lang
         self.state = self.owner.memory
-        self.jobs.folder.mkdir()
+        self.jobs.folder.mkdir(exist_ok=True)   # there after a "restart" in the same folder
 
     def score(self, _path):
         if isinstance(self.voice, Exception):

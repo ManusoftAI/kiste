@@ -140,6 +140,12 @@ def late_note(name, when, today) -> str:
             f"konnte sie erst jetzt senden. {_LATE} Sag im ersten Satz kurz, worum es ging, etwa „Zum Einkauf: …“.]")
 
 
+def meanwhile_note(name, answers) -> str:
+    """Worked on at the same time as the question before, in a copy of this conversation."""
+    return "\n".join([f"[Kiste: Gleichzeitig hast du {name} auch das beantwortet, es gehört mit zu diesem Gespräch:",
+                      *(f"{name}: {q}\nDu: {a}" for q, a in answers), "Jetzt kommt die neue Nachricht.]"])
+
+
 def late_questions(name, questions, today) -> str:
     """Several of them, for one answer."""
     said = "\n".join(f"{_clock(when, today)}: {text}" for when, text in questions)

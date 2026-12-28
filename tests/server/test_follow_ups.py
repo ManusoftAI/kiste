@@ -104,6 +104,20 @@ def test_several_in_their_order(b):
     assert sorted(t.splitlines()[-1] for t in b.told) == ["Drei", "Eins", "Zwei"]
 
 
+def test_order_does_not_depend_on_the_threads(b, monkeypatch):
+    """On a busy computer the last one was sometimes taken in before the others, and its answer belonged to one of them."""
+    b.start()
+    started = []
+    monkeypatch.setattr(pipeline.threading.Thread, "start", lambda t: started.append(t))
+    ids = [b.send(t) for t in ("Eins", "Zwei", "Drei")]
+    monkeypatch.undo()
+    for t in reversed(started):
+        t.start()
+    until(lambda: len(b.told) == 3)
+    b.do("Alles klar.", None)
+    assert b.done(ids[2])["answer"] == "Alles klar." and [t.splitlines()[-1] for t in b.told] == ["Eins", "Zwei", "Drei"]
+
+
 def test_without_the_reply(make):
     b = make(KISTE_OWNER_FOLLOW_UP_REPLY="false")
     b.start()

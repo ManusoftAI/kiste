@@ -36,12 +36,12 @@
     "Alex spricht gerade per Sprache mit dir (kleine Sprachbox na … sha256:d12d466e0cc2a20843b9a3582805e12d76fde07414c7693ec33bf150379cc148",
     "--resume",
     "<id2>",
+    "--fork-session",
     "--effort",
     "medium",
-    "--input-format",
-    "stream-json"
+    "--",
+    "[Kiste: Alex hat diese Nachricht um <clock> Uhr aufgenommen; die Kiste war offline und konnte sie erst jetzt senden. Die Antwort wird erst später angehört, also keine Ankündigungen und keine Zwischenstände. Antworte so, wie es jetzt passt. Sag im ersten Satz kurz, worum es ging, etwa „Zum Einkauf: …“.]\nVor zwanzig Minuten"
    ],
-   "asked": "[Kiste: Alex hat diese Nachricht um <clock> Uhr aufgenommen; die Kiste war offline und konnte sie erst jetzt senden. Die Antwort wird erst später angehört, also keine Ankündigungen und keine Zwischenstände. Antworte so, wie es jetzt passt. Sag im ersten Satz kurz, worum es ging, etwa „Zum Einkauf: …“.]\nVor zwanzig Minuten",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"
@@ -57,13 +57,13 @@
     "--append-system-prompt",
     "Alex spricht gerade per Sprache mit dir (kleine Sprachbox na … sha256:d12d466e0cc2a20843b9a3582805e12d76fde07414c7693ec33bf150379cc148",
     "--resume",
-    "<id2>",
+    "forked-session",
+    "--fork-session",
     "--effort",
     "medium",
-    "--input-format",
-    "stream-json"
+    "--",
+    "[Kiste: Alex hat diese Nachricht um <clock> Uhr am <date> aufgenommen; die Kiste war offline und konnte sie erst jetzt senden. Die Antwort wird erst später angehört, also keine Ankündigungen und keine Zwischenstände. Antworte so, wie es jetzt passt. Sag im ersten Satz kurz, worum es ging, etwa „Zum Einkauf: …“.]\nVor drei Tagen"
    ],
-   "asked": "[Kiste: Alex hat diese Nachricht um <clock> Uhr am <date> aufgenommen; die Kiste war offline und konnte sie erst jetzt senden. Die Antwort wird erst später angehört, also keine Ankündigungen und keine Zwischenstände. Antworte so, wie es jetzt passt. Sag im ersten Satz kurz, worum es ging, etwa „Zum Einkauf: …“.]\nVor drei Tagen",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"
@@ -79,7 +79,7 @@
     "--append-system-prompt",
     "Alex spricht gerade per Sprache mit dir (kleine Sprachbox na … sha256:d12d466e0cc2a20843b9a3582805e12d76fde07414c7693ec33bf150379cc148",
     "--resume",
-    "<id2>",
+    "forked-session",
     "--effort",
     "medium",
     "--input-format",
@@ -148,7 +148,7 @@
     "part1.m4a"
    ],
    "recorded_at": "<volatile>",
-   "session_id": "<id2>",
+   "session_id": "forked-session",
    "source": "box",
    "speaker": {
     "failed": false,
@@ -188,7 +188,7 @@
     "part1.m4a"
    ],
    "recorded_at": "<volatile>",
-   "session_id": "<id2>",
+   "session_id": "forked-session",
    "source": "box",
    "speaker": {
     "failed": false,
@@ -227,7 +227,7 @@
    "parts": [
     "part1.m4a"
    ],
-   "session_id": "<id2>",
+   "session_id": "forked-session",
    "source": "box",
    "speaker": {
     "failed": false,
@@ -253,7 +253,7 @@
   "jobs/<id5>/part1.wav": "file",
   "state.json": {
    "last_used": "<volatile>",
-   "session_id": "<id2>"
+   "session_id": "forked-session"
   },
   "voices.json": {
    "owner": "<volatile>"
@@ -306,7 +306,7 @@
     "id": "<id3>",
     "parts": 1,
     "ready": "yes",
-    "session_id": "<id2>",
+    "session_id": "forked-session",
     "source": "box",
     "speaker": {
      "failed": false,
@@ -340,7 +340,7 @@
     "id": "<id4>",
     "parts": 1,
     "ready": "yes",
-    "session_id": "<id2>",
+    "session_id": "forked-session",
     "source": "box",
     "speaker": {
      "failed": false,
@@ -374,7 +374,7 @@
     "id": "<id5>",
     "parts": 1,
     "ready": "yes",
-    "session_id": "<id2>",
+    "session_id": "forked-session",
     "source": "box",
     "speaker": {
      "failed": false,

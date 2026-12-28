@@ -27,6 +27,7 @@ class Capabilities:
     web: bool = False        # can look something up on the web
     isolated: bool = False   # cannot reach the owner's files, accounts, network or memory; required for children
     follow_ups: bool = False   # takes more messages while it works, see FollowUps; otherwise they wait for the end of the answer
+    forks: bool = False      # understands Turn.fork, so that two answers can be worked on at the same time
 
 
 class FollowUps:
@@ -75,6 +76,7 @@ class Turn:
     title: str = ""                                # human-readable name for a new conversation
     history: tuple[tuple[str, str], ...] = ()      # (question, answer) pairs, only for brains without sessions
     follow_ups: Optional[FollowUps] = None         # only for brains with Capabilities.follow_ups
+    fork: bool = False                             # go on in a copy of the session, which stays as it is (Capabilities.forks)
 
 
 @dataclass(frozen=True)

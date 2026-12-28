@@ -43,7 +43,7 @@ def open_in_terminal(session: str) -> bool:
 
 
 class ClaudeCode:
-    capabilities = Capabilities(sessions=True, tools=True, follow_ups=True)
+    capabilities = Capabilities(sessions=True, tools=True, follow_ups=True, forks=True)
 
     def __init__(self, binary, folder, model, effort, timeout, usage):
         self.binary, self.folder, self.model, self.effort, self.timeout = binary, folder, model, effort, timeout
@@ -53,7 +53,9 @@ class ClaudeCode:
         cmd = [self.binary, "-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "auto",
                "--append-system-prompt", turn.instructions]
         cmd += ["--resume", session] if turn.session else ["--session-id", session]
-        if turn.session and open_in_terminal(session):
+        if turn.session and turn.fork:
+            cmd.append("--fork-session")
+        elif turn.session and open_in_terminal(session):
             # An interactive `claude --resume` holds this session; writing to it too would split the
             # transcript into two branches. Continue in a copy instead (Done carries its id).
             log.info("session %s open in a terminal, forking", session)

@@ -12,10 +12,14 @@ log = logging.getLogger("kiste.conversation")
 
 
 class SessionMemory:
-    """For brains that remember by themselves: only the id of the session is kept, on disk."""
+    """For brains that remember by themselves: only the id of the session is kept, on disk. Two answers can be worked on at the
+    same time, each in a session of its own. The first to finish is gone on with, the other one is told to it (meanwhile)."""
+
+    MEANWHILE = 5   # answers at most
 
     def __init__(self, file: Path, idle_min: float):
         self.file, self.idle_min = file, idle_min
+        self._lock = threading.Lock()
 
     def load(self) -> dict:
         try:
@@ -44,11 +48,29 @@ class SessionMemory:
     def history(self) -> tuple:
         return ()
 
-    def remember(self, question: str, answer: str, session: Optional[str]) -> None:
-        self.save({"session_id": session, "last_used": time.time()})
+    def mark(self) -> Optional[str]:
+        """Where the conversation is right now, for remember()."""
+        return self.load().get("session_id")
+
+    def meanwhile(self) -> tuple:
+        """(question, answer) pairs the running session does not know."""
+        notes = self.load().get("meanwhile")
+        return tuple((str(q), str(a)) for q, a in notes) if isinstance(notes, list) else ()
+
+    def remember(self, question: str, answer: str, session: Optional[str], since: object = ..., told: int = 0) -> None:
+        """since: the mark() from before the answer. told: how many of meanwhile() the brain has been told with the question."""
+        with self._lock:
+            state, notes = self.load(), list(self.meanwhile())
+            if since is not ... and state.get("session_id") != since:
+                notes = [*notes, (question[:1500], answer[:4000])][-self.MEANWHILE:]
+                session = state.get("session_id")
+            else:
+                notes = notes[told:]
+            self.save({"session_id": session, "last_used": time.time(), **({"meanwhile": notes} if notes else {})})
 
     def reset(self) -> None:
-        self.save({})
+        with self._lock:
+            self.save({})
 
 
 class HistoryMemory:
@@ -69,7 +91,13 @@ class HistoryMemory:
                 self._turns.clear()
             return tuple(self._turns)
 
-    def remember(self, question: str, answer: str, session: Optional[str]) -> None:
+    def mark(self) -> None:
+        return None
+
+    def meanwhile(self) -> tuple:
+        return ()
+
+    def remember(self, question: str, answer: str, session: Optional[str], since: object = ..., told: int = 0) -> None:
         with self._lock:
             self._turns.append((question, answer))
             del self._turns[:-self.turns]

@@ -113,6 +113,10 @@ once: "25 recordings have arrived. I will get back to you in about 8 minutes." I
 awake until the answer is there, up to 15 minutes. If it takes longer, the answer comes when you next wake the box. Answers you have missed are read
 out after waking up if they are younger than 6 hours.
 
+**Ask something else meanwhile.** It is answered first, and on its own. The answer to the recordings from the way is still worked on, and comes after it: read out
+right away if it is there already, otherwise with a gong. Afterwards both belong to the same conversation.
+This works with every brain that comes with the Kiste. One of your own that keeps sessions has to [promise it](extend.md), otherwise the new question waits its turn.
+
 To save battery, the box looks for a known Wi-Fi often only in the first minute, then every 20 to 60 seconds. Back home, switch the display on or
 just talk: then it looks at once.
 

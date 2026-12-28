@@ -50,6 +50,9 @@ def brain(it, lang, name: str, question: str = "") -> None:
     expect(said, "no Say: nothing would be heard")
     expect(bool(last.session) == c.sessions, "Done.session and Capabilities.sessions do not fit together")
     expect(not c.follow_ups or turn.follow_ups.opened, "Capabilities.follow_ups, but turn.follow_ups was never opened")
+    if c.forks and c.sessions:
+        *_, copy = it.ask(Turn("And three times three?", instructions=turn.instructions, session=last.session, fork=True))
+        expect(isinstance(copy, Done) and copy.session and copy.session != last.session, "Capabilities.forks, but turn.fork made no new session")
     if hasattr(it, "usage"):
         usage = it.usage(False)
         expect({"provider", "name", "limits"} <= set(usage), "usage() has another shape, see usage_shape()")

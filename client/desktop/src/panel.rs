@@ -1,18 +1,38 @@
 //! A click into our window must not take the cursor out of the text somebody is writing. On a Mac only a panel can do that:
-//! it takes the click and leaves the program in front that was there. The keyboard is ours as long as the user has turned to
-//! the Kiste, through its symbol in the Dock or the menu bar, or because a field for text was clicked, see `typing` in main.rs.
+//! it takes the click and leaves the program in front that was there. But then nobody sees where the keys go, so it has them only
+//! while the Kiste is in front (through its symbol in the Dock or the menu bar), or while a field for text in it is used.
 
 #[cfg(not(target_os = "macos"))]
-pub fn leaves_the_cursor(_: &tauri::WebviewWindow) {}
+mod other {
+    pub fn leaves_the_cursor(_: &tauri::WebviewWindow) {}
+    pub fn take_the_keys() {}
+    pub fn give_them_back() {}
+    pub fn has_lost_them() {}
+}
+
+#[cfg(not(target_os = "macos"))]
+pub use other::*;
 
 #[cfg(target_os = "macos")]
-pub use mac::leaves_the_cursor;
+pub use mac::*;
 
 #[cfg(target_os = "macos")]
 mod mac {
     use objc2::runtime::{AnyClass, AnyObject};
     use objc2::{ClassType, MainThreadOnly, define_class, msg_send, sel};
-    use objc2_app_kit::{NSApplication, NSPanel, NSWindowStyleMask};
+    use objc2_app_kit::{NSPanel, NSWindowStyleMask};
+    use std::sync::atomic::{AtomicBool, AtomicPtr, Ordering::Relaxed};
+    use std::sync::mpsc::channel;
+    use std::time::Duration;
+
+    /// Not "is the app active": asked during a click the system says yes, and the window had the keys without being in front.
+    static WANTED: AtomicBool = AtomicBool::new(false);
+    /// It lives as long as the app: closing only hides it.
+    static WINDOW: AtomicPtr<AnyObject> = AtomicPtr::new(std::ptr::null_mut());
+
+    fn may_have_the_keys() -> bool {
+        WANTED.load(Relaxed) || crate::paste::we_are_in_front()
+    }
 
     define_class!(
         #[unsafe(super(NSPanel))]
@@ -23,15 +43,51 @@ mod mac {
         impl Panel {
             #[unsafe(method(canBecomeKeyWindow))]
             fn can_become_key(&self) -> bool {
-                NSApplication::sharedApplication(self.mtm()).isActive()
+                may_have_the_keys()
             }
 
             #[unsafe(method(canBecomeMainWindow))]
             fn can_become_main(&self) -> bool {
-                NSApplication::sharedApplication(self.mtm()).isActive()
+                may_have_the_keys()
             }
         }
     );
+
+    pub fn take_the_keys() {
+        WANTED.store(true, Relaxed);
+    }
+
+    pub fn has_lost_them() {
+        WANTED.store(false, Relaxed);
+    }
+
+    /// To the program in front, if that is not us. On the main thread. True: we had them.
+    pub fn give_them_back() -> bool {
+        WANTED.store(false, Relaxed);
+        let window = WINDOW.load(Relaxed);
+        if window.is_null() || crate::paste::we_are_in_front() {
+            return false;
+        }
+        let panel = unsafe { &*window.cast::<Panel>() };
+        let had = panel.isKeyWindow();
+        if had {
+            panel.orderOut(None); // there is no other way to let go of them
+            panel.orderFrontRegardless();
+        }
+        had
+    }
+
+    /// The same from another thread, before keys are sent to the program in front.
+    pub fn surely_give_them_back(handle: &tauri::AppHandle) {
+        let (tx, rx) = channel();
+        let _ = handle.run_on_main_thread(move || {
+            let _ = tx.send(give_them_back());
+        });
+        if rx.recv_timeout(Duration::from_secs(1)).unwrap_or(false) {
+            eprintln!("dictation: the window of the Kiste had the keys");
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
 
     /// On the main thread. Tauri makes ordinary windows only, so this one changes its class. If the sizes do not fit, it stays as it is.
     pub fn leaves_the_cursor(window: &tauri::WebviewWindow) {
@@ -52,5 +108,6 @@ mod mac {
                 let _: () = msg_send![object, _setPreventsActivation: true];
             }
         }
+        WINDOW.store(object, Relaxed);
     }
 }

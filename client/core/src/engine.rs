@@ -29,6 +29,8 @@ pub enum Command {
     Up,
     /// From now on both keys dictate, until it is switched off.
     Dictates(bool),
+    /// From now on every question is answered in the kids mode, whoever speaks.
+    Kids(bool),
     /// The same for the key that dictates.
     DictateDown,
     DictateUp,
@@ -202,6 +204,7 @@ impl Engine {
             dictating: false,
             by: false,
             dictates: false,
+            kids: false,
             acts: None,
             servers: String::new(),
             literal: false,
@@ -247,6 +250,7 @@ struct Desk {
     by: bool,
     /// Everything is a dictation.
     dictates: bool,
+    kids: bool,
     acts: Option<(&'static str, Doer)>,
     servers: String,
     literal: bool,
@@ -292,6 +296,7 @@ impl Desk {
             Command::DictateDown => self.down(true),
             Command::DictateUp => self.up(true),
             Command::Dictates(on) => self.dictates = on,
+            Command::Kids(on) => self.kids = on,
             Command::Literal(on) => self.literal = on,
             Command::Text(text) => {
                 let text = text.trim();
@@ -538,6 +543,7 @@ impl Desk {
         match failure {
             Failure::Unreachable(why) => self.error("unreachable", why),
             Failure::Refused(401, why) => self.error("token", why),
+            Failure::Refused(404 | 409, why) if self.kids => self.error("kids", why),
             Failure::Refused(_, why) => self.error("refused", why),
         }
     }
@@ -549,8 +555,8 @@ impl Desk {
         let id = uuid::Uuid::new_v4().to_string();
         let about = Some(self.view.about.clone()).filter(|a| !a.is_empty());
         let program = if matches!(question, Question::Wav(_)) { self.cursor.front() } else { None };
-        let inserts = if program.is_none() { "" } else if self.literal { "literal" } else { "1" };
-        let ask = Ask { id: id.clone(), question, inserts, new: std::mem::take(&mut self.view.new), about, cut: cut.as_ref().map(|c| (c.id.clone(), c.heard)), does: self.acts.as_ref().map_or("", |a| a.0), servers: self.servers.clone() };
+        let inserts = if program.is_none() || self.kids { "" } else if self.literal { "literal" } else { "1" };
+        let ask = Ask { id: id.clone(), question, inserts, kids: self.kids, new: std::mem::take(&mut self.view.new), about, cut: cut.as_ref().map(|c| (c.id.clone(), c.heard)), does: self.acts.as_ref().filter(|_| !self.kids).map_or("", |a| a.0), servers: self.servers.clone() };
         self.start(Talk { id, question: text, cut, program, ..Talk::default() }, Some(ask), 0);
     }
 

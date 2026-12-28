@@ -132,7 +132,7 @@ function start_meetings() {
     look_at_news();
   });
   document.addEventListener("visibilitychange", look_at_news);
-  const ring = circles(196, [[null, "--off", 196, 9]]), fill = ring.firstChild.cloneNode();
+  const ring = circles(212, [[null, "--off", 212, 9]]), fill = ring.firstChild.cloneNode();
   for (const [k, v] of Object.entries({pathLength: 1, "stroke-dasharray": 1, class: "fill", style: ""})) fill.setAttribute(k, v);
   ring.append(fill);
   $("hold").append(ring);

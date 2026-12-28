@@ -1,37 +1,48 @@
 "use strict";
-// One screen for everything that is said, with a switch for what becomes of it: an answer, a text, or a recording of a meeting.
+// One screen for everything that is said, and beside its button what else can become of it: an answer, a text, a recording of a meeting, or an answer for a child.
 // Each has its list of what was before.
 
-const MODES = {ask: {icon: "mic", list: talks}, dictation: {icon: "pen", list: dictated}, meeting: {icon: "mic", list: recordings}};
-let mode = "ask";
+const MODES = {ask: {icon: "mic", list: talks}, dictation: {icon: "pen", list: dictated}, meeting: {icon: "people", list: recordings}, kids: {icon: "smile", list: talks}};
+let mode = "ask", hidden_modes = JSON.parse(localStorage.getItem("hidden_modes") || "[]");
 
-/// In dictation both keys dictate, whatever the window shows, until it is closed.
+/// In dictation both keys dictate, whatever the window shows, and in the kids mode everybody is a child, until it is closed.
 function set_mode(to) {
   if (to === mode) return show(view);
-  if (mode === "dictation" || to === "dictation") invoke("dictates", {on: to === "dictation"});
+  for (const [name, command] of [["dictation", "dictates"], ["kids", "kids"]]) if (mode === name || to === name) invoke(command, {on: to === name});
   mode = to;
   act("home");   // the last text or answer does not wait in the next one
   draw_modes();
   show(view);
 }
 
+/// Every other way keeps its place. Where the one in use would be is the way back to asking.
 function draw_modes() {
-  const names = Object.keys(MODES);
-  names.forEach((name, i) => {
-    const b = $("modes").children[i];
-    b.textContent = L.modes[name];
-    b.ariaChecked = name === mode;
-    b.onclick = () => set_mode(name);
+  const others = Object.keys(MODES).filter(name => name !== "ask" && (name === mode || !hidden_modes.includes(name)));
+  $("left").replaceChildren();
+  $("right").replaceChildren();
+  others.forEach((name, i) => {
+    const to = name === mode ? "ask" : name;
+    $(i % 2 ? "right" : "left").append(el("button", {className: to, onclick: () => set_mode(to)}, el("span", {}, symbol(MODES[to].icon)), L.modes[to]));
   });
+  $("name").textContent = L.modes[mode];
   icon("ball", MODES[mode].icon);
   $("list").textContent = L.lists[mode];
   $("list").onclick = () => open_page(MODES[mode].list);
+}
+
+function offer_mode(name, on) {
+  hidden_modes = hidden_modes.filter(m => m !== name).concat(on ? [] : [name]);
+  localStorage.setItem("hidden_modes", JSON.stringify(hidden_modes));
+  if (!on && mode === name) set_mode("ask");
+  draw_modes();
+  return on;
 }
 
 /// What stands below the button.
 function in_frame(v) {
   if (mode === "meeting") return meeting_hint();
   if (mode === "ask") return L.readyHint;
+  if (mode === "kids") return L.kidsNote;
   return v.error === "copied" ? L.errors.copied.replace("\n", ". ") : v.state === "done" && v.answer.length ? v.answer.join(" ") : L.dictateNote;
 }
 
@@ -42,26 +53,36 @@ let all_talks = null, one_talk = null;
 function talks() {
   const now = page = () => talks();
   const row = (c, i) => {
-    const e = item(c.title, {icon: square(c.on ? "ok" : "chat", i), detail: line(c.on ? "detail good" : "detail", `${when(c)} · ${c.n === 1 ? L.oneQuestion : L.questions.replace("%", c.n)}`), onclick: () => go(talk, c)});
+    const e = item(c.summary || c.title, {icon: square(c.on ? "ok" : "chat", i), detail: line(c.on ? "detail good" : "detail", `${when(c)} · ${c.n === 1 ? L.oneQuestion : L.questions.replace("%", c.n)}`), onclick: () => go(talk, c)});
     e.querySelector(".name").classList.add("asked");
     return e;
   };
-  const show = () => draw(L.lists.ask, close, ...(all_talks?.conversations || []).map(row),
+  const show = () => draw(L.lists[mode], close, ...(all_talks?.conversations || []).map(row),
     line("note middle", !all_talks ? L.moment : !all_talks.conversations ? L.oldServer : all_talks.conversations.length ? "" : L.noTalks));
+  const kids = mode === "kids", look = async () => {
+    const news = await invoke("conversations", {kids}) || {conversations: null};
+    if (page !== now) return;
+    if (JSON.stringify(news) !== JSON.stringify(all_talks) || !now.shown) {
+      const at = $("page").scrollTop;
+      all_talks = news;
+      now.shown = true;
+      show();
+      $("page").scrollTop = at;
+    }
+    setTimeout(look, 5000);   // what they were about may still be written
+  };
+  all_talks = null;
   show();
-  invoke("conversations").then(news => {
-    all_talks = news || {conversations: null};
-    if (page === now) show();
-  });
+  look();
 }
 
 function talk(c) {
-  const now = page = () => talk(c);
+  const now = page = () => talk(c), kids = mode === "kids";
   one_talk = null;
   const show = () => draw(when(c), () => go(talks), ...(one_talk?.turns || []).map(t => el("div", {className: "turn"}, line("asked", t.question), line("answered", t.answer))),
     one_talk?.turns ? el("button", {className: "on-with", onclick: () => go_on(c)}, symbol("mic"), L.goOn) : line("note middle", one_talk ? L.oldServer : L.moment));
   show();
-  invoke("conversation", {id: c.id}).then(news => {
+  invoke("conversation", {id: c.id, kids}).then(news => {
     if (page !== now) return;
     one_talk = news || {turns: null};
     show();
@@ -71,9 +92,8 @@ function talk(c) {
 
 /// The next question belongs to it, and it listens at once, as with a meeting.
 async function go_on(c) {
-  if (!await invoke("go_on", {id: c.id})) return go(talks);
+  if (!await invoke("go_on", {id: c.id, kids: mode === "kids"})) return go(talks);
   close();
-  set_mode("ask");
   if (view.new) act("new");   // it was to be a new one
   act("down");
   act("up");
@@ -94,15 +114,21 @@ function start_modes() {
   draw_modes();
   $("rec").onclick = () => set_mode("meeting");
   listen("do", e => do_it(e.payload));
-  listen("hidden", () => { if (mode === "dictation") set_mode("ask"); });   // nobody would know that both keys still dictate
-  // A click leaves the keyboard with the other program. Who writes here or copies something needs it
-  addEventListener("focusin", e => { if (e.target.tagName === "INPUT") invoke("typing"); });
-  addEventListener("pointerup", () => { if (getSelection().toString()) invoke("typing"); });
+  listen("hidden", () => { if (mode === "dictation" || mode === "kids") set_mode("ask"); });   // nobody would know what the keys do
+  // A click leaves the keyboard with the other program. Only who writes here needs it
+  let has_keys = false;
+  const look_at_keys = () => {
+    const on = !!wanted || document.activeElement?.tagName === "INPUT";
+    if (on !== has_keys) invoke("typing", {on});
+    has_keys = on;
+  };
+  addEventListener("blur", () => { has_keys = false; });
+  for (const what of ["focusin", "focusout", "click"]) addEventListener(what, () => setTimeout(look_at_keys, 50));
   let turned = 0;   // two fingers to the side: the next one
   addEventListener("wheel", e => {
     if (Math.abs(e.deltaX) < 25 || Math.abs(e.deltaX) < Math.abs(e.deltaY) || Date.now() - turned < 600) return;
     turned = Date.now();
-    const names = Object.keys(MODES), to = names[names.indexOf(mode) + Math.sign(e.deltaX)];
+    const names = Object.keys(MODES).filter(m => m === mode || !hidden_modes.includes(m)), to = names[names.indexOf(mode) + Math.sign(e.deltaX)];
     if (to && $("settings").hidden && $("talk").classList.contains("frame")) set_mode(to);
   }, {passive: true});
 }

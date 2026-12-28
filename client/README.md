@@ -22,11 +22,13 @@ in the clipboard and in the window. Otherwise the clipboard is afterwards what i
 
 ### One screen for everything
 
-The switch at the top says what becomes of your words: **Ask** gets an answer, **Dictate** makes text of them, **Meeting** records a conversation. The big button does it, the one
-below leads to what was before: conversations, dictations, recordings. Two fingers to the side switch as well. An older conversation can be read again, and **Go on with it** makes
-the next question belong to it, on the box too.
+The big button does what its symbol says, the small ones beside it change that: **Ask** gets an answer, **Dictate** makes text of your words, **Meeting** records a conversation,
+**Kids** answers in the [kids mode](../docs/server.md#kids-mode), whoever speaks. Two fingers to the side change it as well, and Settings → Window says which ones are there. The button
+below leads to what was before: conversations, dictations, recordings, and what was asked in the kids mode. An older conversation shows what it was about; it can be read again, and
+**Go on with it** makes the next question belong to it, on the box too. Dictation and the kids mode end when the window is closed.
 
-A click into the window leaves the cursor in the program you are writing in. Only the fields in the settings take the keyboard.
+A click into the window leaves the cursor in the program you are writing in. The window takes the keyboard only for the fields in the settings, or if you open the Kiste itself
+through its symbol. To copy a part of an answer, select it and click it with the right button.
 
 ### By voice
 
@@ -35,13 +37,13 @@ As on the box: "Connect me to the Mac", "Start a meeting", "Show my meetings", "
 
 ### Dictations
 
-**Dictate** at the top of the start screen, and behind **Dictations** the texts of the last 7 days, from all your devices at this server. A click copies one and
-shows all of it, with a button to delete it. While the switch is there, everything you say is a dictation, with both keys and without saying "Dictate". It goes where the cursor is,
+**Dictate** on the start screen, and behind **Dictations** the texts of the last 7 days, from all your devices at this server. A click shows all of one, and
+each has three buttons: copy it, insert it where the cursor is, delete it. While it is switched to **Dictate**, everything you say is a dictation, with both keys and without saying "Dictate". It goes where the cursor is,
 also after a click on the button: then into the program you were in before. And into the list in any case. Switching back or closing the window ends that.
 
 ### Meetings
 
-**Meeting** at the top of the start screen works as [on the box](../docs/using.md#meetings): ask everybody first, one click starts,
+**Meeting** on the start screen works as [on the box](../docs/using.md#meetings): ask everybody first, one click starts,
 holding the button for 2 seconds ends it, and the server writes it down. Under *Recordings* are all meetings of this server, those of the boxes too; open one to talk about it.
 
 - It records the microphone. What comes out of the computer, like the others in an online meeting, is not in it, unless the loudspeaker is on.

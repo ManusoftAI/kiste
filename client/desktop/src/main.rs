@@ -66,7 +66,13 @@ fn act(what: &str, app: State<App>) {
     });
 }
 
-/// While the page with the dictations is open, everything is one.
+/// While it is switched to the kids mode, everybody is answered like a child.
+#[tauri::command]
+fn kids(on: bool, app: State<App>) {
+    app.engine.send(Command::Kids(on));
+}
+
+/// While it is switched to dictation, everything is one.
 #[tauri::command]
 fn dictates(on: bool, app: State<App>) {
     app.engine.send(Command::Dictates(on));
@@ -87,28 +93,45 @@ fn forget_dictation(id: &str, app: State<App>) -> bool {
 
 /// What was asked before, None: this server does not know that, or does not answer.
 #[tauri::command(async)]
-fn conversations(app: State<App>) -> Option<serde_json::Value> {
+fn conversations(kids: bool, app: State<App>) -> Option<serde_json::Value> {
     let at = lock(&app.settings).active;
-    client_at(at, &app)?.conversations().ok()
+    client_at(at, &app)?.conversations(kids).ok()
 }
 
 #[tauri::command(async)]
-fn conversation(id: &str, app: State<App>) -> Option<serde_json::Value> {
+fn conversation(id: &str, kids: bool, app: State<App>) -> Option<serde_json::Value> {
     let at = lock(&app.settings).active;
-    client_at(at, &app)?.conversation(id).ok()
+    client_at(at, &app)?.conversation(id, kids).ok()
 }
 
 /// The next question belongs to this one.
 #[tauri::command(async)]
-fn go_on(id: &str, app: State<App>) -> bool {
+fn go_on(id: &str, kids: bool, app: State<App>) -> bool {
     let at = lock(&app.settings).active;
-    client_at(at, &app).is_some_and(|c| c.go_on(id).is_ok())
+    client_at(at, &app).is_some_and(|c| c.go_on(id, kids).is_ok())
 }
 
-/// A field for text, or something to copy: now the window needs the keyboard, see panel.rs.
+/// Whether a field for text needs the keyboard, see panel.rs.
 #[tauri::command]
-fn typing(window: WebviewWindow) {
-    let _ = window.set_focus();
+fn typing(on: bool, window: WebviewWindow) {
+    if on {
+        panel::take_the_keys();
+        let _ = window.set_focus();
+    } else {
+        panel::give_them_back();
+    }
+}
+
+/// Where the cursor stands, as if it had just been dictated. False: it is only in the clipboard.
+#[tauri::command(async)]
+fn insert(text: &str) -> bool {
+    match Paste.here() {
+        Ok(program) => Paste.write(text, Some(program)),
+        Err(_) => {
+            Paste.copy(text);
+            false
+        }
+    }
 }
 
 #[tauri::command]
@@ -372,6 +395,7 @@ fn open(handle: &AppHandle) {
     if let Some(window) = handle.get_webview_window("main") {
         let _ = window.show();
         let _ = window.unminimize();
+        panel::take_the_keys();
         let _ = window.set_focus();
     }
 }
@@ -445,15 +469,19 @@ fn main() {
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
-            act, about, dictates, called, dictations, forget_dictation, conversations, conversation, go_on, typing, copy, meeting, record, meetings, view, page, servers, set_server, use_server, remove_server, reachable, server_version, usage, on_top, choose, autostart, shortcut, correct, menu
+            act, about, dictates, kids, insert, called, dictations, forget_dictation, conversations, conversation, go_on, typing, copy, meeting, record, meetings, view, page, servers, set_server, use_server, remove_server, reachable, server_version, usage, on_top, choose, autostart, shortcut, correct, menu
         ])
         .setup(setup)
         .on_window_event(|window, event| {
             // The keys work without the window, so closing it does not end the app
-            if let WindowEvent::CloseRequested { api, .. } = event {
-                api.prevent_close();
-                let _ = window.hide();
-                let _ = window.emit("hidden", ());
+            match event {
+                WindowEvent::CloseRequested { api, .. } => {
+                    api.prevent_close();
+                    let _ = window.hide();
+                    let _ = window.emit("hidden", ());
+                }
+                WindowEvent::Focused(false) => panel::has_lost_them(),
+                _ => {}
             }
         })
         .build(tauri::generate_context!())

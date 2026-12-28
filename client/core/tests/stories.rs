@@ -111,13 +111,14 @@ fn answer(path: &str, body: &[u8], kiste: &Shared<Kiste>) -> (u16, Vec<u8>) {
             Err(code) => (code, br#"{"error":"no"}"#.to_vec()),
         };
     }
-    if path.starts_with("/api/ask") {
+    if path.starts_with("/api/ask") || path.starts_with("/api/kids/ask") {
         let mut k = kiste.lock().unwrap();
         let script = k.scripts.pop_front().unwrap_or_default();
         if script.refuse > 0 {
             return (script.refuse, br#"{"error":"no"}"#.to_vec());
         }
-        let form = form(body);
+        let mut form = form(body);
+        form.insert("path".into(), path.into());
         let number = k.asked.len() + 1;
         k.jobs.insert(form["id"].clone(), Job { script, number, at: Instant::now() });
         k.asked.push(form);
@@ -792,4 +793,21 @@ fn does_it_after_the_answer() {
     t.until("stopped", |v| v.state != State::Speaking);
     sleep(ms(300));
     assert_eq!(done.lock().unwrap().len(), 2);
+}
+
+#[test]
+fn kids_are_asked_for_at_a_path_of_their_own() {
+    let t = table(20, &[parts(1), Script { refuse: 404, ..parts(1) }, parts(1)]);
+    t.engine.send(Command::Acts("server", Box::new(|_| {})));
+    t.engine.send(Command::Kids(true));
+    t.talk();
+    t.state(State::Done);
+    let asked = t.asked(0);
+    assert!(asked["path"].starts_with("/api/kids/ask") && !asked.contains_key("does") && !asked.contains_key("inserts"));
+    t.talk(); // an older server: it must not be answered as the owner
+    t.until("refused", |v| v.error == "kids");
+    t.engine.send(Command::Kids(false));
+    t.talk();
+    t.state(State::Done);
+    assert!(t.asked(1)["path"].starts_with("/api/ask"));
 }

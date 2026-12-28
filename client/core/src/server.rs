@@ -16,11 +16,17 @@ pub struct Ask {
     pub about: Option<String>,
     /// If it begins with "Dictate", its text can be inserted: "1", or "literal" for one that is not corrected. Empty: it cannot.
     pub inserts: &'static str,
+    /// Answered like a child, whoever speaks. A path of its own: an older server must refuse it instead of answering as always.
+    pub kids: bool,
     /// An answer the user talked into: its id, and how many parts were heard completely.
     pub cut: Option<(String, usize)>,
     /// What this device can be told to do by voice, and the servers it can change to, see docs/protocol.md.
     pub does: &'static str,
     pub servers: String,
+}
+
+fn kids(on: bool) -> &'static str {
+    if on { "kids/" } else { "" }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -162,7 +168,7 @@ impl Client {
         body.extend_from_slice(format!("--{line}--\r\n").as_bytes());
         let answer = self
             .agent
-            .post(format!("{}/api/ask?wait=0", self.link.url))
+            .post(format!("{}/api/{}ask?wait=0", self.link.url, kids(ask.kids)))
             .header("Authorization", format!("Bearer {}", self.link.token))
             .header("Content-Type", format!("multipart/form-data; boundary={line}"))
             .send(&body[..]);
@@ -214,20 +220,20 @@ impl Client {
         serde_json::from_slice(&self.get("/api/dictations", 8)?).map_err(|e| Failure::Refused(200, e.to_string()))
     }
 
-    /// What was asked before, newest first, see docs/protocol.md.
-    pub fn conversations(&self) -> Result<serde_json::Value, Failure> {
-        serde_json::from_slice(&self.get("/api/conversations", 8)?).map_err(|e| Failure::Refused(200, e.to_string()))
+    /// What was asked before, newest first, see docs/protocol.md. `of_kids`: in the kids mode, otherwise those of the owner.
+    pub fn conversations(&self, of_kids: bool) -> Result<serde_json::Value, Failure> {
+        serde_json::from_slice(&self.get(&format!("/api/{}conversations", kids(of_kids)), 8)?).map_err(|e| Failure::Refused(200, e.to_string()))
     }
 
-    pub fn conversation(&self, id: &str) -> Result<serde_json::Value, Failure> {
-        serde_json::from_slice(&self.get(&format!("/api/conversations/{id}"), 8)?).map_err(|e| Failure::Refused(200, e.to_string()))
+    pub fn conversation(&self, id: &str, of_kids: bool) -> Result<serde_json::Value, Failure> {
+        serde_json::from_slice(&self.get(&format!("/api/{}conversations/{id}", kids(of_kids)), 8)?).map_err(|e| Failure::Refused(200, e.to_string()))
     }
 
     /// The next question belongs to this one.
-    pub fn go_on(&self, id: &str) -> Result<(), Failure> {
+    pub fn go_on(&self, id: &str, of_kids: bool) -> Result<(), Failure> {
         let answer = self
             .agent
-            .post(format!("{}/api/conversations/{id}/continue", self.link.url))
+            .post(format!("{}/api/{}conversations/{id}/continue", self.link.url, kids(of_kids)))
             .config()
             .timeout_global(Some(Duration::from_secs(8)))
             .build()

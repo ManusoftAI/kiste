@@ -6,7 +6,7 @@
 pub use Nowhere as Paste;
 
 #[cfg(target_os = "macos")]
-pub use mac::{Paste, watch};
+pub use mac::{Paste, watch, we_are_in_front};
 
 #[cfg(not(target_os = "macos"))]
 pub struct Nowhere;
@@ -56,6 +56,10 @@ mod mac {
 
     fn us() -> i64 {
         std::process::id().into()
+    }
+
+    pub fn we_are_in_front() -> bool {
+        in_front() == us()
     }
 
     fn remember() {
@@ -141,6 +145,9 @@ mod mac {
             autoreleasepool(|_| {
                 let there = program.is_some_and(|p| p != us() && bring(p));
                 let secret = unsafe { IsSecureEventInputEnabled() } != 0;
+                if there && let Some(handle) = HANDLE.get() {
+                    crate::panel::surely_give_them_back(handle);
+                }
                 let fine = there && !secret && CGPreflightPostEventAccess();
                 if fine { insert(text) } else { copy(text) }
             })

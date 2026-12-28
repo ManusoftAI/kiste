@@ -20,12 +20,13 @@ from starlette.requests import ClientDisconnect
 
 from . import audio as sound
 from . import phone
-from . import commands, version
+from . import commands, conversation, version
 from .commands import DO_FRESH_S
 from .jobs import is_done, now_iso
 from .server import Server
 
 MAX_UPLOAD = 50 * 1024 * 1024
+MOST_JOBS = 600   # so far back the older conversations go
 AUDIO_EXT = {"audio/mp4": ".m4a", "audio/x-m4a": ".m4a", "audio/m4a": ".m4a", "audio/aac": ".aac",
              "audio/wav": ".wav", "audio/x-wav": ".wav", "audio/mpeg": ".mp3", "audio/ogg": ".ogg",
              "audio/opus": ".opus", "audio/webm": ".webm"}
@@ -279,6 +280,34 @@ def create_app(server: Server) -> FastAPI:
     @app.post("/api/conversation/new", dependencies=protected)
     def new_conversation():
         server.owner.memory.reset()
+        return {"ok": True}
+
+    def old_conversations() -> list[dict]:
+        memory = server.owner.memory
+        return conversation.conversations(jobs.recent("", MOST_JOBS), server.owner.brain.capabilities.sessions, memory.idle_min)
+
+    def one_conversation(key: str) -> dict:
+        if not (one := next((c for c in old_conversations() if c["id"] == key), None)):
+            raise HTTPException(404)
+        return one
+
+    @app.get("/api/conversations", dependencies=protected)
+    def conversations(limit: int = Query(default=50)) -> dict:
+        """What the owner has talked about, newest first: the first question of each, how many there are, when the last one was."""
+        memory, all_ = server.owner.memory, old_conversations()
+        now = memory.session() or (all_[-1]["id"] if all_ and memory.history() else "")
+        return {"conversations": [{"id": c["id"], "t": c["t"], "n": len(c["turns"]), "title": c["turns"][0]["question"][:200], "on": c["id"] == now}
+                                  for c in all_[::-1][:max(1, min(limit, 200))]]}
+
+    @app.get("/api/conversations/{key}", dependencies=protected)
+    def conversation_turns(key: str) -> dict:
+        return one_conversation(key)
+
+    @app.post("/api/conversations/{key}/continue", dependencies=protected)
+    def continue_conversation(key: str) -> dict:
+        """The next question belongs to it, from whatever device."""
+        turns = one_conversation(key)["turns"]
+        server.owner.memory.go_on(key, [(t["question"], t["answer"]) for t in turns])
         return {"ok": True}
 
     # ------------------------------------------------------------------ answers

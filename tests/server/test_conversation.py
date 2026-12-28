@@ -5,10 +5,13 @@ import threading
 import time
 
 import pytest
+from fastapi.testclient import TestClient
 
 from kiste import speech
 from kiste.adapters.brain import _claude
+from kiste.api import create_app
 from kiste.contracts import BrainError, Done, Say
+from kiste.conversation import HistoryMemory, conversations
 from kiste.lang import de
 from kiste.pipeline import Spoken
 
@@ -167,3 +170,38 @@ def test_answer_that_goes_on_was_not_cut_short(w):
     w.heard = "Danke."
     w.ask()
     assert "Drei." not in w.calls[0][1] and "Zwei." not in w.calls[0][1]
+
+
+# ------------------------------------------------------------------ older ones
+
+def test_older_conversations_can_be_read_and_gone_on_with(w):
+    api = TestClient(create_app(w.server), headers={"Authorization": "Bearer t"})
+
+    def said(i, session, question, **more):
+        w.jobs.save({"id": str(i), "created": f"2026-12-0{i}T10:00:00+00:00", "status": "done", "who": "owner", "transcript": question,
+                     "answer": f"Antwort {i}", "session_id": session, **more})
+    said(1, "a", "Wie geht der Zaun?")
+    said(2, "b", "Was kostet Farbe?")
+    said(3, "a", "Und danach?")
+    said(4, "k", "Warum ist der Himmel blau?", who="kids")
+    said(5, "m", "Was war im Meeting?", about="meetings:1")
+    said(6, None, "Lauter")
+    w.jobs.save({"id": "7", "created": "2026-12-07T10:00:00+00:00", "status": "done", "who": "owner", "transcript": "Und noch das.", "answer": "", "answered_in": "3"})
+    out = api.get("/api/conversations").json()["conversations"]
+    assert [(c["id"], c["n"], c["title"], c["on"]) for c in out] == [("a", 2, "Wie geht der Zaun?", False), ("b", 1, "Was kostet Farbe?", False)]
+    turns = api.get("/api/conversations/a").json()["turns"]
+    assert [(t["question"], t["answer"]) for t in turns] == [("Wie geht der Zaun?", "Antwort 1"), ("Und danach?\nUnd noch das.", "Antwort 3")]
+    assert api.post("/api/conversations/b/continue").json() == {"ok": True}
+    assert w.owner.memory.session() == "b" and api.get("/api/conversations").json()["conversations"][1]["on"]
+    assert api.get("/api/conversations/k").status_code == 404 == api.post("/api/conversations/nope/continue").status_code
+    assert TestClient(create_app(w.server)).get("/api/conversations").status_code == 401
+
+
+def test_brains_without_sessions_have_them_too():
+    def job(i, minute, **more):
+        return {"id": str(i), "created": f"2026-12-01T10:{minute:02}:00+00:00", "status": "done", "who": "owner", "transcript": f"F{i}", "answer": f"A{i}", "session_id": None, **more}
+    found = conversations([job(1, 0), job(2, 10), job(3, 50), job(4, 51, new=True)], False, 30)
+    assert [(c["id"], len(c["turns"])) for c in found] == [("1", 2), ("3", 1), ("4", 1)]
+    memory = HistoryMemory(30, turns=1)
+    memory.go_on("1", [("F1", "A1"), ("F2", "A2")])
+    assert memory.history() == (("F2", "A2"),)

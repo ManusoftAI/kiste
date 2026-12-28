@@ -5,6 +5,7 @@ import json
 import logging
 import threading
 import time
+from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
@@ -72,6 +73,11 @@ class SessionMemory:
         with self._lock:
             self.save({})
 
+    def go_on(self, session: str, turns: list[tuple[str, str]]) -> None:
+        """With an older conversation, as if it had just been left."""
+        with self._lock:
+            self.save({"session_id": session, "last_used": time.time()})
+
 
 class HistoryMemory:
     """For brains without a memory: the last questions and answers, kept in RAM and sent along."""
@@ -107,6 +113,37 @@ class HistoryMemory:
         with self._lock:
             self._turns.clear()
             self.last_used = time.time()
+
+    def go_on(self, session: str, turns: list[tuple[str, str]]) -> None:
+        with self._lock:
+            self._turns = turns[-self.turns:]
+            self.last_used = time.time()
+
+
+def conversations(jobs: list[dict], sessions: bool, idle_min: float) -> list[dict]:
+    """What the owner asked and heard, from the oldest conversation to the newest: [{"id", "t", "turns": [{"t", "question", "answer"}]}]
+    `sessions`: the brain names them. Otherwise one ends with a pause, as in HistoryMemory. Not in there: other people, what was
+    said in an app (about a meeting), and what the server did by itself."""
+    found: dict[str, dict] = {}
+    added: dict[str, list[str]] = {}   # job -> questions that were answered together with it
+    current, last = "", 0.0
+    for job in jobs:
+        if job.get("answered_in") and job.get("transcript"):
+            added.setdefault(job["answered_in"], []).append(job["transcript"])
+    for job in jobs:
+        if job.get("status") != "done" or job.get("who") not in ("owner", "short") or job.get("about") or not (job.get("transcript") and job.get("answer")):
+            continue
+        key, t = job.get("session_id") or "", datetime.fromisoformat(job["created"]).timestamp()
+        if not key:
+            if sessions or "session_id" not in job:
+                continue
+            if not current or job.get("new") or t - last > idle_min * 60:
+                current = job["id"]
+            key, last = current, t
+        one = found.setdefault(key, {"id": key, "t": 0, "turns": []})
+        one["t"] = int(t)
+        one["turns"].append({"t": int(t), "question": "\n".join([job["transcript"], *added.get(job["id"], [])]), "answer": job["answer"]})
+    return sorted(found.values(), key=lambda c: c["t"])
 
 
 class Interruptions:

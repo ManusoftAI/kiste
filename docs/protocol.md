@@ -44,6 +44,14 @@ is not stored, the text for some days. After a broken connection just send it ag
 `{"days": 7, "dictations": [{"id": "…", "t": <Unix time>, "text": "…", "device": "mac"}]}`. `chars` cuts long texts.
 **`DELETE /api/dictations/<id>`** deletes one.
 
+## Older conversations
+
+**`GET /api/conversations?limit=<n>`** lists what the owner has talked about, newest first:
+`{"conversations": [{"id": "…", "t": <Unix time of the last question>, "n": 3, "title": "the first question", "on": true}]}`. `on` is the one the next question
+belongs to. Not in there: the kids mode, and conversations about a meeting. Older servers answer 404.
+**`GET /api/conversations/{key}`** is one of them: `{"id": "…", "t": …, "turns": [{"t": …, "question": "…", "answer": "…"}]}`, oldest first.
+**`POST /api/conversations/{key}/continue`**: the next question belongs to this one, from whatever device.
+
 ## The job
 
 ```json

@@ -142,9 +142,9 @@ class Reader:
     """Voices text pieces in order on its own thread while the brain keeps working: part1.m4a, part2.m4a …
     appear in the job (field `parts`) as soon as each is ready; finish() then writes answer.m4a with all of it."""
 
-    def __init__(self, jobs, voice: Voice, job_id: str, play=None):
-        """play: see apps.Topic"""
-        self.play = play
+    def __init__(self, jobs, voice: Voice, job_id: str, play=None, wait=None):
+        """play: see apps.Topic; wait() is called before every part and returns when the voice is free"""
+        self.play, self.wait = play, wait
         self.jobs, self.voice, self.job_id, self.dir = jobs, voice, job_id, jobs.dir(job_id)
         self.wavs: list[Path] = []
         self.parts: list[str] = []
@@ -174,6 +174,8 @@ class Reader:
                     log.exception("job %s: playing %s failed", self.job_id, text)
                     continue
             for chunk in chunk_answer(text, self.voice.lang):
+                if self.wait:
+                    self.wait()
                 try:   # one by one: if one fails, the rest of the answer still comes
                     self._part(lambda wav: self.voice.wav(chunk, wav) and chunk)
                 except Exception:

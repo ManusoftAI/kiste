@@ -46,6 +46,10 @@ class Two:
     def finish(self, word):
         self.gates[self.turn(word).text].set()
 
+    def written(self, i):
+        """The brain is through. The voice of a late one still waits until nobody is talking."""
+        until(lambda: self.w.jobs.load(i)["status"] in ("speaking", "done"))
+
     def done(self, i):
         until(lambda: self.w.jobs.load(i)["status"] in ("done", "error"))
         return self.w.jobs.load(i)
@@ -76,6 +80,21 @@ def test_new_question_is_answered_first_and_the_others_all_the_same(b):
     assert b.done(two)["answered_in"] == one and len(b.turns) == 2
 
 
+def test_the_voice_is_free_for_the_new_answer(b, monkeypatch):
+    """There is one voice. "Fifty-six" took seven seconds, because it was reading ten sentences about penguins at the same time."""
+    spoken, real = [], b.w.pipeline.voice.wav
+    monkeypatch.setattr(b.w.pipeline.voice, "wav", lambda text, path: (spoken.append(text), real(text, path))[1])
+    (one, _), new = run_and_question(b)
+    b.turn("Wie spät")
+    until(lambda: len(spoken) == 2)   # both have begun
+    b.finish("Rezepte")
+    time.sleep(0.4)
+    assert len(spoken) == 2
+    b.finish("Wie spät")
+    b.done(one)
+    assert "Wie spät" in spoken[2] and b.done(new)["audio"] and b.w.jobs.load(one)["audio"]
+
+
 def test_what_is_added_belongs_to_the_new_question(b):
     (one, _), new = run_and_question(b)
     b.turn("Wie spät")
@@ -94,7 +113,7 @@ def test_both_belong_to_the_conversation_afterwards(b, first, second):
     b.turn("Wie spät")
     ids = {"Wie spät": new, "Rezepte": one}
     b.finish(first)
-    b.done(ids[first])
+    b.written(ids[first])
     b.finish(second)
     b.done(ids[second])
     until(lambda: b.w.pipeline.idle_s() > 0)
@@ -142,10 +161,10 @@ def test_restart_in_between_loses_nothing(world, monkeypatch, b):
 
 
 def test_late_agent_does_not_touch_the_wishes_of_who_talks(b):
-    run_and_question(b)
+    (one, _), _ = run_and_question(b)
     b.turn("Wie spät")
     b.finish("Rezepte")
-    until(lambda: b.w.pipeline.late_queue.unfinished_tasks == 0)
+    b.written(one)
     assert b.w.pipeline.wishes.allowed.exists()
     b.finish("Wie spät")
 

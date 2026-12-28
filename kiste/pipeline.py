@@ -359,7 +359,7 @@ class Pipeline:
                 self._running = None
 
     def _wait_for_a_gap(self) -> None:
-        """The copy of the conversation is made when nobody is talking, or half a question would be in it."""
+        """Until nobody is talking. The copy of the conversation is made then, or half a question would be in it."""
         end = time.monotonic() + GAP_MAX_S
         while self.queue.unfinished_tasks and time.monotonic() < end:
             time.sleep(0.1)
@@ -414,7 +414,9 @@ class Pipeline:
                 return self._fixed(job_id, self.lang.KIDS_LIMIT, timings)
 
             self.jobs.update(job_id, status="thinking", parts=[])   # a requeued job starts its parts over
-            now.answer = Answer(Reader(self.jobs, self.voice, job_id, play), job_id, timings, started)
+            # There is one voice: a word said right now took seven seconds while it was busy with a long answer nobody waits for
+            reader = Reader(self.jobs, self.voice, job_id, play, wait=self._wait_for_a_gap if apart else None)
+            now.answer = Answer(reader, job_id, timings, started)
 
             def say(piece: str) -> None:   # interim updates are voiced (and shown) while the brain works on
                 shown = (PLAY.sub("♪", piece) if play else piece).strip()

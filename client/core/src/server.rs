@@ -184,10 +184,11 @@ impl Client {
     }
 
     /// Turns a recording into text. The server keeps nothing of it, so it may be sent again.
-    pub fn dictate(&self, wav: &[u8], literal: bool) -> Result<Dictated, Failure> {
+    /// The same `id` again is the same dictation.
+    pub fn dictate(&self, wav: &[u8], literal: bool, id: &str) -> Result<Dictated, Failure> {
         let answer = self
             .agent
-            .post(format!("{}/api/dictate{}", self.link.url, if literal { "?literal=1" } else { "" }))
+            .post(format!("{}/api/dictate?id={id}&device={}{}", self.link.url, self.device, if literal { "&literal=1" } else { "" }))
             .config()
             .timeout_global(Some(Duration::from_secs(300))) // ten minutes of speech take it more than one
             .build()
@@ -195,6 +196,23 @@ impl Client {
             .header("Content-Type", "audio/wav")
             .send(wav);
         serde_json::from_slice(&read(answer)?).map_err(|e| Failure::Refused(200, e.to_string()))
+    }
+
+    /// What was dictated in the last days, by all devices, as the server says it, see docs/protocol.md.
+    pub fn dictations(&self) -> Result<serde_json::Value, Failure> {
+        serde_json::from_slice(&self.get("/api/dictations", 8)?).map_err(|e| Failure::Refused(200, e.to_string()))
+    }
+
+    pub fn forget_dictation(&self, id: &str) -> Result<(), Failure> {
+        let answer = self
+            .agent
+            .delete(format!("{}/api/dictations/{id}", self.link.url))
+            .config()
+            .timeout_global(Some(Duration::from_secs(8)))
+            .build()
+            .header("Authorization", format!("Bearer {}", self.link.token))
+            .call();
+        read(answer).map(|_| ())
     }
 
     /// Waits up to `wait` seconds for the part of the answer after number `after`.

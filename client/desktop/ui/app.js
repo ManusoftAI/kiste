@@ -74,6 +74,7 @@ function show(v) {
     shown = text;
   }
   place(now);
+  dictation_show();
 }
 
 function icon(id, name) {
@@ -286,7 +287,8 @@ function draw(title, back, ...content) {
 function go(to, ...with_) {
   wanted = "";
   page = to;
-  return to(...with_);
+  to(...with_);
+  dictate_here();
 }
 
 const local = url => /^https?:\/\/(localhost|127\.|\[::1\])/.test(url);
@@ -316,6 +318,7 @@ function close() {
   $("settings").hidden = true;
   $("page").replaceChildren();   // a pasted connection does not stay there
   page = null;
+  dictate_here();
   look_at_news();
 }
 

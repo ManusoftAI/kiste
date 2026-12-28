@@ -18,7 +18,13 @@ shows it as the box does, another click asks again. The arrow or Escape leads ba
 It also works with the key for questions, if you begin with "Dictate": "Dictate Dear Anna, …". That takes a server of the same age.
 
 Dictation never presses Enter. If you have changed to another program meanwhile, or the cursor is in a field for a password, nothing is inserted: the text is
-in the clipboard and in the window. Otherwise the clipboard is afterwards what it was before. The server keeps neither the recording nor the text.
+in the clipboard and in the window. Otherwise the clipboard is afterwards what it was before. The server never keeps the recording, and the text for 7 days.
+
+### Dictations
+
+The arrow at the right edge leads to the apps, there to **Dictations**: the texts of the last 7 days, from all your devices at this server. A click copies one and shows all of
+it, with a button to delete it. While this page is open, everything you say is a dictation, with both keys and without saying "Dictate". It goes where the cursor is,
+and into the list in any case. Leaving the page or closing the window ends that.
 
 ### Meetings
 

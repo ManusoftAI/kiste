@@ -25,7 +25,8 @@ function condition(m) {
 
 function apps() {
   const tile = (symbol, i, name, status, open) => el("button", {className: "app", onclick: open}, square(symbol, i), line("name", name), line("detail", status));
-  draw("", close, el("div", {className: "apps"}, tile("mic", 1, L.meeting, meet.phase === "idle" ? L.meetingHint : L.running, () => go(recorder))),
+  draw("", close, el("div", {className: "apps"}, tile("mic", 1, L.meeting, meet.phase === "idle" ? L.meetingHint : L.running, () => go(recorder)),
+    tile("pen", 2, L.dictations, L.dictationsHint, () => go(dictations))),
     el("button", {className: "dots", ariaLabel: L.back, onclick: close}, el("i"), el("i", {className: "here"})));
 }
 
@@ -162,6 +163,7 @@ function start_meetings() {
   $("more").onclick = $("dots").onclick = () => open_page(apps);
   $("rec").onclick = () => open_page(recorder);
   $("leave").onclick = home_again;
+  start_dictations();
   let turned = 0;   // two fingers to the side, as on the box with one
   addEventListener("wheel", e => {
     if (Math.abs(e.deltaX) < 25 || Math.abs(e.deltaX) < Math.abs(e.deltaY) || Date.now() - turned < 600) return;

@@ -23,7 +23,9 @@ function pretend(base) {   // runs in the page: what main.rs does
   const now = Math.floor(Date.now() / 1000), m = (id, state, more) => ({id, state, t: 1798200000 - 90000 * id.length, s: 754, days: 6, title: "", done: false, ...more});
   window.meetings = {online: true, meetings: [m("a", "here", {days: -1}), m("bb", "writing"), m("ccc", "names", {title: "Budget 2027 und die neue Werkstatt", s: 4210, days: 2}), m("dddd", "ready", {title: "Küche"}), m("eeeee", "silent"), m("ffffff", "failed")]};
   const meet = {phase: "idle", seconds: 0, level: 0, error: "", waiting: 0, sending: false};
+  window.kept = {days: 7, dictations: [{id: "n", t: now - 60, text: "Hallo Anna, ich komme später."}, {id: "m", t: now - 90000, text: "Der Zaun soll im März neu gestrichen werden, und zwar in Dunkelgrün. ".repeat(5)}, {id: "o", t: now - 200000, text: "Milch"}]};
   const does = {
+    dictations: () => structuredClone(window.kept), copy: () => true, forget_dictation: ({id}) => { window.kept.dictations = window.kept.dictations.filter(d => d.id !== id); return true; },
     meeting: () => meet, meetings: () => structuredClone(window.meetings), record: ({on}) => window.meet(on ? {phase: "recording", seconds: 3725, level: .4} : {phase: "idle", seconds: 3725, sending: true}),
     view: () => base, page: () => structuredClone(p), servers: () => [structuredClone(servers), active], reachable: ({at}) => at !== 1, server_version: () => "0.3.0 (1a2b3c4, 2026-12-28)",
     usage: () => { const t = Math.floor(Date.now() / 1000); return {name: "Claude", updated: t - 130, age_s: 130, error: null, limits: structuredClone(window.limits || [
@@ -38,6 +40,7 @@ function pretend(base) {   // runs in the page: what main.rs does
   };
   window.__TAURI__ = {core: {invoke: async (n, x) => { calls.push([n, x]); return does[n]?.(x); }}, event: {listen: async (n, f) => { heard[n] = v => f({payload: v}); }}};
   window.tell = v => heard.view(v);
+  window.heard_hidden = () => heard.hidden();
   window.meet = v => heard.meeting({...meet, ...v});
   window.news = v => heard.news(v);
 }
@@ -58,7 +61,7 @@ for (const locale of ["de-DE", "en-US"]) {
       .map(e => e.textContent)), [], `${lang} ${name}: too long`);
     await shot(name);
   };
-  const calls = async () => (await p.evaluate(() => calls.splice(0))).map(([n, x]) => n + (x ? " " + JSON.stringify(x) : ""));
+  const calls = async () => (await p.evaluate(() => calls.splice(0).filter(([n]) => n !== "meetings" && n !== "dictations"))).map(([n, x]) => n + (x ? " " + JSON.stringify(x) : ""));
   const title = () => p.textContent("#title"), tile = i => p.click(`.tile >> nth=${i}`), row = i => p.click(`.item >> nth=${i}`);
 
   assert.deepEqual(await p.evaluate(() => { const keys = o => Object.entries(o).flatMap(([k, v]) => typeof v === "object" ? keys(v).map(x => k + "." + x) : k).sort(); return keys(TEXTS.de).filter(k => !keys(TEXTS.en).includes(k)).concat(keys(TEXTS.en).filter(k => !keys(TEXTS.de).includes(k))); }), []);
@@ -130,6 +133,27 @@ for (const locale of ["de-DE", "en-US"]) {
   await p.click("#open"); await p.waitForSelector(".tile"); await p.evaluate(() => news({id: "x", state: "ready", title: "Neu", t: 1798200000, s: 60, days: 7}));
   assert(await p.isVisible(".tile")); await p.click("#back"); await p.waitForSelector("#one .what"); assert.equal(await p.textContent("#one .what"), "Neu");
   await p.click("#back"); await p.waitForSelector("#settings", {state: "hidden"}); await calls();
+
+  // Dictations: while their page is open, everything is one
+  await p.click("#more"); await p.click(".app:nth-child(2)"); await p.waitForSelector(".text"); await fits("8list");
+  assert((await calls()).includes('dictates {"on":true}'));
+  await p.dispatchEvent("#note", "pointerdown"); await p.dispatchEvent("body", "pointerup");
+  assert.deepEqual(await calls(), ['act {"what":"down"}', 'act {"what":"up"}']);
+  await p.evaluate(v => tell(v), {...base, state: "listening", dictation: true, latched: true, seconds: 5, level: .6}); await fits("8listening");
+  await p.evaluate(v => tell(v), {...base, state: "writing"}); await fits("8writing");
+  await p.evaluate(() => { window.kept.dictations.unshift({id: "new", t: Date.now() / 1000, text: "Ganz neu."}); });
+  await p.evaluate(v => tell(v), {...base, state: "done", answer: ["Ganz neu."]});
+  await p.waitForFunction(() => document.querySelector(".said").textContent === "Ganz neu.");
+  await calls(); await p.click(".text:nth-child(3)"); await p.waitForSelector(".text.more .good"); await fits("8copied");
+  assert((await calls()).some(c => c.startsWith('copy {"text":"Der Zaun')));
+  await p.click(".text.more button"); await p.waitForFunction(() => document.querySelectorAll(".text").length === 3);
+  await p.evaluate(v => tell(v), {...base, state: "error", error: "unreachable"}); await fits("8error");
+  await p.evaluate(() => { window.kept = null; return read_texts(); }); await p.waitForFunction(() => !document.querySelector(".text")); await fits("8old");
+  await p.evaluate(v => tell(v), base); await calls();
+  await p.click("#back"); await p.waitForSelector(".app"); assert.deepEqual(await calls(), ['dictates {"on":false}', 'act {"what":"home"}']);
+  await p.click(".app:nth-child(2)"); await p.waitForSelector("#note"); await calls();
+  await p.evaluate(() => heard_hidden()); await p.waitForSelector("#settings", {state: "hidden"});
+  assert((await calls()).includes('dictates {"on":false}'), "nobody would know that both keys still dictate");
 
   // The symbol of the server in use leads to the choice, one click changes over
   await p.click("#where"); await p.waitForSelector(".bad"); await fits("1servers");

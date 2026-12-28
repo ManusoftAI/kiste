@@ -7,6 +7,10 @@ pub trait Cursor: Send + Sync {
     fn front(&self) -> Option<i64> {
         self.here().ok()
     }
+    /// Into the clipboard. False: it cannot be done here.
+    fn copy(&self, _text: &str) -> bool {
+        false
+    }
     /// Puts the text where the cursor stands, if the user is still in this program. False: it is only in the clipboard.
     fn write(&self, text: &str, program: Option<i64>) -> bool;
 }

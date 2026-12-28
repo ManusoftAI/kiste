@@ -3,7 +3,7 @@
 mod paste;
 mod settings;
 
-use kiste_core::{Client, Command, Computer, Devices, Engine, Failure, Link, Listing, MeetingView, Meetings, Table, View};
+use kiste_core::{Client, Command, Computer, Cursor, Devices, Engine, Failure, Link, Listing, MeetingView, Meetings, Table, View};
 use paste::Paste;
 use serde::Serialize;
 use settings::{Server, Settings};
@@ -63,6 +63,30 @@ fn act(what: &str, app: State<App>) {
         }
         _ => return,
     });
+}
+
+/// While the page with the dictations is open, everything is one.
+#[tauri::command]
+fn dictates(on: bool, app: State<App>) {
+    app.engine.send(Command::Dictates(on));
+}
+
+/// None: this server does not know them, or does not answer.
+#[tauri::command(async)]
+fn dictations(app: State<App>) -> Option<serde_json::Value> {
+    let at = lock(&app.settings).active;
+    client_at(at, &app)?.dictations().ok()
+}
+
+#[tauri::command(async)]
+fn forget_dictation(id: &str, app: State<App>) -> bool {
+    let at = lock(&app.settings).active;
+    client_at(at, &app).is_some_and(|c| c.forget_dictation(id).is_ok())
+}
+
+#[tauri::command]
+fn copy(text: &str) -> bool {
+    Paste.copy(text)
 }
 
 /// About a meeting, as in `meetings:<id>`; without one that conversation is over.
@@ -338,7 +362,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
-            act, about, meeting, record, meetings, view, page, servers, set_server, use_server, remove_server, reachable, server_version, usage, on_top, choose, autostart, shortcut, correct, menu
+            act, about, dictates, dictations, forget_dictation, copy, meeting, record, meetings, view, page, servers, set_server, use_server, remove_server, reachable, server_version, usage, on_top, choose, autostart, shortcut, correct, menu
         ])
         .setup(setup)
         .on_window_event(|window, event| {
@@ -346,6 +370,7 @@ fn main() {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
                 let _ = window.hide();
+                let _ = window.emit("hidden", ());
             }
         })
         .build(tauri::generate_context!())

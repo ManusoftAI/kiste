@@ -25,6 +25,8 @@ const DICTATE_TRIES: u32 = 3;
 pub enum Command {
     Down,
     Up,
+    /// From now on both keys dictate, until it is switched off.
+    Dictates(bool),
     /// The same for the key that dictates.
     DictateDown,
     DictateUp,
@@ -190,6 +192,8 @@ impl Engine {
             key: Key::default(),
             recording: None,
             dictating: false,
+            by: false,
+            dictates: false,
             literal: false,
             pages,
             writing: VecDeque::new(),
@@ -229,6 +233,10 @@ struct Desk {
     recording: Option<Instant>,
     /// What the recording is for, or the last one was.
     dictating: bool,
+    /// The key that began it, there are two.
+    by: bool,
+    /// Everything is a dictation.
+    dictates: bool,
     literal: bool,
     /// To the thread that turns them into text, one after the other, so that they keep their order.
     pages: Sender<Page>,
@@ -271,6 +279,7 @@ impl Desk {
             Command::Up => self.up(false),
             Command::DictateDown => self.down(true),
             Command::DictateUp => self.up(true),
+            Command::Dictates(on) => self.dictates = on,
             Command::Literal(on) => self.literal = on,
             Command::Text(text) => {
                 let text = text.trim();
@@ -362,10 +371,11 @@ impl Desk {
         }
     }
 
-    fn down(&mut self, dictating: bool) {
+    /// `by`: true for the key that dictates.
+    fn down(&mut self, by: bool) {
         match self.key.down(self.now(), self.recording.is_some()) {
             Act::Start => {
-                self.dictating = dictating;
+                (self.by, self.dictating) = (by, by || self.dictates);
                 self.listen();
             }
             Act::Send => self.send_recording(), // whichever key it was: the first one decided what becomes of it
@@ -373,8 +383,8 @@ impl Desk {
         }
     }
 
-    fn up(&mut self, dictating: bool) {
-        if dictating == self.dictating && self.key.up(self.now()) == Act::Send && self.recording.is_some() {
+    fn up(&mut self, by: bool) {
+        if by == self.by && self.key.up(self.now()) == Act::Send && self.recording.is_some() {
             self.send_recording();
         }
     }
@@ -422,6 +432,7 @@ impl Desk {
             return;
         }
         if self.dictating
+            && !self.dictates // then there is a list where it can be read
             && let Err(what) = self.cursor.here()
         {
             return self.no_recording(what); // better now than after a long text
@@ -491,8 +502,10 @@ impl Desk {
             Ok(w) => {
                 self.view.question.clear();
                 self.view.answer = vec![w.text];
-                if !w.inserted {
+                if !w.inserted && !self.dictates {
                     self.sound.tone(Tone::Dull);
+                }
+                if !w.inserted && (!self.dictates || self.cursor.front().is_some()) {
                     self.error("copied", "");
                 }
             }
@@ -653,7 +666,8 @@ fn write(pages: Receiver<Page>, cursor: Arc<dyn Cursor>, tx: Sender<Input>) {
         let result = match page.what {
             ToWrite::Text(text) => Ok(text),
             ToWrite::Wav(wav) => {
-                retry(&page.client, &page.dead, DICTATE_TRIES, || page.client.dictate(&wav, page.literal)).map(|d| d.text).map_err(|e| (e, wav))
+                let id = uuid::Uuid::new_v4().to_string();
+                retry(&page.client, &page.dead, DICTATE_TRIES, || page.client.dictate(&wav, page.literal, &id)).map(|d| d.text).map_err(|e| (e, wav))
             }
         };
         if page.dead.load(Relaxed) {

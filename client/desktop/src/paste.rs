@@ -59,6 +59,11 @@ mod mac {
             Some(in_front())
         }
 
+        fn copy(&self, text: &str) -> bool {
+            autoreleasepool(|_| copy(text));
+            true
+        }
+
         fn write(&self, text: &str, program: Option<i64>) -> bool {
             autoreleasepool(|_| {
                 let secret = unsafe { IsSecureEventInputEnabled() } != 0;

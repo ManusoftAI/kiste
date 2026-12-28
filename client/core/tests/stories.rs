@@ -99,7 +99,8 @@ fn answer(path: &str, body: &[u8], kiste: &Shared<Kiste>) -> (u16, Vec<u8>) {
     if path.starts_with("/api/dictate") {
         assert!(Clip::from_wav(body).is_some());
         let mut k = kiste.lock().unwrap();
-        k.dictated.push(path.into());
+        k.dictated.push(if path.contains("&literal=1") { "literal" } else { "corrected" }.into());
+        assert!(path.contains("?id=") && path.contains("&device="));
         let next = k.texts.pop_front().unwrap_or(Err(404));
         drop(k);
         sleep(ms(50));
@@ -572,7 +573,7 @@ fn dictated_text_goes_into_the_program() {
     assert_eq!(t.written(), ["Hello.", "And bye."]);
     assert!(v.error.is_empty() && !v.dictation);
     let k = t.kiste.lock().unwrap();
-    assert!(k.asked.is_empty() && k.dictated == ["/api/dictate", "/api/dictate"], "it is no question");
+    assert!(k.asked.is_empty() && k.dictated == ["corrected", "corrected"], "it is no question");
 }
 
 #[test]
@@ -581,7 +582,7 @@ fn dictated_as_it_was_heard() {
     t.engine.send(Command::Literal(true));
     t.dictate();
     t.state(State::Done);
-    assert_eq!(t.kiste.lock().unwrap().dictated, ["/api/dictate?literal=1"]);
+    assert_eq!(t.kiste.lock().unwrap().dictated, ["literal"]);
 }
 
 #[test]
@@ -746,4 +747,21 @@ fn the_dictation_before_is_gone_while_the_next_is_written() {
     let v = t.state(State::Writing);
     assert!(v.answer.is_empty() && v.question.is_empty(), "{v:?}");
     t.until("the second", |v| v.state == State::Done && v.answer == ["And bye."]);
+}
+
+#[test]
+fn everything_is_a_dictation() {
+    let t = dictation(&[Ok("One."), Ok("Two.")]);
+    t.engine.send(Command::Dictates(true));
+    t.desktop.lock().unwrap().program = Err("access"); // no reason to refuse: there is a list
+    t.talk();
+    let v = t.until("the first", |v| v.answer == ["One."]);
+    assert!(t.kiste.lock().unwrap().asked.is_empty() && v.error.is_empty());
+    // Switched off while the key is held: it is sent when it is released, and is still a dictation
+    t.engine.send(Command::Down);
+    t.until("recording", |v| v.state == State::Listening && v.dictation);
+    t.engine.send(Command::Dictates(false));
+    sleep(ms(450));
+    t.engine.send(Command::Up);
+    t.until("the second", |v| v.answer == ["Two."]);
 }

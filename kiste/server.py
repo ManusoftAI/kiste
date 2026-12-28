@@ -41,7 +41,8 @@ class Server:
             s.float("speaker.short_reply_min", 10), self.owner.memory, self.kids.brain_ready, KIDS_IDLE_MIN)
         self.voices.lesson = Lesson(self.lang, self.voices.owner_min, self._voice_learned)
         self.pipeline = Pipeline(self.jobs, self.stt, self.voice, self.lang, self.voices, self.owner, self.kids,
-                                 Interruptions(s.data / "pending-cut.json"), self.voices.lesson, self._switch_kids, self._topic)
+                                 Interruptions(s.data / "pending-cut.json"), self.voices.lesson, self._switch_kids, self._topic,
+                                 s.on("owner.follow_ups", True), s.on("owner.follow_up_reply", True))
         self._memories: dict[Path, object] = {}
         self.apps = apps.load(self._host)
         self.box = Box(s.data, s.path("firmware_dir", s.root / "box/dist"),

@@ -16,9 +16,10 @@
     "Sprache <date> <clock>",
     "--effort",
     "medium",
-    "--",
-    "Egal wer"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Egal wer",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"

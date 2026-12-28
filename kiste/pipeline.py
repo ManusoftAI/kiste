@@ -1,4 +1,5 @@
-"""The way of every question: recording -> words -> brain -> voice. One worker, one question after the other."""
+"""The way of every question: recording -> words -> brain -> voice. One worker, one question after the other. Only what the owner
+adds while the brain works goes past the queue, to the brain that is at it, see _pass_on()."""
 from __future__ import annotations
 
 import logging
@@ -11,7 +12,7 @@ from datetime import datetime
 from typing import Optional, Sequence
 
 from .commands import command
-from .contracts import BrainError, Done, Say, Turn
+from .contracts import BrainError, Done, FollowUps, Say, Turn
 from .conversation import Interruptions
 from .jobs import Jobs, is_done
 from .lesson import Lesson
@@ -33,10 +34,37 @@ class Spoken(RuntimeError):
     """An error whose text may be read out as it is."""
 
 
+class Answer:
+    """What the brain says for one job."""
+
+    def __init__(self, reader: Reader, job_id: str, timings: dict, started: float):
+        self.reader, self.job_id, self.timings, self.started = reader, job_id, timings, started
+        self.asked = time.monotonic()
+        self.said: list[str] = []
+
+
+class Running:
+    """The question the brain is at. If the owner adds something, everything from then on belongs to the job of that: the box does
+    not go on with an answer somebody has talked into."""
+
+    def __init__(self, job: dict):
+        self.job, self.follow_ups = job, FollowUps()
+        self.lock = threading.Lock()   # whose answer it is does not change while something is being said
+        self.answer: Optional[Answer] = None
+        self.asked: list[str] = []
+        self.said: list[str] = []      # in all of its answers
+
+
 class Pipeline:
     def __init__(self, jobs: Jobs, stt, voice: Voice, lang, voices: VoiceCheck, owner: Profile, kids: Profile,
-                 interruptions: Interruptions, lesson: Lesson, switch_kids, topic=None):
-        """topic("app:key") -> apps.Topic, or LookupError with what to say."""
+                 interruptions: Interruptions, lesson: Lesson, switch_kids, topic=None, follow_ups: bool = True,
+                 follow_up_reply: bool = True):
+        """topic("app:key") -> apps.Topic, or LookupError with what to say. follow_ups, follow_up_reply: see [owner] in kiste.toml"""
+        self.follow_ups = follow_ups and owner.brain.capabilities.follow_ups
+        self.follow_up_reply = follow_up_reply
+        self._running: Optional[Running] = None
+        self._waiting: set[str] = set()    # questions of the owner in the queue: nothing said later may overtake them
+        self._ahead = threading.Lock()     # what is said while the brain works is taken in one by one
         self.topic = topic
         self.lesson, self.switch_kids = lesson, switch_kids
         self.jobs, self.stt, self.voice, self.lang, self.voices = jobs, stt, voice, lang, voices
@@ -50,22 +78,83 @@ class Pipeline:
         """A new question. Those wait for each other, but one in which nothing was said has nothing to wait for: it was
         answered with "I did not understand anything" only when the question before was done, a minute later."""
         job = self.jobs.load(job_id) or {}
-        if (job.get("who") == "short" and job.get("input") and not job.get("lesson") and not self._late(job)
+        now = self._running
+        if now and self._adds_to(job, now.job):
+            threading.Thread(target=self._submit_ahead, args=(job_id, now), daemon=True).start()
+        elif (job.get("who") == "short" and job.get("input") and not job.get("lesson") and not self._late(job)
                 and self.queue.unfinished_tasks):
-            threading.Thread(target=self._submit_short, args=(job_id,), daemon=True).start()
+            threading.Thread(target=self._submit_ahead, args=(job_id,), daemon=True).start()
         else:
-            self.queue.put(job_id)
+            self._put(job_id, job)
 
-    def _submit_short(self, job_id: str) -> None:
-        try:
-            job = self.jobs.load(job_id)
-            timings = dict(job.get("timings") or {})
-            if not self._words(job, self.owner, timings):
-                self._keep_cut(job)
-                return self._report(job_id, self.owner, self._nothing_said(job_id), None, False, timings)
-        except Exception:
-            log.exception("job %s: not transcribed ahead", job_id)
+    def _put(self, job_id: str, job: dict) -> None:
+        if job.get("who") not in FOREIGN:
+            self._waiting.add(job_id)
         self.queue.put(job_id)
+
+    def _submit_ahead(self, job_id: str, now: Optional[Running] = None) -> None:
+        job: dict = {}
+        with self._ahead:
+            try:
+                started = time.monotonic()
+                job = self.jobs.load(job_id) or {}
+                timings = dict(job.get("timings") or {})
+                text = self._words(job, self.owner, timings)
+                if not text:
+                    self._keep_cut(job)
+                    return self._report(job_id, self.owner, self._nothing_said(job_id), None, False, timings)
+                if now and self._pass_on(job, text, timings, started, now):
+                    return
+            except Exception:
+                log.exception("job %s: not taken in ahead", job_id)
+            self._put(job_id, job)
+
+    # ------------------------------------------------------------------ said while the brain works
+
+    def _adds_to(self, job: dict, running: dict) -> bool:
+        """The same person at the same device, in the same conversation. Everything else waits for its turn."""
+        return bool(self.follow_ups and job.get("who") in ("owner", "short") and running.get("who") in ("owner", "short")
+                    and not (job.get("new") or job.get("lesson") or self._late(job))
+                    and all((job.get(k) or "") == (running.get(k) or "") for k in ("source", "device", "about")))
+
+    def _pass_on(self, job: dict, text: str, timings: dict, started: float, now: Running) -> bool:
+        """Tell it to the brain that is working. False = it has to wait like every other question."""
+        if command(text, self.lang) or self.lang.NEW_PHRASE.match(text):
+            return False
+        now.follow_ups.wait()
+        if self._waiting or now.answer is None:
+            return False
+        job_id, before = job["id"], now.answer
+        prompt = self._with_notes(job, job["who"], text, follow_up=True)
+        reader = Reader(self.jobs, self.voice, job_id, before.reader.play)
+        with now.lock:   # what the brain says from here on is for this job
+            if passed := now.follow_ups.offer(prompt):
+                now.answer = Answer(reader, job_id, timings, started)
+                now.asked.append(text)
+        if not passed:
+            reader.finish()
+            return False
+        try:
+            self.jobs.update(job_id, status="thinking", parts=[], tries=job.get("tries", 0) + 1)
+            if self.follow_up_reply:
+                reader.say(self.lang.PASSED_ON)
+            log.info("job %s passed on to the brain, which works on %s", job_id, before.job_id)
+        except Exception:
+            log.exception("job %s: passed on, but not noted", job_id)
+        finally:
+            self._end_early(before, job_id)
+        return True
+
+    def _end_early(self, answer: Answer, goes_on_in: str) -> None:
+        """The answer before ends with what has been said so far. Never leave it open: the box would wait for more."""
+        answer.timings["claude"] = round(time.monotonic() - answer.asked, 1)
+        audio = None
+        try:
+            audio = answer.reader.finish()
+        except Exception:
+            log.exception("job %s: could not put its answer together", answer.job_id)
+        self.jobs.update(answer.job_id, status="done", answer=" ".join(answer.said), audio=audio and audio.name,
+                         timings=answer.timings, **({} if answer.said else {"answered_in": goes_on_in}))
 
     def _nothing_said(self, job_id: str) -> Spoken:
         self.jobs.update(job_id, empty=True)
@@ -87,7 +176,7 @@ class Pipeline:
                 self.jobs.update(job["id"], status="error", error=self.lang.FAILED)
                 continue
             log.info("requeue %s", job["id"])
-            self.queue.put(job["id"])
+            self._put(job["id"], job)
 
     def work(self) -> None:
         while True:
@@ -95,6 +184,7 @@ class Pipeline:
             ids = [job_id]
             try:
                 self._gather(ids)
+                self._waiting.difference_update(ids)
                 for i in ids:   # before anything else: also a recording that brings down the speech recognition counts
                     if (job := self.jobs.load(i)) and not is_done(job):
                         self.jobs.update(i, tries=job.get("tries", 0) + 1)
@@ -112,6 +202,7 @@ class Pipeline:
                         log.exception("job %s: could not save the error", i)
             finally:
                 self._last = time.monotonic()
+                self._waiting.difference_update(ids)   # also if gathering failed
                 for _ in ids:
                     self.queue.task_done()
 
@@ -210,15 +301,23 @@ class Pipeline:
         job = self.jobs.load(job_id)
         if not job or is_done(job):
             return
+        now = self._running = Running(job)
+        try:
+            self._process(job, now, more, missed)
+        finally:
+            now.follow_ups.close()
+            self._running = None
+
+    def _process(self, job: dict, now: Running, more: Sequence[dict], missed: Sequence[dict]) -> None:
+        job_id = job["id"]
         started = time.monotonic()
-        who = "owner"
-        reader = entry = play = None
+        entry = play = None
+        finished = False   # its reader is
         timings: dict = {}
-        said: list[str] = []
         profile = self.owner
         try:
             who = self.voices.classify(job_id)
-            job = self.jobs.load(job_id)
+            job = now.job = self.jobs.load(job_id)
             timings = dict(job.get("timings") or {})
             if who in ("reject", "unclear"):
                 return self._refuse(job, who, timings)
@@ -255,13 +354,16 @@ class Pipeline:
                 return self._fixed(job_id, self.lang.KIDS_LIMIT, timings)
 
             self.jobs.update(job_id, status="thinking", parts=[])   # a requeued job starts its parts over
-            t = time.monotonic()
-            reader = Reader(self.jobs, self.voice, job_id, play)
+            now.answer = Answer(Reader(self.jobs, self.voice, job_id, play), job_id, timings, started)
 
             def say(piece: str) -> None:   # interim updates are voiced (and shown) while the brain works on
-                said.append((PLAY.sub("♪", piece) if play else piece).strip())
-                self.jobs.update(job_id, answer=" ".join(said))
-                reader.say(piece)
+                shown = (PLAY.sub("♪", piece) if play else piece).strip()
+                with now.lock:
+                    to = now.answer
+                    to.said.append(shown)
+                    now.said.append(shown)
+                    self.jobs.update(to.job_id, answer=" ".join(to.said))
+                    to.reader.say(piece)
 
             if more:
                 text = "\n".join([text, *(j["transcript"] for j in more)])
@@ -270,25 +372,29 @@ class Pipeline:
                 prompt = text if profile.foreign else self._with_notes(job, who, text)
             if profile.diary:
                 entry = profile.diary.question(text)
-            session = self._ask(profile, prompt, fresh, say)
+            now.asked.append(text)
+            session = self._ask(profile, prompt, fresh, say, now.follow_ups)
+            now.follow_ups.close()   # from here on it stays the same answer
             if missed:
                 say(self._missed_recordings(missed))
-            answer = " ".join(said)
+            job_id, timings, started = now.answer.job_id, now.answer.timings, now.answer.started
+            answer = " ".join(now.answer.said)
             if entry is not None:
                 if not answer.strip():
                     raise RuntimeError("empty answer")
                 profile.diary.answer(entry, answer)
                 entry = None
-            profile.memory.remember(text, answer, session)
+            profile.memory.remember("\n".join(now.asked), " ".join(now.said), session)
             if job.get("about"):
                 self.voices.talked_at = time.time()
-            timings["claude"] = round(time.monotonic() - t, 1)
+            timings["claude"] = round(time.monotonic() - now.answer.asked, 1)
             self.jobs.update(job_id, status="speaking", answer=answer, timings=timings,
                              **({} if profile.foreign else {"session_id": session}))
             t = time.monotonic()
+            done = now.answer.reader
             if not answer.strip():
-                reader.say(self.lang.FINISHED)
-            done, reader = reader, None
+                done.say(self.lang.FINISHED)
+            finished = True
             audio = done.finish()
             if audio is None:
                 raise RuntimeError("nothing could be voiced")
@@ -299,16 +405,21 @@ class Pipeline:
             self.jobs.update(job_id, status="done", audio=audio.name, timings=timings)
             log.info("job %s done (%s) %s", job_id, profile.name, timings)
         except Exception as e:
+            now.follow_ups.close()
+            with now.lock:
+                answer = now.answer
+            if answer:
+                job_id, timings = answer.job_id, answer.timings
             if isinstance(e, Spoken):
                 log.info("job %s: %s", job_id, e)
             else:
                 log.exception("job %s failed (%s)", job_id, profile.name)
             if entry is not None:
-                profile.diary.answer(entry, (" ".join(said) + f" {self.lang.CUT_OFF}").strip())
-            if reader is None and not profile.foreign:   # failed before the brain was asked: pass the note on
+                profile.diary.answer(entry, (" ".join(now.said) + f" {self.lang.CUT_OFF}").strip())
+            if answer is None and not profile.foreign:   # failed before the brain was asked: pass the note on
                 self._keep_cut(job)
-            self._report(job_id, profile, e, reader, bool(said), timings,
-                         self._missed_recordings(missed) if missed else "")
+            self._report(job_id, profile, e, None if finished or not answer else answer.reader, bool(answer and answer.said),
+                         timings, self._missed_recordings(missed) if missed else "")
 
     def _about(self, about: str) -> tuple[Profile, object]:
         """The owner in a conversation of its own, started in an app: with its memory, and told what it is about. And what
@@ -338,17 +449,18 @@ class Pipeline:
         self.jobs.update(job["id"], transcript=text, timings=timings)
         return text
 
-    def _ask(self, profile: Profile, prompt: str, fresh: bool, say) -> Optional[str]:
+    def _ask(self, profile: Profile, prompt: str, fresh: bool, say, follow_ups: FollowUps) -> Optional[str]:
         """Returns the session to go on with."""
         turn = Turn(prompt, profile.instructions, None if fresh else profile.memory.session(),
-                    self.lang.CONVERSATION_TITLE.format(now=datetime.now()), () if fresh else profile.memory.history())
+                    self.lang.CONVERSATION_TITLE.format(now=datetime.now()), () if fresh else profile.memory.history(),
+                    follow_ups if self.follow_ups and not profile.foreign else None)
         try:
             return self._run(profile, turn, say)
         except BrainError as e:
             if e.kind != "session_lost" or turn.session is None:
                 raise
             log.warning("session %s is gone, starting a new conversation", turn.session)
-            return self._run(profile, Turn(turn.text, turn.instructions, None, turn.title), say)
+            return self._run(profile, replace(turn, session=None, history=()), say)
 
     @staticmethod
     def _run(profile: Profile, turn: Turn, say) -> Optional[str]:
@@ -431,9 +543,9 @@ class Pipeline:
 
     # ------------------------------------------------------------------ notes for the brain
 
-    def _with_notes(self, job: dict, who: str, text: str) -> str:
-        notes = []
-        waiting = self.interruptions.take()   # an earlier interruption whose recording had failed
+    def _with_notes(self, job: dict, who: str, text: str, follow_up: bool = False) -> str:
+        notes = [self.lang.follow_up_note(self.owner.called)] if follow_up else []
+        waiting = None if follow_up else self.interruptions.take()   # an earlier interruption whose recording had failed
         if missed := self._missed(job.get("cut"), job.get("about")) or self._missed(waiting, job.get("about")):
             notes.append(self.lang.interrupted_note(self.owner.called, missed))
         if self._late(job):

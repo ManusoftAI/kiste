@@ -16,9 +16,10 @@
     "Sprache <date> <clock>",
     "--effort",
     "medium",
-    "--",
-    "Mach das Licht aus"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Mach das Licht aus",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"

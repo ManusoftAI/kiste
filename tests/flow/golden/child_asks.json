@@ -16,9 +16,10 @@
     "Sprache <date> <clock>",
     "--effort",
     "medium",
-    "--",
-    "Meine geheime Frage"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Meine geheime Frage",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"
@@ -253,9 +254,10 @@
     "<id2>",
     "--effort",
     "medium",
-    "--",
-    "Bin wieder da"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Bin wieder da",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"

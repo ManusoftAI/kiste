@@ -1,0 +1,290 @@
+{
+ "agent": [
+  {
+   "argv": [
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--permission-mode",
+    "auto",
+    "--append-system-prompt",
+    "Alex spricht gerade per Sprache mit dir (kleine Sprachbox na … sha256:832b6a685cdc954a37a5ac400d07590a2b1052018908160c8cad7f18fb272a61",
+    "--session-id",
+    "<id3>",
+    "--name",
+    "Sprache <date> <clock>",
+    "--effort",
+    "medium",
+    "--input-format",
+    "stream-json"
+   ],
+   "asked": "Heizung auf Ferien",
+   "cwd": "<brain>",
+   "secrets": [],
+   "who": "claude"
+  },
+  {
+   "told": "[Kiste: Alex sagt das, während du noch arbeitest. Geh in deinem nächsten Satz kurz darauf ein, berücksichtige es sofort und arbeite dann weiter, außer Alex will, dass du aufhörst.]\n[Kiste: Alex hat deine vorige Antwort beim Vorlesen mit dieser neuen Nachricht unterbrochen. Nicht mehr gehört wurde: «Ich stelle die Heizung um.» Wenn darin etwas Wichtiges stand (Ergebnis, Rückfrage), bring es kurz mit unter, sonst ignorieren.]\nNur die Kinderzimmer",
+   "who": "claude"
+  }
+ ],
+ "files": {
+  "jobs/<id1>/answer.m4a": "file",
+  "jobs/<id1>/input.wav": "file",
+  "jobs/<id1>/job.json": {
+   "answer": "Ich stelle die Heizung um.",
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "id": "<id1>",
+   "input": "input.wav",
+   "new": false,
+   "part_texts": [
+    "Ich stelle die Heizung um."
+   ],
+   "parts": [
+    "part1.m4a"
+   ],
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": true,
+    "score": 0.85,
+    "seconds": 2.0,
+    "short": false
+   },
+   "status": "done",
+   "timings": [
+    "claude",
+    "speaker",
+    "stt"
+   ],
+   "transcript": "Heizung auf Ferien",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "owner"
+  },
+  "jobs/<id1>/part1.m4a": "file",
+  "jobs/<id1>/part1.wav": "file",
+  "jobs/<id2>/answer.m4a": "file",
+  "jobs/<id2>/input.wav": "file",
+  "jobs/<id2>/job.json": {
+   "answer": "Gut, nur die Kinderzimmer. Fertig.",
+   "audio": "answer.m4a",
+   "created": "<volatile>",
+   "cut": {
+    "heard": 0,
+    "job": "<id1>"
+   },
+   "id": "<id2>",
+   "input": "input.wav",
+   "new": false,
+   "part_texts": [
+    "Hab ich, gebe ich weiter.",
+    "Gut, nur die Kinderzimmer.",
+    "Fertig."
+   ],
+   "parts": [
+    "part1.m4a",
+    "part2.m4a",
+    "part3.m4a"
+   ],
+   "session_id": "<id3>",
+   "source": "box",
+   "speaker": {
+    "failed": false,
+    "ok": true,
+    "score": 0.85,
+    "seconds": 2.0,
+    "short": false
+   },
+   "status": "done",
+   "timings": [
+    "claude",
+    "first_audio",
+    "speaker",
+    "stt",
+    "tts"
+   ],
+   "transcript": "Nur die Kinderzimmer",
+   "tries": 1,
+   "updated": "<volatile>",
+   "who": "owner"
+  },
+  "jobs/<id2>/part1.m4a": "file",
+  "jobs/<id2>/part1.mp3": "file",
+  "jobs/<id2>/part1.wav": "file",
+  "jobs/<id2>/part2.m4a": "file",
+  "jobs/<id2>/part2.mp3": "file",
+  "jobs/<id2>/part2.wav": "file",
+  "jobs/<id2>/part3.m4a": "file",
+  "jobs/<id2>/part3.mp3": "file",
+  "jobs/<id2>/part3.wav": "file",
+  "state.json": {
+   "last_used": "<volatile>",
+   "session_id": "<id3>"
+  },
+  "voices.json": {
+   "owner": "<volatile>"
+  }
+ },
+ "log": [
+  [
+   "ask 'Heizung auf Ferien'",
+   200,
+   {
+    "done": false,
+    "id": "<id1>",
+    "source": "box",
+    "who": "owner"
+   }
+  ],
+  [
+   "before",
+   {
+    "answer": null,
+    "more": "yes",
+    "part": 1,
+    "ready": "yes",
+    "status": "thinking",
+    "text": "Ich stelle die Heizung um.",
+    "transcript": "Heizung auf Ferien",
+    "url": "<server>/api/jobs/<id1>/parts/1"
+   }
+  ],
+  [
+   "ask 'Nur die Kinderzimmer'",
+   200,
+   {
+    "done": false,
+    "id": "<id2>",
+    "source": "box",
+    "who": "owner"
+   }
+  ],
+  [
+   "next after=1",
+   {
+    "answer": null,
+    "more": "no",
+    "part": 1,
+    "ready": "no",
+    "status": "done",
+    "text": "",
+    "transcript": "Heizung auf Ferien",
+    "url": ""
+   }
+  ],
+  [
+   "next after=0",
+   {
+    "answer": null,
+    "more": "yes",
+    "part": 1,
+    "ready": "yes",
+    "status": "done",
+    "text": "Hab ich, gebe ich weiter.",
+    "transcript": "Nur die Kinderzimmer",
+    "url": "<server>/api/jobs/<id2>/parts/1"
+   }
+  ],
+  [
+   "part 1",
+   200,
+   "audio/mpeg",
+   true
+  ],
+  [
+   "next after=1",
+   {
+    "answer": null,
+    "more": "yes",
+    "part": 2,
+    "ready": "yes",
+    "status": "done",
+    "text": "Gut, nur die Kinderzimmer.",
+    "transcript": "Nur die Kinderzimmer",
+    "url": "<server>/api/jobs/<id2>/parts/2"
+   }
+  ],
+  [
+   "part 2",
+   200,
+   "audio/mpeg",
+   true
+  ],
+  [
+   "next after=2",
+   {
+    "answer": null,
+    "more": "no",
+    "part": 3,
+    "ready": "yes",
+    "status": "done",
+    "text": "Fertig.",
+    "transcript": "Nur die Kinderzimmer",
+    "url": "<server>/api/jobs/<id2>/parts/3"
+   }
+  ],
+  [
+   "part 3",
+   200,
+   "audio/mpeg",
+   true
+  ]
+ ],
+ "models": [
+  {
+   "lib": "parakeet",
+   "model": "nemo-parakeet-tdt-0.6b-v3"
+  },
+  {
+   "lib": "piper",
+   "model": "de_DE-thorsten-medium.onnx"
+  }
+ ],
+ "stt": [
+  {
+   "lib": "parakeet",
+   "sample_rate": 16000
+  },
+  {
+   "lib": "parakeet",
+   "sample_rate": 16000
+  }
+ ],
+ "tts": [
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Ich stelle die Heizung um.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Hab ich, gebe ich weiter.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Gut, nur die Kinderzimmer.",
+   "voice": [
+    "azelma"
+   ]
+  },
+  {
+   "broken": false,
+   "lib": "pocket",
+   "text": "Fertig.",
+   "voice": [
+    "azelma"
+   ]
+  }
+ ]
+}

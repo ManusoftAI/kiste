@@ -16,9 +16,10 @@
     "Sprache <date> <clock>",
     "--effort",
     "medium",
-    "--",
-    "Hallo"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Hallo",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"
@@ -39,9 +40,10 @@
     "Sprache <date> <clock>",
     "--effort",
     "medium",
-    "--",
-    "Und jetzt neu"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Und jetzt neu",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"
@@ -62,9 +64,10 @@
     "Sprache <date> <clock>",
     "--effort",
     "medium",
-    "--",
-    "Per Adresse neu"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Per Adresse neu",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"

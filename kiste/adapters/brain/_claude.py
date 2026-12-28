@@ -13,7 +13,7 @@ from typing import Callable, Iterator, Optional
 
 from kiste import registry
 from kiste.agent_process import AgentProcess
-from kiste.contracts import BrainError, Done, Event, Say, Working, usage_shape
+from kiste.contracts import BrainError, Done, Event, FollowUps, Say, Working, usage_shape
 
 log = logging.getLogger("kiste.claude")
 
@@ -26,15 +26,29 @@ def error(message: str) -> BrainError:
     return BrainError("limit" if LIMIT.search(message) else "failed", message)
 
 
+def message(text: str) -> str:
+    return json.dumps({"type": "user", "message": {"role": "user", "content": text}}) + "\n"
+
+
 def run(cmd: list[str], cwd: str, timeout: float, usage: "Usage", env: Optional[dict] = None,
         on_kill: Optional[Callable[[], None]] = None, session: Optional[str] = None,
-        text: Optional[str] = None) -> Iterator[Event]:
+        text: Optional[str] = None, follow_ups: Optional[FollowUps] = None) -> Iterator[Event]:
     """Run `claude -p --output-format stream-json`. Every text it writes, also before tool calls, is yielded as it
-    arrives. `on_kill` runs first when the program has to be stopped."""
+    arrives. `on_kill` runs first when the program has to be stopped.
+    With `follow_ups`, `text` and what is said later go in as messages. Claude Code reads them between two steps of its work."""
     texts: list[str] = []
     result = None
-    with AgentProcess(cmd, cwd, timeout, env, on_kill, text) as agent:
+    if follow_ups:
+        text = message(text or "")
+    with AgentProcess(cmd, cwd, timeout, env, on_kill, text, keep_open=follow_ups is not None) as agent:
         for ev in agent:
+            if follow_ups and ev.get("type") == "system" and ev.get("subtype") == "init":   # not before: the session may be gone
+                if result is None:
+                    follow_ups.open(lambda said: agent.send(message(said)))
+            elif follow_ups and ev.get("type") == "result":
+                # What came at the last moment is still in its input: it answers that, too, with a result of its own, and ends
+                follow_ups.close()
+                agent.end_input()
             if ev.get("type") == "rate_limit_event":
                 usage.record(ev)
             elif ev.get("type") == "assistant":

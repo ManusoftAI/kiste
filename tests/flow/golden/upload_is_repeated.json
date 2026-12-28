@@ -16,9 +16,10 @@
     "Sprache <date> <clock>",
     "--effort",
     "medium",
-    "--",
-    "Nur einmal"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Nur einmal",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"

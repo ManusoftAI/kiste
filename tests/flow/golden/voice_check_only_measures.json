@@ -16,9 +16,10 @@
     "Sprache <date> <clock>",
     "--effort",
     "medium",
-    "--",
-    "Nur messen"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Nur messen",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"

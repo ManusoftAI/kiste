@@ -16,9 +16,10 @@
     "Sprache <date> <clock>",
     "--model",
     "opus",
-    "--",
-    "Was gibt es?"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Was gibt es?",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"

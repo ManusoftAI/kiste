@@ -11,9 +11,10 @@ Rules for all adapters
 """
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterator, Optional, Protocol, Union, runtime_checkable
+from typing import Callable, Iterator, Optional, Protocol, Union, runtime_checkable
 
 # ------------------------------------------------------------------ brain
 
@@ -25,6 +26,44 @@ class Capabilities:
     tools: bool = False      # can act (files, shell, home automation), not only talk
     web: bool = False        # can look something up on the web
     isolated: bool = False   # cannot reach the owner's files, accounts, network or memory; required for children
+    follow_ups: bool = False   # takes more messages while it works, see FollowUps; otherwise they wait for the end of the answer
+
+
+class FollowUps:
+    """What the user says while the brain is still at work on the question before. A brain with Capabilities.follow_ups finds one
+    in its Turn (None = not wanted). It calls `open(send)` as soon as it can take more and `close()` when it cannot any
+    more. The server then calls send(text) from another thread; OSError means that it did not get through."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._send: Optional[Callable[[str], None]] = None
+        self._decided = threading.Event()
+        self.opened = False   # ever, for kiste.check
+
+    def open(self, send: Callable[[str], None]) -> None:
+        with self._lock:
+            self._send, self.opened = send, True
+        self._decided.set()
+
+    def close(self) -> None:
+        with self._lock:
+            self._send = None
+        self._decided.set()
+
+    def wait(self) -> None:
+        """Until the brain has opened or closed it: starting it takes a moment."""
+        self._decided.wait()
+
+    def offer(self, text: str) -> bool:
+        """False = too late, it has to be asked as a question of its own."""
+        with self._lock:
+            if self._send is None:
+                return False
+            try:
+                self._send(text)
+            except (OSError, ValueError):   # ValueError: the pipe is closed already
+                return False
+            return True
 
 
 @dataclass(frozen=True)
@@ -35,6 +74,7 @@ class Turn:
     session: Optional[str] = None                  # from an earlier Done, None = new conversation
     title: str = ""                                # human-readable name for a new conversation
     history: tuple[tuple[str, str], ...] = ()      # (question, answer) pairs, only for brains without sessions
+    follow_ups: Optional[FollowUps] = None         # only for brains with Capabilities.follow_ups
 
 
 @dataclass(frozen=True)
@@ -149,6 +189,7 @@ class Language(Protocol):
     NOT_UNDERSTOOD: str
     NEW_CONVERSATION: str
     FINISHED: str                  # the brain worked, but wrote nothing
+    PASSED_ON: str                 # said something while the brain works: it has been told
     UNKNOWN_VOICE: str
     TOO_SHORT: str
     NO_VOICE_LEARNED: str          # the voice check is on, but there is no profile yet
@@ -196,6 +237,7 @@ class Language(Protocol):
     def late_questions(self, name: str, questions, today) -> str: ...   # [(when, text)], asked offline, for one answer
     def missed_recordings(self, times, today) -> str: ...       # spoken: these could not be understood
     def interrupted_note(self, name: str, missed: str) -> str: ...
+    def follow_up_note(self, name: str) -> str: ...             # the message after it comes while the brain works
     def with_history(self, history, text: str) -> str: ...      # for brains that take one text only
     def money(self, amount: float, currency: str) -> str: ...   # short, for the display: "$191"
     def of_limit(self, limit: str) -> str: ...                  # "of $300"

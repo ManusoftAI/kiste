@@ -16,9 +16,10 @@
     "Sprache <date> <clock>",
     "--effort",
     "medium",
-    "--",
-    "Erstens"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Erstens",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"
@@ -37,9 +38,10 @@
     "<id2>",
     "--effort",
     "medium",
-    "--",
-    "Zweitens"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Zweitens",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"
@@ -60,9 +62,10 @@
     "Sprache <date> <clock>",
     "--effort",
     "medium",
-    "--",
-    "Nach langer Pause"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Nach langer Pause",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"
@@ -83,9 +86,10 @@
     "Sprache <date> <clock>",
     "--effort",
     "medium",
-    "--",
-    "Mit Taste neu"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Mit Taste neu",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"
@@ -106,9 +110,10 @@
     "Sprache <date> <clock>",
     "--effort",
     "medium",
-    "--",
-    "Danach"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Danach",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"
@@ -129,9 +134,10 @@
     "Sprache <date> <clock>",
     "--effort",
     "medium",
-    "--",
-    "Wie wird das Wetter?"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Wie wird das Wetter?",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"
@@ -152,9 +158,10 @@
     "Sprache <date> <clock>",
     "--effort",
     "medium",
-    "--",
-    "Wieder frisch"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Wieder frisch",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"

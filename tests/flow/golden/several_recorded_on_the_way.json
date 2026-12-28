@@ -16,9 +16,10 @@
     "Sprache <date> <clock>",
     "--effort",
     "medium",
-    "--",
-    "[Kiste: Alex hat unterwegs 2 Nachrichten aufgenommen; die Kiste war offline und konnte sie erst jetzt senden. Erledige alle und gib eine einzige gemeinsame Antwort. Die Antwort wird erst später angehört, also keine Ankündigungen und keine Zwischenstände. Antworte so, wie es jetzt passt. Sag bei jeder Nachricht zuerst kurz, worum es ging, dann in ein bis zwei Sätzen das Ergebnis. Gehören Nachrichten zusammen oder berichtigt eine die andere, fass sie zusammen. Rückfragen nur, wenn es ohne sie nicht geht, gesammelt am Schluss.]\n<clock> Uhr: Einkauf planen\n<clock> Uhr: Zwei Rezepte"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "[Kiste: Alex hat unterwegs 2 Nachrichten aufgenommen; die Kiste war offline und konnte sie erst jetzt senden. Erledige alle und gib eine einzige gemeinsame Antwort. Die Antwort wird erst später angehört, also keine Ankündigungen und keine Zwischenstände. Antworte so, wie es jetzt passt. Sag bei jeder Nachricht zuerst kurz, worum es ging, dann in ein bis zwei Sätzen das Ergebnis. Gehören Nachrichten zusammen oder berichtigt eine die andere, fass sie zusammen. Rückfragen nur, wenn es ohne sie nicht geht, gesammelt am Schluss.]\n<clock> Uhr: Einkauf planen\n<clock> Uhr: Zwei Rezepte",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"

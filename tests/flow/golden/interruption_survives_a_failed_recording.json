@@ -16,9 +16,10 @@
     "Sprache <date> <clock>",
     "--effort",
     "medium",
-    "--",
-    "Erzähl"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Erzähl",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"
@@ -109,9 +110,10 @@
     "<id2>",
     "--effort",
     "medium",
-    "--",
-    "[Kiste: Alex hat deine vorige Antwort beim Vorlesen mit dieser neuen Nachricht unterbrochen. Nicht mehr gehört wurde: «Wichtiger Rest, den niemand gehört hat, steht hier drin. Wichtiger Rest, den niemand gehört hat, steht hier drin. Wichtiger Rest, den niemand gehört hat, steht hier drin.» Wenn darin etwas Wichtiges stand (Ergebnis, Rückfrage), bring es kurz mit unter, sonst ignorieren.]\nWeiter?"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "[Kiste: Alex hat deine vorige Antwort beim Vorlesen mit dieser neuen Nachricht unterbrochen. Nicht mehr gehört wurde: «Wichtiger Rest, den niemand gehört hat, steht hier drin. Wichtiger Rest, den niemand gehört hat, steht hier drin. Wichtiger Rest, den niemand gehört hat, steht hier drin.» Wenn darin etwas Wichtiges stand (Ergebnis, Rückfrage), bring es kurz mit unter, sonst ignorieren.]\nWeiter?",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"
@@ -130,9 +132,10 @@
     "<id2>",
     "--effort",
     "medium",
-    "--",
-    "Und weiter?"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Und weiter?",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"

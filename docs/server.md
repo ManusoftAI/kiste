@@ -15,6 +15,11 @@ Audio or text → speech recognition → who is speaking? → language model →
   goes on in a copy, otherwise the two would split the history.
 - **Answers in parts:** what the model writes is voiced right away, also "one moment, I am looking" before it uses a tool. The
   first part is the first sentence, later ones are longer. The next part is ready before the current one has been played.
+- **Said while the model works:** it reaches the model at once, between two steps of its work, instead of waiting until the answer is finished. The answer before
+  ends there, the rest belongs to what you said last. The server confirms it: "Got it, I pass it on". A step that takes long, such as a slow command, still
+  has to end first. This needs a brain that can do it (`follow_ups` in its capabilities): Claude Code can; Codex and the OpenAI-compatible ones answer one question after the
+  other. It only counts for the owner, at the same device and in the same conversation; a new conversation always waits. Under `[owner]` in `config/kiste.toml`,
+  `follow_ups = false` switches it off and `follow_up_reply = false` only the confirmation.
 
 The HTTP interface is described in [protocol.md](protocol.md).
 

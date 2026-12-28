@@ -43,7 +43,7 @@ def open_in_terminal(session: str) -> bool:
 
 
 class ClaudeCode:
-    capabilities = Capabilities(sessions=True, tools=True)
+    capabilities = Capabilities(sessions=True, tools=True, follow_ups=True)
 
     def __init__(self, binary, folder, model, effort, timeout, usage):
         self.binary, self.folder, self.model, self.effort, self.timeout = binary, folder, model, effort, timeout
@@ -65,11 +65,14 @@ class ClaudeCode:
         if self.effort:
             cmd += ["--effort", self.effort]
         log.info("claude %s session %s", "resume" if turn.session else "new", session)
+        if turn.follow_ups:   # the question comes as the first message
+            return [*cmd, "--input-format", "stream-json"]
         return [*cmd, "--", turn.text]   # after "--", or "- milk" would be an unknown option
 
     def ask(self, turn):
         session = turn.session or str(uuid.uuid4())
-        return _claude.run(self.command(turn, session), self.folder, self.timeout, self._usage, session=session)
+        return _claude.run(self.command(turn, session), self.folder, self.timeout, self._usage, session=session,
+                           text=turn.text if turn.follow_ups else None, follow_ups=turn.follow_ups)
 
     def read(self, turn):
         cmd = [self.binary, "-p", "--output-format", "stream-json", "--verbose", "--tools", "", "--strict-mcp-config",

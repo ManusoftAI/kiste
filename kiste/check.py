@@ -18,7 +18,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import registry
-from .contracts import BrainError, Capabilities, Done, Say, Turn, Working
+from .contracts import BrainError, Capabilities, Done, FollowUps, Say, Turn, Working
 from .settings import Settings
 
 
@@ -37,7 +37,8 @@ def brain(it, lang, name: str, question: str = "") -> None:
     expect(it.ready() if hasattr(it, "ready") else True, "ready() says no: a token or program is missing")
     start, last, said = time.monotonic(), None, 0
     c = it.capabilities
-    turn = Turn(question or "What is two plus two?", instructions=lang.owner_prompt(name, c.tools), title="kiste.check")
+    turn = Turn(question or "What is two plus two?", instructions=lang.owner_prompt(name, c.tools), title="kiste.check",
+                follow_ups=FollowUps() if c.follow_ups else None)
     for last in (events := it.ask(turn)):
         expect(isinstance(last, (Say, Working, Done)), f"ask() yields {last!r}, expected Say, Working or Done")
         print(f"{time.monotonic() - start:6.1f} s  {last}")
@@ -48,6 +49,7 @@ def brain(it, lang, name: str, question: str = "") -> None:
     expect(next(events, None) is None, "ask() goes on after Done")
     expect(said, "no Say: nothing would be heard")
     expect(bool(last.session) == c.sessions, "Done.session and Capabilities.sessions do not fit together")
+    expect(not c.follow_ups or turn.follow_ups.opened, "Capabilities.follow_ups, but turn.follow_ups was never opened")
     if hasattr(it, "usage"):
         usage = it.usage(False)
         expect({"provider", "name", "limits"} <= set(usage), "usage() has another shape, see usage_shape()")

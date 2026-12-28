@@ -16,6 +16,7 @@ TIMEOUT = "Das hat zu lange gedauert, ich habe abgebrochen."
 NOT_UNDERSTOOD = "Ich habe nichts verstanden."
 NEW_CONVERSATION = "Okay, neues Gespräch."
 FINISHED = "Fertig."
+PASSED_ON = "Hab ich, gebe ich weiter."
 UNKNOWN_VOICE = "Deine Stimme kenne ich nicht."
 TOO_SHORT = "Das war zu kurz. Sag es bitte in einem ganzen Satz."
 NO_VOICE_LEARNED = "Ich habe deine Stimme noch nicht gelernt. Sag: Lerne meine Stimme."
@@ -127,6 +128,12 @@ def interrupted_note(name, missed) -> str:
     return (f"[Kiste: {name} hat deine vorige Antwort beim Vorlesen mit dieser neuen Nachricht unterbrochen. "
             f"Nicht mehr gehört wurde: «{missed}» Wenn darin etwas Wichtiges stand (Ergebnis, Rückfrage), "
             "bring es kurz mit unter, sonst ignorieren.]")
+
+
+def follow_up_note(name) -> str:
+    """What was said while the brain was still at work on the question before."""
+    return (f"[Kiste: {name} sagt das, während du noch arbeitest. Geh in deinem nächsten Satz kurz darauf ein, berücksichtige es "
+            f"sofort und arbeite dann weiter, außer {name} will, dass du aufhörst.]")
 
 
 def with_history(history, text) -> str:

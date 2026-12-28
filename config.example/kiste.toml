@@ -18,6 +18,9 @@
 # name = ""                   # how the brain calls you
 # instructions = ""           # text file in this folder, added to the instructions, e.g. "owner.md"
 # session_idle_min = 30       # after this pause a new conversation starts
+# follow_ups = true           # what you say while the brain is still at work reaches it at once, if it can do that: claude-code.
+                              # false, or with another brain: it waits until the answer before is finished
+# follow_up_reply = true      # confirm that at once: "Got it, I pass it on."
 
 [speaker]
 # check = "on"                # not set = on once you have said "Learn my voice"; off = everybody, log = only measure

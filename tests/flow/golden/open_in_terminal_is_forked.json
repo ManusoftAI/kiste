@@ -16,9 +16,10 @@
     "Sprache <date> <clock>",
     "--effort",
     "medium",
-    "--",
-    "Erstens"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Erstens",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"
@@ -49,9 +50,10 @@
     "--fork-session",
     "--effort",
     "medium",
-    "--",
-    "Zweitens"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Zweitens",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"
@@ -70,9 +72,10 @@
     "forked-session",
     "--effort",
     "medium",
-    "--",
-    "Drittens"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Drittens",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"

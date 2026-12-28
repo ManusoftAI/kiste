@@ -6,7 +6,7 @@
   "steps": [
     ["Press", "Press the right key shortly, or tap the round button. Also works when the display is dark or the box is asleep."],
     ["Talk", "Wait for the “pling” and talk the way you always do. Press again, done."],
-    ["Listen", "The answer comes sentence by sentence and stands on the display. Another question? Just press again, even in the middle."]
+    ["Listen", "The answer comes sentence by sentence and stands on the display. Another question, or forgot something? Just press again, even in the middle."]
   ],
   "banner": "That was the whole manual. The next pages only show what you can say.",
   "hold": "Prefer a walkie-talkie? Hold the key, talk, let go.",

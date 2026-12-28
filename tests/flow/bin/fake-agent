@@ -22,7 +22,7 @@ def limits(used):
         "seven_day": {"utilization": 0.5, "resetsAt": 1798000000, "status": "allowed"}}}})
 
 
-if who == "claude" and "--input-format" in argv:   # the question for the usage tile, may come at any time
+if who == "claude" and "--input-format" in argv and "--strict-mcp-config" in argv:   # the question for the usage tile, may come at any time
     asked = [json.loads(line)["request_id"] for line in sys.stdin]
     for name in asked:
         out({"type": "control_response", "response": {"subtype": "success", "request_id": name, "response": {"rate_limits": {
@@ -31,11 +31,23 @@ if who == "claude" and "--input-format" in argv:   # the question for the usage 
             "spend": {"used": {"amount_minor": 0, "currency": "USD", "exponent": 2}, "limit": None, "enabled": False}}}}})
     sys.exit(0)
 
+talks = "--input-format" in argv   # the question and what is said later come as messages
+
+
+def note(entry):
+    with (ctl / "agent.jsonl").open("a") as f:
+        f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+
+def message():
+    line = sys.stdin.readline()
+    return json.loads(line)["message"]["content"] if line else None
+
+
 with (ctl / "lock").open("w") as lock:
     fcntl.flock(lock, fcntl.LOCK_EX)
     secrets = sorted(k for k in os.environ if k in ("CLAUDE_CODE_OAUTH_TOKEN", "VOICE_KIDS_TOKEN"))
-    with (ctl / "agent.jsonl").open("a") as f:
-        f.write(json.dumps({"who": who, "argv": argv, "cwd": os.getcwd(), "secrets": secrets}, ensure_ascii=False) + "\n")
+    note({"who": who, "argv": argv, "cwd": os.getcwd(), "secrets": secrets, **({"asked": message()} if talks else {})})
     if who == "docker" and argv[:1] == ["kill"]:
         sys.exit(0)
     replies = sorted((ctl / "replies").glob("*.json"))
@@ -51,6 +63,8 @@ for flag in ("--resume", "--session-id"):
 if "--fork-session" in argv:
     sid = "forked-session"
 last = ""
+if talks and not (steps and "error" in steps[0]):   # a session that is gone is reported before anything else
+    out({"type": "system", "subtype": "init"})
 for s in steps:
     if "say" in s:
         last = s["say"]
@@ -60,6 +74,8 @@ for s in steps:
     elif "wait" in s:
         while not (ctl / "gates" / s["wait"]).exists():
             time.sleep(0.01)
+    elif "listen" in s:   # between two steps of its work
+        note({"who": who, "told": message()})
     elif "limits" in s:
         limits(s["limits"])
     elif "raw" in s:
@@ -71,3 +87,7 @@ for s in steps:
         print(s["die"], file=sys.stderr)
         sys.exit(3)
 out({"type": "result", "result": last, "session_id": sid})
+while talks and (more := message()) is not None:   # came at the last moment
+    note({"who": who, "told": more})
+    out({"type": "assistant", "message": {"content": [{"type": "text", "text": "Das auch."}]}})
+    out({"type": "result", "result": "Das auch.", "session_id": sid})

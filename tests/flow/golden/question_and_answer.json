@@ -16,9 +16,10 @@
     "Sprache <date> <clock>",
     "--effort",
     "medium",
-    "--",
-    "Wie spät ist es?"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Wie spät ist es?",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"

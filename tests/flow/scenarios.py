@@ -18,7 +18,12 @@ def scenario(**env):
 
 def prompts(k: Kiste) -> list[str]:
     """What the agent was asked, in order."""
-    return [a["argv"][-1] for a in k.notes("agent") if a["argv"][:1] != ["kill"]]
+    return [a.get("asked") or a["argv"][-1] for a in k.notes("agent") if a.get("argv", ["kill"])[:1] != ["kill"]]
+
+
+def told(k: Kiste) -> list[str]:
+    """What it was told while it worked."""
+    return [a["told"] for a in k.notes("agent") if "told" in a]
 
 
 # ---------------------------------------------------------------- one question
@@ -124,6 +129,18 @@ def open_in_terminal_is_forked(k):
 
 
 @scenario()
+def something_is_added_while_the_agent_works(k):
+    """The heating on 2026-12-28: "only the children's rooms" was heard three minutes later, when everything was done."""
+    k.reply("Ich stelle die Heizung um.", {"tool": "Bash"}, {"listen": True}, "Gut, nur die Kinderzimmer.", "Fertig.")
+    a = k.ask("Heizung auf Ferien", wait=0)
+    k.see("before", k.get(f"/api/jobs/{a['id']}/next?after=0&wait=20")[2])
+    b = k.ask("Nur die Kinderzimmer", wait=0, interrupted=a["id"], heard=0)
+    k.wait_status(b, "done")
+    assert k.listen(a, after=1) == [] and k.listen(b) == ["Hab ich, gebe ich weiter.", "Gut, nur die Kinderzimmer.", "Fertig."]
+    assert len(prompts(k)) == 1 and told(k)[0].endswith("\nNur die Kinderzimmer") and "Ich stelle die Heizung um" in told(k)[0]
+
+
+@scenario(KISTE_OWNER_FOLLOW_UPS="false")
 def two_questions_wait_in_line(k):
     k.reply({"wait": "go"}, "Antwort eins.")
     k.reply("Antwort zwei.")

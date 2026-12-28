@@ -16,9 +16,10 @@
     "Sprache <date> <clock>",
     "--effort",
     "medium",
-    "--",
-    "Erstens"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Erstens",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"
@@ -37,9 +38,10 @@
     "<id2>",
     "--effort",
     "medium",
-    "--",
-    "Zweitens"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Zweitens",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"
@@ -60,9 +62,10 @@
     "Sprache <date> <clock>",
     "--effort",
     "medium",
-    "--",
-    "Zweitens"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Zweitens",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"

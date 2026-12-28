@@ -16,9 +16,10 @@
     "Sprache <date> <clock>",
     "--effort",
     "medium",
-    "--",
-    "Gerade eben"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Gerade eben",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"
@@ -37,9 +38,10 @@
     "<id2>",
     "--effort",
     "medium",
-    "--",
-    "[Kiste: Alex hat diese Nachricht um <clock> Uhr aufgenommen; die Kiste war offline und konnte sie erst jetzt senden. Die Antwort wird erst später angehört, also keine Ankündigungen und keine Zwischenstände. Antworte so, wie es jetzt passt. Sag im ersten Satz kurz, worum es ging, etwa „Zum Einkauf: …“.]\nVor zwanzig Minuten"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "[Kiste: Alex hat diese Nachricht um <clock> Uhr aufgenommen; die Kiste war offline und konnte sie erst jetzt senden. Die Antwort wird erst später angehört, also keine Ankündigungen und keine Zwischenstände. Antworte so, wie es jetzt passt. Sag im ersten Satz kurz, worum es ging, etwa „Zum Einkauf: …“.]\nVor zwanzig Minuten",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"
@@ -58,9 +60,10 @@
     "<id2>",
     "--effort",
     "medium",
-    "--",
-    "[Kiste: Alex hat diese Nachricht um <clock> Uhr am <date> aufgenommen; die Kiste war offline und konnte sie erst jetzt senden. Die Antwort wird erst später angehört, also keine Ankündigungen und keine Zwischenstände. Antworte so, wie es jetzt passt. Sag im ersten Satz kurz, worum es ging, etwa „Zum Einkauf: …“.]\nVor drei Tagen"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "[Kiste: Alex hat diese Nachricht um <clock> Uhr am <date> aufgenommen; die Kiste war offline und konnte sie erst jetzt senden. Die Antwort wird erst später angehört, also keine Ankündigungen und keine Zwischenstände. Antworte so, wie es jetzt passt. Sag im ersten Satz kurz, worum es ging, etwa „Zum Einkauf: …“.]\nVor drei Tagen",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"
@@ -79,9 +82,10 @@
     "<id2>",
     "--effort",
     "medium",
-    "--",
-    "Uhr war nicht gestellt"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Uhr war nicht gestellt",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"

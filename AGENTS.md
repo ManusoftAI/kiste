@@ -17,7 +17,7 @@ You run on the computer of the server, in the working folder of the user. This f
 | a word is pronounced wrongly | `config/pronunciation.txt` | the next answer |
 | a word or name is heard wrongly, again and again | `config/words.txt`, one per line, the right spelling, not what was heard (copy the head from `config.example/words.txt`). Only words that are really missing, see [docs/server.md](docs/server.md#words-it-should-know) | the next question |
 | how you should answer, what you should always know | `config/owner.md` (create it if it is missing), set as `instructions` under `[owner]`, see [docs/server.md](docs/server.md#your-own-instructions) | restart |
-| another voice, model, pause before a new conversation, a daily limit | `config/kiste.toml`; every setting is explained in `config.example/kiste.toml` | restart |
+| another voice, model, pause before a new conversation, a daily limit, whether you hear what is said while you work and whether that is confirmed | `config/kiste.toml`; every setting is explained in `config.example/kiste.toml` | restart |
 | notes, a memory, "a second brain" | [docs/second-brain.md](docs/second-brain.md), second part | see there |
 | a model, voice or speech recognition that is not built in, another language | a file in `extensions/`, recipes in [docs/extend.md](docs/extend.md) | restart |
 | other colours and shapes on the display | a design, one JSON file on the memory card: [docs/designs.md](docs/designs.md) | restart of the box |
@@ -57,7 +57,8 @@ box or phone ──recording──▶ api.py ─▶ voices.py ─▶ pipeline.py
                       data/jobs/<id>/            stt adapter, brain adapter
 ```
 
-- **A question is a job**: a folder with the recording, `job.json` and the parts of the answer. One worker thread takes them one after the other.
+- **A question is a job**: a folder with the recording, `job.json` and the parts of the answer. One worker thread takes them one after the other. Only what the
+  owner says while the brain is still at work goes straight to it, and the rest of the answer then belongs to that job: `_pass_on` in `pipeline.py`.
   The box sends a job under an ID it made up, so it can repeat an upload, and then asks for part 1, 2, 3 …
 - **A brain is a generator.** It yields `Say(text)` whenever there is something to speak, and `Done` at the end. The first sentence is spoken while the
   model still thinks. If the generator is closed, the program behind it has to die, `agent_process.py` does that.
@@ -78,6 +79,7 @@ box or phone ──recording──▶ api.py ─▶ voices.py ─▶ pipeline.py
 | "Learn my voice", the five sentences | `kiste/lesson.py`, `kiste/lang/<code>` | `tests/server/test_lesson.py` |
 | who is answered, voice check, kids mode | `kiste/voices.py`, `speaker.py`, `kiste/profiles.py` | `tests/server/test_voices.py`, `tests/server/test_speaker.py` |
 | the way of a question, errors, order | `kiste/pipeline.py`, `kiste/jobs.py` | `tests/server/test_robust.py`, `tests/flow` |
+| something said while the brain works | `_pass_on` in `kiste/pipeline.py`, `FollowUps` in `kiste/contracts.py`, `follow_up_note` in `kiste/lang/<code>` | `tests/server/test_follow_ups.py`, `tests/flow` |
 | recordings the box sends late, one answer for all | `process_late` in `kiste/pipeline.py` | `tests/server/test_late.py` |
 | a call of the HTTP interface | `kiste/api.py` and `docs/protocol.md` | `tests/server/test_api.py` |
 | recorded meetings: transcript, minutes, talking about them | `kiste/apps/meetings/`, on the box `MeetingApp` | `tests/server/test_meetings.py`, `test_transcript.py`, `test_minutes.py`, `test_samples.py`, `tests/box/test_meeting.c` |

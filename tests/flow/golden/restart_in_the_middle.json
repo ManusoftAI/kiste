@@ -16,9 +16,10 @@
     "Sprache <date> <clock>",
     "--effort",
     "medium",
-    "--",
-    "Dauert länger"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Dauert länger",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"
@@ -39,9 +40,10 @@
     "Sprache <date> <clock>",
     "--effort",
     "medium",
-    "--",
-    "Dauert länger"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Dauert länger",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"

@@ -88,9 +88,10 @@
     "Sprache <date> <clock>",
     "--effort",
     "medium",
-    "--",
-    "Ich habe kein Limit"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Ich habe kein Limit",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"

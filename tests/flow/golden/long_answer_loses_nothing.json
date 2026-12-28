@@ -16,9 +16,10 @@
     "Sprache <date> <clock>",
     "--effort",
     "medium",
-    "--",
-    "Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel  … sha256:6a4a101ed7091f4ff29c0c6e88746565b17e98c736dc7d0a3ae2c34eb59ba712"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Erzähl viel Erzähl viel Erzähl viel Erzähl viel Erzähl viel  … sha256:6a4a101ed7091f4ff29c0c6e88746565b17e98c736dc7d0a3ae2c34eb59ba712",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"

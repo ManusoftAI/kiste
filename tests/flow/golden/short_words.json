@@ -16,9 +16,10 @@
     "Sprache <date> <clock>",
     "--effort",
     "medium",
-    "--",
-    "Lösch die Liste"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Lösch die Liste",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"
@@ -37,9 +38,10 @@
     "<id3>",
     "--effort",
     "medium",
-    "--",
-    "[Kiste: sehr kurze Aufnahme, Stimme nicht geprüft. Ist das die Zustimmung zu Löschen, Senden oder einem anderen schwer umkehrbaren Schritt, nicht ausführen, sondern bitten, es in einem ganzen Satz zu bestätigen.]\nja"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "[Kiste: sehr kurze Aufnahme, Stimme nicht geprüft. Ist das die Zustimmung zu Löschen, Senden oder einem anderen schwer umkehrbaren Schritt, nicht ausführen, sondern bitten, es in einem ganzen Satz zu bestätigen.]\nja",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"
@@ -130,9 +132,10 @@
     "<id3>",
     "--effort",
     "medium",
-    "--",
-    "ja"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "ja",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"

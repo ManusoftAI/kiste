@@ -44,8 +44,10 @@ stored and the voice is checked.
   and is voiced as well.
 - `ready` is `done` as "yes" or "no", for clients that have trouble with booleans. When it is done there is `audio_url`.
 - `session_id`: the conversation of the language model this belongs to, once it has answered.
-- `answered_in`: only there if the question was answered together with others: the id of the job with the answer. This one is `done` with an
-  empty `answer` and no parts, there is nothing to play.
+- `answered_in`: only there if the answer is in another job, the one with this id: several were answered together, or the user added something before
+  anything was said. This one is `done` with an empty `answer` and no parts, there is nothing to play.
+- If the user says something while the model still works, a job may end early: `done`, with what was said so far. The answer goes on in the job of what was said last. So
+  play the jobs in their order, each until `more` is "no".
 - `timings`: seconds each step took, `speaker`: how well the voice fits. Both are for looking at, they can change.
 - `who`: `owner`, `short` (too short to check, in the middle of the owner's conversation), `kids`, `reject`, `unclear`. **If you
   store answers for later, only play those of `owner` and `short` after somebody else has spoken.** Without a voice check

@@ -16,9 +16,10 @@
     "Sprache <date> <clock>",
     "--effort",
     "medium",
-    "--",
-    "Erzähl"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Erzähl",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"
@@ -37,9 +38,10 @@
     "<id2>",
     "--effort",
     "medium",
-    "--",
-    "[Kiste: Alex hat deine vorige Antwort beim Vorlesen mit dieser neuen Nachricht unterbrochen. Nicht mehr gehört wurde: «Danach kommt noch ein Satz, den niemand mehr hört. Danach kommt noch ein Satz, den niemand mehr hört. Danach kommt noch ein Satz, den niemand mehr hört. Danach kommt noch ein Satz, den niemand mehr hört.» Wenn darin etwas Wichtiges stand (Ergebnis, Rückfrage), bring es kurz mit unter, sonst ignorieren.]\nStopp, etwas anderes"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "[Kiste: Alex hat deine vorige Antwort beim Vorlesen mit dieser neuen Nachricht unterbrochen. Nicht mehr gehört wurde: «Danach kommt noch ein Satz, den niemand mehr hört. Danach kommt noch ein Satz, den niemand mehr hört. Danach kommt noch ein Satz, den niemand mehr hört. Danach kommt noch ein Satz, den niemand mehr hört.» Wenn darin etwas Wichtiges stand (Ergebnis, Rückfrage), bring es kurz mit unter, sonst ignorieren.]\nStopp, etwas anderes",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"
@@ -58,9 +60,10 @@
     "<id2>",
     "--effort",
     "medium",
-    "--",
-    "Ganz gehört"
+    "--input-format",
+    "stream-json"
    ],
+   "asked": "Ganz gehört",
    "cwd": "<brain>",
    "secrets": [],
    "who": "claude"

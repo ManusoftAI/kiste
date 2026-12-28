@@ -51,6 +51,9 @@ def create(settings):
 - Failed? Raise `BrainError("limit" | "timeout" | "session_lost" | "failed", "details for the log")`. The user hears one plain
   sentence, never your text.
 - The server may close the generator in the middle. Stop your process or request in `finally`.
+- Can your model take more messages while it works? Promise `follow_ups=True`, call `turn.follow_ups.open(send)` when it is ready for them and `.close()` before you
+  finish. `send(text)` is called from another thread. `turn.follow_ups` is None if the user has switched it off. Without the promise, what is said meanwhile
+  waits and becomes the next question.
 - `usage()` fills the quota tile of the box, see `usage_shape()`.
 
 Look at `openai_compatible.py` for streaming and at `codex.py` for a program with sessions.

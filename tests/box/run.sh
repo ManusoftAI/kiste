@@ -36,6 +36,7 @@ start c-wifi gcc -std=gnu17 "${SAN[@]}" -I"$C/system_status/include" -o "$OUT/wi
 start c-power gcc -std=gnu17 "${SAN[@]}" -I"$C/system_status/include" -o "$OUT/power" "$HERE/test_wifi_power.c"
 start c-log gcc "${FLAGS[@]}" -o "$OUT/log" "$HERE/test_log.c"
 start c-meeting gcc -std=gnu17 "${SAN[@]}" -D_GNU_SOURCE -DMF_ROOT='"sdcard"' -I"$C/MeetingApp" -I"$CJSON" -o "$OUT/meeting" "$HERE/test_meeting.c" "$C/MeetingApp/meeting_file.c" "$C/MeetingApp/meeting_list.c" "$CJSON/cJSON.c" -lm
+start c-history gcc -std=gnu17 "${SAN[@]}" -D_GNU_SOURCE -I"$C/HistoryApp" -I"$CJSON" -o "$OUT/history" "$HERE/test_history.c" "$C/HistoryApp/history_parse.c" "$CJSON/cJSON.c" -lm
 start c-config gcc "${FLAGS[@]}" -o "$OUT/config" "$HERE/test_config.c" "$CJSON/cJSON.c" -lm
 start c-design gcc -std=gnu17 "${SAN[@]}" -D_GNU_SOURCE -I"$HERE/stubs" -I"$CJSON" -I"$C/box_ui/include" -o "$OUT/design" "$HERE/test_design.c" "$CJSON/cJSON.c" -lm
 finish
@@ -50,6 +51,7 @@ start power "$OUT/power"
 start log "$OUT/log"
 start config "$OUT/config"
 start meeting "$OUT/meeting"
+start history "$OUT/history"
 SHARDS=4
 for ((i = 0; i < SHARDS; i++)); do start "engine$i" "$OUT/engine" --part "$i" "$SHARDS"; done
 finish show

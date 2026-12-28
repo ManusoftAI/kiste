@@ -20,23 +20,25 @@
       ["„Wie wird das Wetter am Wochenende?“", "Schaut im Internet nach."]
     ]],
     ["DIE KISTE SELBST", [
+      ["„Lauter.“ „Display dunkler.“ „Öffne die Einstellungen.“", "Macht sie gleich, auch mehreres in einem Satz."],
       ["„Lerne meine Stimme.“", "Du sprichst fünf Sätze nach, danach hört sie nur noch auf dich."],
       ["„Kindermodus an.“", "Andere Stimmen bekommen einen geduldigen Lernhelfer, ohne Zugang zu deinen Dateien. Einmal am Rechner vorbereiten."],
       ["„Antworte ab jetzt kürzer.“", "Merkt sie sich dauerhaft."],
       ["„Du sprichst Zoe falsch aus, es heißt Zo‑e.“", "Ab der nächsten Antwort stimmt es."],
       ["„Neues Gespräch.“", "Vergisst, worüber ihr gerade geredet habt. Passiert nach 30 Minuten Pause von selbst."]
     ]],
-    ["NACH EINEM MEETING", [
+    ["MEETINGS", [
+      ["„Starte ein Meeting.“", "Nimmt sofort auf. Beendet wird mit der Hand."],
       ["„Was haben wir beschlossen?“", "Schaut in der Mitschrift nach."],
       ["„Ordne die Sprecher zu.“", "Spielt dir jede Stimme kurz vor und fragt, wer das ist."],
       ["„Schick mir das Protokoll per Mail.“", "Wenn deine KI an deine Mail darf."]
     ]]
   ],
-  "say_note": "<b>Was du noch antippst:</b> die Einstellungen, zum Beispiel WLAN, Lautstärke und Helligkeit, und den Start einer Meeting-Aufnahme.<br><b>Gut zu wissen:</b> Notizen, Dateien und Internet brauchen Claude Code oder Codex als KI. Andere Modelle können sich nur mit dir unterhalten.",
+  "say_note": "<b>Was du noch mit der Hand machst:</b> WLAN und Server einrichten und eine Meeting-Aufnahme beenden.<br><b>Gut zu wissen:</b> Notizen, Dateien und Internet brauchen Claude Code oder Codex als KI. Andere Modelle können sich nur mit dir unterhalten.",
   "meeting_title": "Meetings: hinlegen, starten, reden",
   "meeting_intro": "Die Kiste nimmt auf, dein Rechner schreibt mit: wer was gesagt hat, dazu Titel und Protokoll.",
   "meeting_steps": [
-    "<b>Starten</b><br>Nach links wischen, „Meeting“, „Start“",
+    "<b>Starten</b><br>„Starte ein Meeting“ sagen, oder nach links wischen und „Meeting“ antippen",
     "<b>Beenden</b><br>„Stopp“ oder die rechte Taste zwei Sekunden halten",
     "<b>Weggehen</b><br>Ein Gong meldet, wenn alles fertig ist"
   ],

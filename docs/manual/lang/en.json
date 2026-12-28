@@ -20,23 +20,25 @@
       ["“What will the weather be like at the weekend?”", "Looks it up on the internet."]
     ]],
     ["THE KISTE ITSELF", [
+      ["“Louder.” “Display darker.” “Open the settings.”", "Done at once, also several things in one sentence."],
       ["“Learn my voice.”", "You repeat five sentences, from then on it only listens to you."],
       ["“Kids mode on.”", "Other voices get a patient learning helper, without access to your files. Prepare it once on the computer."],
       ["“From now on keep your answers shorter.”", "It remembers that for good."],
       ["“You say Zoe wrong, it is Zo‑ee.”", "Right from the next answer on."],
       ["“New conversation.”", "Forgets what you were talking about. Happens by itself after a break of 30 minutes."]
     ]],
-    ["AFTER A MEETING", [
+    ["MEETINGS", [
+      ["“Start a meeting.”", "Records at once. You stop it by hand."],
       ["“What did we decide?”", "Looks it up in the transcript."],
       ["“Name the speakers.”", "Plays a bit of each voice and asks who that is."],
       ["“Mail me the minutes.”", "If your AI may use your mail."]
     ]]
   ],
-  "say_note": "<b>What you still tap:</b> the settings, such as Wi-Fi, volume and brightness, and the start of a meeting recording.<br><b>Good to know:</b> notes, files and the internet need Claude Code or Codex as the AI. Other models can only talk with you.",
+  "say_note": "<b>What you still do by hand:</b> set up Wi-Fi and servers, and stop a meeting recording.<br><b>Good to know:</b> notes, files and the internet need Claude Code or Codex as the AI. Other models can only talk with you.",
   "meeting_title": "Meetings: put it down, start, talk",
   "meeting_intro": "The Kiste records, your computer writes it down: who said what, with a title and minutes.",
   "meeting_steps": [
-    "<b>Start</b><br>Swipe left, “Meeting”, “Start”",
+    "<b>Start</b><br>Say “Start a meeting”, or swipe left and tap “Meeting”",
     "<b>Stop</b><br>Hold “Stop” or the right key for two seconds",
     "<b>Walk away</b><br>A gong tells you when all is ready"
   ],

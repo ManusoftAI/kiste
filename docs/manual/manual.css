@@ -18,10 +18,10 @@ p{margin:0 0 3mm}.lead{font-size:13pt;line-height:1.45;color:#55555f;max-width:1
 .steps p{color:#44444e;font-size:10pt;margin:0}
 .big{margin-top:15mm;border-radius:6mm;padding:7mm 9mm;color:#fff;background:linear-gradient(120deg,#ff8a3c,#ff3d6e 55%,#a04df5);font-size:15pt;line-height:1.35;font-weight:650;letter-spacing:-.01em}
 .say{display:grid;grid-template-columns:80mm 1fr}
-.say>*{padding:2.35mm 0;border-bottom:.3mm solid #e6e6ec}
+.say>*{padding:1.6mm 0;border-bottom:.3mm solid #e6e6ec}
 .say b{font-weight:650;padding-right:5mm}.say span{color:#55555f}
-.grp{grid-column:1/-1;font-size:8.5pt;font-weight:700;letter-spacing:.1em;color:#ff5a36;padding:5mm 0 1.6mm!important}
-.note{background:#f5f4f8;border-radius:4mm;padding:4mm 5mm;font-size:9.8pt;color:#44444e;margin-top:6mm}
+.grp{grid-column:1/-1;font-size:8.5pt;font-weight:700;letter-spacing:.1em;color:#ff5a36;padding:3.6mm 0 1.2mm!important}
+.note{background:#f5f4f8;border-radius:4mm;padding:4mm 5mm;font-size:9.8pt;color:#44444e;margin-top:4.5mm}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:6mm 11mm}
 .shots{display:grid;grid-template-columns:repeat(3,1fr);gap:8mm;margin:1mm 0 5mm}
 .shots .case{width:38mm;margin:0 auto 3mm}.shots div{text-align:center;font-size:9.6pt;color:#44444e}
@@ -32,4 +32,4 @@ td:first-child{font-weight:650;padding-right:3mm;width:37mm}td:last-child{color:
 hr{border:0;border-top:.3mm solid #e6e6ec;margin:6mm 0}hr.close{margin:3mm 0 5mm}
 code{font:9pt ui-monospace,Menlo,"DejaVu Sans Mono",monospace;background:#1b1b22;color:#fff;border-radius:2.5mm;padding:3mm 4mm;display:block;margin:2mm 0 3mm;white-space:nowrap;overflow:hidden}
 .soft{color:#55555f}.hold{margin-top:5mm;color:#77778a;text-align:center}.more{color:#77778a;margin:0}p.close{margin:0}.note.close{margin-top:0}
-.lead.tight{margin-bottom:1mm}.lead.small{font-size:11.5pt;max-width:none;margin-bottom:4mm}
+.lead.tight{margin-bottom:0}.lead.small{font-size:11.5pt;max-width:none;margin-bottom:4mm}

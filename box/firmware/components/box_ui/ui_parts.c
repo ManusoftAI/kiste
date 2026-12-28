@@ -1,10 +1,11 @@
 // The moving parts and the ground of the designs. All of it is drawn by hand in the draw event: hardly any memory, and
 // only what lies in the strip being drawn (the box draws in strips of a few lines).
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
+#include "src/misc/cache/instance/lv_image_cache.h"   // lvgl.h leaves it out
 #include "box_ui.h"
 
-#define SYM_MIC "\xEF\x84\xB0"   // FontAwesome microphone (in the ui_font_*)
 #define FRAME_MS 60
 
 static bool visible(lv_layer_t *layer, const lv_area_t *a)
@@ -45,6 +46,40 @@ static uint32_t mix(uint32_t bg, uint32_t c, int percent)   // opaque instead of
     return out;
 }
 
+// ------------------------------------------------------------------ What becomes of what is said
+
+const char *ui_look_symbol(ui_look_t look)   // FontAwesome, see box/fonts.sh
+{
+    static const char *const symbols[UI_LOOKS] = {"\xEF\x84\xB0" /* microphone */, LV_SYMBOL_EDIT, "\xEF\x83\x80" /* people */, "\xEF\x84\x98" /* smile */, ""};
+    return symbols[look];
+}
+
+static void look_stops(ui_look_t look, uint32_t out[UI_STOPS])
+{
+    static const uint32_t red[UI_STOPS] = {0xFF7A59, 0xF0514A, 0xE03A42, 0xBE123C};
+    const ui_theme_t *t = ui_theme();
+    if (look == UI_REC || t->look[look][0]) {
+        memcpy(out, look == UI_REC ? red : t->look[look], sizeof(red));
+        return;
+    }
+    const uint32_t from = look == UI_ASK ? t->accent : t->palette[look == UI_DICTATION ? 3 : look == UI_MEETING ? 2 : 1];
+    const uint32_t to = look == UI_ASK && t->accent2 ? t->accent2 : from;
+    for (int i = 0; i < UI_STOPS; i++) out[i] = mix(from, to, i * 100 / (UI_STOPS - 1));
+}
+
+static uint32_t between(const uint32_t stops[UI_STOPS], int at)   // at 0..255
+{
+    const int t = at * (UI_STOPS - 1), i = LV_MIN(t / 255, UI_STOPS - 2);
+    return mix(stops[i], stops[i + 1], (t - i * 255) * 100 / 255);
+}
+
+uint32_t ui_look_color(ui_look_t look)
+{
+    uint32_t stops[UI_STOPS];
+    look_stops(look, stops);
+    return stops[ui_theme()->look[UI_ASK][0] ? 1 : 0];
+}
+
 // ------------------------------------------------------------------ Ground
 
 static void ground_cb(lv_event_t *e)
@@ -79,6 +114,8 @@ typedef struct {
     lv_timer_t *timer;
     bool big, speaking;
     int target, level, frame;   // level 0..100
+    bool own;                   // colours of its own
+    uint32_t colors[UI_SHADES];
 } motion_t;
 
 static void motion_gone(lv_event_t *e)
@@ -114,7 +151,7 @@ static void wave_draw(lv_event_t *e)
 {
     const motion_t *m = lv_event_get_user_data(e);
     const ui_theme_t *t = ui_theme();
-    const uint32_t *colors = m->speaking ? t->speak : t->listen;
+    const uint32_t *colors = m->own ? m->colors : m->speaking ? t->speak : t->listen;
     lv_layer_t *layer = lv_event_get_layer(e);
     lv_area_t o;
     lv_obj_get_coords(lv_event_get_target_obj(e), &o);
@@ -182,6 +219,15 @@ void ui_wave_level(lv_obj_t *wave, int level)
     ((motion_t *)lv_obj_get_user_data(wave))->target = level < 0 ? 0 : level > 100 ? 100 : level;
 }
 
+void ui_wave_look(lv_obj_t *wave, ui_look_t look)
+{
+    motion_t *m = lv_obj_get_user_data(wave);
+    m->own = look != UI_ASK;
+    uint32_t stops[UI_STOPS];
+    look_stops(look, stops);
+    for (int i = 0; i < UI_SHADES; i++) m->colors[i] = between(stops, i * 255 / (UI_SHADES - 1));
+}
+
 // --- thinking
 
 static void think_draw(lv_event_t *e)
@@ -243,29 +289,108 @@ lv_obj_t *ui_think_create(lv_obj_t *parent)
 
 // ------------------------------------------------------------------ The large button, the logo, symbols
 
-lv_obj_t *ui_ball_create(lv_obj_t *parent)
+#define RING 16   // around the round button
+
+// Painted once into memory (PSRAM), 2 bytes a pixel: a gradient drawn by LVGL would cost time with every picture, and a picture in the
+// flash for every colour and design would be half a megabyte
+typedef struct {
+    lv_image_dsc_t img;
+    int size;
+    ui_look_t look;
+    lv_obj_t *symbol, *stop;
+    uint16_t px[];
+} ball_t;
+
+static uint16_t dithered(uint32_t c, int x, int y)   // 24 bits to 16 without visible steps
+{
+    static const uint8_t bayer[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+    const int d = bayer[y & 3][x & 3];
+    const int r = LV_MIN(255, (int)(c >> 16 & 255) + d / 2), g = LV_MIN(255, (int)(c >> 8 & 255) + d / 4), b = LV_MIN(255, (int)(c & 255) + d / 2);
+    return (uint16_t)((r >> 3) << 11 | (g >> 2) << 5 | b >> 3);
+}
+
+static void ball_paint(ball_t *b)
+{
+    const int w = b->size + 2 * RING;
+    const float r = b->size / 2.0f, slope = 90 / r;
+    uint32_t stops[UI_STOPS], line[256];
+    look_stops(b->look, stops);
+    for (int i = 0; i < 256; i++) line[i] = between(stops, i);
+    const bool glow = ui_theme()->glow;
+    for (int y = 0; y < w; y++) {
+        for (int x = 0; x < w; x++) {
+            const float dx = x - (w - 1) / 2.0f, dy = y - (w - 1) / 2.0f, d2 = dx * dx + dy * dy;
+            const int at = LV_CLAMP(0, (int)((dx + dy) * slope) + 128, 255);
+            uint32_t c = line[at];
+            if (d2 > (r - 1) * (r - 1)) {   // the edge, and what is around it
+                const float out = sqrtf(d2) - r, left = LV_CLAMP(0.0f, 1 - out / RING, 1.0f);
+                const int ring = glow ? (int)(45 * left * left) : (int)(14 * LV_CLAMP(0.0f, RING - 2 - out, 1.0f));
+                c = mix(mix(UI_BG, stops[1], ring), c, (int)(100 * LV_CLAMP(0.0f, 0.5f - out, 1.0f)));
+            }
+            b->px[y * w + x] = c == UI_BG ? lv_color_to_u16(lv_color_hex(c)) : dithered(c, x, y);
+        }
+    }
+}
+
+static void ball_gone(lv_event_t *e)
+{
+    ball_t *b = lv_event_get_user_data(e);
+    lv_image_cache_drop(&b->img);
+    free(b);
+}
+
+lv_obj_t *ui_ball_create(lv_obj_t *parent, int size)
 {
     const ui_theme_t *t = ui_theme();
-    lv_obj_t *b;
-    if (t->ball) {
-        b = lv_image_create(parent);
-        lv_image_set_src(b, t->ball);
-        lv_obj_set_style_image_recolor(b, lv_color_black(), LV_STATE_PRESSED);
-        lv_obj_set_style_image_recolor_opa(b, LV_OPA_20, LV_STATE_PRESSED);
+    const int w = size + 2 * RING;
+    ball_t *b = calloc(1, sizeof(*b) + (t->round ? (size_t)(w * w) * 2 : 0));
+    LV_ASSERT_MALLOC(b);
+    b->size = size;
+    b->look = UI_LOOKS;
+    lv_obj_t *o;
+    if (t->round) {
+        b->img = (lv_image_dsc_t){.header = {.magic = LV_IMAGE_HEADER_MAGIC, .cf = LV_COLOR_FORMAT_RGB565, .w = (uint32_t)w, .h = (uint32_t)w,
+                                             .stride = (uint32_t)w * 2},
+                                  .data_size = (uint32_t)(w * w) * 2, .data = (const uint8_t *)b->px};
+        o = lv_image_create(parent);
+        lv_obj_set_size(o, w, w);
+        lv_obj_set_style_image_recolor(o, lv_color_black(), LV_STATE_PRESSED);
+        lv_obj_set_style_image_recolor_opa(o, LV_OPA_20, LV_STATE_PRESSED);
     } else {
-        b = lv_obj_create(parent);
-        lv_obj_remove_style_all(b);
-        lv_obj_set_size(b, t->round ? 200 : 236, 200);
-        lv_obj_set_style_radius(b, t->round ? LV_RADIUS_CIRCLE : 0, 0);
-        ui_accent(b);
+        o = plain(parent, size, size);
     }
-    lv_obj_remove_flag(b, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_t *mic = lv_label_create(b);
-    lv_obj_set_style_text_font(mic, ui_font(40), 0);
-    lv_obj_set_style_text_color(mic, lv_color_hex(t->ink), 0);
-    lv_label_set_text(mic, SYM_MIC);
-    lv_obj_center(mic);
-    return b;
+    lv_obj_set_user_data(o, b);
+    lv_obj_add_event_cb(o, ball_gone, LV_EVENT_DELETE, b);
+    lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+    b->symbol = lv_label_create(o);
+    lv_obj_set_style_text_font(b->symbol, ui_font(40), 0);
+    lv_obj_set_style_text_color(b->symbol, lv_color_hex(t->ink), 0);
+    b->stop = plain(o, 52, 52);
+    lv_obj_set_style_bg_color(b->stop, lv_color_hex(0xFFFFFF), 0);
+    lv_obj_set_style_bg_opa(b->stop, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(b->stop, ui_radius(8), 0);
+    lv_obj_center(b->stop);
+    ui_ball_look(o, UI_ASK);
+    return o;
+}
+
+void ui_ball_look(lv_obj_t *ball, ui_look_t look)
+{
+    ball_t *b = lv_obj_get_user_data(ball);
+    if (b->look == look) return;
+    b->look = look;
+    lv_label_set_text(b->symbol, ui_look_symbol(look));
+    lv_obj_center(b->symbol);
+    if (look == UI_REC) lv_obj_remove_flag(b->stop, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(b->stop, LV_OBJ_FLAG_HIDDEN);
+    if (!ui_theme()->round) {
+        ui_accent_look(ball, look);
+        return;
+    }
+    ball_paint(b);
+    lv_image_cache_drop(&b->img);
+    lv_image_set_src(ball, &b->img);
+    lv_obj_invalidate(ball);
 }
 
 void ui_accent(lv_obj_t *obj)
@@ -279,6 +404,16 @@ void ui_accent(lv_obj_t *obj)
         lv_obj_set_style_bg_grad_dir(obj, LV_GRAD_DIR_NONE, LV_STATE_PRESSED);
     }
     lv_obj_set_style_bg_color(obj, lv_color_hex(t->accent_pressed), LV_STATE_PRESSED);
+}
+
+void ui_accent_look(lv_obj_t *obj, ui_look_t look)
+{
+    ui_accent(obj);
+    if (look == UI_ASK) return;
+    const uint32_t c = ui_look_color(look);
+    lv_obj_set_style_bg_grad_dir(obj, LV_GRAD_DIR_NONE, 0);
+    lv_obj_set_style_bg_color(obj, lv_color_hex(c), 0);
+    lv_obj_set_style_bg_color(obj, lv_color_hex(mix(0, c, 80)), LV_STATE_PRESSED);
 }
 
 lv_obj_t *ui_icon_create(lv_obj_t *parent, const char *symbol, int index, int size)

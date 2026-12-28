@@ -40,8 +40,14 @@ lv_obj_t *ui_wave_create(lv_obj_t *parent, int w, int h, bool big, bool speaking
 void ui_wave_level(lv_obj_t *wave, int level);
 
 lv_obj_t *ui_think_create(lv_obj_t *parent);                 // 260 x 110, moves while visible
-lv_obj_t *ui_ball_create(lv_obj_t *parent);                  // the large button to talk, with the microphone
+void ui_wave_look(lv_obj_t *wave, ui_look_t look);           // its colours; asking has those of the design
+// The large round button, with the symbol of what it does. The object is a bit larger than size, for the ring around it: align it by its centre
+lv_obj_t *ui_ball_create(lv_obj_t *parent, int size);
+void ui_ball_look(lv_obj_t *ball, ui_look_t look);
 void ui_accent(lv_obj_t *obj);                               // colour of the button to talk, also while pressed
+void ui_accent_look(lv_obj_t *obj, ui_look_t look);
+uint32_t ui_look_color(ui_look_t look);                      // one colour for it, for something small
+const char *ui_look_symbol(ui_look_t look);
 lv_obj_t *ui_icon_create(lv_obj_t *parent, const char *symbol, int index, int size);   // symbol of a card, the label is its child 0
 
 #ifdef __cplusplus

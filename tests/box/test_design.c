@@ -37,7 +37,7 @@ int main(int argc, char **argv)
 
     assert(!ui_theme_add("{\"id\":\"a\",\"base\":\"terminal\",\"fg\":\"#010203\",\"listen\":[\"#0000aa\",\"#0000BB\"],\"font\":\"round\",\"border\":0}"));
     ui_theme_use("a");
-    assert(ui_theme() == ui_theme_at(n) && ui_theme()->fg == 0x010203 && !ui_theme()->border && !ui_theme()->ball);
+    assert(ui_theme() == ui_theme_at(n) && ui_theme()->fg == 0x010203 && !ui_theme()->border && !ui_theme()->look[0][0]);
     assert(ui_theme()->listen[0] == 0xAA && ui_theme()->listen[2] == 0xAA && ui_theme()->listen[4] == 0xBB);
     assert(ui_theme()->bg == find("terminal")->bg && strcmp(ui_theme()->name, "a") == 0 && ui_font(24) == &ui_font_24);
     ui_theme_use("gone");   // the card is not there

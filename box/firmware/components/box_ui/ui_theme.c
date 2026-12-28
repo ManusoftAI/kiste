@@ -16,8 +16,6 @@ LV_FONT_DECLARE(ui_mono_28);
 LV_FONT_DECLARE(ui_mono_40);
 LV_FONT_DECLARE(ui_font_88);
 LV_FONT_DECLARE(ui_mono_88);
-LV_IMAGE_DECLARE(img_ball_sunset);
-LV_IMAGE_DECLARE(img_ball_neural);
 
 #define N_(s) s   // is translated where it is shown (box_lang.h)
 #define FONT_ROUND {&ui_font_16, &ui_font_20, &ui_font_24, &ui_font_28, &ui_font_40, &ui_font_88}
@@ -109,7 +107,7 @@ const char *ui_theme_add(const char *json)
     strcpy(o->name, name && name->valuestring[0] ? name->valuestring : o->id);
     t->id = o->id;
     t->name = o->name;
-    t->ball = NULL;   // the picture only fits the colours it was made for
+    memset(t->look, 0, sizeof(t->look));   // they only fit the design they were made for: accent and palette
     const struct { const char *key; uint32_t *at; int n; } colors[] = {
         {"bg", &t->bg, 1}, {"card", &t->card, 1}, {"pressed", &t->pressed, 1}, {"fg", &t->fg, 1}, {"dim", &t->dim, 1}, {"off", &t->off, 1},
         {"accent", &t->accent, 1}, {"accent2", &t->accent2, 1}, {"accent_pressed", &t->accent_pressed, 1}, {"ink", &t->ink, 1},

@@ -16,6 +16,10 @@ typedef enum { UI_THINK_DOTS, UI_THINK_CURSOR, UI_THINK_NET } ui_think_kind_t;
 typedef enum { UI_DECO_NONE, UI_DECO_SCANLINES, UI_DECO_STARS } ui_deco_t;
 
 #define UI_SHADES 5
+#define UI_STOPS 4
+
+// What becomes of what is said. Each has its colour and its symbol, the same in the app for the computer. UI_REC: a meeting is being recorded, red
+typedef enum { UI_ASK, UI_DICTATION, UI_MEETING, UI_KIDS, UI_REC, UI_LOOKS } ui_look_t;
 
 typedef struct {
     const char *id;                  // is saved, never change it
@@ -24,7 +28,8 @@ typedef struct {
     uint32_t bg, card, pressed;      // ground, cards on it, card while the finger is on it
     uint32_t fg, dim, off;           // text, less important text, switched off
     uint32_t accent, accent_pressed; // the button to talk, the dot in the logo
-    uint32_t accent2;                // the button runs from accent to this, 0 = one colour; not used with a picture
+    uint32_t accent2;                // the button runs from accent to this, 0 = one colour; not used with "look"
+    uint32_t look[UI_REC][UI_STOPS]; // the round button for each ui_look_t, from the upper left to the lower right. All 0: accent, and for the others palette
     uint32_t ink;                    // on top of accent and palette
     uint32_t ok, bad, warn;
     uint32_t ring[2];                // the two quotas; must look different from bad
@@ -42,7 +47,7 @@ typedef struct {
     ui_deco_t deco;
     bool commands;                   // "> talk_" instead of "Talk"
     const lv_font_t *font[6];        // 16, 20, 24, 28, 40, 88 (only digits, for the clock)
-    const lv_image_dsc_t *ball;      // picture of the round button (box/make_assets.py), NULL = plain accent colour
+    bool glow;                       // the round button glows instead of having a dark ring
 } ui_theme_t;
 
 const ui_theme_t *ui_theme(void);              // the one in use

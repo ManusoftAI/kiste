@@ -34,7 +34,7 @@ Only `id` is needed. Whatever you leave out comes from `base`: `sunset` (if you 
 | `ink` | on top of `accent` and `palette` |
 | `ok`, `bad`, `warn` | states |
 | `ring` | 2 colours for the quotas, they should look different from `bad` |
-| `palette` | 4 colours for the symbols |
+| `palette` | 4 colours for the symbols. The button takes the 2nd for the kids mode, the 3rd for meetings, the 4th for dictating |
 | `listen`, `speak` | up to 5 colours for the wave, from left to right |
 | `logo` | the word "kiste" and the time on the idle screen, which is always black: take a light colour |
 | `round` | `false`: square corners everywhere |

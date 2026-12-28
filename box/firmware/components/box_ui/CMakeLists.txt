@@ -1,4 +1,4 @@
-file(GLOB LOOKS "fonts/*.c" "assets/*.c")
+file(GLOB LOOKS "fonts/*.c")
 idf_component_register(
     SRCS "box_ui.c" "ui_parts.c" "ui_theme.c" ${LOOKS}
     INCLUDE_DIRS "include"

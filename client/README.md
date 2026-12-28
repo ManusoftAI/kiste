@@ -13,8 +13,7 @@ shows it as the box does, another click asks again. The arrow or Escape leads ba
 - **Dictate: ⌥ Space.** The same, but what you say appears where the cursor is. The server recognises it and lets the brain correct what was misheard,
   punctuation and "uh"; that takes a few seconds. If the brain is too slow or changes too much, you get what was heard. Without correction: Settings → Keys.
 - Both keys can be changed under Settings → Keys. On other systems they are Ctrl Alt K and Ctrl Alt D.
-- With a Bluetooth headset the built-in microphone listens, unless the lid is closed: a headset takes a second or more to begin. Settings → Microphone
-  chooses another one, for example if you walk around.
+- It uses the microphone of the system, Settings → Microphone chooses another one. A Bluetooth headset takes a moment to begin: talk after the tone.
 
 It also works with the key for questions, if you begin with "Dictate": "Dictate Dear Anna, …". That takes a server of the same age.
 

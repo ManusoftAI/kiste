@@ -320,7 +320,7 @@ function close() {
 }
 
 function home() {
-  const device = (list, id) => (list.find(d => d[0] === id) || [])[1] || (list === p.microphones ? L.automatic : L.system);
+  const device = (list, id) => (list.find(d => d[0] === id) || [])[1] || L.system;
   const tiles = [
     [servers[active]?.place || "other", L.server, servers[active] ? called(servers[active]) : L.none, choose],
     ["mic", L.microphone, p && device(p.microphones, p.devices.microphone), () => sounds("microphone")],
@@ -400,11 +400,11 @@ function sounds(which) {
   const chosen = p.devices[which] ?? "", list = p[which + "s"];
   const known = list.some(([id]) => id === chosen) ? chosen : "";
   page = () => sounds(which);
-  draw(L[which], () => go(home), ...[["", which === "microphone" ? L.automatic : L.system], ...list].map(([id, name]) => item(name, {end: id === known && symbol("ok"), on: id === known, onclick: () => {
+  draw(L[which], () => go(home), ...[["", L.system], ...list].map(([id, name]) => item(name, {end: id === known && symbol("ok"), on: id === known, onclick: () => {
     p.devices[which] = id || null;
     invoke("choose", {devices: p.devices});
     sounds(which);
-  }})), which === "microphone" && mac && line("note", L.automaticHint));
+  }})));
 }
 
 function keys() {

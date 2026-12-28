@@ -37,57 +37,6 @@ fn pick(id: &Option<String>, default: impl Fn(&cpal::Host) -> Option<Device>) ->
     chosen.or_else(|| default(&host)) // unplugged: better another one than none
 }
 
-/// Without a choice the microphone of the system, but not the one of a headset with Bluetooth, if the computer has its own: it takes a second
-/// or more until that listens, and meanwhile music and voices sound like a telephone.
-fn microphone(id: &Option<String>) -> Option<Device> {
-    let own = if id.is_none() { system::instead_of_bluetooth() } else { None };
-    pick(if own.is_some() { &own } else { id }, |h| h.default_input_device())
-}
-
-#[cfg(target_os = "macos")]
-mod system {
-    use std::ffi::c_void;
-
-    #[repr(C)]
-    struct Address {
-        selector: u32,
-        scope: u32,
-        element: u32,
-    }
-
-    #[link(name = "CoreAudio", kind = "framework")]
-    unsafe extern "C" {
-        fn AudioObjectGetPropertyData(object: u32, address: &Address, more: u32, with: *const c_void, size: &mut u32, data: *mut c_void) -> i32;
-    }
-
-    const SYSTEM: u32 = 1;
-
-    fn ask(object: u32, what: &[u8; 4]) -> Option<u32> {
-        let address = Address { selector: u32::from_be_bytes(*what), scope: u32::from_be_bytes(*b"glob"), element: 0 };
-        let (mut size, mut out) = (4, 0u32);
-        let status = unsafe { AudioObjectGetPropertyData(object, &address, 0, std::ptr::null(), &mut size, (&raw mut out).cast()) };
-        (status == 0 && size == 4).then_some(out)
-    }
-
-    pub fn instead_of_bluetooth() -> Option<String> {
-        let transport = ask(ask(SYSTEM, b"dIn ")?, b"tran")?.to_be_bytes();
-        ([*b"blue", *b"blea"].contains(&transport) && !closed()).then(|| "coreaudio:BuiltInMicrophoneDevice".into())
-    }
-
-    /// With the lid closed its microphone is cut off.
-    fn closed() -> bool {
-        let out = std::process::Command::new("/usr/sbin/ioreg").args(["-r", "-k", "AppleClamshellState", "-d", "1"]).output();
-        out.is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains("\"AppleClamshellState\" = Yes"))
-    }
-}
-
-#[cfg(not(target_os = "macos"))]
-mod system {
-    pub fn instead_of_bluetooth() -> Option<String> {
-        None // cpal does not say how a device is connected
-    }
-}
-
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
@@ -121,11 +70,15 @@ struct Mic {
     lost: Arc<AtomicBool>,
 }
 
+/// A headset with Bluetooth has to change over first. Longer than this it is not waited for.
+const WAKES_UP: Duration = Duration::from_secs(3);
+
 impl Mic {
+    /// Returns when it really listens: only then comes the tone, and nobody talks into nothing.
     fn open(id: &Option<String>) -> Result<Mic, cpal::Error> {
         let gone = || cpal::Error::from(cpal::ErrorKind::DeviceNotAvailable);
         let began = Instant::now();
-        let device = microphone(id).ok_or_else(gone)?;
+        let device = pick(id, |h| h.default_input_device()).ok_or_else(gone)?;
         let config = device.default_input_config()?;
         let (samples, level, lost) = (Arc::new(Mutex::new(Vec::new())), Arc::new(Level::default()), Arc::<AtomicBool>::default());
         let (format, plain) = (config.sample_format(), config.config());
@@ -137,7 +90,10 @@ impl Mic {
             _ => Err(cpal::ErrorKind::UnsupportedConfig.into()),
         }?;
         stream.play()?;
-        eprintln!("microphone: {} opened in {} ms", device.description().map_or_else(|_| "?".into(), |d| d.name().to_string()), began.elapsed().as_millis());
+        while lock(&samples).is_empty() && began.elapsed() < WAKES_UP {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        eprintln!("microphone: {} listens after {} ms", device.description().map_or_else(|_| "?".into(), |d| d.name().to_string()), began.elapsed().as_millis());
         Ok(Mic { _stream: stream, rate: config.sample_rate(), samples, level, lost })
     }
 }
@@ -311,7 +267,9 @@ impl Sound for Computer {
     fn heard(&mut self) -> Result<Clip, &'static str> {
         let mic = self.mic.take().ok_or("microphone")?;
         let samples = std::mem::take(&mut *lock(&mic.samples));
-        eprintln!("microphone: {} ms of sound", samples.len() * 1000 / mic.rate as usize);
+        let ms = |n: usize| n * 1000 / mic.rate as usize;
+        let nothing = samples.iter().take_while(|s| s.abs() < 1e-6).count();
+        eprintln!("microphone: {} ms, the first {} ms empty", ms(samples.len()), ms(nothing));
         if samples.is_empty() {
             return Err("microphone");
         }

@@ -1,0 +1,147 @@
+//! The HTTP interface of the server, see docs/protocol.md.
+use crate::link::Link;
+use serde::Deserialize;
+use std::time::Duration;
+
+pub enum Question {
+    Wav(Vec<u8>),
+    Text(String),
+}
+
+pub struct Ask {
+    pub id: String,
+    pub question: Question,
+    pub new: bool,
+    /// An answer the user talked into: its id, and how many parts were heard completely.
+    pub cut: Option<(String, usize)>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Failure {
+    /// Nobody answers. Worth another try.
+    Unreachable(String),
+    /// The server does not want it, trying again does not help.
+    Refused(u16, String),
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Next {
+    pub ready: String,
+    pub more: String,
+    pub empty: String,
+    pub part: usize,
+    pub url: String,
+    pub text: Option<String>,
+    pub transcript: Option<String>,
+}
+
+#[derive(Clone)]
+pub struct Client {
+    agent: ureq::Agent,
+    link: Link,
+    source: String,
+    device: String,
+    /// Between two tries.
+    pub(crate) pause: Duration,
+}
+
+impl Client {
+    /// source: what kind of device it is, the voice is learned for each. device: its own name.
+    pub fn new(link: Link, source: &str, device: &str) -> Client {
+        let agent = ureq::Agent::config_builder()
+            .timeout_connect(Some(Duration::from_secs(5)))
+            .timeout_global(Some(Duration::from_secs(70)))
+            .http_status_as_error(false)
+            .proxy(None) // the server is at home, not on the other side of a company proxy
+            .build()
+            .new_agent();
+        Client { agent, link, source: source.into(), device: device.into(), pause: Duration::from_secs(1) }
+    }
+
+    /// For tests: do not wait long before trying again.
+    #[doc(hidden)]
+    pub fn impatient(self) -> Client {
+        Client { pause: Duration::from_millis(20), ..self }
+    }
+
+    /// Is a server there, and does it take the token?
+    pub fn check(&self) -> Result<(), Failure> {
+        self.get("/api/jobs?limit=1&brief=1", 8).map(|_| ())
+    }
+
+    /// Returns as soon as the server has stored it. The same id again stays one question.
+    pub fn ask(&self, ask: &Ask) -> Result<(), Failure> {
+        let line = format!("kiste-{}", uuid::Uuid::new_v4().simple());
+        let mut body = Vec::new();
+        let mut field = |name: &str, more: &str, value: &[u8]| {
+            body.extend_from_slice(format!("--{line}\r\nContent-Disposition: form-data; name=\"{name}\"{more}\r\n\r\n").as_bytes());
+            body.extend_from_slice(value);
+            body.extend_from_slice(b"\r\n");
+        };
+        field("id", "", ask.id.as_bytes());
+        field("source", "", self.source.as_bytes());
+        field("device", "", self.device.as_bytes());
+        if ask.new {
+            field("new", "", b"1");
+        }
+        if let Some((job, heard)) = &ask.cut {
+            field("interrupted", "", job.as_bytes());
+            field("heard", "", heard.to_string().as_bytes());
+        }
+        match &ask.question {
+            Question::Text(text) => field("text", "", text.as_bytes()),
+            Question::Wav(wav) => field("audio", "; filename=\"question.wav\"\r\nContent-Type: audio/wav", wav),
+        }
+        body.extend_from_slice(format!("--{line}--\r\n").as_bytes());
+        let answer = self
+            .agent
+            .post(format!("{}/api/ask?wait=0", self.link.url))
+            .header("Authorization", format!("Bearer {}", self.link.token))
+            .header("Content-Type", format!("multipart/form-data; boundary={line}"))
+            .send(&body[..]);
+        read(answer).map(|_| ())
+    }
+
+    /// Waits up to `wait` seconds for the part of the answer after number `after`.
+    pub fn next(&self, id: &str, after: usize, wait: u32) -> Result<Next, Failure> {
+        let body = self.get(&format!("/api/jobs/{id}/next?after={after}&wait={wait}"), wait as u64 + 15)?;
+        serde_json::from_slice(&body).map_err(|e| Failure::Refused(200, e.to_string()))
+    }
+
+    /// The sound of a part as WAV. Takes the path from the server's own link, but never another host: the token goes along.
+    pub fn sound(&self, url: &str) -> Result<Vec<u8>, Failure> {
+        let path = url.split_once("://").and_then(|(_, rest)| rest.find('/').map(|i| &rest[i..])).unwrap_or(url);
+        self.get(&format!("{path}?format=wav"), 30)
+    }
+
+    fn get(&self, path: &str, seconds: u64) -> Result<Vec<u8>, Failure> {
+        read(
+            self.agent
+                .get(format!("{}{path}", self.link.url))
+                .config()
+                .timeout_global(Some(Duration::from_secs(seconds)))
+                .build()
+                .header("Authorization", format!("Bearer {}", self.link.token))
+                .call(),
+        )
+    }
+}
+
+fn read(answer: Result<ureq::http::Response<ureq::Body>, ureq::Error>) -> Result<Vec<u8>, Failure> {
+    let lost = |e: ureq::Error| Failure::Unreachable(e.to_string());
+    let mut answer = answer.map_err(lost)?;
+    let body = answer.body_mut().with_config().limit(100 << 20).read_to_vec().map_err(lost)?;
+    match answer.status().as_u16() {
+        200..300 => Ok(body),
+        code @ (502..=504) => Err(Failure::Unreachable(format!("HTTP {code}"))),
+        code => {
+            #[derive(Deserialize)]
+            struct Said {
+                error: String,
+            }
+            let said = serde_json::from_slice::<Said>(&body).map(|s| s.error).unwrap_or_default();
+            Err(Failure::Refused(code, said))
+        }
+    }
+}

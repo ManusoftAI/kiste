@@ -1,0 +1,22 @@
+[package]
+name = "kiste-core"
+description = "Everything a Kiste on a computer or phone does that does not depend on the system it runs on"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["sound"]
+sound = ["dep:cpal"]      # microphone and speaker through cpal
+
+[dependencies]
+cpal = { version = "0.18", optional = true }
+hound = "3.5"
+rubato = "5"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ureq = { version = "3", default-features = false }
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+serde_json = "1"

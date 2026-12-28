@@ -1,0 +1,474 @@
+//! Whole conversations: the real engine and client against a small server and a sound that only pretends.
+use kiste_core::*;
+use std::collections::{HashMap, VecDeque};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::sync::{Arc, Mutex};
+use std::thread::{self, sleep};
+use std::time::{Duration, Instant};
+
+fn ms(n: u64) -> Duration {
+    Duration::from_millis(n)
+}
+
+// ---------------------------------------------------------------------- server
+
+/// How the server answers one question. Part n of question q is a sound of q * 100 + n samples, so it can be told apart.
+#[derive(Clone, Default)]
+struct Script {
+    parts: usize,
+    /// Until the first part is there.
+    think: u64,
+    empty: bool,
+    refuse: u16,
+}
+
+struct Job {
+    script: Script,
+    number: usize,
+    at: Instant,
+}
+
+#[derive(Default)]
+struct Kiste {
+    scripts: VecDeque<Script>,
+    jobs: HashMap<String, Job>,
+    asked: Vec<HashMap<String, String>>,
+    fetched: Vec<usize>,
+    down: bool,
+}
+
+type Shared<T> = Arc<Mutex<T>>;
+
+fn serve(scripts: &[Script]) -> (Shared<Kiste>, Link) {
+    let kiste: Shared<Kiste> = Arc::new(Mutex::new(Kiste { scripts: scripts.to_vec().into(), ..Kiste::default() }));
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let link = Link::parse(&format!("http://{}/phone#secret", listener.local_addr().unwrap())).unwrap();
+    let shared = kiste.clone();
+    thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            let kiste = shared.clone();
+            thread::spawn(move || while one_call(&stream, &kiste).is_some() {});
+        }
+    });
+    (kiste, link)
+}
+
+fn one_call(stream: &TcpStream, kiste: &Shared<Kiste>) -> Option<()> {
+    if kiste.lock().unwrap().down {
+        return None;
+    }
+    let mut from = BufReader::new(stream);
+    let mut line = String::new();
+    from.read_line(&mut line).ok().filter(|n| *n > 0)?;
+    let path = line.split(' ').nth(1)?.to_string();
+    let (mut length, mut token) = (0, false);
+    loop {
+        let mut head = String::new();
+        from.read_line(&mut head).ok()?;
+        let head = head.trim();
+        if head.is_empty() {
+            break;
+        }
+        let (name, value) = head.split_once(": ")?;
+        match name.to_lowercase().as_str() {
+            "content-length" => length = value.parse().ok()?,
+            "authorization" => token = value == "Bearer secret",
+            _ => {}
+        }
+    }
+    let mut body = vec![0; length];
+    from.read_exact(&mut body).ok()?;
+    let (code, out) = if token { answer(&path, &body, kiste) } else { (401, br#"{"error":"wrong token"}"#.to_vec()) };
+    let mut stream = stream;
+    write!(stream, "HTTP/1.1 {code} X\r\nContent-Length: {}\r\n\r\n", out.len()).ok()?;
+    stream.write_all(&out).ok()
+}
+
+fn answer(path: &str, body: &[u8], kiste: &Shared<Kiste>) -> (u16, Vec<u8>) {
+    if path.starts_with("/api/ask") {
+        let mut k = kiste.lock().unwrap();
+        let script = k.scripts.pop_front().unwrap_or_default();
+        if script.refuse > 0 {
+            return (script.refuse, br#"{"error":"no"}"#.to_vec());
+        }
+        let form = form(body);
+        let number = k.asked.len() + 1;
+        k.jobs.insert(form["id"].clone(), Job { script, number, at: Instant::now() });
+        k.asked.push(form);
+        return (200, b"{}".to_vec());
+    }
+    let path = path.split('?').collect::<Vec<_>>();
+    let steps: Vec<&str> = path[0].split('/').collect(); // "", api, jobs, id, next
+    if steps.len() < 5 {
+        return (200, b"[]".to_vec());
+    }
+    let id = steps[3];
+    if steps[4] == "parts" {
+        let mut k = kiste.lock().unwrap();
+        let size = k.jobs[id].number * 100 + steps[5].parse::<usize>().unwrap();
+        k.fetched.push(size);
+        return (200, Clip { rate: 24000, samples: vec![0.1; size] }.to_wav());
+    }
+    let query: HashMap<&str, usize> = path[1].split('&').filter_map(|p| p.split_once('=')).map(|(k, v)| (k, v.parse().unwrap())).collect();
+    let end = Instant::now() + Duration::from_secs(query["wait"] as u64);
+    loop {
+        {
+            let k = kiste.lock().unwrap();
+            let Job { script, number, at } = &k.jobs[id];
+            let there = if at.elapsed() >= ms(script.think) { script.parts } else { 0 };
+            let after = query["after"];
+            if there > after || there == script.parts || Instant::now() > end {
+                let ready = there > after;
+                let part = if ready { after + 1 } else { after };
+                let more = if there < script.parts || there > part { "yes" } else { "no" };
+                let json = serde_json::json!({
+                    "ready": if ready { "yes" } else { "no" }, "part": part, "more": more, "transcript": format!("question {number}"),
+                    "url": format!("http://elsewhere/api/jobs/{id}/parts/{part}"), "text": format!("text {number}.{part}"),
+                    "empty": if script.empty { "yes" } else { "" }
+                });
+                return (200, json.to_string().into_bytes());
+            }
+        }
+        sleep(ms(5));
+    }
+}
+
+fn form(body: &[u8]) -> HashMap<String, String> {
+    let body = String::from_utf8_lossy(body);
+    let line = body.split("\r\n").next().unwrap().to_string();
+    body.split(&line)
+        .filter_map(|field| {
+            let (head, value) = field.split_once("\r\n\r\n")?;
+            let name = head.split("name=\"").nth(1)?.split('"').next()?;
+            Some((name.to_string(), value.trim_end_matches("\r\n").to_string()))
+        })
+        .collect()
+}
+
+// ---------------------------------------------------------------------- sound
+
+struct Ears {
+    room: Vec<f32>,
+    /// How long a clip takes.
+    each: Duration,
+    queue: VecDeque<usize>,
+    since: Instant,
+    paused: bool,
+    /// Sizes of the clips that were heard to the end.
+    heard: Vec<usize>,
+    tones: Vec<Tone>,
+}
+
+impl Ears {
+    fn pass(&mut self) {
+        while !self.paused && !self.queue.is_empty() && self.since.elapsed() >= self.each {
+            self.since += self.each;
+            let clip = self.queue.pop_front().unwrap();
+            self.heard.push(clip);
+        }
+    }
+}
+
+struct Pretend(Shared<Ears>);
+
+impl Sound for Pretend {
+    fn listen(&mut self) -> Result<(), &'static str> {
+        if self.0.lock().unwrap().room.is_empty() { Err("microphone") } else { Ok(()) }
+    }
+    fn heard(&mut self) -> Result<Clip, &'static str> {
+        Ok(Clip { rate: 48000, samples: self.0.lock().unwrap().room.clone() })
+    }
+    fn level(&self) -> f32 {
+        0.5
+    }
+    fn play(&mut self, clip: Clip) -> Result<(), &'static str> {
+        let mut ears = self.0.lock().unwrap();
+        ears.pass();
+        if ears.queue.is_empty() {
+            ears.since = Instant::now();
+        }
+        ears.queue.push_back(clip.samples.len());
+        Ok(())
+    }
+    fn waiting(&self) -> usize {
+        let mut ears = self.0.lock().unwrap();
+        ears.pass();
+        ears.queue.len()
+    }
+    fn pause(&mut self, on: bool) {
+        let mut ears = self.0.lock().unwrap();
+        ears.pass();
+        ears.paused = on;
+        ears.since = Instant::now();
+    }
+    fn silence(&mut self) {
+        let mut ears = self.0.lock().unwrap();
+        ears.pass();
+        ears.queue.clear();
+        ears.paused = false;
+    }
+    fn tone(&mut self, tone: Tone) {
+        self.0.lock().unwrap().tones.push(tone);
+    }
+}
+
+// ---------------------------------------------------------------------- the table
+
+struct Table {
+    engine: Engine,
+    kiste: Shared<Kiste>,
+    ears: Shared<Ears>,
+    views: Shared<Vec<View>>,
+}
+
+fn table(each: u64, scripts: &[Script]) -> Table {
+    let (kiste, link) = serve(scripts);
+    let ears = Arc::new(Mutex::new(Ears {
+        room: vec![0.1; 48000],
+        each: ms(each),
+        queue: VecDeque::new(),
+        since: Instant::now(),
+        paused: false,
+        heard: vec![],
+        tones: vec![],
+    }));
+    let views: Shared<Vec<View>> = Arc::default();
+    let seen = views.clone();
+    let client = Client::new(link, "desktop", "test").impatient();
+    let engine = Engine::start(Box::new(Pretend(ears.clone())), Some(client), move |v| seen.lock().unwrap().push(v.clone()));
+    Table { engine, kiste, ears, views }
+}
+
+impl Table {
+    fn view(&self) -> View {
+        self.views.lock().unwrap().last().cloned().unwrap_or_default()
+    }
+
+    fn until(&self, what: &str, fine: impl Fn(&View) -> bool) -> View {
+        let end = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < end {
+            let v = self.view();
+            if fine(&v) {
+                return v;
+            }
+            sleep(ms(5));
+        }
+        panic!("never {what}: {:?}, heard {:?}", self.view(), self.heard());
+    }
+
+    fn state(&self, state: State) -> View {
+        self.until(&format!("{state:?}"), |v| v.state == state)
+    }
+
+    /// Press shortly, talk, press again.
+    fn talk(&self) {
+        self.engine.send(Command::Down);
+        self.engine.send(Command::Up);
+        self.state(State::Listening);
+        self.engine.send(Command::Down);
+        self.engine.send(Command::Up);
+        self.until("sent", |v| v.state != State::Listening);
+    }
+
+    fn heard(&self) -> Vec<usize> {
+        self.ears.lock().unwrap().heard.clone()
+    }
+
+    fn asked(&self, n: usize) -> HashMap<String, String> {
+        self.kiste.lock().unwrap().asked[n].clone()
+    }
+}
+
+fn parts(parts: usize) -> Script {
+    Script { parts, ..Script::default() }
+}
+
+#[test]
+fn question_and_answer() {
+    let t = table(30, &[Script { think: 1300, ..parts(3) }]);
+    t.talk();
+    t.until("the question before the answer", |v| v.state == State::Thinking && v.question == "question 1");
+    let v = t.state(State::Done);
+    assert_eq!(v.answer, ["text 1.1", "text 1.2", "text 1.3"]);
+    assert_eq!(t.heard(), [101, 102, 103]);
+    assert_eq!(t.ears.lock().unwrap().tones, [Tone::Listening, Tone::Over]);
+    let asked = t.asked(0);
+    assert_eq!((asked["source"].as_str(), asked["device"].as_str()), ("desktop", "test"));
+    assert!(asked["audio"].starts_with("RIFF") && !asked.contains_key("interrupted") && !asked.contains_key("new"));
+}
+
+#[test]
+fn hold_to_talk() {
+    let t = table(10, &[parts(1)]);
+    t.engine.send(Command::Down);
+    t.state(State::Listening);
+    sleep(ms(450));
+    assert!(!t.view().latched);
+    t.engine.send(Command::Up);
+    t.state(State::Done);
+    assert_eq!(t.heard(), [101]);
+}
+
+#[test]
+fn typed_and_a_new_conversation() {
+    let t = table(10, &[parts(1)]);
+    t.engine.send(Command::New);
+    t.until("new", |v| v.new);
+    t.engine.send(Command::Text(" What time is it? ".into()));
+    let v = t.state(State::Done);
+    assert!(!v.new && v.question == "What time is it?");
+    assert_eq!((t.asked(0)["text"].as_str(), t.asked(0)["new"].as_str()), ("What time is it?", "1"));
+}
+
+#[test]
+fn talk_into_an_answer() {
+    let t = table(200, &[parts(4), parts(1)]);
+    t.talk();
+    t.until("second part", |_| t.heard().len() == 1);
+    t.talk();
+    t.state(State::Done);
+    assert_eq!(t.heard(), [101, 201], "the rest of the first answer is not wanted any more");
+    assert_eq!((&t.asked(1)["interrupted"], t.asked(1)["heard"].as_str()), (&t.asked(0)["id"], "1"));
+}
+
+#[test]
+fn nothing_said_and_the_answer_goes_on() {
+    let t = table(200, &[parts(3), Script { empty: true, ..parts(1) }]);
+    t.talk();
+    t.until("second part", |_| t.heard().len() == 1);
+    t.talk();
+    let v = t.state(State::Done);
+    assert_eq!(t.heard(), [101, 102, 103]);
+    assert_eq!((v.question.as_str(), v.answer.len()), ("question 1", 3));
+    // The server has to learn that the rest was heard after all
+    assert_eq!(t.kiste.lock().unwrap().fetched[3..], [201, 102, 103]);
+}
+
+#[test]
+fn pressed_by_accident() {
+    let t = table(200, &[parts(3)]);
+    t.talk();
+    t.until("second part", |_| t.heard().len() == 1);
+    t.ears.lock().unwrap().room = vec![0.1; 4000];
+    t.talk();
+    t.state(State::Done);
+    assert_eq!(t.heard(), [101, 102, 103]);
+    assert_eq!(t.kiste.lock().unwrap().asked.len(), 1);
+}
+
+#[test]
+fn something_more_while_it_thinks() {
+    let t = table(20, &[Script { think: 400, ..parts(2) }, parts(1)]);
+    t.talk();
+    t.state(State::Thinking);
+    t.talk();
+    t.until("both", |_| t.heard().len() == 3);
+    assert_eq!(t.heard(), [101, 102, 201], "in their order");
+    assert!(!t.asked(1).contains_key("interrupted"));
+}
+
+#[test]
+fn an_answer_waits_until_the_recording_is_over() {
+    let t = table(20, &[Script { think: 150, ..parts(1) }, parts(1)]);
+    t.talk();
+    t.engine.send(Command::Down);
+    t.engine.send(Command::Up);
+    t.state(State::Listening);
+    sleep(ms(400));
+    assert!(t.heard().is_empty());
+    t.engine.send(Command::Down);
+    t.until("both", |_| t.heard().len() == 2);
+}
+
+#[test]
+fn an_answer_put_together_with_the_next_one() {
+    let t = table(20, &[Script { think: 100, ..parts(0) }, parts(1)]);
+    t.talk();
+    t.talk();
+    let v = t.state(State::Done);
+    assert_eq!((t.heard(), v.question.as_str()), (vec![201], "question 2"));
+}
+
+#[test]
+fn server_away_and_back() {
+    let t = table(10, &[parts(1)]);
+    t.kiste.lock().unwrap().down = true;
+    t.talk();
+    let v = t.state(State::Error);
+    assert_eq!((v.error.as_str(), v.unsent), ("unreachable", true));
+    t.kiste.lock().unwrap().down = false;
+    t.engine.send(Command::Again);
+    let v = t.state(State::Done);
+    assert_eq!((v.error.as_str(), v.unsent, t.heard()), ("", false, vec![101]));
+}
+
+#[test]
+fn refused() {
+    let t = table(10, &[Script { refuse: 413, ..parts(0) }]);
+    t.talk();
+    let v = t.state(State::Error);
+    assert_eq!((v.error.as_str(), v.detail.as_str()), ("refused", "no"));
+}
+
+#[test]
+fn wrong_token() {
+    let t = table(10, &[]);
+    let url = serve(&[]).1.url;
+    let client = Client::new(Link { url, token: "wrong".into() }, "desktop", "test");
+    assert_eq!(client.check(), Err(Failure::Refused(401, "wrong token".into())));
+    t.engine.send(Command::Server(Some(client)));
+    t.talk();
+    assert_eq!(t.state(State::Error).error, "token");
+}
+
+#[test]
+fn no_server_yet() {
+    let t = table(10, &[]);
+    t.engine.send(Command::Server(None));
+    t.engine.send(Command::Down);
+    assert_eq!(t.state(State::Error).error, "setup");
+}
+
+#[test]
+fn a_microphone_that_stays_silent() {
+    let t = table(10, &[parts(1)]);
+    t.ears.lock().unwrap().room = vec![0.0; 48000];
+    t.talk();
+    assert_eq!(t.state(State::Error).error, "silent");
+    t.ears.lock().unwrap().room.clear();
+    t.engine.send(Command::Down);
+    assert_eq!(t.until("microphone", |v| v.error == "microphone").state, State::Error);
+}
+
+#[test]
+fn stop_and_pause() {
+    let t = table(200, &[parts(3), parts(1)]);
+    t.talk();
+    t.state(State::Speaking);
+    t.engine.send(Command::Pause);
+    t.until("paused", |v| v.paused);
+    let heard = t.heard();
+    sleep(ms(500));
+    assert_eq!(t.heard(), heard);
+    t.engine.send(Command::Pause);
+    t.until("one more", |_| t.heard().len() > heard.len());
+    t.engine.send(Command::Stop);
+    t.until("quiet", |v| v.state == State::Done);
+    assert!(t.heard().len() < 3);
+    t.engine.send(Command::Down);
+    t.state(State::Listening);
+    t.engine.send(Command::Stop);
+    t.until("thrown away", |v| v.state != State::Listening);
+    assert_eq!(t.kiste.lock().unwrap().asked.len(), 1);
+}
+
+#[test]
+fn muted_it_can_still_be_read() {
+    let t = table(200, &[parts(3)]);
+    t.engine.send(Command::Mute(true));
+    t.until("muted", |v| v.muted);
+    t.talk();
+    assert_eq!(t.state(State::Done).answer.len(), 3);
+    assert!(t.heard().is_empty());
+}

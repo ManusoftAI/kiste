@@ -4,6 +4,7 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$HERE/.cache"
+[ -d "$HERE/vendor/waveshare/examples" ] || "$HERE/fetch-vendor.sh"   # in a fresh clone
 exec docker run --rm \
   --user "$(id -u):$(id -g)" \
   -e HOME=/cache -e IDF_COMPONENT_CACHE_PATH=/cache/components \

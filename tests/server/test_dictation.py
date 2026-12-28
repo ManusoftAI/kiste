@@ -213,6 +213,7 @@ def test_the_last_ones_can_be_read_again(dictate, w):
     out = api.get("/api/dictations").json()
     assert out["days"] == 7 and {d["text"] for d in out["dictations"]} == {RIGHT, "Und noch einer."} and len(out["dictations"]) == 2
     assert api.get("/api/dictations", params={"chars": 5, "limit": 1}).json()["dictations"][0]["text"][5:] == "…"
+    assert api.get(f"/api/dictations/{KEY}").json()["text"] == next(d["text"] for d in out["dictations"] if d["id"] == KEY) and api.get("/api/dictations/nope").status_code == 404
     assert api.delete(f"/api/dictations/{KEY}").status_code == 200 and api.delete(f"/api/dictations/{KEY}").status_code == 404
     assert [d["text"] for d in api.get("/api/dictations").json()["dictations"]] == ["Und noch einer."]
     assert TestClient(create_app(w.server)).get("/api/dictations").status_code == 401

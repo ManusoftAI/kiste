@@ -42,7 +42,7 @@ is not stored, the text for some days. After a broken connection just send it ag
 
 **`GET /api/dictations?limit=<n>&chars=<n>`** returns what was dictated in the last days, by all devices, newest first:
 `{"days": 7, "dictations": [{"id": "…", "t": <Unix time>, "text": "…", "device": "mac"}]}`. `chars` cuts long texts.
-**`DELETE /api/dictations/<id>`** deletes one.
+**`GET /api/dictations/{key}`** is one of them, whole. **`DELETE /api/dictations/{key}`** deletes one.
 
 ## Older conversations
 
@@ -51,6 +51,7 @@ is not stored, the text for some days. After a broken connection just send it ag
 until the conversation has been quiet for some minutes, then show `title`. `on` is the one the next question
 belongs to. Not in there: the kids mode, and conversations about a meeting. Older servers answer 404.
 **`GET /api/conversations/{key}`** is one of them: `{"id": "…", "t": …, "turns": [{"t": …, "question": "…", "answer": "…"}]}`, oldest first.
+`?last=<n>&chars=<n>` leaves only the last turns and cuts long texts, for a small display.
 **`POST /api/conversations/{key}/continue`**: the next question belongs to this one, from whatever device.
 
 ## The kids mode, whoever speaks

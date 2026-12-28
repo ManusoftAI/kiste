@@ -275,6 +275,12 @@ def create_app(server: Server) -> FastAPI:
         out = server.texts.all()[:max(1, min(limit, 500))]
         return {"days": server.texts.days, "dictations": [d | {"text": d["text"][:chars] + "…"} if 0 < chars < len(d["text"]) else d for d in out]}
 
+    @app.get("/api/dictations/{key}", dependencies=protected)
+    def one_dictation(key: str) -> dict:
+        if not (one := next((d for d in server.texts.all() if d["id"] == key), None)):
+            raise HTTPException(404)
+        return one
+
     @app.delete("/api/dictations/{key}", dependencies=protected)
     def forget_dictation(key: str) -> dict:
         if not server.texts.delete(key):
@@ -311,8 +317,11 @@ def create_app(server: Server) -> FastAPI:
 
     @app.get("/api/conversations/{key}", dependencies=protected)
     @app.get("/api/kids/conversations/{key}", dependencies=protected)
-    def conversation_turns(request: Request, key: str) -> dict:
-        return one_conversation(key, of_kids(request))
+    def conversation_turns(request: Request, key: str, last: int = Query(default=0), chars: int = Query(default=0)) -> dict:
+        """`last`: only so many turns from the end, `chars`: no longer than this each, for a small display."""
+        one = one_conversation(key, of_kids(request))
+        cut = lambda s: s[:chars] + "…" if 0 < chars < len(s) else s
+        return one | {"turns": [t | {"question": cut(t["question"]), "answer": cut(t["answer"])} for t in one["turns"][-max(last, 0):]]}
 
     @app.post("/api/conversations/{key}/continue", dependencies=protected)
     @app.post("/api/kids/conversations/{key}/continue", dependencies=protected)

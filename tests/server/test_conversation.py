@@ -190,6 +190,8 @@ def test_older_conversations_can_be_read_and_gone_on_with(w):
     out = api.get("/api/conversations").json()["conversations"]
     assert [(c["id"], c["n"], c["title"], c["on"]) for c in out] == [("a", 2, "Wie geht der Zaun?", False), ("b", 1, "Was kostet Farbe?", False)]
     turns = api.get("/api/conversations/a").json()["turns"]
+    short = api.get("/api/conversations/a", params={"last": 1, "chars": 3}).json()["turns"]   # for a small display
+    assert len(short) == 1 and short[0]["t"] == turns[-1]["t"] and short[0]["answer"] == turns[-1]["answer"][:3] + "…"
     assert [(t["question"], t["answer"]) for t in turns] == [("Wie geht der Zaun?", "Antwort 1"), ("Und danach?\nUnd noch das.", "Antwort 3")]
     assert api.post("/api/conversations/b/continue").json() == {"ok": True}
     assert w.owner.memory.session() == "b" and api.get("/api/conversations").json()["conversations"][1]["on"]

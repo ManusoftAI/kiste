@@ -70,8 +70,9 @@ struct Mic {
     lost: Arc<AtomicBool>,
 }
 
-/// A headset with Bluetooth has to change over first. Longer than this it is not waited for.
-const WAKES_UP: Duration = Duration::from_secs(3);
+/// A headset with Bluetooth has to change over first. AirPods give half a second of perfect silence meanwhile, and swallow what is played.
+/// Longer than this it is not waited for.
+const WAKES_UP: Duration = Duration::from_millis(1500);
 
 impl Mic {
     /// Returns when it really listens: only then comes the tone, and nobody talks into nothing.
@@ -90,7 +91,7 @@ impl Mic {
             _ => Err(cpal::ErrorKind::UnsupportedConfig.into()),
         }?;
         stream.play()?;
-        while lock(&samples).is_empty() && began.elapsed() < WAKES_UP {
+        while level.get() < 1e-5 && began.elapsed() < WAKES_UP {
             std::thread::sleep(Duration::from_millis(5));
         }
         eprintln!("microphone: {} listens after {} ms", device.description().map_or_else(|_| "?".into(), |d| d.name().to_string()), began.elapsed().as_millis());
@@ -256,6 +257,9 @@ impl Computer {
 impl Sound for Computer {
     fn listen(&mut self) -> Result<(), &'static str> {
         let id = lock(&self.devices).microphone.clone();
+        if self.waiting() == 0 {
+            self.out = None; // if it is the same headset it sounds different in a moment, so the tone gets a new one
+        }
         let mic = Mic::open(&id).map_err(|e| {
             eprintln!("microphone: {e}");
             "microphone"

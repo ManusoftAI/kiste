@@ -3,7 +3,7 @@
 mod paste;
 mod settings;
 
-use kiste_core::{Client, Command, Computer, Devices, Engine, Failure, Link, View};
+use kiste_core::{Client, Command, Computer, Devices, Engine, Failure, Link, Listing, MeetingView, Meetings, Table, View};
 use paste::Paste;
 use serde::Serialize;
 use settings::{Server, Settings};
@@ -51,6 +51,7 @@ fn act(what: &str, app: State<App>) {
         "up" => Command::Up,
         "stop" => Command::Stop,
         "home" => Command::Home,
+        "gong" => Command::Gong,
         "pause" => Command::Pause,
         "new" => Command::New,
         "again" => Command::Again,
@@ -62,6 +63,29 @@ fn act(what: &str, app: State<App>) {
         }
         _ => return,
     });
+}
+
+/// About a meeting, as in `meetings:<id>`; without one that conversation is over.
+#[tauri::command]
+fn about(what: Option<String>, app: State<App>) {
+    app.engine.send(Command::About(what));
+}
+
+#[tauri::command]
+fn meeting(meetings: State<Meetings>) -> MeetingView {
+    meetings.view()
+}
+
+#[tauri::command]
+fn record(on: bool, app: State<App>, meetings: State<Meetings>) {
+    if on { meetings.record(lock(&app.settings).server().map(|s| s.link.url.clone())) } else { meetings.stop() }
+}
+
+/// Async: the server may be far away.
+#[tauri::command(async)]
+fn meetings(app: State<App>, meetings: State<Meetings>) -> Option<Listing> {
+    let at = lock(&app.settings).active;
+    client_at(at, &app).map(|c| meetings.list(&c))
 }
 
 #[tauri::command]
@@ -284,7 +308,15 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         window.set_zoom(0.5)?; // the 480 x 480 of the box on half as many points: its real size, and on a good screen no pixel is lost
         window.set_always_on_top(settings.on_top)?;
     }
-    app.manage(App { engine, settings: Mutex::new(settings), devices, view });
+    app.manage(App { engine, settings: Mutex::new(settings), devices: devices.clone(), view });
+    let (servers, seen, news) = (handle.clone(), handle.clone(), handle.clone());
+    app.manage(Meetings::start(
+        app.path().app_data_dir()?.join("meetings"),
+        Box::new(Table::new(devices)),
+        Box::new(move |url| lock(&servers.state::<App>().settings).servers.iter().find(|s| s.link.url == url).map(|s| client(&s.link))),
+        move |v| drop(seen.emit("meeting", v)),
+        move |m| drop(news.emit("news", m)),
+    ));
 
     TrayIconBuilder::with_id("kiste")
         .icon_templated(tauri::include_image!("icons/tray.png"))
@@ -306,7 +338,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
-            act, view, page, servers, set_server, use_server, remove_server, reachable, server_version, usage, on_top, choose, autostart, shortcut, correct, menu
+            act, about, meeting, record, meetings, view, page, servers, set_server, use_server, remove_server, reachable, server_version, usage, on_top, choose, autostart, shortcut, correct, menu
         ])
         .setup(setup)
         .on_window_event(|window, event| {

@@ -17,6 +17,8 @@ pub enum Tone {
     Over,
     /// That did not work.
     Dull,
+    /// Something is ready that took its time.
+    Gong,
 }
 
 /// Errors are short names, the window has the sentences for them: "microphone", "speaker".
@@ -92,10 +94,13 @@ impl Clip {
 impl Tone {
     /// The same sounds as the box makes, see play_tone() in voice_engine.c.
     pub fn clip(self, rate: u32) -> Clip {
+        if self == Tone::Gong {
+            return gong(rate);
+        }
         let (f1, f2, seconds, decay, loud) = match self {
             Tone::Listening => (1318.5, 1760.0, 0.18, 18.0, 0.28),
             Tone::Over => (784.0, 523.3, 0.26, 12.0, 0.28),
-            Tone::Dull => (196.0, 196.0, 0.09, 40.0, 0.39),
+            Tone::Dull | Tone::Gong => (196.0, 196.0, 0.09, 40.0, 0.39),
         };
         let half = seconds * 0.4;
         let samples = (0..(rate as f32 * seconds) as usize)
@@ -107,6 +112,16 @@ impl Tone {
             .collect();
         Clip { rate, samples }
     }
+}
+
+/// See play_gong() in voice_engine.c.
+fn gong(rate: u32) -> Clip {
+    let ring = |f: f32, t: f32, decay: f32| if t < 0.0 { 0.0 } else { 0.3 * (2.0 * PI * f * t).sin() * (-t * decay).exp() };
+    let sample = |i| {
+        let t = i as f32 / rate as f32;
+        (ring(880.0, t, 6.0) + ring(659.3, t - 0.22, 5.0)) * (t / 0.002).min(1.0)
+    };
+    Clip { rate, samples: (0..rate as usize * 7 / 10).map(sample).collect() }
 }
 
 #[cfg(test)]
@@ -154,9 +169,9 @@ mod tests {
 
     #[test]
     fn tones_are_short_and_not_too_loud() {
-        for tone in [Tone::Listening, Tone::Over, Tone::Dull] {
+        for tone in [Tone::Listening, Tone::Over, Tone::Dull, Tone::Gong] {
             let clip = tone.clip(48000);
-            assert!(clip.seconds() < 0.3 && clip.samples.iter().all(|s| s.abs() < 0.4) && clip.samples[0] == 0.0);
+            assert!(clip.seconds() < 0.71 && clip.samples.iter().all(|s| s.abs() < 0.6) && clip.samples[0] == 0.0);
         }
     }
 }

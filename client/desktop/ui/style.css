@@ -4,6 +4,7 @@
   --bg: #000; --card: #1c1c1e; --pressed: #2c2c2e; --fg: #fff; --dim: #a1a1a6; --off: #48484a;
   --accent: #ff5a36; --ink: #fff; --bad: #ff453a; --warn: #ff9f0a; --ok: #30d158;
   --p0: #ff5a36; --p1: #f08a24; --p2: #ff3d7f; --p3: #a855f7;
+  --red: #e5484d;
   --ring0: #ff9f43; --ring1: #b66bff;
   --ball: linear-gradient(135deg, #ff9f43 5%, #ff5a36 35%, #ff3d7f 65%, #a855f7 95%);
 }
@@ -24,7 +25,15 @@ svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 .low { top: 378px; width: 144px; height: 84px; display: grid; place-items: center; border-radius: 28px; z-index: 2; }
 .low:active { background: var(--pressed); }
 .low > svg { width: 50px; height: 40px; }
-#quota { left: 24px; } #where { left: 168px; color: var(--p2); } #open { left: 312px; color: var(--p3); }
+#quota, #leave { left: 24px; } #leave { color: var(--dim); }
+#more { right: 0; top: 150px; width: 48px; height: 80px; display: grid; place-items: center; color: var(--off); z-index: 2; }
+#more svg { transform: scaleX(-1); height: 20px; }
+.dots { position: absolute; left: 190px; bottom: 0; width: 100px; height: 22px; display: flex; justify-content: center; align-items: center; gap: 8px; z-index: 3; }
+.dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--off); }
+.dots .here { background: var(--fg); }
+#rec { left: 170px; top: 14px; width: 140px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 20px; z-index: 2; }
+#rec i { width: 14px; height: 14px; border-radius: 50%; background: var(--red); }
+#where { left: 168px; color: var(--p2); } #open { left: 312px; color: var(--p3); }
 .ring { overflow: visible; fill: none; }
 .ring text { fill: var(--fg); font-size: 16px; text-anchor: middle; dominant-baseline: central; }
 #quota .ring { width: 62px; height: 62px; }
@@ -103,6 +112,43 @@ svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 .note { font-size: 18px; line-height: 24px; padding: 0 4px; white-space: pre-line; overflow-wrap: break-word; }
 .big { font-size: 40px; line-height: 110px; text-align: center; background: var(--card); border-radius: 22px; }
 .big.wait { font-size: 22px; color: var(--accent); }
+/* As tiles_view.c, meeting_view.c, meeting_list_view.c, meeting_page_view.c */
+.apps { position: fixed; left: 24px; top: 66px; display: grid; grid-template-columns: 210px 210px; grid-auto-rows: 189px; gap: 12px; }
+.app { background: var(--card); border-radius: 28px; padding: 18px 20px; display: flex; flex-direction: column; align-items: flex-start; }
+.app:active { background: var(--pressed); }
+.app .name { font-size: 28px; line-height: 34px; margin-top: 10px; }
+.app .detail { font-size: 16px; line-height: 20px; margin-top: 10px; }
+#page .dots { position: fixed; }
+#meet { position: fixed; inset: 64px 0 0; text-align: center; }
+#meet > * { position: absolute; }
+#meet .time { left: 0; right: 0; top: 8px; font-size: 40px; line-height: 48px; }
+#loud { left: 120px; top: 70px; width: 240px; height: 8px; border-radius: 4px; background: var(--off); overflow: hidden; }
+#loud i { display: block; height: 100%; background: var(--accent); transition: width .1s; }
+#hold { left: 134px; top: 94px; width: 212px; height: 212px; }
+#hold .fill { stroke: var(--red); stroke-dashoffset: 1; }
+#hold.held .fill { stroke-dashoffset: 0; transition: stroke-dashoffset 2s linear; }
+#page #push { left: 152px; top: 112px; width: 176px; height: 176px; border-radius: 50%; background: var(--red); color: #fff; font-size: 24px; text-align: center; }
+#push i { display: block; width: 56px; height: 56px; margin: 8px auto 10px; border-radius: 50%; background: #fff; }
+.recording #push i { border-radius: 8px; }
+.saving #push { opacity: .5; }
+#meet:not(.recording) > :is(#loud, #hold) { visibility: hidden; }
+#meet .say { left: 24px; width: 432px; top: 300px; font-size: 18px; line-height: 24px; color: var(--dim); }
+#meet.recording .say { top: 322px; }
+#page #meet .all { left: 120px; top: 358px; width: 240px; height: 50px; border-radius: 25px; background: var(--card); text-align: center; }
+#page #meet .all:active { background: var(--pressed); }
+#meet:not(.idle) .all { visibility: hidden; }
+.item .long { align-self: flex-start; margin-top: 14px; font-size: 16px; color: var(--dim); }
+.item:has(.long) .detail { font-size: 16px; }
+.item .detail span { color: var(--dim); }
+.middle { text-align: center; }
+#one { position: fixed; inset: 64px 0 0; text-align: center; color: var(--dim); }
+#one > div { height: 192px; padding: 0 28px; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+#one .what { color: var(--fg); font-size: 28px; line-height: 34px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+#page .talk { width: 330px; height: 84px; margin: 16px auto; border-radius: 42px; background: var(--card); color: var(--fg); font-size: 24px; display: flex; justify-content: center; align-items: center; gap: 14px; }
+#page .talk:active { background: var(--pressed); }
+.talk svg { color: var(--accent); }
+#one .small { padding: 0 40px; font-size: 16px; line-height: 21px; }
+#page .warn { color: var(--warn); }
 /* As UsageApp.cpp */
 #rings { position: fixed; inset: 64px 0 0; }
 #rings .ring { position: absolute; left: 90px; top: 4px; width: 300px; height: 300px; }

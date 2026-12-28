@@ -8,13 +8,13 @@ let view = {state: "ready", answer: []}, shown = "";
 // ---------------------------------------------------------------- the four looks of the box: button, listen, think, text
 
 const LOOKS = {
-  button: ["quota", "where", "open", "mute", "ball", "state", "hint"],
+  button: ["quota", "where", "open", "more", "dots", "mute", "ball", "state", "hint"],
   listen: ["wave", "state", "hint"],
   think: ["mute", "think", "text", "state", "hint"],
   text: ["text", "hint", "bar"],
 };
 
-function look(v) {
+function look_of(v) {
   if (v.state === "listening") return "listen";
   if (v.state === "sending" || v.state === "thinking") return v.answer.length ? "text" : "think";
   if (v.state === "writing") return "think";
@@ -39,10 +39,19 @@ function words(v) {
 }
 
 function show(v) {
+  const over = v.about && v.state === "ready" && view.about && view.state !== "ready";   // nothing said, or thrown away
   view = v;
-  const now = look(v), [state, hint] = words(v);
+  if (over) return leave();
+  const now = look_of(v), [state, hint] = words(v);
   $("talk").dataset.look = now;
-  for (const e of $("talk").children) e.classList.toggle("on", e.id === "drag" || (e.id === "again" ? v.unsent && now === "button" : LOOKS[now].includes(e.id) && !(e.id === "where" && v.unsent)));
+  const on = id => {
+    if (id === "drag") return true;
+    if (id === "again") return v.unsent && now === "button";
+    if (id === "rec") return meet.phase !== "idle" && now !== "text";
+    if (id === "leave") return !!v.about && now === "button";
+    return LOOKS[now].includes(id) && !(id === "where" && v.unsent) && !(v.about && ["quota", "where", "more", "dots"].includes(id));
+  };
+  for (const e of $("talk").children) e.classList.toggle("on", on(e.id));
   $("state").textContent = state;
   $("state").classList.toggle("start", v.state === "ready");
   $("hint").textContent = v.new && now !== "listen" ? L.newHint : hint;
@@ -145,7 +154,7 @@ addEventListener("keydown", e => {
   if (e.code === "Space") {
     e.preventDefault();
     if (!e.repeat) press();
-  } else if (e.key === "Escape") act(view.state === "done" ? "home" : "stop");
+  } else if (e.key === "Escape") view.state === "done" ? home_again() : view.about && view.state === "error" ? leave() : act("stop");
 });
 addEventListener("keyup", e => {
   if (e.code === "Space") {
@@ -154,7 +163,12 @@ addEventListener("keyup", e => {
   }
 });
 $("mute").onclick = $("mute2").onclick = () => act("mute");
-$("pause").onclick = () => act(view.state === "done" ? "home" : "pause");
+$("pause").onclick = () => view.state === "done" ? home_again() : act("pause");
+function home_again() {
+  if (view.about) leave();
+  else act("home");
+}
+
 $("again").onclick = () => act("again");
 addEventListener("contextmenu", e => { if (!getSelection().toString()) e.preventDefault(); });
 
@@ -302,6 +316,7 @@ function close() {
   $("settings").hidden = true;
   $("page").replaceChildren();   // a pasted connection does not stay there
   page = null;
+  look_at_news();
 }
 
 function home() {
@@ -447,4 +462,5 @@ document.documentElement.classList.toggle("mac", mac);
 document.documentElement.lang = L === TEXTS.de ? "de" : "en";
 $("again").textContent = L.again;
 invoke("menu", {open: L.open, new: L.fresh, quit: L.quit});
+start_meetings();
 listen("view", e => show(e.payload)).then(async () => { show(await invoke("view")); load(); });

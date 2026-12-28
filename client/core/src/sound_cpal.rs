@@ -1,5 +1,6 @@
 //! Microphone and speaker of a computer. Both are only open while they are needed: a headset that is listened to sounds worse,
 //! and the system shows a light.
+use crate::meeting::Microphone;
 use crate::sound::{Clip, Sound, Tone};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{Device, FromSample, SampleFormat, SizedSample, Stream, StreamConfig};
@@ -66,6 +67,7 @@ struct Mic {
     rate: u32,
     samples: Arc<Mutex<Vec<f32>>>,
     level: Arc<Level>,
+    lost: Arc<AtomicBool>,
 }
 
 impl Mic {
@@ -73,27 +75,32 @@ impl Mic {
         let gone = || cpal::Error::from(cpal::ErrorKind::DeviceNotAvailable);
         let device = pick(id, |h| h.default_input_device()).ok_or_else(gone)?;
         let config = device.default_input_config()?;
-        let mic = |stream, samples, level| Mic { _stream: stream, rate: config.sample_rate(), samples, level };
-        let (samples, level) = (Arc::new(Mutex::new(Vec::new())), Arc::new(Level::default()));
+        let (samples, level, lost) = (Arc::new(Mutex::new(Vec::new())), Arc::new(Level::default()), Arc::<AtomicBool>::default());
         let (format, plain) = (config.sample_format(), config.config());
         let stream = match format {
-            SampleFormat::F32 => record::<f32>(&device, plain, &samples, &level),
-            SampleFormat::I16 => record::<i16>(&device, plain, &samples, &level),
-            SampleFormat::U16 => record::<u16>(&device, plain, &samples, &level),
-            SampleFormat::I32 => record::<i32>(&device, plain, &samples, &level),
+            SampleFormat::F32 => record::<f32>(&device, plain, &samples, &level, &lost),
+            SampleFormat::I16 => record::<i16>(&device, plain, &samples, &level, &lost),
+            SampleFormat::U16 => record::<u16>(&device, plain, &samples, &level, &lost),
+            SampleFormat::I32 => record::<i32>(&device, plain, &samples, &level, &lost),
             _ => Err(cpal::ErrorKind::UnsupportedConfig.into()),
         }?;
         stream.play()?;
-        Ok(mic(stream, samples, level))
+        Ok(Mic { _stream: stream, rate: config.sample_rate(), samples, level, lost })
     }
 }
 
-fn record<T: SizedSample>(device: &Device, config: StreamConfig, samples: &Arc<Mutex<Vec<f32>>>, level: &Arc<Level>) -> Result<Stream, cpal::Error>
+fn record<T: SizedSample>(
+    device: &Device,
+    config: StreamConfig,
+    samples: &Arc<Mutex<Vec<f32>>>,
+    level: &Arc<Level>,
+    lost: &Arc<AtomicBool>,
+) -> Result<Stream, cpal::Error>
 where
     f32: FromSample<T>,
 {
     let channels = config.channels.max(1) as usize;
-    let (samples, level) = (samples.clone(), level.clone());
+    let (samples, level, lost) = (samples.clone(), level.clone(), lost.clone());
     device.build_input_stream(
         config,
         move |data: &[T], _: &_| {
@@ -102,7 +109,12 @@ where
             all.extend(data.chunks(channels).map(|c| c.iter().map(|&s| s.to_sample::<f32>()).sum::<f32>() / channels as f32));
             level.set(all[from..].iter().copied());
         },
-        |e| eprintln!("microphone: {e}"),
+        move |e| {
+            eprintln!("microphone: {e}");
+            if matches!(e.kind(), cpal::ErrorKind::DeviceNotAvailable | cpal::ErrorKind::StreamInvalidated) {
+                lost.store(true, Relaxed);
+            }
+        },
         None,
     )
 }
@@ -306,6 +318,42 @@ impl Sound for Computer {
                 self.out = None;
             }
         }
+    }
+}
+
+/// The microphone for meetings. One of its own: meanwhile somebody may dictate.
+pub struct Table {
+    devices: Arc<Mutex<Devices>>,
+    mic: Option<Mic>,
+}
+
+impl Table {
+    pub fn new(devices: Arc<Mutex<Devices>>) -> Table {
+        Table { devices, mic: None }
+    }
+}
+
+impl Microphone for Table {
+    fn open(&mut self) -> Result<u32, &'static str> {
+        let id = lock(&self.devices).microphone.clone();
+        let mic = Mic::open(&id).map_err(|e| {
+            eprintln!("microphone: {e}");
+            "microphone"
+        })?;
+        Ok(self.mic.insert(mic).rate)
+    }
+
+    fn read(&mut self) -> Option<Vec<f32>> {
+        let mic = self.mic.as_ref().filter(|m| !m.lost.load(Relaxed))?;
+        Some(std::mem::take(&mut *lock(&mic.samples)))
+    }
+
+    fn level(&self) -> f32 {
+        self.mic.as_ref().map_or(0.0, |m| m.level.get())
+    }
+
+    fn close(&mut self) {
+        self.mic = None;
     }
 }
 

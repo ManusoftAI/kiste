@@ -4,6 +4,7 @@ mod cursor;
 mod engine;
 mod key;
 mod link;
+mod meeting;
 mod server;
 mod sound;
 #[cfg(feature = "sound")]
@@ -12,7 +13,8 @@ mod sound_cpal;
 pub use cursor::Cursor;
 pub use engine::{Command, Engine, State, View};
 pub use link::Link;
-pub use server::{Ask, Client, Dictated, Failure, Question};
+pub use meeting::{Listing, MeetingView, Meetings, Microphone, Phase};
+pub use server::{Ask, Client, Dictated, Failure, Meeting, Question};
 pub use sound::{Clip, Sound, Tone};
 #[cfg(feature = "sound")]
-pub use sound_cpal::{Computer, Devices};
+pub use sound_cpal::{Computer, Devices, Table};

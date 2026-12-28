@@ -37,6 +37,10 @@ pub enum Command {
     Stop,
     Pause,
     Mute(bool),
+    /// From now on it is about this, as in `meetings:<id>`, and it listens at once. None: that is over.
+    About(Option<String>),
+    /// Something is ready that took its time. Not while muted, nor into something else.
+    Gong,
     /// The next question starts a new conversation.
     New,
     /// Sends the question again that did not get to the server.
@@ -71,6 +75,8 @@ pub struct View {
     pub muted: bool,
     /// The next question starts a new conversation.
     pub new: bool,
+    /// What the conversation is about, empty: nothing special.
+    pub about: String,
     /// Length of the recording.
     pub seconds: u64,
     pub level: f32,
@@ -290,6 +296,28 @@ impl Desk {
                     self.view.paused = false;
                 }
             }
+            Command::About(about) => {
+                if self.recording.take().is_some() {
+                    let _ = self.sound.heard();
+                }
+                (self.key, self.cut) = (Key::Idle, None);
+                self.talks.clear();
+                self.sound.silence();
+                self.view.paused = false;
+                self.view.question.clear();
+                self.view.answer.clear();
+                self.clear_error();
+                self.view.about = about.unwrap_or_default();
+                if !self.view.about.is_empty() {
+                    self.down(false);
+                    self.up(false);
+                }
+            }
+            Command::Gong => {
+                if !self.view.muted && self.recording.is_none() && self.talks.is_empty() {
+                    self.sound.tone(Tone::Gong);
+                }
+            }
             Command::New => self.view.new = !self.view.new,
             Command::Again => {
                 if self.unwritten.is_some() {
@@ -309,6 +337,7 @@ impl Desk {
             }
             Command::Server(client) => {
                 self.client = client;
+                self.view.about.clear();
                 self.talks.clear();
                 self.writing.clear();
                 self.sound.silence();
@@ -473,7 +502,8 @@ impl Desk {
     fn ask(&mut self, question: Question, text: String, cut: Option<Box<Talk>>) {
         self.clear_error();
         let id = uuid::Uuid::new_v4().to_string();
-        let ask = Ask { id: id.clone(), question, new: std::mem::take(&mut self.view.new), cut: cut.as_ref().map(|c| (c.id.clone(), c.heard)) };
+        let about = Some(self.view.about.clone()).filter(|a| !a.is_empty());
+        let ask = Ask { id: id.clone(), question, new: std::mem::take(&mut self.view.new), about, cut: cut.as_ref().map(|c| (c.id.clone(), c.heard)) };
         self.start(Talk { id, question: text, cut, ..Talk::default() }, Some(ask), 0);
     }
 

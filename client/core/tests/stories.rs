@@ -665,3 +665,21 @@ fn back_to_the_start() {
     t.engine.send(Command::Home);
     t.state(State::Ready);
 }
+
+#[test]
+fn talking_about_a_meeting() {
+    let t = table(30, &[parts(2), parts(1)]);
+    t.engine.send(Command::About(Some("meetings:abc".into())));
+    t.until("it listens at once", |v| v.state == State::Listening && v.about == "meetings:abc");
+    t.engine.send(Command::Down);
+    t.engine.send(Command::Up);
+    t.state(State::Done);
+    t.engine.send(Command::About(None));
+    let v = t.state(State::Ready);
+    assert!(v.about.is_empty() && v.answer.is_empty());
+    t.talk();
+    t.state(State::Done);
+    let k = t.kiste.lock().unwrap();
+    assert_eq!(k.asked[0]["about"], "meetings:abc");
+    assert!(!k.asked[1].contains_key("about"));
+}

@@ -17,6 +17,18 @@ shows it as the box does, another click asks again. The arrow or Escape leads ba
 Dictation never presses Enter. If you have changed to another program meanwhile, or the cursor is in a field for a password, nothing is inserted: the text is
 in the clipboard and in the window. Otherwise the clipboard is afterwards what it was before. The server keeps neither the recording nor the text.
 
+### Meetings
+
+The arrow at the right edge, or two fingers to the left, leads to the apps. **Meeting** works as [on the box](../docs/using.md#meetings): ask everybody first, one click starts,
+holding the button for 2 seconds ends it, and the server writes it down. Under *Recordings* are all meetings of this server, those of the boxes too; open one to talk about it.
+
+- It records the microphone. What comes out of the computer, like the others in an online meeting, is not in it, unless the loudspeaker is on.
+- You can go on working, dictate and ask meanwhile. A red dot on the start screen says that it is recording.
+- It is on the disk at once, about 6 MB a minute until five minutes are complete, then 2 MB. If the app or the computer dies, only the last moment is missing.
+- It goes only to the server that was in use when it began, and waits here until that answers. The copy here is deleted when everything is written down.
+- If the headset is unplugged, it goes on with the next microphone.
+- When it is written down, there is the gong, not between 22:00 and 8:00 nor with the sound off, and the meeting opens unless you are doing something else.
+
 macOS asks twice, for the microphone and, with the first dictation, under Privacy & Security → Accessibility. It forgets both whenever you build the app
 again, because it is not signed with a certificate: remove the old entry there with "−", then allow it once more. Signed with one of your own
 (`codesign --force --sign <certificate> --preserve-metadata=entitlements,flags,identifier Kiste.app`), it remembers.

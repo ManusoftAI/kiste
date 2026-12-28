@@ -2,7 +2,7 @@
 import {chromium} from "playwright";
 import {strict as assert} from "node:assert";
 const SHOT = process.env.SHOT, b = await chromium.launch();
-const base = {state: "ready", dictation: false, latched: false, paused: false, muted: false, new: false, seconds: 0, level: 0, question: "", answer: [], error: "", detail: "", unsent: false};
+const base = {state: "ready", dictation: false, latched: false, paused: false, muted: false, new: false, about: "", seconds: 0, level: 0, question: "", answer: [], error: "", detail: "", unsent: false};
 const q = "Habe ich das Gartenhaus je fertig gebaut?", a = "In deiner Notiz vom März steht: dieses Wochenende, ganz sicher.";
 const LOOKS = {
   ready: {}, listen: {state: "listening", latched: true, seconds: 3, level: .6}, think: {state: "thinking", question: q},
@@ -15,11 +15,16 @@ const LOOKS = {
 
 function pretend(base) {   // runs in the page: what main.rs does
   window.calls = [];
+  const heard = {};
   const servers = [{name: "", place: "home", url: "http://10.0.0.5:10041"}, {name: "", place: "work", url: "http://127.0.0.1:10041"}];
   let active = 0;
   const p = {shortcut: "Control+Alt+KeyK", dictate: "Control+Alt+KeyD", correct: true, autostart: false, on_top: false, version: "0.3.0", devices: {microphone: "a", speaker: null},
     microphones: [["a", "MacBook Pro-Mikrofon"], ["b", "AirPods Pro"]], speakers: [["c", "AirPods Pro"]]};
+  const now = Math.floor(Date.now() / 1000), m = (id, state, more) => ({id, state, t: 1798200000 - 90000 * id.length, s: 754, days: 6, title: "", done: false, ...more});
+  window.meetings = {online: true, meetings: [m("a", "here", {days: -1}), m("bb", "writing"), m("ccc", "names", {title: "Budget 2027 und die neue Werkstatt", s: 4210, days: 2}), m("dddd", "ready", {title: "Küche"}), m("eeeee", "silent"), m("ffffff", "failed")]};
+  const meet = {phase: "idle", seconds: 0, level: 0, error: "", waiting: 0, sending: false};
   const does = {
+    meeting: () => meet, meetings: () => structuredClone(window.meetings), record: ({on}) => window.meet(on ? {phase: "recording", seconds: 3725, level: .4} : {phase: "idle", seconds: 3725, sending: true}),
     view: () => base, page: () => structuredClone(p), servers: () => [structuredClone(servers), active], reachable: ({at}) => at !== 1, server_version: () => "0.3.0 (1a2b3c4, 2026-12-28)",
     usage: () => { const t = Math.floor(Date.now() / 1000); return {name: "Claude", updated: t - 130, age_s: 130, error: null, limits: structuredClone(window.limits || [
       {label: "5 Stunden", used: .27, resets_at: t + 8000, window_s: 18000, status: "allowed"}, {label: "Woche", used: .34, resets_at: t + 290000, window_s: 604800, status: "allowed"}])}; },
@@ -31,7 +36,10 @@ function pretend(base) {   // runs in the page: what main.rs does
       else Object.assign(servers[at], {name, place});
     },
   };
-  window.__TAURI__ = {core: {invoke: async (n, x) => { calls.push([n, x]); return does[n]?.(x); }}, event: {listen: async (n, f) => { window.tell = v => f({payload: v}); }}};
+  window.__TAURI__ = {core: {invoke: async (n, x) => { calls.push([n, x]); return does[n]?.(x); }}, event: {listen: async (n, f) => { heard[n] = v => f({payload: v}); }}};
+  window.tell = v => heard.view(v);
+  window.meet = v => heard.meeting({...meet, ...v});
+  window.news = v => heard.news(v);
 }
 
 for (const locale of ["de-DE", "en-US"]) {
@@ -41,12 +49,12 @@ for (const locale of ["de-DE", "en-US"]) {
   p.on("console", m => { if (m.type() === "error") throw Error(m.text()); });
   await p.addInitScript(pretend, base);
   await p.goto("file:///ui/index.html");
-  await p.waitForFunction(() => window.tell && document.getElementById("where").classList.contains("on"));
+  await p.waitForFunction(() => document.getElementById("where").classList.contains("on"));
   await p.evaluate(() => document.fonts.ready);
   const shot = async name => { if (SHOT) { await p.waitForTimeout(200); await p.screenshot({path: `${SHOT}/${lang}-${name}.png`}); } };
   // Nothing may be cut off at the side, whatever the language. Only the names of devices are, on the tiles
   const fits = async name => {
-    assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll("#page *, #title, #hint, #state")].filter(e => e.offsetWidth && e.scrollWidth > e.clientWidth + 1 && !e.matches(".tile .detail, .tile, .tile > div"))
+    assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll("#page *, #title, #hint, #state")].filter(e => e.offsetWidth && e.scrollWidth > e.clientWidth + 1 && !e.matches(".tile .detail, .tile, .tile > div, .item:has(.long) .name"))
       .map(e => e.textContent)), [], `${lang} ${name}: too long`);
     await shot(name);
   };
@@ -84,6 +92,44 @@ for (const locale of ["de-DE", "en-US"]) {
   await p.evaluate(() => { window.limits = []; });
   await p.click("#rings"); await p.waitForFunction(() => document.querySelector("#used").textContent === ""); await fits("1none");
   await p.click("#back"); await p.waitForSelector("#settings", {state: "hidden"});
+
+  // The apps behind the start, and the meetings among them
+  const heading = async text => p.waitForFunction(t => document.querySelector("#title").textContent === t, text);
+  await p.mouse.move(240, 240); await p.mouse.wheel(60, 0); await p.waitForSelector(".app"); await fits("7apps");
+  await p.click("#page .dots"); await p.waitForSelector("#settings", {state: "hidden"});
+  await p.click("#more"); await p.click(".app"); await p.waitForSelector("#push"); await fits("7meeting"); await calls();
+  await p.click("#push"); await p.waitForSelector("#meet.recording"); await fits("7recording");
+  assert.deepEqual(await calls(), ['record {"on":true}']);
+  await p.click("#push"); assert.deepEqual(await calls(), [], "a short press does not stop it");
+  await p.click("#back"); await p.click("#back"); await p.waitForSelector("#rec.on"); await fits("7running");
+  await p.click("#rec"); await p.hover("#push"); await p.mouse.down(); await p.waitForTimeout(1000); await shot("7hold"); await p.waitForSelector("#meet.idle"); await p.mouse.up();
+  assert.deepEqual(await calls(), ['record {"on":false}'], "and letting go does not start the next one"); await fits("7saved");
+  await p.evaluate(() => window.meet({error: "disk", seconds: 9})); await fits("7disk");
+  await p.click(".all"); await p.waitForSelector(".item"); await fits("7list");
+  await row(2); await p.waitForSelector(".talk"); await fits("7one"); await calls();
+  await p.click(".talk"); await p.waitForSelector("#settings", {state: "hidden"});
+  assert.deepEqual(await calls(), ['about {"what":"meetings:ccc"}']);
+  // The conversation about it, and back to its page: by the arrow, or because nothing was said
+  for (const end of [() => p.click("#pause"), v => p.evaluate(v => tell(v), {...v, state: "ready"})]) {
+    const v = {...base, about: "meetings:ccc"};
+    await p.evaluate(v => tell(v), {...v, state: "listening"});
+    if (end.length === 0) await p.evaluate(v => tell(v), {...v, state: "done", answer: ["Anna."]});
+    await end(v); await p.waitForSelector("#one");
+    assert((await calls()).includes('about {"what":null}'));
+    await p.evaluate(v => tell(v), base);
+    await p.click(".talk"); await calls();
+  }
+  await p.evaluate(v => tell(v), {...base, about: "meetings:ccc", state: "error", error: "unreachable"}); await fits("7lost");
+  await p.click("#leave"); await p.waitForSelector("#one"); await p.evaluate(v => tell(v), base);
+  // Deleted by voice: back to the list. Without a server only a note
+  await p.evaluate(() => { window.meetings.meetings.splice(2, 1); }); await p.evaluate(() => look()); await p.waitForSelector(".item");
+  await p.evaluate(() => { window.meetings = {online: false, meetings: []}; return look(); }); await p.waitForFunction(() => !document.querySelector(".item")); await fits("7offline");
+  for (let i = 0; i < 3; i++) await p.click("#back"); await p.waitForSelector("#settings", {state: "hidden"});
+  // Written down: it opens by itself, but not over something that is in use
+  await p.evaluate(() => { window.meet({}); window.meetings = {online: true, meetings: [{id: "x", state: "ready", title: "Neu", t: 1798200000, s: 60, days: 7}]}; });
+  await p.click("#open"); await p.waitForSelector(".tile"); await p.evaluate(() => news({id: "x", state: "ready", title: "Neu", t: 1798200000, s: 60, days: 7}));
+  assert(await p.isVisible(".tile")); await p.click("#back"); await p.waitForSelector("#one .what"); assert.equal(await p.textContent("#one .what"), "Neu");
+  await p.click("#back"); await p.waitForSelector("#settings", {state: "hidden"}); await calls();
 
   // The symbol of the server in use leads to the choice, one click changes over
   await p.click("#where"); await p.waitForSelector(".bad"); await fits("1servers");

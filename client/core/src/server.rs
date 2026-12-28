@@ -1,6 +1,6 @@
 //! The HTTP interface of the server, see docs/protocol.md.
 use crate::link::Link;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
 pub enum Question {
@@ -12,6 +12,8 @@ pub struct Ask {
     pub id: String,
     pub question: Question,
     pub new: bool,
+    /// A conversation of its own about something, as in `meetings:<id>`.
+    pub about: Option<String>,
     /// An answer the user talked into: its id, and how many parts were heard completely.
     pub cut: Option<(String, usize)>,
 }
@@ -36,6 +38,22 @@ pub struct Next {
     pub transcript: Option<String>,
 }
 
+/// One line of the list of meetings, see docs/protocol.md.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct Meeting {
+    pub id: String,
+    /// When it began, Unix time. 0: nobody knows.
+    pub t: u64,
+    pub s: u64,
+    /// As the server says it, and "here" and "sending" for those that are not there yet.
+    pub state: String,
+    /// Until the sound is deleted.
+    pub days: i64,
+    pub title: String,
+    pub done: bool,
+}
+
 /// What was dictated. Empty: nobody spoke.
 #[derive(Debug, Deserialize)]
 pub struct Dictated {
@@ -45,7 +63,7 @@ pub struct Dictated {
 #[derive(Clone)]
 pub struct Client {
     agent: ureq::Agent,
-    link: Link,
+    pub(crate) link: Link,
     source: String,
     device: String,
     /// Between two tries.
@@ -109,6 +127,9 @@ impl Client {
         field("id", "", ask.id.as_bytes());
         field("source", "", self.source.as_bytes());
         field("device", "", self.device.as_bytes());
+        if let Some(about) = &ask.about {
+            field("about", "", about.as_bytes());
+        }
         if ask.new {
             field("new", "", b"1");
         }
@@ -127,6 +148,31 @@ impl Client {
             .header("Authorization", format!("Bearer {}", self.link.token))
             .header("Content-Type", format!("multipart/form-data; boundary={line}"))
             .send(&body[..]);
+        read(answer).map(|_| ())
+    }
+
+    /// `own`: only what this computer has recorded, also what was deleted since.
+    pub fn meetings(&self, own: bool) -> Result<Vec<Meeting>, Failure> {
+        #[derive(Deserialize)]
+        struct All {
+            meetings: Vec<Meeting>,
+        }
+        let which = if own { format!("?device={}", self.device) } else { String::new() };
+        let all = self.get(&format!("/api/box/meetings{which}"), 8)?;
+        serde_json::from_slice::<All>(&all).map(|a| a.meetings).map_err(|e| Failure::Refused(200, e.to_string()))
+    }
+
+    /// One file of a meeting. The same one again replaces it.
+    pub fn piece(&self, meeting: &str, file: &str, data: &[u8]) -> Result<(), Failure> {
+        let answer = self
+            .agent
+            .post(format!("{}/api/box/meetings/{meeting}/{file}?device={}", self.link.url, self.device))
+            .config()
+            .timeout_global(Some(Duration::from_secs(600))) // 10 MB, perhaps through a slow line
+            .build()
+            .header("Authorization", format!("Bearer {}", self.link.token))
+            .header("Content-Type", "application/octet-stream")
+            .send(data);
         read(answer).map(|_| ())
     }
 

@@ -53,7 +53,7 @@ def about_folder(typed: str) -> tuple[str, str]:
 
 def choose_folder(ask: Ask, o, before: str) -> str:
     while True:
-        folder = ask.text("In which folder does it work? A folder of its own is safest, a new one is fine",
+        folder = ask.text("In which folder does it work? If you have notes or a second brain already, take that folder. If not, a new one is fine",
                           before or str(Path.home() / "notes"), about_folder, o.folder, folder=True)
         try:
             Path(folder).mkdir(parents=True, exist_ok=True)

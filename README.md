@@ -32,7 +32,8 @@ No settings file, no app, no exact wording:
 |---|---|
 | **"Learn my voice"** | It reads out five sentences, you repeat them, and from then on [it only works for you](docs/server.md#whose-voice). |
 | **"Turn on the kids mode"** | Everybody else gets a [patient learning helper](docs/server.md#kids-mode), locked away from your files. Only your voice can switch it. |
-| **"Set up a second brain for me"** | It asks a few questions, then [keeps your notes](docs/second-brain.md) and finds them again. |
+| **"Set up a second brain for me"** | It asks a few questions, then [keeps your notes](docs/second-brain.md) and finds them again. Already have some, for example an Obsidian vault? Name that folder when you install. |
+| **"Start a meeting"**, "Louder", "Connect me to the Mac" | The box [does it itself](docs/using.md#things-to-say). |
 | **"Let's start a new conversation"** | It forgets what you were just talking about. |
 
 "Kiste, my voice you must learn" works as well. Tested, it was. In German, too: "Meine Stimme lernen, du musst."

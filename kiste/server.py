@@ -6,6 +6,7 @@ import threading
 from pathlib import Path
 
 from . import apps, registry, restart
+from .arrivals import Arrivals
 from .box import Box, settings_for_box
 from .contracts import BrainError, Say, Turn, usage_shape
 from .conversation import HistoryMemory, Interruptions, SessionMemory
@@ -43,6 +44,8 @@ class Server:
         self.pipeline = Pipeline(self.jobs, self.stt, self.voice, self.lang, self.voices, self.owner, self.kids,
                                  Interruptions(s.data / "pending-cut.json"), self.voices.lesson, self._switch_kids, self._topic,
                                  s.on("owner.follow_ups", True), s.on("owner.follow_up_reply", True))
+        self.arrivals = Arrivals(self.jobs, self.voice, self.lang, s.data / "late-times.json", self.pipeline.late)
+        self.pipeline.took = self.arrivals.learn
         self._memories: dict[Path, object] = {}
         self.apps = apps.load(self._host)
         self.box = Box(s.data, s.path("firmware_dir", s.root / "box/dist"),

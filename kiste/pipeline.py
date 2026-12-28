@@ -9,7 +9,7 @@ import time
 from contextlib import closing
 from dataclasses import replace
 from datetime import datetime
-from typing import Optional, Sequence
+from typing import Callable, Optional, Sequence
 
 from .commands import command
 from .contracts import BrainError, Done, FollowUps, Say, Turn
@@ -66,6 +66,7 @@ class Pipeline:
         self._waiting: set[str] = set()    # questions of the owner in the queue: nothing said later may overtake them
         self._ahead = threading.Lock()     # what is said while the brain works is taken in one by one
         self.topic = topic
+        self.took: Callable[[int, float], None] = lambda recordings, seconds: None   # told how long recordings sent late took
         self.lesson, self.switch_kids = lesson, switch_kids
         self.jobs, self.stt, self.voice, self.lang, self.voices = jobs, stt, voice, lang, voices
         self.owner, self.kids, self.interruptions = owner, kids, interruptions
@@ -81,7 +82,7 @@ class Pipeline:
         now = self._running
         if now and self._adds_to(job, now.job):
             threading.Thread(target=self._submit_ahead, args=(job_id, now), daemon=True).start()
-        elif (job.get("who") == "short" and job.get("input") and not job.get("lesson") and not self._late(job)
+        elif (job.get("who") == "short" and job.get("input") and not job.get("lesson") and not self.late(job)
                 and self.queue.unfinished_tasks):
             threading.Thread(target=self._submit_ahead, args=(job_id,), daemon=True).start()
         else:
@@ -114,7 +115,7 @@ class Pipeline:
     def _adds_to(self, job: dict, running: dict) -> bool:
         """The same person at the same device, in the same conversation. Everything else waits for its turn."""
         return bool(self.follow_ups and job.get("who") in ("owner", "short") and running.get("who") in ("owner", "short")
-                    and not (job.get("new") or job.get("lesson") or self._late(job))
+                    and not (job.get("new") or job.get("lesson") or self.late(job))
                     and all((job.get(k) or "") == (running.get(k) or "") for k in ("source", "device", "about")))
 
     def _pass_on(self, job: dict, text: str, timings: dict, started: float, now: Running) -> bool:
@@ -182,16 +183,19 @@ class Pipeline:
         while True:
             job_id, self._next = self._next or self.queue.get(), None
             ids = [job_id]
+            started = time.monotonic()
             try:
                 self._gather(ids)
                 self._waiting.difference_update(ids)
                 for i in ids:   # before anything else: also a recording that brings down the speech recognition counts
                     if (job := self.jobs.load(i)) and not is_done(job):
                         self.jobs.update(i, tries=job.get("tries", 0) + 1)
-                if len(ids) == 1 and not self._late(self.jobs.load(job_id)):
+                if len(ids) == 1 and not self.late(self.jobs.load(job_id)):
                     self.process(job_id)
                 else:
                     self.process_late(ids)
+                    if len(ids) > 1 and not any((self.jobs.load(i) or {}).get("status") == "error" for i in ids):
+                        self.took(len(ids), time.monotonic() - started)
             except Exception:   # e.g. disk full while saving: the only worker must not die of it
                 log.exception("job %s: processing aborted", job_id)
                 for i in ids:
@@ -209,7 +213,7 @@ class Pipeline:
     # ------------------------------------------------------------------ recordings that were sent late
 
     @staticmethod
-    def _late(job: Optional[dict]) -> bool:
+    def late(job: Optional[dict]) -> bool:
         """It waited on the box. Counted until it arrived: waiting here for other questions is not being offline."""
         at = (job or {}).get("recorded_at")
         return bool(at) and datetime.fromisoformat(job["created"]).timestamp() - at >= LATE_AFTER_S
@@ -217,7 +221,7 @@ class Pipeline:
     def _gather(self, ids: list[str]) -> None:
         """Adds what else the same box is sending late. Ends at once when somebody asks who is waiting for the answer."""
         first = self.jobs.load(ids[0])
-        if not self._late(first) or is_done(first):
+        if not self.late(first) or is_done(first):
             return
         end = time.monotonic() + GATHER_MAX_S
         while (left := min(GATHER_S, end - time.monotonic())) > 0:
@@ -226,7 +230,7 @@ class Pipeline:
             except queue.Empty:
                 return
             job = self.jobs.load(job_id)
-            if not self._late(job) or any(job.get(k) != first.get(k) for k in ("source", "device")):
+            if not self.late(job) or any(job.get(k) != first.get(k) for k in ("source", "device")):
                 self._next = job_id
                 return
             ids.append(job_id)
@@ -548,7 +552,7 @@ class Pipeline:
         waiting = None if follow_up else self.interruptions.take()   # an earlier interruption whose recording had failed
         if missed := self._missed(job.get("cut"), job.get("about")) or self._missed(waiting, job.get("about")):
             notes.append(self.lang.interrupted_note(self.owner.called, missed))
-        if self._late(job):
+        if self.late(job):
             notes.append(self.lang.late_note(self.owner.called, self._recorded(job), datetime.now().astimezone().date()))
         if who == "short" and self.voices.mode == "on":
             notes.insert(0, self.lang.UNVERIFIED)

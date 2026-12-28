@@ -117,6 +117,10 @@ def missed_recordings(times, today) -> str:
     return f"I could not understand {'one recording' if len(times) == 1 else many + ' recordings'} {where}."
 
 
+def recordings_arrived(count, minutes) -> str:
+    return f"{count} recordings have arrived. I will get back to you in about {'a minute' if minutes == 1 else f'{minutes} minutes'}."
+
+
 def interrupted_note(name, missed) -> str:
     """The owner cut the last answer short and has not heard `missed`."""
     return (f"[Kiste: {name} interrupted the reading of your last answer with this new message. "

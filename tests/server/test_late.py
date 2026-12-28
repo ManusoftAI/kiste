@@ -8,7 +8,7 @@ import pytest
 
 from kiste import pipeline
 from kiste.contracts import BrainError
-from kiste.lang import de
+from kiste.lang import de, en
 
 KIDS, REJECT = {"who": "kids"}, {"who": "reject"}
 
@@ -139,6 +139,111 @@ def test_uploads_one_after_the_other(w):
     assert len(w.calls) == 1 and [j.get("answered_in") for j in jobs] == [None, ids[0], ids[0]]
     n = c.get(f"/api/jobs/{ids[1]}/next?after=0&wait=5").json()
     assert (n["ready"], n["more"], n["text"], n["url"]) == ("no", "no", "", ""), "the box goes on without a sound"
+
+
+# ------------------------------------------------------------------ "they have arrived, I will be back in 8 minutes"
+
+@pytest.fixture
+def box(w):
+    from fastapi.testclient import TestClient
+    from kiste.api import create_app
+    c = TestClient(create_app(w.server), headers={"Authorization": "Bearer t"})
+    return lambda device="a": c.post("/api/box/arrived", params={"device": device})
+
+
+def test_arrived_says_how_many_and_how_long(w, box):
+    for n in range(24):
+        late(w, f"Idee {n}")
+    r = box().json()
+    assert r["recordings"] == 24 and 420 <= r["seconds"] <= 540   # measured on 2026-12-28: 485 s
+    assert r["text"] == "24 Aufnahmen sind angekommen. Ich melde mich in etwa 8 Minuten."
+    job = w.jobs.load(r["job"])
+    assert (job["status"], job["answer"]) == ("done", r["text"]) and (w.jobs.dir(r["job"]) / job["audio"]).exists()
+    assert not w.calls, "costs no question"
+
+
+def test_arrived_is_played_like_an_answer(w, box):
+    from fastapi.testclient import TestClient
+    from kiste.api import create_app
+    late(w, "Einkauf"), late(w, "Rezepte")
+    r = box().json()
+    c = TestClient(create_app(w.server), headers={"Authorization": "Bearer t"})
+    n = c.get(f"/api/jobs/{r['job']}/next?after=0&wait=0").json()
+    assert (n["ready"], n["more"], n["text"]) == ("yes", "no", r["text"])
+    assert c.get(n["url"], params={"format": "mp3"}).headers["content-type"] == "audio/mpeg"
+    listed = {j["id"]: j["source"] for j in c.get("/api/jobs?brief=1&device=a").json()}
+    assert listed[r["job"]] != "box", "the box would take it for a missed answer and say it again"
+
+
+@pytest.mark.parametrize("others", [
+    [], [dict(minutes=1)], [dict(device="b")], [dict(status="done")], [dict(source="phone")]],
+    ids=["single", "just now", "other box", "finished", "phone"])
+def test_arrived_only_with_several_that_wait(w, box, others):
+    late(w, "Einkauf")
+    for fields in others:
+        late(w, "Rezepte", **fields)
+    assert box().json() == {"recordings": 1} and not w.spoken
+
+
+def test_arrived_needs_the_token(w):
+    from fastapi.testclient import TestClient
+    from kiste.api import create_app
+    assert TestClient(create_app(w.server)).post("/api/box/arrived").status_code == 401
+
+
+def test_arrived_without_a_voice_still_tells_the_time(w, box):
+    """The box stays awake for it, even if it cannot say why."""
+    late(w, "Einkauf"), late(w, "Rezepte")
+    w.mute = ("angekommen",)
+    r = box()
+    assert r.status_code == 200 and r.json()["recordings"] == 2 and r.json()["seconds"] > 0 and "job" not in r.json()
+
+
+def test_time_is_learned_from_what_it_took(tmp_path):
+    from kiste.arrivals import Arrivals
+
+    def new():
+        return Arrivals(None, None, de, tmp_path / "late-times.json")
+    a, usual = new(), new().seconds(10)
+    a.learn(10, usual * 3)
+    assert a.seconds(10) < usual * 3, "one slow answer is no reason to believe it"
+    for _ in range(4):
+        a.learn(5, a.model(5) * 3)
+    assert a.seconds(10) == pytest.approx(usual * 3, rel=0.01) == new().seconds(10), "also after a restart"
+    for _ in range(9):
+        a.learn(2, 100000)
+    assert a.seconds(2) <= a.model(2) * 6
+    (tmp_path / "late-times.json").write_text("{broken")
+    assert new().seconds(10) == usual
+
+
+def test_pipeline_reports_how_long_it_took(w):
+    took = []
+    w.pipeline.took = lambda n, seconds: took.append((n, seconds))
+    run(w, late(w, "Einkauf", 40), late(w, "Rezepte", 20))
+    assert [n for n, _ in took] == [2] and 0.3 <= took[0][1] < 20
+    run(w, late(w, "Allein"))
+    w.error, w.answer = BrainError("limit", "weg"), []
+    run(w, late(w, "Einkauf", 40), late(w, "Rezepte", 20))
+    assert len(took) == 1, "a single one and a failure say nothing about the time"
+
+
+@pytest.mark.parametrize("lang,one,many", [
+    (de, "3 Aufnahmen sind angekommen. Ich melde mich in etwa einer Minute.", "in etwa 5 Minuten."),
+    (en, "3 recordings have arrived. I will get back to you in about a minute.", "in about 5 minutes.")], ids=["de", "en"])
+def test_arrived_in_words(lang, one, many):
+    assert lang.recordings_arrived(3, 1) == one and lang.recordings_arrived(12, 5).endswith(many)
+
+
+def test_brief_list_names_the_one_with_the_answer(w):
+    """Those without an answer of their own must not count as "answers are waiting" on the box."""
+    from fastapi.testclient import TestClient
+    from kiste.api import create_app
+    a, b = run(w, late(w, "Einkauf planen", 40), late(w, "Zwei Rezepte", 20))
+    c = TestClient(create_app(w.server), headers={"Authorization": "Bearer t"})
+    jobs = {j["id"]: j for j in c.get("/api/jobs?brief=1&device=a").json()}
+    assert jobs[b["id"]]["answered_in"] == a["id"] and "answered_in" not in jobs[a["id"]]
+    assert not {"timings", "speaker", "session_id"} & set(jobs[a["id"]]), "small: the box reads 40 of them"
 
 
 def test_reminder_that_was_misheard():

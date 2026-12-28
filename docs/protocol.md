@@ -80,7 +80,7 @@ With `source=box`, `answer` is always empty here and `transcript` has at most 50
 
 | Call | |
 |---|---|
-| `GET /api/jobs?since=<ISO time>&limit=20&brief=1&device=<name>` | jobs changed since then, newest last, at most 200. Any time zone; without one it is UTC. `brief` leaves the texts out, `device` what other devices have asked. To catch up on answers after a break |
+| `GET /api/jobs?since=<ISO time>&limit=20&brief=1&device=<name>` | jobs changed since then, newest last, at most 200. Any time zone; without one it is UTC. `brief` leaves texts and details out, `device` what other devices have asked. `answered_in` names the job that has the answer, if this one was answered together with others. To catch up on answers after a break |
 | `POST /api/conversation/new` | the next question starts a new conversation |
 | `GET /api/box/usage` | quotas of the language model, shape: `usage_shape()` in [`contracts.py`](../kiste/contracts.py) |
 | `GET /health` | `{"ok": true, "queue": 0}` |
@@ -93,6 +93,7 @@ For a device that updates itself like the box:
 |---|---|
 | `GET /api/box/firmware?version=…&ip=…&reset=…` | `{"version", "size", "sha256"}` of the newest firmware, no `version` if there is none. In both cases `tz`, the time zone of the server for the clock of the box, as in `CET-1CEST,M3.5.0,M10.5.0/3`. With `config=1` also `config`, what is set under `[box]` in `config/kiste.toml`, as in `{"sleep_after": 30}`: whole numbers, and what is missing has its default |
 | `GET /api/box/firmware.bin` | the file |
+| `POST /api/box/arrived?device=…` | after sending several recordings that had been waiting: `recordings`, how many of them are being worked on. From two on also `seconds`, roughly how long the answer will take, so stay awake for it, `text`, what to tell the user, and `job`, with which you play it [like an answer](#hear-the-answer-while-it-is-being-made). Older servers answer 404 |
 | `POST /api/box/status?bat=…&mv=…&charging=…&rssi=…` | battery and signal, once a minute |
 | `POST /api/box/log?boot=…&pos=…` | new log lines as the body, at most 64 KB. The same `boot` and `pos` again is no duplicate |
 | `GET /api/box/meetings?device=…` | `{"meetings": [{"id", "t", "s", "state", "days", "title", "done"}]}`, newest first, at most 40, those of other devices left out. `t` start (Unix time, 0 = unknown), `s` seconds, `state` `arriving`, `waiting`, `writing`, `failed`, `silent`, `names` (it is open who spoke), `ready` or `gone` (deleted: with `device` they stand at the end, delete your copy and do not show it), `title` empty until there are minutes, `days` until the recording is deleted (-1 = it is gone), `done` true: written down as a whole, with title and minutes if there will be any. Your copy is no longer needed, and this is the moment to tell the user |

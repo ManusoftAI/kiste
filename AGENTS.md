@@ -80,7 +80,7 @@ box or phone ──recording──▶ api.py ─▶ voices.py ─▶ pipeline.py
 | who is answered, voice check, kids mode | `kiste/voices.py`, `speaker.py`, `kiste/profiles.py` | `tests/server/test_voices.py`, `tests/server/test_speaker.py` |
 | the way of a question, errors, order | `kiste/pipeline.py`, `kiste/jobs.py` | `tests/server/test_robust.py`, `tests/flow` |
 | something said while the brain works | `_pass_on` in `kiste/pipeline.py`, `FollowUps` in `kiste/contracts.py`, `follow_up_note` in `kiste/lang/<code>` | `tests/server/test_follow_ups.py`, `tests/flow` |
-| recordings the box sends late, one answer for all | `process_late` in `kiste/pipeline.py` | `tests/server/test_late.py` |
+| recordings the box sends late, one answer for all | `process_late` in `kiste/pipeline.py`; that they have arrived and how long it takes: `kiste/arrivals.py`, `tell_arrived` in `voice_engine.c` | `tests/server/test_late.py`, `tests/box/test_engine.c` |
 | a call of the HTTP interface | `kiste/api.py` and `docs/protocol.md` | `tests/server/test_api.py` |
 | recorded meetings: transcript, minutes, talking about them | `kiste/apps/meetings/`, on the box `MeetingApp` | `tests/server/test_meetings.py`, `test_transcript.py`, `test_minutes.py`, `test_samples.py`, `tests/box/test_meeting.c` |
 | Claude Code, Codex, other models | `kiste/adapters/brain/` | `tests/server/test_brains.py` |

@@ -289,11 +289,13 @@ def create_app(server: Server) -> FastAPI:
     @app.get("/api/jobs", dependencies=protected)
     def list_jobs(request: Request, since: str = "", limit: int = 20, brief: bool = False, device: str = ""):
         """Jobs updated after `since` (ISO time), newest last. For devices syncing answers.
-        `brief=1` leaves the texts out (the box only needs ids, times and who asked), `device` those of other devices."""
+        `brief=1` leaves texts and details out (the box only needs ids, times and who asked), `device` those of other devices."""
         out = [public(j, request) for j in jobs.recent(since, max(1, min(limit, 200)), device)]
-        if brief:
+        if brief:   # the box reads 40 of them, and has little memory
             for j in out:
                 j["transcript"] = j["answer"] = None
+                for k in ("timings", "speaker", "session_id", "error"):
+                    del j[k]
         return out
 
     # ------------------------------------------------------------------ the box itself
@@ -315,6 +317,11 @@ def create_app(server: Server) -> FastAPI:
         if not path.exists():
             raise HTTPException(404, "no firmware built")
         return FileResponse(path, media_type="application/octet-stream")
+
+    @app.post("/api/box/arrived", dependencies=protected)
+    def box_arrived(device: str = "") -> dict:
+        """The box has sent what was waiting on it: how many recordings are being worked on, and for how long."""
+        return server.arrivals.tell(re.sub(r"[^\w-]", "", device)[:40])
 
     @app.post("/api/box/status", dependencies=protected)
     def box_status(

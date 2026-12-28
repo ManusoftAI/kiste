@@ -236,6 +236,7 @@ class Language(Protocol):
     def late_note(self, name: str, when, today) -> str: ...
     def late_questions(self, name: str, questions, today) -> str: ...   # [(when, text)], asked offline, for one answer
     def missed_recordings(self, times, today) -> str: ...       # spoken: these could not be understood
+    def recordings_arrived(self, count: int, minutes: int) -> str: ...   # spoken: at least two, the answer will take about so long
     def interrupted_note(self, name: str, missed: str) -> str: ...
     def follow_up_note(self, name: str) -> str: ...             # the message after it comes while the brain works
     def with_history(self, history, text: str) -> str: ...      # for brains that take one text only

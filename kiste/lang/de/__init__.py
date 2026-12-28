@@ -123,6 +123,10 @@ def missed_recordings(times, today) -> str:
     return f"{count} von {' und '.join(clocks) if len(clocks) < 3 else 'unterwegs'} konnte ich nicht verstehen."
 
 
+def recordings_arrived(count, minutes) -> str:
+    return f"{count} Aufnahmen sind angekommen. Ich melde mich in etwa {'einer Minute' if minutes == 1 else f'{minutes} Minuten'}."
+
+
 def interrupted_note(name, missed) -> str:
     """The owner cut the last answer short and has not heard `missed`."""
     return (f"[Kiste: {name} hat deine vorige Antwort beim Vorlesen mit dieser neuen Nachricht unterbrochen. "

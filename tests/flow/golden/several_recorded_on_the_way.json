@@ -155,6 +155,7 @@
    "updated": "<volatile>",
    "who": "owner"
   },
+  "late-times.json": "file",
   "state.json": {
    "last_used": "<volatile>",
    "session_id": "<id5>"

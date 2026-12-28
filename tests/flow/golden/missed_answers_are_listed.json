@@ -326,27 +326,11 @@
      "audio_url": "<server>/api/jobs/<id1>/audio",
      "created": "<volatile>",
      "done": true,
-     "error": null,
      "id": "<id1>",
      "parts": 1,
      "ready": "yes",
-     "session_id": "<id2>",
      "source": "box",
-     "speaker": {
-      "failed": false,
-      "ok": true,
-      "score": 0.85,
-      "seconds": 2.0,
-      "short": false
-     },
      "status": "done",
-     "timings": [
-      "claude",
-      "first_audio",
-      "speaker",
-      "stt",
-      "tts"
-     ],
      "transcript": null,
      "updated": "<volatile>",
      "who": "owner"
@@ -356,25 +340,11 @@
      "audio_url": "<server>/api/jobs/<id3>/audio",
      "created": "<volatile>",
      "done": true,
-     "error": null,
      "id": "<id3>",
      "parts": 1,
      "ready": "yes",
-     "session_id": null,
      "source": "box",
-     "speaker": {
-      "failed": false,
-      "ok": false,
-      "score": 0.1,
-      "seconds": 2.0,
-      "short": false
-     },
      "status": "done",
-     "timings": [
-      "claude",
-      "speaker",
-      "stt"
-     ],
      "transcript": null,
      "updated": "<volatile>",
      "who": "kids"

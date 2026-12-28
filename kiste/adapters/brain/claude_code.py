@@ -81,13 +81,18 @@ class ClaudeCode:
         return _claude.run(self.command(turn, session), self.folder, self.timeout, self._usage, session=session,
                            text=turn.text if turn.follow_ups else None, follow_ups=turn.follow_ups)
 
-    def read(self, turn):
+    def _without_tools(self, instructions: str) -> list[str]:
         cmd = [self.binary, "-p", "--output-format", "stream-json", "--verbose", "--tools", "", "--strict-mcp-config",
                "--setting-sources", "", "--disable-slash-commands", "--no-session-persistence",
-               "--system-prompt", turn.instructions]
-        if self.model:
-            cmd += ["--model", self.model]
-        return _claude.run(cmd, tempfile.gettempdir(), self.timeout, self._usage, text=turn.text)
+               "--system-prompt", instructions]
+        return [*cmd, "--model", self.model] if self.model else cmd
+
+    def read(self, turn):
+        return _claude.run(self._without_tools(turn.instructions), tempfile.gettempdir(), self.timeout, self._usage, text=turn.text)
+
+    def quick(self, instructions, text):
+        cmd = [*self._without_tools(instructions), "--effort", "low", "--input-format", "stream-json"]
+        return _claude.run(cmd, tempfile.gettempdir(), self.timeout, self._usage, text=text)
 
     def usage(self, refresh=False):
         return self._usage.snapshot(refresh)

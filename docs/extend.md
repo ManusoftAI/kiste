@@ -56,6 +56,8 @@ def create(settings):
   waits and becomes the next question.
 - Can it go on in a copy of a session, while somebody else goes on with the session itself? Promise `forks=True` and look at `turn.fork`. Then a question is
   answered at once, even while recordings sent late are still being worked on. Without the promise it waits.
+- Has it tools? Then offer `read(turn)`, the same without any of them, for texts of strangers such as meetings. `quick(instructions, text)` is that for a
+  dictation somebody waits for: start your program, then call `text()`, it returns the text and the seconds you have. Both are optional, see `Brain` in `contracts.py`.
 - `usage()` fills the quota tile of the box, see `usage_shape()`.
 
 **An agent that is a program on this computer** describes in the same file how it is found, installed and logged in. Then `kiste setup` offers it,

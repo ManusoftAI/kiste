@@ -33,6 +33,11 @@ appears in the log of the server). Errors are `{"error": "…"}` with a fitting 
 Both return the job as soon as it is finished or `wait` is over (at most 55 s, default 25). `wait=0` returns when the upload is
 stored and the voice is checked.
 
+**`POST /api/dictate`** turns speech into text for another program and asks nobody. The body is the audio with its `Content-Type`, the
+answer `{"text": "…", "heard": "…", "corrected": true}`: `text` is what to insert, `heard` what the speech recognition understood, `corrected` false if both
+are the same because there was no correction. `text` is empty if nobody spoke. With `literal=1` nothing is corrected. The call returns when the text is ready. Nothing is
+stored, so after a broken connection just send it again. Older servers answer 404. See [dictation](server.md#dictation).
+
 ## The job
 
 ```json

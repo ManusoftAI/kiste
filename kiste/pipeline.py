@@ -10,6 +10,7 @@ from collections import deque
 from contextlib import closing, contextmanager
 from dataclasses import replace
 from datetime import datetime
+from pathlib import Path
 from typing import Callable, Optional, Sequence
 
 from .commands import BOX, CAN_DO, command, other_server
@@ -503,9 +504,12 @@ class Pipeline:
             raise Spoken(str(e.args[0]) if e.args else self.owner.failed)
         return replace(self.owner, memory=topic.memory, instructions=self.owner.instructions + topic.instructions + "\n"), topic.play
 
-    def _listen(self, job: dict) -> str:
+    def hear(self, recording: Path) -> str:
         with self._ears:
-            text = self.stt.transcribe(self.jobs.dir(job["id"]) / job["input"], self.lang.CODE)
+            return self.stt.transcribe(recording, self.lang.CODE)
+
+    def _listen(self, job: dict) -> str:
+        text = self.hear(self.jobs.dir(job["id"]) / job["input"])
         return self.lang.MISHEARD_NAME.sub(r"\g<1>Kiste", text, count=1)
 
     def _words(self, job: dict, profile: Profile, timings: dict) -> str:

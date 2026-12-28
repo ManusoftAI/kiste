@@ -166,6 +166,9 @@ class Brain(Protocol):
     # Optional:
     #   read(turn) -> Iterator[Event]      like ask, but without any tool, file or memory: for texts of strangers, who must
     #                                      not get anything done. Only needed if the brain has tools or the web
+    #   quick(instructions, text) -> Iterator[Event]   like read, for a short text somebody waits for: think as little as possible.
+    #                                      text() returns the text and how many seconds there are for it, but only when the text
+    #                                      is known. Start before that whatever takes time. It raises if there is none after all
     #   ready() -> bool                    False = not set up (a token is missing ...); the profile is switched off
     #   usage(refresh: bool) -> dict       quotas for the display, shape: see usage_shape() below
 

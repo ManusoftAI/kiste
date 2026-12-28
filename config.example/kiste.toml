@@ -22,6 +22,9 @@
                               # false, or with another brain: it waits until the answer before is finished
 # follow_up_reply = true      # confirm that at once: "Got it, I pass it on."
 
+[dictation]
+# correct = true              # the brain corrects what was heard wrong before the text is inserted. It uses the quota like a short question
+
 [speaker]
 # check = "on"                # not set = on once you have said "Learn my voice"; off = everybody, log = only measure
 # min = 0.4                   # similarity from which on it is you

@@ -62,6 +62,18 @@ are left out.
 
 If a word is still wrong, try the way it is spoken in a line of its own, or a longer form ("Home Assistant" instead of "Home").
 
+## Dictation
+
+`kiste/dictation.py`, for programs that insert what you say where the cursor stands, such as the app for the computer. It is no question: no answer,
+no job, no recording is kept, and the conversation does not know of it.
+
+- **Corrected by the brain:** words that were heard wrong, punctuation, "um", and what you take back yourself ("on Tuesday, no, Wednesday"). It gets the words
+  of `config/words.txt`, but no tools, and is told to write down questions and instructions instead of following them.
+- **It has little time:** 3 seconds, longer texts a little more. If it takes longer, fails or returns something quite different, you get the text as it was
+  heard. Claude Code is started while the speech recognition is still at work, which hides most of its start.
+- **Which brains can do it:** Claude Code and the OpenAI-compatible ones. With Codex the text stays as it was heard, since it cannot be asked without its tools.
+- `correct = false` under `[dictation]` switches the correction off.
+
 ## Meetings
 
 What the box has recorded arrives in `data/meetings/<id>/`. As soon as it is complete and nobody waits for an answer, the

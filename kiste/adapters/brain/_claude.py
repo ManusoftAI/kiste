@@ -32,15 +32,24 @@ def message(text: str) -> str:
 
 def run(cmd: list[str], cwd: str, timeout: float, usage: "Usage", env: Optional[dict] = None,
         on_kill: Optional[Callable[[], None]] = None, session: Optional[str] = None,
-        text: Optional[str] = None, follow_ups: Optional[FollowUps] = None) -> Iterator[Event]:
+        text: str | Callable[[], tuple[str, float]] | None = None, follow_ups: Optional[FollowUps] = None) -> Iterator[Event]:
     """Run `claude -p --output-format stream-json`. Every text it writes, also before tool calls, is yielded as it
     arrives. `on_kill` runs first when the program has to be stopped.
-    With `follow_ups`, `text` and what is said later go in as messages. Claude Code reads them between two steps of its work."""
+    With `follow_ups`, `text` and what is said later go in as messages. Claude Code reads them between two steps of its work.
+    A `text` that is not known yet also goes in as a message, with its own time: see `quick` in contracts.py."""
     texts: list[str] = []
     result = None
+    later = text if callable(text) else None
     if follow_ups:
         text = message(text or "")
-    with AgentProcess(cmd, cwd, timeout, env, on_kill, text, keep_open=follow_ups is not None) as agent:
+    with AgentProcess(cmd, cwd, timeout, env, on_kill, None if later else text, keep_open=bool(later or follow_ups)) as agent:
+        if later:
+            known, agent.timeout = later()
+            try:
+                agent.send(message(known))
+            except (OSError, ValueError):   # it has ended already: its output says why
+                pass
+            agent.end_input()
         for ev in agent:
             if follow_ups and ev.get("type") == "system" and ev.get("subtype") == "init":   # not before: the session may be gone
                 if result is None:

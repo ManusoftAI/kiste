@@ -4,6 +4,7 @@ from __future__ import annotations
 import hmac
 import re
 import shutil
+import tempfile
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -104,20 +105,24 @@ def create_app(server: Server) -> FastAPI:
             await anyio.to_thread.run_sync(voices.classify_upload, id)
         return id, await wait_for(id, wait)
 
+    async def store(dest: Path, chunks: AsyncIterator[bytes], empty: str) -> None:
+        size = 0
+        with dest.open("wb") as f:
+            async for chunk in chunks:
+                size += len(chunk)
+                if size > MAX_UPLOAD:
+                    raise HTTPException(413, "audio too large")
+                f.write(chunk)
+        if size == 0:
+            raise HTTPException(400, empty)
+
     async def receive(job_id: str, ext: str, chunks: AsyncIterator[bytes], empty: str) -> str:
         """Store the recording, returns its file name."""
         d = jobs.dir(job_id)
         d.mkdir(parents=True, exist_ok=True)
-        dest, size = d / f"input{ext}", 0
+        dest = d / f"input{ext}"
         try:
-            with dest.open("wb") as f:
-                async for chunk in chunks:
-                    size += len(chunk)
-                    if size > MAX_UPLOAD:
-                        raise HTTPException(413, "audio too large")
-                    f.write(chunk)
-            if size == 0:
-                raise HTTPException(400, empty)
+            await store(dest, chunks, empty)
         except BaseException:   # also when the connection breaks off: half a recording belongs to nobody
             if not jobs.load(job_id):
                 shutil.rmtree(d, ignore_errors=True)
@@ -240,6 +245,15 @@ def create_app(server: Server) -> FastAPI:
         else:
             job["input"] = await receive(job_id, AUDIO_EXT.get(ctype, ".m4a"), request.stream(), "empty body")
         return await run(job, wait, request)
+
+    @app.post("/api/dictate", dependencies=protected)
+    async def dictate(request: Request, literal: str = Query(default="")) -> dict:
+        """The body is a recording, the answer its text, corrected by the brain. No job, and nothing is kept."""
+        ctype = request.headers.get("content-type", "").split(";")[0].strip().lower()
+        with tempfile.TemporaryDirectory(prefix="kiste-") as folder:
+            recording = Path(folder) / f"input{AUDIO_EXT.get(ctype, '.wav')}"
+            await store(recording, request.stream(), "empty body")
+            return await anyio.to_thread.run_sync(server.dictation.write, recording, yes(literal), limiter=waiting)
 
     @app.post("/api/conversation/new", dependencies=protected)
     def new_conversation():

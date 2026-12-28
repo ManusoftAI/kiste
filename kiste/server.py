@@ -10,6 +10,7 @@ from .arrivals import Arrivals
 from .box import Box, settings_for_box
 from .contracts import BrainError, Say, Turn, usage_shape
 from .conversation import HistoryMemory, Interruptions, SessionMemory
+from .dictation import Dictation
 from .jobs import Jobs
 from .lesson import Lesson
 from .lexicon import Lexicon
@@ -18,6 +19,7 @@ from .profiles import Diary, KidsSwitch, Profile
 from .settings import BRAIN, KIDS_BRAIN, ROOT, Settings
 from .speech import Voice
 from .voices import FOREIGN, VoiceCheck
+from .words import WordList
 
 log = logging.getLogger("kiste")
 
@@ -47,6 +49,8 @@ class Server:
                                  s.on("owner.follow_ups", True), s.on("owner.follow_up_reply", True))
         self.arrivals = Arrivals(self.jobs, self.voice, self.lang, s.data / "late-times.json", self.pipeline.late)
         self.pipeline.took = self.arrivals.learn
+        self.dictation = Dictation(self.pipeline.hear, self._quick() if s.on("dictation.correct", True) else None,
+                                   WordList(s.config / "words.txt"))
         self._memories: dict[Path, object] = {}
         self.apps = apps.load(self._host)
         self.box = Box(s.data, s.path("firmware_dir", s.root / "box/dist"),
@@ -129,6 +133,14 @@ class Server:
         brain = self.owner.brain
         can = brain.capabilities
         return getattr(brain, "read", None) or (None if can.tools or can.web else brain.ask)
+
+    def _quick(self):
+        """The brain for a short text somebody waits for, see `quick` in contracts.py. None = it cannot promise to do nothing else."""
+        brain, reader = self.owner.brain, self._reader()
+
+        def as_always(instructions, text):
+            yield from reader(Turn(text()[0], instructions))
+        return getattr(brain, "quick", None) or (as_always if reader else None)
 
     def _think(self, instructions: str, text: str) -> str:
         if not self.owner.could_run():

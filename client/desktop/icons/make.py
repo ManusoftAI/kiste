@@ -31,7 +31,8 @@ def word(img, middle, width, color=WORD, dot=DOT, thick=1.0):
 
 
 def app(size, plate=824 / 1024):
-    """Black tile with round corners. The Mac wants it smaller than the picture and puts an edge of light around it by itself."""
+    """Black tile with round corners. The Mac wants exactly this size and shape: anything else it shrinks and puts on a grey plate,
+    and only in some sizes, so look at all of them."""
     k = max(3, 512 // size)
     n = size * k
     small = size <= 32   # there the lines would be thinner than a pixel

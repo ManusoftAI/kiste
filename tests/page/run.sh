@@ -26,9 +26,13 @@ export ASAN_OPTIONS=detect_leaks=0
 python3 "$HERE/server.py" "$OUT/page" "$C/box_service/setup.html" > "$OUT/port" &
 SERVER=$!
 for _ in $(seq 50); do [ -s "$OUT/port" ] && break; sleep 0.1; done
+# All three at once
 in_docker -e PORT="$(cat "$OUT/port")" -v "$HERE/page.mjs:/work/page.mjs:ro" -v "$CACHE/node_modules:/work/node_modules:ro" -w /work \
-  "$IMAGE" timeout 60 node page.mjs
+  "$IMAGE" timeout 60 node page.mjs & RUNS=($!)
 in_docker ${SHOT:+-e SHOT=/shot -v "$SHOT:/shot"} -v "$HERE/phone.mjs:/work/phone.mjs:ro" -v "$HERE/../../kiste/phone.html:/work/phone.html:ro" \
-  -v "$CACHE/node_modules:/work/node_modules:ro" -w /work "$IMAGE" timeout 60 node phone.mjs
+  -v "$CACHE/node_modules:/work/node_modules:ro" -w /work "$IMAGE" timeout 60 node phone.mjs & RUNS+=($!)
 in_docker ${SHOT:+-e SHOT=/shot -v "$SHOT:/shot"} -v "$HERE/client.mjs:/work/client.mjs:ro" -v "$HERE/../../client/desktop/ui:/ui:ro" \
-  -v "$CACHE/node_modules:/work/node_modules:ro" -w /work "$IMAGE" timeout 60 node client.mjs
+  -v "$CACHE/node_modules:/work/node_modules:ro" -w /work "$IMAGE" timeout 120 node client.mjs & RUNS+=($!)
+FAILED=0
+for run in "${RUNS[@]}"; do wait "$run" || FAILED=1; done
+exit $FAILED

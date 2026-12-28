@@ -50,7 +50,7 @@ function pretend(base) {   // runs in the page: what main.rs does
   window.news = v => heard.news(v);
 }
 
-for (const locale of ["de-DE", "en-US"]) {
+await Promise.all(["de-DE", "en-US"].map(async locale => {
   const p = await b.newPage({viewport: {width: 480, height: 480}, locale, userAgent: "Mac"}), lang = locale.slice(0, 2);
   p.setDefaultTimeout(3000);
   p.on("pageerror", e => { throw e; });
@@ -251,6 +251,6 @@ for (const locale of ["de-DE", "en-US"]) {
   for (let i = 0; i < 2; i++) await p.keyboard.press("Escape");
   assert(await p.isHidden("#settings"));
   await p.close();
-}
+}));
 await b.close();
 console.log("Window of the app: ok");

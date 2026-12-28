@@ -32,7 +32,7 @@ No trademark rights are granted (section 7(e) of the license). Versions up to 0.
 - `box/firmware` started from Waveshare's factory firmware for the ESP32-S3-Touch-AMOLED-2.16, Copyright 2026 Waveshare,
   [Apache License 2.0](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-2.16), and has been changed a lot since.
   Files with their own license header keep that license.
-- Fonts: Montserrat (SIL Open Font License 1.1), DejaVu Sans Mono (Bitstream Vera license),
-  Font Awesome 5 Free (icons in the font files, SIL Open Font License 1.1),
+- Fonts: Montserrat ([SIL Open Font License 1.1](client/desktop/ui/montserrat-LICENSE.txt)), DejaVu Sans Mono (Bitstream Vera license),
+  Font Awesome 5 Free (icons in the font files and in the window of the app, SIL Open Font License 1.1),
   Inter in `docs/manual` ([SIL Open Font License 1.1](docs/manual/inter-LICENSE.txt)).
 - Libraries, speech models and voices are downloaded when you build or install, and have their own licenses. Piper is GPL-3.0.

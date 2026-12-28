@@ -8,9 +8,9 @@ let view = {state: "ready", answer: []}, shown = "";
 // ---------------------------------------------------------------- the four looks of the box: button, listen, think, text
 
 const LOOKS = {
-  button: ["open", "mute", "ball", "state", "hint"],
+  button: ["open", "where", "mute", "ball", "state", "hint"],
   listen: ["wave", "state", "hint"],
-  think: ["open", "mute", "think", "text", "state", "hint"],
+  think: ["open", "where", "mute", "think", "text", "state", "hint"],
   text: ["text", "hint", "bar"],
 };
 
@@ -40,7 +40,7 @@ function show(v) {
   view = v;
   const now = look(v), [state, hint] = words(v);
   $("talk").dataset.look = now;
-  for (const e of $("talk").children) e.classList.toggle("on", e.id === "drag" || LOOKS[now].includes(e.id) || (e.id === "again" && v.unsent && now === "button"));
+  for (const e of $("talk").children) e.classList.toggle("on", e.id === "drag" || (LOOKS[now].includes(e.id) && (e.id !== "where" || servers.length > 1)) || (e.id === "again" && v.unsent && now === "button"));
   $("state").textContent = state;
   $("hint").textContent = v.new && now !== "listen" ? L.newHint : hint;
   for (const id of ["mute", "mute2"]) {
@@ -135,7 +135,8 @@ addEventListener("pointerup", release);
 addEventListener("blur", release);
 addEventListener("keydown", e => {
   if (!$("settings").hidden) {
-    if (e.key === "Escape" && !wanted) close();
+    if (wanted) new_key(e);
+    else if (e.key === "Escape") $("back").click();
     return;
   }
   if (e.code === "Space") {
@@ -154,95 +155,202 @@ $("pause").onclick = () => act("pause");
 $("again").onclick = () => act("again");
 addEventListener("contextmenu", e => { if (!getSelection().toString()) e.preventDefault(); });
 
-// ---------------------------------------------------------------- settings
+// ---------------------------------------------------------------- settings: tiles, and behind each one a page
 
+let page = null, p = null, servers = [], active = 0;   // page: the open one, a function that draws it
 let wanted = false;   // the next keys are the new shortcut
+const PLACES = ["home", "work", "cloud", "other"];
 const NAMES = mac ? {Control: "⌃", Alt: "⌥", Shift: "⇧", Super: "⌘"} : {Control: "Ctrl", Super: "Win"};
 const nice = keys => keys.split("+").map(k => NAMES[k] || k.replace(/^(Key|Digit)/, "")).join(mac ? " " : " + ");
+const say = e => (L.errors[e] || L.error).replace("\n", ". ");
 
-function result(text, good) {
-  $("result").textContent = text;
-  $("result").className = good ? "good" : text ? "bad" : "";
+function el(tag, props = {}, ...children) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) k in e ? e[k] = v : e.setAttribute(k, v);
+  e.append(...children.filter(Boolean));
+  return e;
 }
 
-function fill(select, devices, chosen) {
-  const option = (value, text) => Object.assign(document.createElement("option"), {value, textContent: text});
-  select.replaceChildren(option("", L.system), ...devices.map(([id, name]) => option(id, name)));
-  select.value = devices.some(([id]) => id === chosen) ? chosen : "";
+function symbol(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("href", "#i-" + name);
+  svg.append(use);
+  return svg;
 }
 
-async function settings() {
-  invoke("room", {settings: true});
+const square = (name, i) => el("span", {className: "icon", style: `--i: var(--p${i % 4})`}, symbol(name));
+const line = (className, textContent) => el("p", {className, textContent});
+const button = (textContent, onclick, main) => el("button", {className: main ? "do main" : "do", textContent, onclick});
+
+function item(name, {icon, detail, onclick, end, on}) {
+  const e = el("button", {className: "item", onclick}, icon, el("div", {}, line("name", name), detail), end);
+  if (on !== undefined) e.ariaChecked = on;
+  return e;
+}
+
+function draw(title, back, ...content) {
+  $("title").textContent = title;
+  $("back").onclick = back;
+  $("page").replaceChildren(...content.filter(Boolean));
+  $("page").scrollTop = 0;
+}
+
+function go(to, ...with_) {
+  wanted = false;
+  page = to;
+  return to(...with_);
+}
+
+const local = url => /^https?:\/\/(localhost|127\.|\[::1\])/.test(url);
+const called = s => s.name || (local(s.url) ? L.here : L.places[s.place] || L.places.other);
+
+async function load() {
+  [servers, active] = await invoke("servers");
+  icon("where", servers[active]?.place || "other");
+  show(view);
+}
+
+async function settings(first = home) {
   $("settings").hidden = false;
-  result("", false);
-  const p = await invoke("page");
-  $("server").textContent = p.server || L.connectHint;
-  fill($("mics"), p.microphones, p.devices.microphone);
-  fill($("speakers"), p.speakers, p.devices.speaker);
-  $("keys").textContent = nice(p.shortcut);
-  $("keys").dataset.keys = p.shortcut;
-  $("auto").checked = p.autostart;
-  $("version").textContent = "Kiste " + p.version;
+  go(first);
+  const news = await invoke("page");   // looks for microphones, that takes a moment
+  p = news;
+  if (page === home) home();
 }
 
 function close() {
   $("settings").hidden = true;
-  invoke("room", {settings: false});
-  $("link").value = "";
+  $("page").replaceChildren();   // a pasted connection does not stay there
+  page = null;
 }
 
-$("open").onclick = settings;
-$("close").onclick = close;
-$("connect").onclick = async () => {
-  $("connect").disabled = true;
-  try {
-    $("server").textContent = await invoke("connect", {text: $("link").value});
-    $("link").value = "";
-    result(L.connected, true);
-  } catch (e) {
-    result((L.errors[e] || L.error).replace("\n", ". "), false);
-  }
-  $("connect").disabled = false;
-};
-$("link").onkeydown = e => { if (e.key === "Enter") $("connect").click(); };
-$("mics").onchange = $("speakers").onchange = () => invoke("choose", {devices: {microphone: $("mics").value || null, speaker: $("speakers").value || null}});
-$("auto").onchange = async e => { e.target.checked = await invoke("autostart", {on: e.target.checked}); };
-$("keys").onclick = () => {
-  wanted = true;
-  $("keys").textContent = L.press;
-  $("keys").classList.add("wait");
-};
-$("keys").onblur = () => done($("keys").dataset.keys);
-$("keys").onkeydown = async e => {
-  if (!wanted) return;
+function home() {
+  const device = (list, id) => (list.find(d => d[0] === id) || [])[1] || L.system;
+  const tiles = [
+    [servers[active]?.place || "other", L.server, servers[active] ? called(servers[active]) : L.none, choose],
+    ["mic", L.microphone, p && device(p.microphones, p.devices.microphone), () => sounds("microphone")],
+    ["loud", L.speaker, p && device(p.speakers, p.devices.speaker), () => sounds("speaker")],
+    ["keyboard", L.key, p && nice(p.shortcut), key],
+    ["window", L.window, p && (p.on_top ? L.onTopShort : L.normal), windows],
+    ["info", L.about, p && "Kiste " + p.version, about],
+  ];
+  draw(L.settings, close, el("div", {className: "tiles"}, ...tiles.map(([symbol, name, detail, to], i) =>
+    el("button", {className: "tile", onclick: () => (p || to === choose) && go(to)}, square(symbol, i), el("div", {}, line("name", name), line("detail", detail || "…"))))));
+}
+
+function choose() {
+  const rows = servers.map((s, i) => {
+    const state = line("detail", L.checking), pen = el("span", {className: "pen", role: "button", ariaLabel: L.name}, symbol("pen"));
+    pen.onclick = e => { e.stopPropagation(); go(edit, i); };
+    invoke("reachable", {at: i}).then(ok => {
+      state.textContent = ok ? L.reachable : L.unreachable;
+      state.classList.add(ok ? "good" : "bad");
+    });
+    const row = item(called(s), {icon: square(s.place, i), detail: state, end: pen, on: i === active, onclick: async () => {
+      await invoke("use_server", {at: i});
+      await load();
+      if (page === choose) close();
+    }});
+    if (i === active) row.insertBefore(symbol("ok"), pen);
+    return row;
+  });
+  draw(L.server, () => go(home), ...rows, item(L.add, {icon: square("plus", servers.length), onclick: () => go(edit)}));
+}
+
+function edit(at) {
+  const s = servers[at];
+  let place = s ? s.place : servers.length ? "other" : "home";
+  const link = el("input", {type: "password", autocomplete: "off", spellcheck: false, placeholder: s ? L.keep : L.paste});
+  const name = el("input", {maxLength: 20, spellcheck: false, value: s ? s.name : ""});
+  const note = line("note", s ? s.url : L.linkHint);
+  const places = el("div", {className: "places"}, ...PLACES.map(v => el("button", {title: L.places[v], ariaLabel: L.places[v], onclick: () => { place = v; mark(); }}, symbol(v))));
+  const label = line("label", "");
+  const mark = () => {
+    [...places.children].forEach((b, i) => b.ariaChecked = PLACES[i] === place);
+    label.textContent = `${L.place} ${L.places[place]}`;
+    name.placeholder = s && local(s.url) ? L.here : L.places[place];
+  };
+  const save = button(s ? L.save : L.connect, async () => {
+    save.disabled = true;
+    note.className = "note";
+    note.textContent = L.testing;
+    try {
+      await invoke("set_server", {at: s ? at : null, name: name.value, place, text: link.value});
+      await load();
+      if (note.isConnected) go(choose);
+    } catch (e) {
+      note.textContent = say(e);
+      note.classList.add("bad");
+    }
+    save.disabled = false;
+  }, true);
+  link.onkeydown = name.onkeydown = e => { if (e.key === "Enter") save.click(); };
+  mark();
+  draw(s ? called(s) : L.add, () => go(choose), line("label", L.link), link, note, line("label", L.name), name, label, places,
+    el("div", {className: "pair"}, s && button(L.remove, () => go(remove, at)), save));
+  if (!s) link.focus();
+}
+
+function remove(at) {
+  const back = () => go(edit, at);
+  draw(L.removeAsk, back, line("name", called(servers[at])), line("note", L.removeHint), el("div", {className: "pair"}, button(L.cancel, back),
+    button(L.remove, async () => {
+      await invoke("remove_server", {at});
+      await load();
+      go(choose);
+    }, true)));
+}
+
+function sounds(which) {
+  const chosen = p.devices[which] ?? "", list = p[which + "s"];
+  const known = list.some(([id]) => id === chosen) ? chosen : "";
+  page = () => sounds(which);
+  draw(L[which], () => go(home), ...[["", L.system], ...list].map(([id, name]) => item(name, {end: id === known && symbol("ok"), on: id === known, onclick: () => {
+    p.devices[which] = id || null;
+    invoke("choose", {devices: p.devices});
+    sounds(which);
+  }})));
+}
+
+function key(error) {
+  draw(L.key, () => go(home), el("p", {className: wanted ? "big wait" : "big", textContent: wanted ? L.press : nice(p.shortcut)}), error && line("note bad", error), line("note", L.keyHint),
+    el("div", {className: "pair"}, button(wanted ? L.cancel : L.newKey, () => { wanted = !wanted; key(); }, !wanted)));
+}
+
+async function new_key(e) {
   e.preventDefault();
-  e.stopPropagation();
-  if (e.key === "Escape") return done($("keys").dataset.keys);
-  if (/^(Control|Alt|Shift|Meta)/.test(e.code) || !e.code) return;
+  if (e.key === "Escape") return go(key);
+  if (/^(Control|Alt|Shift|Meta)/.test(e.code) || !e.code || e.repeat) return;
   const keys = [e.ctrlKey && "Control", e.altKey && "Alt", e.shiftKey && "Shift", e.metaKey && "Super", e.code].filter(Boolean);
   if (keys.length < 2 && !/^F\d+$/.test(e.code)) return;   // a letter alone could not be typed any more
-  const all = keys.join("+");
-  if (await invoke("shortcut", {keys: all})) done(all);
-  else {
-    wanted = false;
-    $("keys").textContent = L.taken;
-  }
-};
-
-function done(keys) {
   wanted = false;
-  $("keys").dataset.keys = keys;
-  $("keys").textContent = nice(keys);
-  $("keys").classList.remove("wait");
+  const all = keys.join("+"), fine = await invoke("shortcut", {keys: all});
+  if (fine) p.shortcut = all;
+  if (page === key) key(fine ? "" : L.taken);
 }
+
+function windows() {
+  const flip = (name, on, set) => item(name, {on, end: el("span", {className: "switch"}), onclick: async e => {
+    const row = e.currentTarget;
+    row.ariaChecked = await set(row.ariaChecked !== "true");
+  }});
+  draw(L.window, () => go(home), flip(L.onTop, p.on_top, async on => { await invoke("on_top", {on}); return p.on_top = on; }),
+    flip(L.autostart, p.autostart, async on => p.autostart = await invoke("autostart", {on})));
+}
+
+function about() {
+  const server = line("detail", servers[active] ? "…" : L.none);
+  if (servers[active]) invoke("server_version", {at: active}).then(v => { server.textContent = v || L.unknown; });
+  draw(L.about, () => go(home), item("Kiste", {detail: line("detail", p.version)}), item(servers[active] ? called(servers[active]) : L.server, {detail: server}));
+}
+
+$("open").onclick = () => settings();
+$("where").onclick = () => settings(choose);
 
 // ---------------------------------------------------------------- start
 
 document.documentElement.classList.toggle("mac", mac);
 document.documentElement.lang = L === TEXTS.de ? "de" : "en";
-for (const [id, text] of Object.entries({"t-server": L.server, connect: L.connect, "t-mic": L.microphone, "t-speaker": L.speaker, "t-key": L.key, "t-auto": L.autostart, again: L.again}))
-  $(id).textContent = text;
-$("settings").querySelector("h1").textContent = L.settings;
-$("link").placeholder = L.paste;
+$("again").textContent = L.again;
 invoke("menu", {open: L.open, new: L.fresh, quit: L.quit});
-listen("view", e => show(e.payload)).then(async () => show(await invoke("view")));
+listen("view", e => show(e.payload)).then(async () => { show(await invoke("view")); load(); });

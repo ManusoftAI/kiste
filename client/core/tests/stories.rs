@@ -79,7 +79,12 @@ fn one_call(stream: &TcpStream, kiste: &Shared<Kiste>) -> Option<()> {
     }
     let mut body = vec![0; length];
     from.read_exact(&mut body).ok()?;
-    let (code, out) = if token { answer(&path, &body, kiste) } else { (401, br#"{"error":"wrong token"}"#.to_vec()) };
+    let (code, out) = if path == "/health" {
+        // The token must not go there: it may be a stranger
+        (if token { 500 } else { 200 }, b"{}".to_vec())
+    } else if path == "/api/version" && token {
+        (200, br#"{"version":"0.3.0 (1a2b3c4)"}"#.to_vec())
+    } else if token { answer(&path, &body, kiste) } else { (401, br#"{"error":"wrong token"}"#.to_vec()) };
     let mut stream = stream;
     write!(stream, "HTTP/1.1 {code} X\r\nContent-Length: {}\r\n\r\n", out.len()).ok()?;
     stream.write_all(&out).ok()
@@ -471,4 +476,15 @@ fn muted_it_can_still_be_read() {
     t.talk();
     assert_eq!(t.state(State::Done).answer.len(), 3);
     assert!(t.heard().is_empty());
+}
+
+#[test]
+fn is_it_there_and_which_version() {
+    let (kiste, link) = serve(&[]);
+    let client = Client::new(link.clone(), "desktop", "test");
+    assert!(client.reachable());
+    assert_eq!(client.version().as_deref(), Some("0.3.0 (1a2b3c4)"));
+    assert_eq!(Client::new(Link { token: "old".into(), ..link.clone() }, "desktop", "test").version(), None);
+    kiste.lock().unwrap().down = true;
+    assert!(!Client::new(link, "desktop", "test").reachable(), "a new one: the old one still has an open line");
 }

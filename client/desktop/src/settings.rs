@@ -4,10 +4,25 @@ use serde::{Deserialize, Serialize};
 use std::io::Write;
 use std::path::PathBuf;
 
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Server {
+    /// Empty: the window says where it is instead.
+    pub name: String,
+    /// home, work, cloud or other, as on the box.
+    pub place: String,
+    pub link: Link,
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
-    pub link: Option<Link>,
+    pub servers: Vec<Server>,
+    /// The one in use, by position.
+    pub active: usize,
+    /// Until there could be several servers.
+    #[serde(skip_serializing)]
+    link: Option<Link>,
+    pub on_top: bool,
     pub devices: Devices,
     pub shortcut: String,
     pub muted: bool,
@@ -17,14 +32,57 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { link: None, devices: Devices::default(), shortcut: "Control+Alt+KeyK".into(), muted: false, file: PathBuf::new() }
+        Settings {
+            servers: vec![],
+            active: 0,
+            link: None,
+            on_top: false,
+            devices: Devices::default(),
+            shortcut: "Control+Alt+KeyK".into(),
+            muted: false,
+            file: PathBuf::new(),
+        }
     }
 }
 
 impl Settings {
     pub fn load(file: PathBuf) -> Settings {
         let read = std::fs::read(&file).ok().and_then(|text| serde_json::from_slice::<Settings>(&text).ok());
-        Settings { file, ..read.unwrap_or_default() }
+        let mut settings = Settings { file, ..read.unwrap_or_default() };
+        if let Some(link) = settings.link.take()
+            && settings.servers.is_empty()
+        {
+            settings.servers.push(Server { name: String::new(), place: "other".into(), link });
+        }
+        settings
+    }
+
+    pub fn server(&self) -> Option<&Server> {
+        self.servers.get(self.active)
+    }
+
+    /// Without a position it is a new one, and in use from now on.
+    pub fn put(&mut self, at: Option<usize>, server: Server) {
+        match at.and_then(|i| self.servers.get_mut(i)) {
+            Some(old) => *old = server,
+            None => {
+                self.servers.push(server);
+                self.active = self.servers.len() - 1;
+            }
+        }
+    }
+
+    /// If it was the one in use, the first one takes over.
+    pub fn remove(&mut self, at: usize) {
+        if at >= self.servers.len() {
+            return;
+        }
+        self.servers.remove(at);
+        self.active = match at.cmp(&self.active) {
+            std::cmp::Ordering::Less => self.active - 1,
+            std::cmp::Ordering::Equal => 0,
+            std::cmp::Ordering::Greater => self.active,
+        };
     }
 
     pub fn save(&self) {
@@ -50,22 +108,52 @@ impl Settings {
 mod tests {
     use super::*;
 
+    fn server(host: &str) -> Server {
+        Server { name: host.into(), place: "home".into(), link: Link::parse(&format!("http://{host}#t")).unwrap() }
+    }
+
+    #[test]
+    fn the_one_in_use_stays_in_use() {
+        let mut s = Settings::default();
+        let used = |s: &Settings| s.server().map(|s| s.name.clone()).unwrap_or_default();
+        for host in ["a", "b", "c"] {
+            s.put(None, server(host));
+            assert_eq!(used(&s), host, "a new one is used at once");
+        }
+        s.active = 1;
+        s.put(Some(0), server("d"));
+        assert_eq!(used(&s), "b");
+        s.remove(2);
+        assert_eq!(used(&s), "b");
+        s.remove(0);
+        assert_eq!(used(&s), "b");
+        s.put(None, server("e"));
+        s.remove(1);
+        assert_eq!(used(&s), "b", "the first one takes over");
+        s.remove(7);
+        s.remove(0);
+        assert_eq!(used(&s), "");
+    }
+
     #[test]
     fn there_and_back_and_private() {
         let dir = std::env::temp_dir().join(format!("kiste-settings-{}", std::process::id()));
         let file = dir.join("settings.json");
         let mut s = Settings::load(file.clone());
-        assert!(s.link.is_none() && !s.shortcut.is_empty());
-        s.link = Link::parse("http://a:1#b");
+        assert!(s.server().is_none() && !s.shortcut.is_empty());
+        s.put(None, server("a"));
         s.muted = true;
         s.save();
         s.save();
         let back = Settings::load(file.clone());
-        assert!(back.link == s.link && back.muted);
+        assert!(back.server().unwrap().link == server("a").link && back.muted);
         #[cfg(unix)]
         assert_eq!(std::os::unix::fs::PermissionsExt::mode(&std::fs::metadata(&file).unwrap().permissions()) & 0o777, 0o600);
         std::fs::write(&file, "broken").unwrap();
-        assert!(Settings::load(file).link.is_none());
+        assert!(Settings::load(file.clone()).server().is_none());
+        std::fs::write(&file, r#"{"link": {"url": "http://a", "token": "t"}, "muted": true}"#).unwrap();
+        let old = Settings::load(file);
+        assert!(old.muted && old.server().unwrap().link == server("a").link, "the one server from before there could be several");
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

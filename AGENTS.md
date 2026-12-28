@@ -90,6 +90,8 @@ box or phone ──recording──▶ api.py ─▶ voices.py ─▶ pipeline.py
 | the quota tile | `usage()` of the brain | `tests/server/test_usage.py` |
 | installing, autostart, `kiste doctor`, a box over USB, erasing and restoring it | `install.sh`, `kiste/setup.py`, `kiste/service.py`, `kiste/usb.py`, the look and the questions: `kiste/terminal.py` | `tests/server/test_install.py`, `tests/server/test_usb.py`, `tests/server/test_terminal.py` |
 | asking with an iPhone, `kiste phone` | `kiste/phone.py`, `kiste/phone.html`, `shortcut/build_shortcut.py` | `tests/server/test_phone.py`, `tests/page` |
+| the app for the computer: talking, servers, sound | `client/core` (no window in it, for every system) | `cargo test` in `client`, `client/core/tests/stories.rs` |
+| the app for the computer: window, settings, key, symbols | `client/desktop`, looks like the screens of the box, `client/desktop/ui` | `tests/page/client.mjs`, with `SHOT=<folder> tests/page/run.sh` it keeps pictures |
 | a setting | read it with `settings.str("table.key", default)`, explain it in `config.example/kiste.toml` | `tests/server/test_settings.py` |
 | recording, sending, reading out on the box | `box/firmware/components/VoiceApp/voice_engine.c` | `tests/box/test_engine.c`: one story each |
 | recordings that wait | `box/firmware/components/VoiceApp/rec_queue.c` | `tests/box/test_queue.c` |

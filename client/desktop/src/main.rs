@@ -4,11 +4,11 @@ mod settings;
 
 use kiste_core::{Client, Command, Computer, Devices, Engine, Failure, Link, View};
 use serde::Serialize;
-use settings::Settings;
+use settings::{Server, Settings};
 use std::sync::{Arc, Mutex, MutexGuard};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
-use tauri::{AppHandle, Emitter, LogicalSize, Manager, State, WebviewWindow, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow, WindowEvent};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
@@ -28,12 +28,12 @@ fn client(link: &Link) -> Client {
     Client::new(link.clone(), "desktop", name)
 }
 
-/// What the settings page shows. Never the token.
+/// What the settings show. Never a token.
 #[derive(Serialize)]
 struct Page {
-    server: String,
     shortcut: String,
     autostart: bool,
+    on_top: bool,
     microphones: Vec<(String, String)>,
     speakers: Vec<(String, String)>,
     devices: Devices,
@@ -69,9 +69,9 @@ fn page(handle: AppHandle, app: State<App>) -> Page {
     let (microphones, speakers) = Devices::list();
     let settings = lock(&app.settings);
     Page {
-        server: settings.link.as_ref().map(|l| l.url.clone()).unwrap_or_default(),
         shortcut: settings.shortcut.clone(),
         autostart: handle.autolaunch().is_enabled().unwrap_or(false),
+        on_top: settings.on_top,
         microphones,
         speakers,
         devices: settings.devices.clone(),
@@ -79,22 +79,91 @@ fn page(handle: AppHandle, app: State<App>) -> Page {
     }
 }
 
+#[derive(Serialize)]
+struct Row {
+    name: String,
+    place: String,
+    url: String,
+}
+
+/// All servers and which one is in use.
+#[tauri::command]
+fn servers(app: State<App>) -> (Vec<Row>, usize) {
+    let settings = lock(&app.settings);
+    let row = |s: &Server| Row { name: s.name.clone(), place: s.place.clone(), url: s.link.url.clone() };
+    (settings.servers.iter().map(row).collect(), settings.active)
+}
+
+/// A new server, or a change to the one at this position; then without a text its connection stays as it is.
 /// Errors have the same names as in View::error.
 #[tauri::command(async)]
-fn connect(text: &str, app: State<App>) -> Result<String, &'static str> {
-    let link = Link::parse(text).ok_or("link")?;
-    let client = client(&link);
-    client.check().map_err(|e| match e {
-        Failure::Refused(401, _) => "token",
-        Failure::Refused(..) => "refused",
-        Failure::Unreachable(_) => "unreachable",
-    })?;
-    app.engine.send(Command::Server(Some(client)));
-    let url = link.url.clone();
+fn set_server(at: Option<usize>, name: &str, place: &str, text: &str, app: State<App>) -> Result<(), &'static str> {
+    let old = at.and_then(|i| lock(&app.settings).servers.get(i).map(|s| s.link.clone()));
+    let link = match old {
+        Some(link) if text.trim().is_empty() => link,
+        _ => {
+            let link = Link::parse(text).ok_or("link")?;
+            client(&link).check().map_err(|e| match e {
+                Failure::Refused(401, _) => "token",
+                Failure::Refused(..) => "refused",
+                Failure::Unreachable(_) => "unreachable",
+            })?;
+            link
+        }
+    };
     let mut settings = lock(&app.settings);
-    settings.link = Some(link);
+    let before = settings.server().map(|s| s.link.clone());
+    settings.put(at, Server { name: name.trim().into(), place: place.into(), link });
     settings.save();
-    Ok(url)
+    let now = settings.server().map(|s| s.link.clone());
+    if now != before {
+        app.engine.send(Command::Server(now.as_ref().map(client)));
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn use_server(at: usize, app: State<App>) {
+    let mut settings = lock(&app.settings);
+    if at != settings.active && at < settings.servers.len() {
+        settings.active = at;
+        settings.save();
+        app.engine.send(Command::Server(settings.server().map(|s| client(&s.link))));
+    }
+}
+
+#[tauri::command]
+fn remove_server(at: usize, app: State<App>) {
+    let mut settings = lock(&app.settings);
+    let used = at == settings.active;
+    settings.remove(at);
+    settings.save();
+    if used {
+        app.engine.send(Command::Server(settings.server().map(|s| client(&s.link))));
+    }
+}
+
+fn client_at(at: usize, app: &App) -> Option<Client> {
+    lock(&app.settings).servers.get(at).map(|s| client(&s.link))
+}
+
+#[tauri::command(async)]
+fn reachable(at: usize, app: State<App>) -> bool {
+    client_at(at, &app).is_some_and(|c| c.reachable())
+}
+
+#[tauri::command(async)]
+fn server_version(at: usize, app: State<App>) -> Option<String> {
+    client_at(at, &app)?.version()
+}
+
+#[tauri::command]
+fn on_top(on: bool, window: WebviewWindow, app: State<App>) -> tauri::Result<()> {
+    window.set_always_on_top(on)?;
+    let mut settings = lock(&app.settings);
+    settings.on_top = on;
+    settings.save();
+    Ok(())
 }
 
 #[tauri::command]
@@ -126,19 +195,6 @@ fn shortcut(keys: &str, handle: AppHandle, app: State<App>) -> bool {
     true
 }
 
-/// The display of the box in its real size: its 480 x 480 on half as many points, so on a good screen no pixel is lost.
-/// The settings need more room than that.
-fn size(window: &WebviewWindow, settings: bool) -> tauri::Result<()> {
-    let (width, height, zoom) = if settings { (360.0, 440.0, 0.8) } else { (240.0, 240.0, 0.5) };
-    window.set_zoom(zoom)?;
-    window.set_size(LogicalSize::new(width, height))
-}
-
-#[tauri::command]
-fn room(settings: bool, window: WebviewWindow) -> tauri::Result<()> {
-    size(&window, settings)
-}
-
 /// The window knows the language, so it brings the texts of the menu.
 #[tauri::command]
 fn menu(open: &str, new: &str, quit: &str, handle: AppHandle) -> tauri::Result<()> {
@@ -167,7 +223,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let devices = Arc::new(Mutex::new(settings.devices.clone()));
     let view: Arc<Mutex<View>> = Arc::default();
     let (seen, window) = (view.clone(), handle.clone());
-    let engine = Engine::start(Box::new(Computer::new(devices.clone())), settings.link.as_ref().map(client), move |v| {
+    let engine = Engine::start(Box::new(Computer::new(devices.clone())), settings.server().map(|s| client(&s.link)), move |v| {
         *lock(&seen) = v.clone();
         let _ = window.emit("view", v);
     });
@@ -176,7 +232,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         eprintln!("shortcut {}: {e}", settings.shortcut);
     }
     if let Some(window) = handle.get_webview_window("main") {
-        size(&window, false)?;
+        window.set_zoom(0.5)?; // the 480 x 480 of the box on half as many points: its real size, and on a good screen no pixel is lost
+        window.set_always_on_top(settings.on_top)?;
     }
     app.manage(App { engine, settings: Mutex::new(settings), devices, view });
 
@@ -208,7 +265,9 @@ fn main() {
                 })
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![act, view, page, connect, choose, autostart, shortcut, menu, room])
+        .invoke_handler(tauri::generate_handler![
+            act, view, page, servers, set_server, use_server, remove_server, reachable, server_version, on_top, choose, autostart, shortcut, menu
+        ])
         .setup(setup)
         .on_window_event(|window, event| {
             // The key works without the window, so closing it does not end the app

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Click through the setup page in a real browser (~10 s), behind it the real C code of the box. Then through the page for the iPhone.
+# Click through the setup page in a real browser (~10 s), behind it the real C code of the box. Then through the page for the iPhone and the window of the app.
 # Needs Docker with the Playwright image, otherwise the test is skipped. The npm package goes to ~/.cache once.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -30,3 +30,5 @@ in_docker -e PORT="$(cat "$OUT/port")" -v "$HERE/page.mjs:/work/page.mjs:ro" -v 
   "$IMAGE" timeout 60 node page.mjs
 in_docker ${SHOT:+-e SHOT=/shot -v "$SHOT:/shot"} -v "$HERE/phone.mjs:/work/phone.mjs:ro" -v "$HERE/../../kiste/phone.html:/work/phone.html:ro" \
   -v "$CACHE/node_modules:/work/node_modules:ro" -w /work "$IMAGE" timeout 60 node phone.mjs
+in_docker ${SHOT:+-e SHOT=/shot -v "$SHOT:/shot"} -v "$HERE/client.mjs:/work/client.mjs:ro" -v "$HERE/../../client/desktop/ui:/ui:ro" \
+  -v "$CACHE/node_modules:/work/node_modules:ro" -w /work "$IMAGE" timeout 60 node client.mjs

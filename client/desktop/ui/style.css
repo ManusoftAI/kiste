@@ -1,15 +1,17 @@
+@font-face { font-family: Kiste; src: url(montserrat.woff2); font-weight: 100 900; }
 /* The screen of the box, 480 x 480, in its design Sunset. Places and sizes: VoiceApp.cpp */
 :root {
   --bg: #000; --card: #1c1c1e; --pressed: #2c2c2e; --fg: #fff; --dim: #a1a1a6; --off: #48484a;
   --accent: #ff5a36; --ink: #fff; --bad: #ff453a; --warn: #ff9f0a; --ok: #30d158;
+  --p0: #ff5a36; --p1: #f08a24; --p2: #ff3d7f; --p3: #a855f7;
   --ball: linear-gradient(135deg, #ff9f43 5%, #ff5a36 35%, #ff3d7f 65%, #a855f7 95%);
 }
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
-html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--fg); font: 16px/1.3 Montserrat, ui-rounded, "Segoe UI", system-ui, sans-serif;
+html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--fg); font: 16px/1.3 Kiste, ui-rounded, "Segoe UI", system-ui, sans-serif;
   -webkit-user-select: none; user-select: none; cursor: default; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; }
-svg { width: 28px; height: 28px; fill: currentColor; display: block; }
+svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 :focus { outline: none; }
 :focus-visible { outline: 2px solid var(--dim); outline-offset: 2px; }
 
@@ -18,16 +20,15 @@ svg { width: 28px; height: 28px; fill: currentColor; display: block; }
 #talk > *:not(.on) { visibility: hidden; }
 .corner { top: 6px; width: 84px; height: 72px; display: grid; place-items: center; z-index: 2; }
 .corner.low { top: 402px; right: 6px; color: var(--dim); }
-.corner.low svg { width: 26px; height: 26px; }
+.corner.left { left: 6px; }
 /* The Mac puts its three buttons over the upper left corner */
 #drag { left: 0; top: 0; right: 90px; height: 60px; z-index: 1; }
-.mac #settings header { padding-top: 26px; }
 .corner.right { right: 6px; }
 .muted { color: var(--warn); }
 #ball { left: 140px; top: 90px; width: 200px; height: 200px; border-radius: 50%; background: var(--ball); color: var(--ink); display: grid; place-items: center;
   box-shadow: 0 0 0 18px #ff5a3622; }
 #ball:active { filter: brightness(.8); }
-#ball svg { width: 46px; height: 46px; }
+#ball svg { width: 50px; height: 40px; }
 #wave { left: 70px; top: 187px; width: 340px; height: 150px; }
 #think { left: 0; right: 0; top: 318px; display: flex; justify-content: center; gap: 20px; align-items: center; height: 32px; }
 #think i { width: 24px; height: 24px; border-radius: 50%; background: #ff5a36; animation: think 1.2s infinite ease-in-out; }
@@ -50,19 +51,48 @@ svg { width: 28px; height: 28px; fill: currentColor; display: block; }
 #middle svg { color: var(--accent); }
 #again { left: 130px; top: 410px; width: 220px; height: 44px; border-radius: 22px; background: var(--card); }
 
-#settings { position: fixed; inset: 0; z-index: 3; overflow-y: auto; padding: 12px 20px 20px; background: var(--bg); }
-#settings header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-#settings h1 { font-size: 24px; font-weight: 500; }
-#close { width: 44px; height: 44px; display: grid; place-items: center; }
-.card { background: var(--card); border-radius: 18px; padding: 14px 16px; margin-bottom: 12px; display: grid; gap: 8px; }
-.card label { color: var(--dim); }
-.card p { font-size: 15px; }
-.card input:not([type=checkbox]), .card select, #keys { width: 100%; height: 40px; border-radius: 10px; border: 1px solid var(--off); background: var(--bg); color: var(--fg);
-  font: inherit; padding: 0 10px; text-align: left; -webkit-appearance: none; appearance: none; }
-.card .main { height: 40px; border-radius: 20px; background: var(--accent); color: var(--ink); }
-.card .main:disabled { opacity: .5; }
-.card .row { display: flex; justify-content: space-between; align-items: center; min-height: 32px; }
-.card .row input { width: 22px; height: 22px; accent-color: var(--accent); }
-#keys.wait { border-color: var(--accent); color: var(--dim); }
-.good { color: var(--ok); } .bad { color: var(--bad); }
-#version { color: var(--dim); text-align: center; font-size: 13px; }
+/* Settings.cpp, SettingsUI.hpp and server_view.c. The box has a key to go back, here it is at the top */
+#settings { position: fixed; inset: 0; z-index: 3; background: var(--bg); font-size: 20px; line-height: 26px; }
+#settings header { height: 64px; padding-left: 12px; display: flex; align-items: center; }
+.mac #settings header { padding-left: 146px; }
+#back { width: 44px; height: 56px; display: grid; place-items: center; color: var(--dim); }
+#title { flex: 1; font: inherit; font-size: 24px; white-space: nowrap; }
+#page { position: absolute; inset: 64px 0 0; padding: 4px 20px 20px; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 10px; }
+#page::-webkit-scrollbar { display: none; }
+#page > * { flex: none; }
+#page button { text-align: left; }
+.tile, .item, .do { background: var(--card); border-radius: 22px; }
+.tile:active, .item:active, .do:active { background: var(--pressed); }
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 122px; gap: 12px; }
+.tile { padding: 0 8px 0 14px; display: flex; align-items: center; gap: 12px; }
+.tile > div, .item > div { min-width: 0; flex: 1; }
+.tile p, .item p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile .detail { font-size: 18px; }
+.detail, .label, .note { color: var(--dim); }
+#page > .name { padding: 0 4px; }
+.icon { width: 48px; height: 48px; border-radius: 14px; background: var(--i); color: var(--ink); display: grid; place-items: center; flex: none; }
+.item { width: 100%; min-height: 78px; padding: 0 14px; display: flex; align-items: center; gap: 14px; }
+.item .name { font-size: 22px; line-height: 30px; }
+.item .detail { font-size: 18px; line-height: 24px; }
+.item > svg { color: var(--accent); }
+.item .pen { width: 52px; height: 60px; display: grid; place-items: center; color: var(--dim); margin-right: -8px; }
+.item .pen svg { height: 20px; }
+.switch { width: 64px; height: 36px; border-radius: 18px; background: var(--off); padding: 4px; flex: none; transition: background .15s; }
+.switch::after { content: ""; display: block; width: 28px; height: 28px; border-radius: 50%; background: var(--fg); transition: transform .15s; }
+[aria-checked=true] .switch { background: var(--accent); }
+[aria-checked=true] .switch::after { transform: translateX(28px); }
+#page input { width: 100%; height: 52px; border: 0; border-radius: 16px; background: var(--card); color: var(--fg); font: inherit; padding: 0 16px; }
+#page input::placeholder { color: var(--dim); opacity: .7; }
+#page input:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
+.label { margin: 0 4px -6px; font-size: 18px; }
+.places { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+#page .places button { height: 62px; border-radius: 16px; background: var(--card); color: var(--dim); display: grid; place-items: center; }
+#page .places [aria-checked=true] { background: var(--accent); color: var(--ink); }
+.pair { display: flex; gap: 12px; margin-top: auto; }
+#page .do { flex: 1; height: 58px; text-align: center; }
+#page .do.main { color: var(--accent); }
+#page .do:disabled { color: var(--off); }
+.note { font-size: 18px; line-height: 24px; padding: 0 4px; white-space: pre-line; overflow-wrap: break-word; }
+.big { font-size: 40px; line-height: 110px; text-align: center; background: var(--card); border-radius: 22px; }
+.big.wait { font-size: 22px; color: var(--accent); }
+#page .good { color: var(--ok); } #page .bad { color: var(--bad); }

@@ -70,6 +70,22 @@ impl Client {
         self.get("/api/jobs?limit=1&brief=1", 8).map(|_| ())
     }
 
+    /// Does a server answer there? Without the token: in another network it may be a stranger with the same address.
+    pub fn reachable(&self) -> bool {
+        let wait = Some(Duration::from_millis(2500));
+        let answer = self.agent.get(format!("{}/health", self.link.url)).config().timeout_connect(wait).timeout_global(wait).build().call();
+        answer.is_ok_and(|a| a.status() == 200)
+    }
+
+    /// For people to read. None: not reachable, or older than this question.
+    pub fn version(&self) -> Option<String> {
+        #[derive(Deserialize)]
+        struct Said {
+            version: String,
+        }
+        serde_json::from_slice::<Said>(&self.get("/api/version", 4).ok()?).ok().map(|s| s.version)
+    }
+
     /// Returns as soon as the server has stored it. The same id again stays one question.
     pub fn ask(&self, ask: &Ask) -> Result<(), Failure> {
         let line = format!("kiste-{}", uuid::Uuid::new_v4().simple());

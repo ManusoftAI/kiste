@@ -400,6 +400,7 @@ static void serve(esp_http_client_handle_t c)
     } else if (strncmp(p, "/api/jobs/", 10) == 0) {
         int i = job_no(p + 10), n;
         if (i < 0) return;
+        if (S->broken == i + 1) { c->status = S->broken_status; return; }
         const char *rest = p + 46;
         sim_job_t *j = &S->jobs[i];
         if (sscanf(rest, "/parts/%d", &n) == 1) {

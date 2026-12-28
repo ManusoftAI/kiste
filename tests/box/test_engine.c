@@ -317,6 +317,9 @@ STORY(several_without_wifi_in_order)
     CHECK(strstr(S->trace, "play:1.1 play:1.2 play:2.1 play:2.2 play:3.1 play:3.2 play:4.1 play:4.2") != NULL, "reading out");
 }
 static void one_answer(void) { S->parts = 2; }
+static bool take(void) { char what[24]; return ve_take_command(what, sizeof(what)) && strcmp(what, "meeting.start") == 0; }
+static void do_it_once(void) { CHECK(take() && !take(), "the command has to come once"); }
+static void wants_a_meeting(void) { strcpy(S->todo, "meeting.start"); }
 static int s_carrier;
 static void carrier_watch(void)   // the next upload gets the parts, or none
 {
@@ -350,10 +353,10 @@ STORY(new_question_after_answered_together)
 {
     together(1);
     sim_at(395, one_answer);
-    speak(400, 2);   // before the tap: the waiting answer first, then the new one, nothing in between
+    speak(400, 2);   // before the tap: the new one first, then the waiting answer, nothing in between
     sim_run(600);
-    CHECK(strstr(S->trace, "play:1.1 play:1.2 play:5.1 play:5.2"), "%s", S->trace);
-    CHECK(s_late_n == 0 && s_st.state == VE_DONE && shown("Part 5.2"), "%d left, %s", s_late_n, s_st.answer);
+    CHECK(strstr(S->trace, "play:5.1 play:5.2 play:1.1 play:1.2"), "%s", S->trace);
+    CHECK(s_late_n == 0 && s_st.state == VE_DONE && shown("Part 1.2"), "%d left, %s", s_late_n, s_st.answer);
 }
 // ---- 28.12.2026: 25 recordings from a run. The answer took 8 minutes, the box remembered only the last ten and was asleep
 #define RUN 25
@@ -404,12 +407,12 @@ STORY(many_have_arrived)
 DECL(many_asleep_a);
 STORY(many_asleep_a) { from_a_run(); sim_run(700); CHECK(s_late_n == RUN, "remembers %d", s_late_n); }
 DECL(many_asleep_b);
-STORY(many_asleep_b)   // woken with a question, as on that day: first what was waiting, then the new one
+STORY(many_asleep_b)   // woken with a question, as on that day: first the new one, then what was waiting
 {
     S->delay = 3000000;
     speak(10, 2);
     sim_run(100);
-    CHECK(strstr(S->trace, "play:1.1 play:1.2 play:27.1 play:27.2 "), "the answer is lost");
+    CHECK(strstr(S->trace, "play:27.1 play:27.2 play:1.1 play:1.2 "), "the answer is lost");
     CHECK(s_late_n == 0 && s_pending_n == 0, "%d, %d left", s_late_n, s_pending_n);
 }
 static void many_asleep(void) { many_asleep_a(); S->now += 300000000; many_asleep_b(); }
@@ -477,8 +480,11 @@ STORY(arrived_interrupted)   // it is no answer: the server is not told that som
     sim_at(401, press_into_it);
     sim_run(1000);
     CHECK(S->jobs_n == RUN + 2 && !S->jobs[RUN + 1].cut[0], "%d jobs, cut %s", S->jobs_n, S->jobs[RUN + 1].cut);
-    CHECK(strstr(S->trace, "play:1.1 play:1.2 play:27.1 play:27.2"), "both answers in their order");
-    CHECK(times("play:26.1") == 1 && s_late_n == 0, "%d left", s_late_n);
+    CHECK(strstr(S->trace, "plong play:27.1 play:27.2 front gong ") && s_st.late && shown("Answer 1"), "the new one at once, the other one announced");
+    CHECK(times("play:26.1") == 1, "the notice came twice");
+    sim_at(1001, tap);
+    sim_run(1050);
+    CHECK(heard_all(1) && s_late_n == 0, "%d left", s_late_n);
 }
 static void answer_quickly(void)
 {
@@ -486,18 +492,125 @@ static void answer_quickly(void)
     sim_at((double)S->now / 1e6 + 0.01, answer_quickly);
 }
 DECL(arrived_with_a_new_question);
-STORY(arrived_with_a_new_question)   // talked to at home: the old ones go first, and whoever waits is told why it takes long
+STORY(arrived_with_a_new_question)   // talked to at home: the old ones are sent first, but this one is answered first
 {
     S->arrived_s = 120;
     sim_at(5, net_off);
     for (int i = 0; i < 15; i++) speak(10 + 10 * i, 2);
-    speak(400, 2);
+    speak(400, 3);
     sim_at(401, net_on);
     sim_at(401, answer_quickly);
     sim_run(560);
-    CHECK(S->jobs_n == 17 && S->jobs[16].notice, "all of them before the new one: %d jobs", S->jobs_n);
-    CHECK(strstr(S->trace, "plong front play:17.1 play:1.1 play:1.2 play:2.1"), "first the notice");
-    CHECK(strstr(S->trace, "play:15.2 play:16.1 play:16.2 ") && s_pending_n == 0, "%d left", s_pending_n);
+    CHECK(S->jobs_n == 16 && S->jobs[15].samples > S->jobs[0].samples, "all of them before the new one: %d jobs", S->jobs_n);
+    CHECK(strstr(S->trace, "plong play:16.1 play:16.2 play:1.1 play:1.2 play:2.1"), "first the new one");
+    CHECK(strstr(S->trace, "play:15.1 play:15.2 ") && s_pending_n == 0 && s_late_n == 0, "%d left", s_late_n);
+}
+// ---- Something else is asked while what was sent late is being worked on
+static void quick(void) { S->delay = 3000000; }
+static void second_is_done(void) { CHECK(heard_all(27) && times("play:1.") == 0 && s_st.state == VE_DONE, "state %d", s_st.state); }
+static void question_in_between(void) { from_a_run(); sim_at(599, quick); speak(600, 2); }
+DECL(question_in_between_comes_first);
+STORY(question_in_between_comes_first)   // at once, and the others still come, whole and once
+{
+    question_in_between();
+    sim_at(615, second_is_done);
+    for (int t = 620; t < 880; t += 20) sim_at(t, check_awake);
+    sim_run(910);
+    CHECK(times("gong") == 1 && s_st.late && shown("Answer 1"), "announced: %s", s_st.answer);
+    sim_at(920, tap);
+    sim_run(1000);
+    CHECK(heard_all(1) && times("play:1.1") == 1 && times("play:27.1") == 1 && s_late_n == 0, "%d left", s_late_n);
+}
+DECL(question_in_between_restart_a);
+STORY(question_in_between_restart_a) { question_in_between(); sim_run(700); CHECK(s_late_n == RUN, "remembers %d", s_late_n); }
+static void question_in_between_and_restart(void) { question_in_between_restart_a(); S->now += 300000000; many_woken_b(); }
+static void quick_after_five(void) { if (S->jobs_n >= 5) quick(); else sim_at((double)S->now / 1e6 + 0.01, quick_after_five); }
+DECL(notice_after_the_new_answer);
+STORY(notice_after_the_new_answer)   // the old ones were still on the card
+{
+    S->arrived_s = 300;
+    sim_at(5, net_off);
+    for (int i = 0; i < 5; i++) speak(10 + 10 * i, 2);
+    sim_at(300, slower);
+    speak(400, 2);
+    sim_at(401, net_on);
+    sim_at(401, quick_after_five);
+    sim_run(520);
+    CHECK(S->jobs_n == 7 && S->jobs[6].notice && times("play:7.1") == 1 && strstr(S->trace, "play:6.2 "), "%d jobs", S->jobs_n);
+    CHECK(strstr(S->trace, "play:6.2 ") < strstr(S->trace, "play:7.1 "), "first the new one, then that the others have arrived");
+}
+// ---- The server has an error with one of the answers
+static void break_first(void) { S->broken = 1; S->broken_status = 500; }
+static void second_in_time(void) { CHECK(heard_all(2), "a broken answer holds up the next question"); }
+DECL(broken_answer_holds_nothing_up);
+STORY(broken_answer_holds_nothing_up)   // each new question used to wait four minutes for it, for six hours
+{
+    break_first();
+    speak(10, 3);
+    sim_at(25, quick);
+    sim_run(28);
+    CHECK(s_st.state == VE_ERROR, "it is said: state %d", s_st.state);
+    speak(30, 3);
+    sim_at(45, second_in_time);
+    speak(60, 3);
+    sim_run(75);
+    CHECK(heard_all(3) && s_pending_n == 0, "%d waiting", s_pending_n);
+}
+static void mend(void) { S->broken = 0; }
+DECL(broken_answer_comes_when_mended);
+STORY(broken_answer_comes_when_mended)
+{
+    break_first();
+    speak(10, 3);
+    sim_at(300, mend);
+    sim_run(400);
+    CHECK(times("gong") == 1 && s_st.late && shown("Answer 1"), "%s", s_st.answer);
+}
+DECL(broken_one_among_the_saved_ones);
+STORY(broken_one_among_the_saved_ones)
+{
+    break_first();
+    sim_at(5, net_off);
+    speak(10, 2);
+    speak(40, 2);
+    sim_at(300, net_on);
+    sim_run(420);
+    CHECK(s_st.late && shown("Answer 2"), "the first one holds up the second: %s", s_st.answer);
+}
+DECL(server_restarts_behind_a_proxy);
+STORY(server_restarts_behind_a_proxy)   // 502 is no error of the answer: wait for it
+{
+    S->broken = 1;
+    S->broken_status = 502;
+    speak(10, 3);
+    sim_at(45, mend);
+    sim_run(80);
+    CHECK(heard_all(1), "given up too early");
+}
+static void second_is_a_kid(void) { if (S->jobs_n == 1) as_kid(); else sim_at((double)S->now / 1e6 + 0.01, second_is_a_kid); }
+// ---- Who recorded it on the way does not say who is here now
+DECL(stranger_on_the_way);
+STORY(stranger_on_the_way)
+{
+    sim_at(5, net_off);
+    speak(10, 2);
+    speak(40, 2);
+    sim_at(300, net_on);
+    sim_at(300, second_is_a_kid);
+    sim_run(420);
+    CHECK(S->jobs_n == 2 && strcmp(S->jobs[1].who, "kids") == 0 && ve_held() == 0, "%d jobs, %d held back", S->jobs_n, ve_held());
+    CHECK(s_st.late && shown("Answer 1"), "held back until the owner talks: %s", s_st.answer);
+}
+DECL(command_before_a_late_answer);
+STORY(command_before_a_late_answer)   // "start a meeting" does not wait until an old answer has been read out
+{
+    together(1);
+    sim_at(395, one_answer);
+    sim_at(396, wants_a_meeting);
+    speak(400, 2);
+    sim_at(412, do_it_once);
+    sim_run(415);
+    CHECK(strstr(S->trace, "play:5.1 play:5.2 ") && times("play:1.1") == 0 && late_find(S->jobs[0].id) >= 0, "%s", S->trace);
 }
 DECL(only_real_answers_are_counted);
 STORY(only_real_answers_are_counted)   // a child asks while the owner's answer waits: one, not 25
@@ -778,7 +891,7 @@ STORY(child_does_not_hear_others_answer)
     CHECK(!shown("1.") && !shown("Answer 1"), "the owner's answer is visible: %s", s_st.answer);
     CHECK(s_late_n == 1, "%d kept", s_late_n);
     sim_run(200);
-    HEARD("pling plong pling plong play:2.1 play:2.2 pling plong play:1.1 play:1.2 play:3.1 play:3.2 ");
+    HEARD("pling plong pling plong play:2.1 play:2.2 pling plong play:3.1 play:3.2 play:1.1 play:1.2 ");
     CHECK(s_late_n == 0, "%d left", s_late_n);
 }
 static void check_held(void) { CHECK(ve_held() == 1 && s_st.state == VE_DONE && !shown("Answer 1"), "%d waiting", ve_held()); }
@@ -1823,10 +1936,7 @@ STORY(meeting_waits_for_the_answer)
     HEARD("pling plong play:1.1 play:1.2 pling plong play:2.1 play:2.2 ");
 }
 
-static bool take(void) { char what[24]; return ve_take_command(what, sizeof(what)) && strcmp(what, "meeting.start") == 0; }
 static void nothing_to_do(void) { CHECK(!take(), "only after the answer has been read out"); }
-static void do_it_once(void) { CHECK(take() && !take(), "the command has to come once"); }
-static void wants_a_meeting(void) { strcpy(S->todo, "meeting.start"); }
 
 static void wants_two(void) { strcpy(S->todo, "brightness.down meeting.start"); }
 static void do_both(void)
@@ -1922,11 +2032,11 @@ int main(int argc, char **argv)
         T(card_fails_in_a_long_recording), T(other_box_asks), T(part_without_an_address), T(wav_with_a_wrong_length),
         T(meeting_in_peace), T(wifi_power_saving_stays_off), T(gong_only_with_the_answer), T(next_part_loaded_while_reading), T(second_question_while_loading_ahead), T(muted_while_loading_ahead),
         T(nothing_said_goes_on_with_the_answer), T(too_short_goes_on_with_the_answer), T(tapped_goes_on_with_the_answer), T(real_question_ends_the_answer),
-        T(talking_looks_for_wifi_at_once), T(talks_about_a_meeting), T(every_topic_starts_empty), T(gong_of_an_app), T(nobody_is_there), T(meeting_waits_for_the_answer), T(command_after_the_answer), T(two_commands), T(command_is_forgotten), T(command_in_the_dark), T(switch_by_voice), T(switch_by_voice_to_nobody), T(key_while_looking_for_the_server),
+        T(talking_looks_for_wifi_at_once), T(talks_about_a_meeting), T(every_topic_starts_empty), T(gong_of_an_app), T(nobody_is_there), T(meeting_waits_for_the_answer), T(command_after_the_answer), T(two_commands), T(command_is_forgotten), T(command_in_the_dark), T(question_in_between_comes_first), T(question_in_between_and_restart), T(notice_after_the_new_answer), T(broken_answer_holds_nothing_up), T(broken_answer_comes_when_mended), T(broken_one_among_the_saved_ones), T(server_restarts_behind_a_proxy), T(stranger_on_the_way), T(command_before_a_late_answer), T(switch_by_voice), T(switch_by_voice_to_nobody), T(key_while_looking_for_the_server),
         T(card_ready_after_the_recording), T(woken_and_sent_at_once), T(woken_and_the_card_is_late), T(woken_and_no_card), T(pressed_before_the_receipt), T(sent_but_never_arrived), T(sent_soon),
         T(many_have_arrived), T(many_asleep), T(many_woken), T(many_not_listed), T(old_server_says_nothing), T(a_single_one_is_not_worth_it),
         T(arrived_muted), T(arrived_muted_and_dark), T(arrived_in_the_dark), T(arrived_interrupted), T(arrived_with_a_new_question),
-        T(only_real_answers_are_counted),
+        T(only_real_answers_are_counted), T(saved_ones_answered_together), T(answer_with_a_later_one), T(new_question_after_answered_together),
     };
     // An error in a story has to be counted. Once it was not, and every run was "ok".
     sim_reset();

@@ -395,3 +395,11 @@ def test_wifi_comes_before_the_microphone_when_woken():
     settings = (fw / "components/Settings/Settings.cpp").read_text()
     assert re.search(r"esp_wifi_get_mode\(&mode\) == ESP_OK \? ESP_OK : esp_wifi_init\(&cfg\)", settings)
     assert re.search(r"ip\.ip\.addr\) start_time_sync_once\(\);", settings)
+
+
+def test_every_story_of_the_box_is_run():
+    """Three of them were written and never put into the list."""
+    code = (ROOT / "tests/box/test_engine.c").read_text()
+    told = re.findall(r"^STORY\((\w+)\)", code, re.M)
+    forgotten = [s for s in told if len(re.findall(rf"\b{s}\b", code)) < 3]   # DECL, STORY and the list, or a story in two halves
+    assert len(told) > 100 and not forgotten

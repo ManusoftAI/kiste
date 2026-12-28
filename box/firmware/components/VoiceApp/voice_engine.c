@@ -1314,6 +1314,7 @@ static bool wait_network(void)
 // to check, otherwise a stranger (kids mode or refused). After a stranger's voice the owner's waiting answers are
 // neither shown nor read out until the owner speaks again. In NVS: off/on does not lift it.
 // "unclear" (too short, e.g. pressed by accident) and "short" say nothing about the voice and change nothing.
+// A recording that has waited on the card does not say who is here now: a stranger's voice in it holds nothing back.
 static bool s_foreign;
 static bool s_up_foreign;                // last recording
 
@@ -1326,12 +1327,16 @@ static void held_set(int n)
     xSemaphoreGive(s_lock);
 }
 
-static void who_update(const char *who)
+// Has it waited so long that nobody stands there for the answer any more? The server draws the line at the same point
+// (LATE_AFTER_S). Without a clock nobody knows: then it counts as just asked.
+static bool is_old(const rq_item_t *m) { return m->recorded_at > 0 && time(NULL) - m->recorded_at >= 120; }
+
+static void who_update(const char *who, bool old)
 {
     const bool owner = who && strcmp(who, "owner") == 0;
     const bool unsure = who && (strcmp(who, "short") == 0 || strcmp(who, "unclear") == 0);
     s_up_foreign = !owner && !unsure;   // not given: a stranger, to be safe
-    if (unsure || s_foreign == s_up_foreign) return;
+    if (unsure || s_foreign == s_up_foreign || (old && s_up_foreign)) return;
     s_foreign = s_up_foreign;
     if (!s_foreign) held_set(0);   // The owner is back and gets them read out now
     nvs_handle_t h;
@@ -1347,7 +1352,7 @@ static RTC_DATA_ATTR char s_no_receipt[40];
 
 // Ask for this recording before it is sent once more: a minute of it takes as long again through the hotspot of a phone.
 // Job ID and "created" like upload(). false = not there, or nobody answers: send it.
-static bool already_there(const char *rec, char *job_id, char *created)
+static bool already_there(const char *rec, bool old, char *job_id, char *created)
 {
     char url[200];
     if (snprintf(url, sizeof(url), "%s/api/jobs/%s", box_server_url(), rec) >= (int)sizeof(url)) return false;
@@ -1365,7 +1370,7 @@ static bool already_there(const char *rec, char *job_id, char *created)
         if (id && who) {
             strlcpy(job_id, id, 40);
             strlcpy(created, cr ? cr : "", 40);
-            who_update(who);
+            who_update(who, old);
             there = true;
         }
         cJSON_Delete(j);
@@ -1483,7 +1488,7 @@ static bool upload(char *job_id, char *created, const rq_item_t *m, bool from_fi
             if (cJSON_IsString(id)) {
                 strlcpy(job_id, id->valuestring, 40);
                 strlcpy(created, cr ? cr : "", 40);
-                who_update(cJSON_GetStringValue(cJSON_GetObjectItem(j, "who")));
+                who_update(cJSON_GetStringValue(cJSON_GetObjectItem(j, "who")), is_old(m));
                 ok = true;
             }
             cJSON_Delete(j);
@@ -1512,7 +1517,7 @@ static sr_result_t send_recording(char *job, char *created, const rq_item_t *m, 
         if (attempt) {
             if (from_file) pause_ms(1000); else vTaskDelay(pdMS_TO_TICKS(1000));
         }
-        if (strcmp(s_no_receipt, m->id) == 0 && already_there(m->id, job, created)) {
+        if (strcmp(s_no_receipt, m->id) == 0 && already_there(m->id, is_old(m), job, created)) {
             sent = true;
             break;
         }
@@ -1531,7 +1536,7 @@ static sr_result_t send_recording(char *job, char *created, const rq_item_t *m, 
     return sent ? SR_SENT : refused ? SR_REFUSED : SR_FAILED;
 }
 
-typedef enum { FA_DONE, FA_FAILED, FA_INTERRUPTED, FA_GONE } fa_result_t;
+typedef enum { FA_DONE, FA_FAILED, FA_INTERRUPTED, FA_GONE, FA_BROKEN } fa_result_t;
 
 // Counts attempts for the same part, also across several fetch_answer
 static bool part_give_up(const char *id, int part)
@@ -1552,9 +1557,12 @@ static bool part_give_up(const char *id, int part)
 // Fetches parts of the answer, shows the text and plays the sound.
 // FA_DONE = answer complete (also if the server reports an error, which is then read out),
 // FA_INTERRUPTED = stopped by key, FA_FAILED = did not arrive (completely) -> caught up later from *heard,
-// FA_GONE = the server does not know the job any more.
+// FA_GONE = the server does not know the job any more, FA_BROKEN = it is there and answers with an error, again and again.
 // start_after: skip parts that were heard. *heard: afterwards the parts heard completely (absolute),
 // *while_speaking: with FA_INTERRUPTED, whether pressed while reading out (true) or while waiting (false).
+// The server itself answers, but not with what was asked for. 502 to 504 come from something in between: it is not reachable
+static bool server_broken(int status) { return status == 200 || (status >= 400 && status != 404 && (status < 502 || status > 504)); }
+
 // What the server wants done after its answer ("volume.down meeting.start"), see ve_take_command
 #define COMMAND_FRESH_US (20 * 1000000LL)
 static char s_command[112];     // under s_lock
@@ -1608,7 +1616,7 @@ static fa_result_t fetch_answer(const char *job_id, int start_after, bool *serve
     // answer (the caller does that): switching it before every part made downloads hang at the repeater,
     // in power saving mode incoming packets wait for the next DTIM beacon.
     int64_t deadline = esp_timer_get_time() + (int64_t)ANSWER_WAIT_S * 1000000;
-    int fails = 0, lost = 0, shown = start_after;
+    int fails = 0, broken = 0, lost = 0, shown = start_after;
     int64_t last_sound = 0;
     while (esp_timer_get_time() < deadline) {
         if (interrupted()) {
@@ -1627,13 +1635,22 @@ static fa_result_t fetch_answer(const char *job_id, int start_after, bool *serve
             break;
         }
         cJSON *j = status == 200 ? cJSON_Parse(buf) : NULL;
+        if (!j && server_broken(status)) {   // waiting does not help, and every new question would wait as well
+            if (++broken >= 5) {
+                ESP_LOGW(TAG, "answer %s: the server has an error (HTTP %d), going on without it", job_id, status);
+                res = FA_BROKEN;
+                break;
+            }
+            pause_ms(1000);
+            continue;
+        }
         if (!j) {
             // Wi-Fi gone or the like: keep trying, but not forever, otherwise the box catches up later
             if (++fails > 60) break;
             pause_ms(fails < 10 ? 1000 : 5000);
             continue;
         }
-        fails = 0;
+        fails = broken = 0;
         const char *empty = cJSON_GetStringValue(cJSON_GetObjectItem(j, "empty"));
         s_nothing_said = empty && strcmp(empty, "yes") == 0;
         const char *st = cJSON_GetStringValue(cJSON_GetObjectItem(j, "status"));
@@ -2048,7 +2065,9 @@ static void tell_arrived(void)
         if (id) strlcpy(job, id, sizeof(job));
         cJSON_Delete(j);
     }
-    if (!job[0] || s_st.late || unnoticed() || interrupted()) {   // do not cover an answer that nobody has read yet
+    // Do not cover an answer that nobody has read yet
+    const bool reading = s_st.muted && s_st.state == VE_DONE && s_st.answer[0];
+    if (!job[0] || s_st.late || reading || unnoticed() || interrupted()) {
         ps_idle();
         return;
     }
@@ -2066,19 +2085,22 @@ static void tell_arrived(void)
     st_set(VE_DONE);
 }
 
-// GET /api/jobs/<id>: done? Recognised text and answer for the display. false = not reachable/missing
-static bool fetch_job(const char *id, bool *done, char *transcript, size_t tlen, char *answer, size_t alen)
+static char s_job_question[512], s_job_answer[4096];   // of the job asked for last, only the engine task
+
+// GET /api/jobs/<id>: done? Recognised text and answer for the display. FA_DONE = the server has said it,
+// FA_BROKEN = it has an error with this one, FA_FAILED = not reachable
+static fa_result_t fetch_job(const char *id, bool *done, char *transcript, size_t tlen, char *answer, size_t alen)
 {
     char url[200];
-    if (snprintf(url, sizeof(url), "%s/api/jobs/%s", box_server_url(), id) >= (int)sizeof(url)) return false;
+    if (snprintf(url, sizeof(url), "%s/api/jobs/%s", box_server_url(), id) >= (int)sizeof(url)) return FA_BROKEN;
     const int cap = 64 * 1024;
     char *buf = heap_caps_malloc(cap, MALLOC_CAP_SPIRAM);
     const int status = buf ? http_get(url, buf, cap, 10000, 10000) : 0;
-    bool ok = false;
+    fa_result_t res = server_broken(status) ? FA_BROKEN : FA_FAILED;
     if (status == 200) {
         cJSON *j = cJSON_Parse(buf);
         if (j) {
-            ok = true;
+            res = FA_DONE;
             *done = cJSON_IsTrue(cJSON_GetObjectItem(j, "done"));
             const char *t = cJSON_GetStringValue(cJSON_GetObjectItem(j, "transcript"));
             const char *a = cJSON_GetStringValue(cJSON_GetObjectItem(j, "answer"));
@@ -2087,31 +2109,32 @@ static bool fetch_job(const char *id, bool *done, char *transcript, size_t tlen,
             cJSON_Delete(j);
         }
     } else if (status == 404) {
-        ok = true;   // does not exist (any more): treat as done
+        res = FA_DONE;   // does not exist (any more): treat as done
         *done = true;
         transcript[0] = answer[0] = 0;
     }
     free(buf);
-    return ok;
+    return res;
 }
 
 // Answer to a recording that was sent late: show + gong, it is only read out when tapped.
-typedef enum { LATE_WAITS, LATE_SHOWN, LATE_NOTHING } late_result_t;   // NOTHING: gone, or answered together with another one
+typedef enum { LATE_OFFLINE, LATE_WAITS, LATE_SHOWN, LATE_NOTHING } late_result_t;   // NOTHING: gone, or answered together with another one
 static late_result_t show_late(const char *id, const char *created)
 {
-    static char question[512], an[4096];
     bool done = false;
-    if (!fetch_job(id, &done, question, sizeof(question), an, sizeof(an)) || !done) return LATE_WAITS;
+    const fa_result_t r = fetch_job(id, &done, s_job_question, sizeof(s_job_question), s_job_answer, sizeof(s_job_answer));
+    if (r == FA_FAILED) return LATE_OFFLINE;
+    if (r != FA_DONE || !done) return LATE_WAITS;
     mark_handled(created);
-    if (!an[0]) {
+    if (!s_job_answer[0]) {
         late_remove(id);
         return LATE_NOTHING;
     }
     // Stays in the gong list until it has been read out (or is read out with the next question): a
     // restart in between (update, deep sleep) would lose it otherwise
     xSemaphoreTake(s_lock, portMAX_DELAY);
-    strlcpy(s_st.transcript, question, sizeof(s_st.transcript));
-    strlcpy(s_st.answer, an, sizeof(s_st.answer));
+    strlcpy(s_st.transcript, s_job_question, sizeof(s_st.transcript));
+    strlcpy(s_st.answer, s_job_answer, sizeof(s_st.answer));
     s_st.error[0] = 0;
     s_st.replay = false;
     s_st.paused = false;
@@ -2167,6 +2190,11 @@ static void read_late(void)
         return;   // stays in the gong list: check_missed shows it again
     }
     s_late_id[0] = 0;
+    if (r == FA_BROKEN) {   // its text was on the display. Announced again, it would fail again, every 15 s
+        late_remove(id);
+        st_error(tr("The answer cannot be loaded right now"));
+        return;
+    }
     if (r == FA_GONE) {
         late_remove(id);
         st_error(tr("The answer no longer exists"));
@@ -2247,7 +2275,7 @@ static void check_missed(void)
     enum { MAXJ = 40 };
     static EXT_RAM_NOINIT_ATTR char ids[MAXJ][40], created[MAXJ][40];
     static bool foreign[MAXJ];   // kids mode or refused
-    static bool done[MAXJ];
+    static bool done[MAXJ], open[MAXJ];
     int cnt = 0;
     const cJSON *it;
     cJSON_ArrayForEach(it, arr) {
@@ -2259,7 +2287,8 @@ static void check_missed(void)
         strlcpy(created[cnt], cr, 40);
         const char *who = cJSON_GetStringValue(cJSON_GetObjectItem(it, "who"));
         foreign[cnt] = who && (strcmp(who, "kids") == 0 || strcmp(who, "reject") == 0 || strcmp(who, "unclear") == 0);
-        done[cnt] = cJSON_IsTrue(cJSON_GetObjectItem(it, "done")) && !cJSON_GetObjectItem(it, "answered_in");
+        open[cnt] = !cJSON_IsTrue(cJSON_GetObjectItem(it, "done"));
+        done[cnt] = !open[cnt] && !cJSON_GetObjectItem(it, "answered_in");
         cnt++;
     }
     cJSON_Delete(arr);
@@ -2300,7 +2329,10 @@ static void check_missed(void)
             if (s_st.muted && s_st.state == VE_DONE && s_st.answer[0] && box_power_screen() != BOX_SCREEN_OFF) return;
             char at[40];
             strlcpy(at, cr, sizeof(at));   // it points into the list, which gets shorter
-            if (show_late(id, at) != LATE_NOTHING) return;   // one per round (not ready yet: next time)
+            // One that is still being worked on, or that the server has an error with, does not hold up the others
+            const late_result_t r = i < cnt && open[i] ? LATE_WAITS : show_late(id, at);
+            if (r == LATE_SHOWN || r == LATE_OFFLINE) return;   // one per round
+            if (r == LATE_WAITS) k++;
         }
     }
     bool told = false;
@@ -2365,6 +2397,11 @@ static void check_missed(void)
         }
         pending_remove(ids[i]);   // otherwise the next question would read it out again
         mark_handled(created[i]);
+        if (r == FA_BROKEN) {   // should the server get over it, it is announced
+            late_add(ids[i], created[i]);
+            st_error(tr("The answer cannot be loaded right now"));
+            continue;
+        }
         if (r == FA_DONE) {
             battery_tell();
             told = true;
@@ -2509,13 +2546,35 @@ static bool rec_to_card(void)
     return s_rec_sd;
 }
 
-// Sends the last recording (s_rec_meta), older waiting ones before, and reads out the answers in
-// order. queued: it is on the microSD and stays there if the server cannot be reached.
+// What was asked just now comes first, answers to recordings that were sent late after it
+static void pending_late_last(void)
+{
+    static EXT_RAM_NOINIT_ATTR pending_t late[PENDING_MAX];
+    int w = 0, n = 0;
+    for (int i = 0; i < s_pending_n; i++) {
+        if (late_find(s_pending[i].id) < 0) s_pending[w++] = s_pending[i];
+        else late[n++] = s_pending[i];
+    }
+    memcpy(&s_pending[w], late, sizeof(pending_t) * (size_t)n);
+}
+
+// Is there something to read out for a recording that was sent late? If not yet, it stays in the gong list and is announced:
+// waiting for it here takes minutes, and there may be a question in between.
+static bool late_ready(const pending_t *p)
+{
+    bool done = false;
+    const fa_result_t r = fetch_job(p->id, &done, s_job_question, sizeof(s_job_question), s_job_answer, sizeof(s_job_answer));
+    if (r == FA_FAILED) pending_drop_late();   // no network: the others would not come either
+    if (r != FA_DONE || !done) return false;
+    if (!s_job_answer[0]) late_remove(p->id);   // answered together with another one
+    return s_job_answer[0] != 0;
+}
+
 // Read out the waiting answers in their order. job: the new question among them, "" = none
 static void answer_pending(const char *job)
 {
     fa_result_t r = FA_DONE;
-    bool srv_err = false;
+    bool srv_err = false, broken = false;
     while (s_pending_n) {
         pending_t cur = s_pending[0];
         bool is_new = strcmp(cur.id, job) == 0;
@@ -2524,6 +2583,18 @@ static void answer_pending(const char *job)
         if (!is_new && late_find(cur.id) < 0 && t_now > 1767225600 && t_cr && t_now - t_cr > REPLAY_MAX_AGE_S) {
             pending_pop();
             continue;
+        }
+        if (!is_new && s_command[0] && command_wanted() && late_find(cur.id) >= 0) {
+            pending_drop_late();   // "start a meeting": now, not after an old answer. That one is announced
+            continue;
+        }
+        if (!is_new && late_find(cur.id) >= 0 && !late_ready(&cur)) {
+            pending_remove(cur.id);
+            continue;
+        }
+        if (interrupted()) {   // while asking for it
+            r = FA_INTERRUPTED;
+            break;
         }
         if (!is_new) reset_text();   // older answer: its own text on the display
         st_set(VE_THINKING);
@@ -2548,17 +2619,21 @@ static void answer_pending(const char *job)
             r = FA_DONE;
             srv_err = is_new;
         }
-        if (r == FA_DONE && unnoticed()) {
+        if (r == FA_BROKEN || (r == FA_DONE && unnoticed())) {   // broken: announced, should the server get over it
             late_add(cur.id, cur.created);
             xEventGroupSetBits(s_ev, EV_CHECK);   // announce soon
         } else {
             late_remove(cur.id);   // if it was one sent late: done
         }
         mark_handled(cur.created);
+        if (r == FA_BROKEN) {
+            broken = broken || is_new;
+            r = FA_DONE;
+        }
         if (r == FA_DONE && s_back.id[0] && strcmp(cur.id, s_back_by) == 0) {
             if (!s_nothing_said || !resume_cut()) s_back.id[0] = 0;
         }
-        if (!is_new && s_pending_n) reset_text();
+        if (!is_new && s_pending_n && strcmp(s_pending[0].id, job) == 0) reset_text();
     }
     ps_idle();
     if (r == FA_DONE) {
@@ -2568,7 +2643,9 @@ static void answer_pending(const char *job)
     if (s_foreign && s_late_n) xEventGroupSetBits(s_ev, EV_CHECK);   // show soon that something is waiting for the owner
     if (xEventGroupGetBits(s_ev) & EV_START) return;   // pressed again: record again at once
     xEventGroupClearBits(s_ev, EV_CANCEL);
-    if (r == FA_DONE && !srv_err) {
+    if (r == FA_DONE && broken) {
+        st_error(tr("The answer cannot be loaded right now"));
+    } else if (r == FA_DONE && !srv_err) {
         st_set(VE_DONE);
     } else if (r == FA_DONE) {
         st_error(tr("That did not work"));
@@ -2577,17 +2654,13 @@ static void answer_pending(const char *job)
     }
 }
 
+// Sends the last recording (s_rec_meta), older waiting ones before, and reads out the answers: first the one to this question,
+// then those to what was sent late, as far as they are there. queued: it is on the microSD and stays there if the server cannot be reached.
 static void send_and_answer(bool queued)
 {
     audio_close();   // no I2S during upload/waiting, the answer opens it again
-    // Recordings already sent late whose answers would only be shown with a gong: now somebody is there,
-    // so read them out in order like the queue, before the new question (on the way the first
-    // answers never came otherwise). They stay in the gong list until they have been read out.
-    for (int k = 0; k < s_late_n && s_pending_n < PENDING_MAX - 2; k++) {
-        pending_add(s_late[k].id, s_late[k].created);
-    }
     // Older saved recordings first, in their order: otherwise the model gets the new question before
-    // the old ones. Their answers are read out before (waiting list).
+    // the old ones. If it is the same conversation, their answers are read out before (waiting list).
     bool older_ok = true;
     while (queued && s_pending_n < PENDING_MAX - 1 && rq_count() > 1 && !interrupted()) {
         rq_item_t it;
@@ -2605,9 +2678,13 @@ static void send_and_answer(bool queued)
             older_ok = false;
             break;
         }
-        s_arrived++;
-        pending_add(oj, oc);   // to the end of the waiting list, is read out in order
-        if (s_up_foreign) pending_mark_foreign(oj);
+        if (is_old(&it)) {   // the server answers them together, that takes minutes
+            s_arrived++;
+            late_add(oj, oc);
+        } else {
+            pending_add(oj, oc);   // to the end of the waiting list, is read out in order
+            if (s_up_foreign) pending_mark_foreign(oj);
+        }
         queued_update();
         ESP_LOGI(TAG, "older saved recording sent first: job %s", oj);
     }
@@ -2642,9 +2719,13 @@ static void send_and_answer(bool queued)
         ESP_LOGI(TAG, "other voice: the waiting answers of the owner stay where they are");
         pending_keep_private(job);
     } else {
-        tell_arrived();   // the old ones are answered first: that takes longer than anybody expects
+        // Somebody is there, so what was sent late is read out as well, once this one is answered. All of it stays in the gong
+        // list until then.
+        for (int k = 0; k < s_late_n && s_pending_n < PENDING_MAX; k++) pending_add(s_late[k].id, s_late[k].created);
+        pending_late_last();
     }
     answer_pending(job);
+    if (s_arrived > 1 && !s_foreign) xEventGroupSetBits(s_ev, EV_CHECK);   // say soon that the others have arrived
 }
 
 // Between two conversations: change to the server s_want. What is open with the old one stays with it (answers in

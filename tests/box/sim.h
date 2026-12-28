@@ -47,6 +47,7 @@ typedef struct {   // survives a simulated restart (shared memory)
     bool parts_down;                  // parts do not arrive at all, everything else does
     int part_status;                  // HTTP code instead of the part
     bool part_no_address;             // the server names a part without its own address
+    int broken, broken_status;        // the server has an error with this job (1 = the first), with this HTTP code
     bool gone;                        // the server no longer knows any job
     int arrived_s;                    // so long the server needs for what was sent late, 0 = it is too old to say so
     int arrived_asked, arrived_n;     // how often the box asked, how many were open

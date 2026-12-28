@@ -131,7 +131,7 @@ left, after a minute the display goes off, any key shows it again. Meanwhile the
 10 % battery, and saves and ends by itself at 5 %.
 
 **Wait for the gong.** When there is Wi-Fi, the recording goes to the server, which needs some minutes to write it down, for an hour about 10 to 20. When transcript, title and
-minutes are there, the box sounds the gong. Look at it, and that meeting is on the display. After a short meeting, up to about a quarter of an hour, the box stays
+minutes are there, the box sounds the gong, also if nobody spoke. Look at it, and that meeting is on the display. After a short meeting, up to about a quarter of an hour, the box stays
 awake in the dark for up to two minutes, and the gong often comes within half a minute. Otherwise it sleeps and wakes up now and then without light to ask. Between 22:00 and 8:00 and with the sound off there is no gong: then you see it the next time you use the box. After several
 hours, or with a battery below 15 %, it no longer wakes up by itself.
 

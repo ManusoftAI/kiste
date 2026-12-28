@@ -96,3 +96,9 @@ bool ml_watch(int seconds)
 {
     return seconds / 8 + 15 <= ML_WATCH_S;   // measured: 405 s took 47 s and the minutes 6 s (28 Dec 2026)
 }
+
+bool ml_news(ml_state_t state)
+{
+    // Also if nobody spoke: whoever waits for the gong would think that something is broken
+    return state == ML_NAMES || state == ML_READY || state == ML_SILENT;
+}

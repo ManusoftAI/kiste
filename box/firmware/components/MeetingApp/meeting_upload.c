@@ -237,8 +237,7 @@ static bool update_list(int server, bool card, bool ask, const char *sending)
             failed = s_l->server[k].state == ML_FAILED;
             if (!s_l->server[k].done) continue;
             gone = mf_delete(s_l->card[i].id);
-            const ml_state_t st = s_l->server[k].state;
-            if (gone && (st == ML_NAMES || st == ML_READY) && (!ready || s_l->server[k].t > ready->t)) ready = &s_l->server[k];
+            if (gone && ml_news(s_l->server[k].state) && (!ready || s_l->server[k].t > ready->t)) ready = &s_l->server[k];
             ESP_LOGI(TAG, "%s is written down, %s", s_l->card[i].id, gone ? "deleted from the card" : "cannot be deleted");
         }
         if (gone) s_l->card[i--] = s_l->card[--cards];

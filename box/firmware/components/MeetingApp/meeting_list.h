@@ -35,6 +35,7 @@ int ml_alarm(const ml_times_t *times, int tries, int seconds, int minute);
 // Is a meeting of that length written down so soon that it pays to stay awake for it (ML_WATCH_S at most)?
 #define ML_WATCH_S 120
 bool ml_watch(int seconds);
+bool ml_news(ml_state_t state);   // is that worth the gong?
 bool ml_night(const ml_times_t *times, int minute);   // no gong
 
 #ifdef __cplusplus

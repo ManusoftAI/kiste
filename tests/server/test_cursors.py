@@ -113,6 +113,17 @@ def test_only_if_the_device_asks_for_it(api, w):
     assert "inserted" not in dictated(api) and not mac.got
 
 
+def test_one_from_before_again(api, w):
+    """Chosen on the box: every tap writes it once more, and it stays with the dictations."""
+    w.server.texts.add("Hallo Anna.", KEY, "box1")
+    assert api.post(f"/api/dictations/{KEY}/insert", params={"device": "box1"}).json() == {"inserted": ""}, "no computer there"
+    for _ in range(2):
+        mac = Computer(w.server.cursors)
+        assert api.post(f"/api/dictations/{KEY}/insert", params={"device": "box1"}).json() == {"inserted": "mac"}
+        assert mac.got == ["Hallo Anna."]
+    assert w.server.texts.get(KEY) and api.post("/api/dictations/gone/insert").status_code == 404
+
+
 def test_the_calls_of_the_app(api, w):
     w.heard, got = "Hallo.", {}
 

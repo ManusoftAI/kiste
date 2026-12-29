@@ -4,12 +4,13 @@
 
 #define ROW 100
 
-static lv_obj_t *s_list, *s_box, *s_button, *s_word;
+static lv_obj_t *s_list, *s_box, *s_button, *s_word, *s_second, *s_says;
 static ui_look_t s_look;
-static void (*s_open)(int row), (*s_tapped)(void);
+static void (*s_open)(int row), (*s_tapped)(void), (*s_tapped2)(void);
 
 static void row_cb(lv_event_t *e) { s_open((int)(intptr_t)lv_event_get_user_data(e)); }
 static void button_cb(lv_event_t *e) { s_tapped(); }
+static void second_cb(lv_event_t *e) { s_tapped2(); }
 
 static lv_obj_t *text(lv_obj_t *parent, int size, uint32_t color, const char *s)
 {
@@ -79,6 +80,51 @@ void history_list_set(const history_row_t *rows, int n, const char *note)
     lv_obj_scroll_to_y(s_list, at, LV_ANIM_OFF);
 }
 
+static lv_obj_t *below(lv_obj_t *screen, int x, int w, lv_event_cb_t cb)
+{
+    lv_obj_t *b = lv_obj_create(screen);
+    lv_obj_set_pos(b, x, 396);
+    lv_obj_set_size(b, w, 64);
+    ui_card(b, 32);
+    lv_obj_add_flag(b, LV_OBJ_FLAG_HIDDEN);   // until there is something to do it with
+    lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, NULL);
+    return b;
+}
+
+static void buttons(bool shown)
+{
+    if (s_says) lv_obj_delete(s_says);
+    s_says = NULL;
+    lv_obj_t *all[] = {s_button, s_second};
+    for (int i = 0; i < 2; i++) {
+        if (!all[i]) continue;
+        if (shown) lv_obj_remove_flag(all[i], LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(all[i], LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+void history_page_second(const char *word, void (*tapped)(void))
+{
+    s_tapped2 = tapped;
+    s_second = below(lv_obj_get_parent(s_button), 24, 210, second_cb);
+    lv_obj_set_pos(s_button, 246, 396);
+    lv_obj_set_width(s_button, 210);
+    lv_obj_t *l = text(s_second, 24, UI_FG, "");
+    lv_label_set_text_fmt(l, LV_SYMBOL_EDIT "  %s", word);
+    lv_obj_center(l);
+    lv_obj_center(s_word);
+}
+
+void history_page_says(const char *what)
+{
+    buttons(!what);
+    if (!what) return;
+    s_says = text(lv_obj_get_parent(s_button), 20, UI_DIM, what);
+    lv_obj_set_width(s_says, 432);
+    lv_obj_set_style_text_align(s_says, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_align(s_says, LV_ALIGN_TOP_MID, 0, 416);
+}
+
 void history_page_create(lv_obj_t *screen, const char *when, ui_look_t look, const char *button, void (*tapped)(void))
 {
     s_look = look;
@@ -87,12 +133,8 @@ void history_page_create(lv_obj_t *screen, const char *when, ui_look_t look, con
     lv_obj_set_flex_flow(s_box, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(s_box, 8, 0);
     lv_obj_set_style_pad_hor(s_box, 26, 0);
-    s_button = lv_obj_create(screen);
-    lv_obj_set_pos(s_button, 24, 396);
-    lv_obj_set_size(s_button, 432, 64);
-    ui_card(s_button, 32);
-    lv_obj_add_flag(s_button, LV_OBJ_FLAG_HIDDEN);   // until there is something to do it with
-    lv_obj_add_event_cb(s_button, button_cb, LV_EVENT_CLICKED, NULL);
+    s_second = s_says = NULL;
+    s_button = below(screen, 24, 432, button_cb);
     s_word = text(s_button, 24, UI_INK, "");
     history_page_button(button, false);
 }
@@ -114,7 +156,7 @@ void history_page_turns(const hp_turn_t *turns, int n)
         lv_obj_remove_style_all(gap);
         lv_obj_set_size(gap, 1, 6);
     }
-    lv_obj_remove_flag(s_button, LV_OBJ_FLAG_HIDDEN);
+    buttons(true);
     lv_obj_update_layout(s_box);
     lv_obj_scroll_to_y(s_box, LV_COORD_MAX, LV_ANIM_OFF);
 }
@@ -123,7 +165,7 @@ void history_page_text(const char *t)
 {
     lv_obj_clean(s_box);
     paragraph(UI_FG, t);
-    lv_obj_remove_flag(s_button, LV_OBJ_FLAG_HIDDEN);
+    buttons(true);
 }
 
 void history_page_note(const char *note)
@@ -133,7 +175,7 @@ void history_page_note(const char *note)
     lv_obj_set_width(l, lv_pct(100));
     lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_pad_top(l, 130, 0);
-    lv_obj_add_flag(s_button, LV_OBJ_FLAG_HIDDEN);
+    buttons(false);
 }
 
 void history_page_button(const char *word, bool sure)

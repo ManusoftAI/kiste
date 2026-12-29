@@ -26,6 +26,8 @@ static ui_look_t s_look = UI_ASK, s_next = UI_ASK;
 static bool s_page, s_busy;            // one is open; something is being done with it
 static bool s_wish;                    // opened again while it was still there behind another app: run() is not called then
 static uint32_t s_sure;                // "Delete?" since then
+static uint32_t s_said;                // what has become of the text is shown since then
+static bool s_inserts;
 static unsigned s_have;
 static hl_info_t s_info;
 static hp_item_t s_one;
@@ -71,6 +73,16 @@ static void tapped(void)
     }
 }
 
+static void insert(void)
+{
+    if (s_busy) return;
+    s_sure = 0;
+    s_busy = s_inserts = true;
+    history_page_button(tr("Delete"), false);
+    history_page_says(tr("One moment …"));
+    hl_insert();
+}
+
 static void show_list(void);
 
 static void show_page(void)
@@ -80,9 +92,10 @@ static void show_page(void)
     char when[40];
     when_text(when, sizeof(when), s_one.t);
     s_page = true;
-    s_busy = false;
-    s_sure = s_have = 0;
+    s_busy = s_inserts = false;
+    s_sure = s_said = s_have = 0;
     history_page_create(screen, when, s_look, s_look == UI_DICTATION ? tr("Delete") : tr("Go on with it"), tapped);
+    if (s_look == UI_DICTATION) history_page_second(tr("Insert"), insert);
     history_page_note(tr("One moment …"));
     hl_open(s_one.id);
 }
@@ -165,6 +178,16 @@ static void refresh(lv_timer_t *timer)
     if (s_page) {
         const int done = s_busy ? hl_done() : 0;
         if (done) s_busy = false;
+        if (done && s_inserts) {
+            s_inserts = false;
+            s_said = lv_tick_get() | 1;
+            history_page_says(done == HL_NOBODY ? tr("No computer is waiting for it") : done > 0 ? tr("Inserted on the computer") : tr("That did not work"));
+            return;
+        }
+        if (s_said && lv_tick_elaps(s_said) > SURE_MS) {
+            s_said = 0;
+            history_page_says(nullptr);
+        }
         if (done > 0 && s_look == UI_DICTATION) {
             show_list();
             hl_open(nullptr);

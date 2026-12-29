@@ -32,6 +32,8 @@ int main(void)
     assert(!strcmp(text, "\xC3\xA4\xC3\xA4\xC3\xA4\xC3\xA4\xC3\xA4\xC3\xA4\xE2\x80\xA6"));   // cut between two letters
     assert(!hp_text("{}", text, sizeof(text)) && !hp_text("oops", text, sizeof(text)));
 
+    assert(hp_inserted("{\"inserted\": \"mac\"}") && !hp_inserted("{\"inserted\": \"\"}") && !hp_inserted("{\"detail\": \"Not Found\"}") && !hp_inserted(""));
+
     // The last turns, the oldest of them first
     assert(hp_turns("{\"turns\": [{\"question\": \"1\", \"answer\": \"a\"}, {\"question\": \"2\", \"answer\": \"b\"}, {\"question\": \"3\"}]}", s_turns, 2) == 2);
     assert(!strcmp(s_turns[0].question, "2") && !strcmp(s_turns[0].answer, "b") && !strcmp(s_turns[1].question, "3") && !s_turns[1].answer[0]);

@@ -260,6 +260,8 @@
 {"No connection to the server", "Keine Verbindung zum Server"},
 {"Delete?", "Löschen?"},
 {"Delete", "Löschen"},
+{"Insert", "Einfügen"},
+{"No computer is waiting for it", "Kein Computer wartet darauf"},
 {"Go on with it", "Weiterführen"},
 {"1 question", "1 Frage"},
 {"  ·  %d questions", "  ·  %d Fragen"},

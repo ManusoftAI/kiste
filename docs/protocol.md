@@ -52,6 +52,8 @@ within 3 seconds and only once, otherwise 410: a computer that was asleep must n
 **`GET /api/dictations?limit=<n>&chars=<n>`** returns what was dictated in the last days, by all devices, newest first:
 `{"days": 7, "dictations": [{"id": "…", "t": <Unix time>, "text": "…", "device": "mac"}]}`. `chars` cuts long texts.
 **`GET /api/dictations/{key}`** is one of them, whole. **`DELETE /api/dictations/{key}`** deletes one.
+**`POST /api/dictations/{key}/insert?device=<name>`** writes it once more where the cursor stands, on the computer that would get a new one, see `/api/cursor`: `{"inserted": "mac"}`, empty if
+none took it. Every call writes it again, so do not repeat one that got no answer.
 
 ## Older conversations
 

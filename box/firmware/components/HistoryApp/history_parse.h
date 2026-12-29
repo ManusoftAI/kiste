@@ -28,6 +28,7 @@ int hp_talks(const char *json, hp_item_t *out, int max);               // -1 = t
 int hp_texts(const char *json, hp_item_t *out, int max, int *days);    // days: so long they are kept
 int hp_turns(const char *json, hp_turn_t *out, int max);               // of one conversation, the oldest first
 bool hp_text(const char *json, char *out, size_t n);                   // one dictation, whole
+bool hp_inserted(const char *json);                                    // a computer has written it
 
 #ifdef __cplusplus
 }

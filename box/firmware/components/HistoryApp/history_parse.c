@@ -100,3 +100,11 @@ bool hp_text(const char *json, char *out, size_t n)
     cJSON_Delete(j);
     return there;
 }
+
+bool hp_inserted(const char *json)
+{
+    cJSON *j = cJSON_Parse(json);
+    const bool yes = str(j, "inserted")[0];
+    cJSON_Delete(j);
+    return yes;
+}

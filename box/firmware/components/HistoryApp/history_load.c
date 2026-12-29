@@ -19,7 +19,7 @@ static const char *TAG = "history";
 #define BYTES (96 * 1024)
 #define AGAIN_MS 6000        // what a conversation was about may still be written, and another device may have added something
 
-typedef enum { DO_NOTHING, DO_GO_ON, DO_DELETE } wish_t;
+typedef enum { DO_NOTHING, DO_GO_ON, DO_DELETE, DO_INSERT } wish_t;
 typedef struct { hl_kind_t kind; char id[64]; bool on; wish_t wish; unsigned turn; } want_t;
 
 static TaskHandle_t s_task;
@@ -34,12 +34,12 @@ static struct {
     char text[HL_WHOLE], next_text[HL_WHOLE], json[BYTES];
 } *s;                                        // PSRAM. next*, json: only the task
 
-static int call(int method, const char *path)   // HTTP code, 0 = nobody answers. The answer is in s->json
+static int call_for(int ms, int method, const char *path)   // HTTP code, 0 = nobody answers. The answer is in s->json
 {
     char url[256], auth[160];
     snprintf(url, sizeof(url), "%s%s", box_server_url(), path);
     snprintf(auth, sizeof(auth), "Bearer %s", box_token());
-    esp_http_client_config_t cfg = {.url = url, .method = method, .timeout_ms = 5000, .buffer_size = 1024, .buffer_size_tx = 1024};
+    esp_http_client_config_t cfg = {.url = url, .method = method, .timeout_ms = ms, .buffer_size = 1024, .buffer_size_tx = 1024};
     esp_http_client_handle_t c = esp_http_client_init(&cfg);
     if (!c) return 0;
     esp_http_client_set_header(c, "Authorization", auth);
@@ -53,6 +53,8 @@ static int call(int method, const char *path)   // HTTP code, 0 = nobody answers
     s->json[n > 0 ? n : 0] = 0;
     return status;
 }
+
+static int call(int method, const char *path) { return call_for(5000, method, path); }
 
 static hl_state_t state_of(int status, int n, bool page)
 {
@@ -111,19 +113,23 @@ static void load_page(const want_t *w)
 
 static void act(const want_t *w)
 {
-    char path[160];
-    int status;
+    char path[200];
+    int status, done = 1;
     if (w->wish == DO_DELETE) {
         snprintf(path, sizeof(path), "/api/dictations/%s", w->id);
         status = call(HTTP_METHOD_DELETE, path);
         if (status == 404) status = 200;   // it is gone already
+    } else if (w->wish == DO_INSERT) {
+        snprintf(path, sizeof(path), "/api/dictations/%s/insert?device=%s", w->id, box_device());
+        status = call_for(12000, HTTP_METHOD_POST, path);   // the computer has to fetch it and to write it
+        if (status == 200) done = hp_inserted(s->json) ? 1 : HL_NOBODY;
     } else {
         snprintf(path, sizeof(path), "/api/%sconversations/%s/continue", w->kind == HL_KIDS ? "kids/" : "", w->id);
         status = call(HTTP_METHOD_POST, path);
     }
-    ESP_LOGI(TAG, "%s: HTTP %d", w->wish == DO_DELETE ? "delete" : "go on", status);
+    ESP_LOGI(TAG, "%s: HTTP %d", w->wish == DO_DELETE ? "delete" : w->wish == DO_INSERT ? "insert" : "go on", status);
     xSemaphoreTake(s_lock, portMAX_DELAY);
-    if (still(w)) s_done = status == 200 ? 1 : -1;
+    if (still(w)) s_done = status == 200 ? done : -1;
     xSemaphoreGive(s_lock);
 }
 
@@ -185,6 +191,7 @@ void hl_open(const char *id) { want(true, NULL, id ? id : "", DO_NOTHING); }
 void hl_stop(void) { want(false, NULL, NULL, DO_NOTHING); }
 void hl_go_on(void) { want(true, NULL, NULL, DO_GO_ON); }
 void hl_delete(void) { want(true, NULL, NULL, DO_DELETE); }
+void hl_insert(void) { want(true, NULL, NULL, DO_INSERT); }
 
 int hl_done(void)
 {

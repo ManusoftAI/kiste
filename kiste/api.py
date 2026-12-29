@@ -305,6 +305,14 @@ def create_app(server: Server) -> FastAPI:
             raise HTTPException(404)
         return one
 
+    @app.post("/api/dictations/{key}/insert", dependencies=protected)
+    async def insert_dictation(key: str, device: str = Query(default="")) -> dict:
+        """One from before, now where the cursor stands on the computer that was used last. Every call is a new wish, so none is to be repeated."""
+        if not (text := server.texts.get(key)):
+            raise HTTPException(404)
+        return {"inserted": await anyio.to_thread.run_sync(server.cursors.insert, f"{key}-{uuid.uuid4().hex[:8]}", text,
+                                                           re.sub(r"[^\w-]", "", device)[:40], limiter=waiting)}
+
     @app.delete("/api/dictations/{key}", dependencies=protected)
     def forget_dictation(key: str) -> dict:
         if not server.texts.delete(key):

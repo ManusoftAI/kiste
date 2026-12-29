@@ -49,7 +49,7 @@ int main(){
  opened=0;for(int n=0;n<50;n++){touch_put(&q,true,200,150,T);T+=80;touch_put(&q,false,0,0,T);T+=60;lv_indev_read(in);T+=300;}if(opened!=50)bad=1;printf("new: 50 taps -> opened %d\n",opened);
  // --- meeting: a tap starts it, only holding the button for 2 s ends it
  static int starts,stops,lists; r=fresh();meeting_view_create(r,[]{starts++;},[]{stops++;},[]{lists++;});meeting_view_t m={};m.battery=82;m.note=tr("Records until you stop it,\nalso without Wi-Fi");
- auto finger=[&](int ms,int y=264){touch_put(&q,true,240,y,T);for(int k=0;k<ms;k+=100){T+=100;lv_indev_read(in);meeting_view_set(&m);}touch_put(&q,false,0,0,T);T+=60;lv_indev_read(in);T+=300;lv_indev_read(in);meeting_view_set(&m);};
+ auto finger=[&](int ms,int y=264,int x=240){touch_put(&q,true,x,y,T);for(int k=0;k<ms;k+=100){T+=100;lv_indev_read(in);meeting_view_set(&m);}touch_put(&q,false,0,0,T);T+=60;lv_indev_read(in);T+=300;lv_indev_read(in);meeting_view_set(&m);};
  auto tap=[&](int y){touch_put(&q,true,240,y,T);T+=80;lv_indev_read(in);touch_put(&q,false,0,0,T);T+=60;lv_indev_read(in);T+=300;lv_indev_read(in);};
  meeting_view_set(&m);shot("m1.ppm");finger(100);bool ok=starts==1&&!stops;
  m.recording=true;m.seconds=3845;m.level=60;m.note=tr("To stop, hold the button\nor the right key for 2 seconds");finger(100);finger(1500);finger(100,440);ok=ok&&starts==1&&!stops&&!lists;
@@ -73,7 +73,7 @@ finger(100,440);ok=ok&&lists==1&&starts==1;
  r=fresh();history_list_create(r,tr("Dictations"),UI_DICTATION,[](int i){row=i;});for(auto&x:w){x.on=false;if(char*p=strstr(x.detail,"  \xC2\xB7"))*p=0;}history_list_set(w,2,"Deleted after 7 days");shot("h2.ppm");
  static hp_turn_t u[3];for(auto&x:u){strcpy(x.question,"Wie lang dauert die Lieferung der Rinnenhalter?");strcpy(x.answer,"Ungefähr zwei Wochen, steht in der Bestellung vom 12. Dezember. Bis dahin reicht das alte Stück mit der Klammer.");}
  for(auto look:{UI_ASK,UI_KIDS}){r=fresh();history_page_create(r,w[0].detail,look,tr("Go on with it"),[]{taps++;});history_page_turns(u,3);shot(look==UI_ASK?"h3.ppm":"h4.ppm");}tap(428);ok=ok&&taps==1;
- r=fresh();history_page_create(r,w[1].detail,UI_DICTATION,tr("Delete"),[]{taps++;});history_page_note(tr("One moment …"));tap(428);ok=ok&&taps==1;history_page_text(u[0].answer);shot("h5.ppm");tap(428);history_page_button(tr("Delete?"),true);shot("h6.ppm");ok=ok&&taps==2;}
+ static int ins;r=fresh();history_page_create(r,w[1].detail,UI_DICTATION,tr("Delete"),[]{taps++;});history_page_second(tr("Insert"),[]{ins++;});history_page_note(tr("One moment …"));finger(100,428,350);finger(100,428,128);ok=ok&&taps==1&&!ins;history_page_text(u[0].answer);shot("h5.ppm");finger(100,428,350);history_page_button(tr("Delete?"),true);shot("h6.ppm");ok=ok&&taps==2&&!ins;history_page_button(tr("Delete"),false);finger(100,428,128);ok=ok&&taps==2&&ins==1;history_page_says(tr("No computer is waiting for it"));finger(100,428,350);finger(100,428,128);ok=ok&&taps==2&&ins==1;shot("h7.ppm");history_page_says(nullptr);finger(100,428,128);ok=ok&&ins==2;}
  char mt[16];meeting_time(mt,16,59);ok=ok&&!strcmp(mt,"0:59");meeting_time(mt,16,7325);ok=ok&&!strcmp(mt,"2:02:05");
  printf("meeting: starts %d, stops %d %s\n",starts,stops,ok?"ok":"WRONG");bad|=!ok;
  return bad;}

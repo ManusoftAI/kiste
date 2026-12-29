@@ -13,7 +13,7 @@ from pathlib import Path
 
 from .settings import ROOT, WINDOWS, Settings
 from .setup import write
-from .terminal import show
+from .terminal import show, speak, system_language
 
 ID = "io.github.manusoftai.kiste"
 SETUP = "https://github.com/ManusoftAI/kiste/releases/latest/download/kiste-setup.exe"   # from .github/workflows/app.yml
@@ -47,7 +47,9 @@ def get_setup(quiet: bool) -> int:
     """The same as install/app.sh for Windows. Never closes the app: it may be recording a meeting."""
     with tempfile.TemporaryDirectory() as d:
         file, note = Path(d, "kiste-setup.exe"), notes() / "installed"
-        if subprocess.run(["curl", "-fsSL", "--retry", "2", f"{SETUP}.sha256", "-o", f"{d}/sum"]).returncode:
+        if subprocess.run(["curl", "-fsSL", "--retry", "2", f"{SETUP}.sha256", "-o", f"{d}/sum"], stderr=subprocess.DEVNULL).returncode:
+            if quiet:   # `kiste update`: there is internet, so this version has none
+                return 0
             show("There is no app to download. No internet, or this version has none yet")
             return 1
         wanted = Path(d, "sum").read_text(encoding="ascii", errors="replace").split()[:1]
@@ -90,7 +92,9 @@ def main(_args: list[str]) -> int:
         print("So far the app is only for the Mac and Windows. For Windows: " + SETUP + "\nOn a Mac without a server:\n\n"
               "curl -fsSL https://raw.githubusercontent.com/ManusoftAI/kiste/main/install/app.sh | bash\n\nThe connection for it: kiste phone")
         return 1
-    connect(Settings(os.environ))
+    s = Settings(os.environ)
+    speak(s.str("language") or system_language())
+    connect(s)
     if code := get():
         return code
     if WINDOWS:

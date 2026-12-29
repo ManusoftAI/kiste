@@ -85,6 +85,7 @@ def test_an_open_app_is_never_closed(mac):
 
 
 def test_what_is_wrong_is_not_installed(mac):
+    assert mac.install("--quiet")[:2] == (0, "")   # an update of the server without a new app
     assert "no app to download" in mac.install()[1]
     mac.publish("one")
     mac.install()
@@ -151,11 +152,12 @@ def windows(tmp_path, monkeypatch):
     monkeypatch.setattr(app, "WINDOWS", True)
     monkeypatch.setattr(app, "installed", lambda: Windows.there)
     monkeypatch.setattr(app, "is_open", lambda: Windows.is_open)
-    monkeypatch.setattr(app, "subprocess", type("", (), {"run": Windows.run}))
+    monkeypatch.setattr(app, "subprocess", type("", (), {"run": Windows.run, "DEVNULL": subprocess.DEVNULL}))
     return Windows
 
 
 def test_the_same_on_windows(windows, capsys):
+    assert app.get("--quiet") == 0 and not capsys.readouterr().out   # an update of the server without a new app
     assert app.get() == 1 and "no app" in capsys.readouterr().out
     windows.publish(b"one")
     assert app.get() == 0 and windows.ran == [(b"one",)]

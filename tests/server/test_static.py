@@ -475,3 +475,9 @@ def test_the_setup_speaks_german():
     missing = [t for t in asked if t not in known and terminal.tr(t) == t and not names.fullmatch(t)]   # `kiste doctor` says the last ones, in English
     terminal.speak("en")
     assert len(asked) > 100 and not missing
+
+
+def test_the_window_on_windows_has_no_white_frame():
+    """For a shadow the library keeps a few pixels free around the page. Windows only makes them transparent if the size of the window can be changed."""
+    window = json.loads((ROOT / "client/desktop/tauri.windows.conf.json").read_text(encoding="utf-8"))["app"]["windows"][0]
+    assert not window["decorations"] and (window["resizable"] or not window["shadow"])

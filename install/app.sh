@@ -34,7 +34,10 @@ main() {
   # In the same folder, so that the last step only is a new name. Global: the trap comes after this function
   TMP="$(mktemp -d "${folder}/.kiste.XXXXXX")"
   trap 'rm -rf "${TMP}"' EXIT
-  curl -fsSL --retry 2 "${PACKAGE}.sha256" -o "${TMP}/sum" 2>/dev/null || die "there is no app to download. No internet, or this version has none yet"
+  curl -fsSL --retry 2 "${PACKAGE}.sha256" -o "${TMP}/sum" 2>/dev/null || {
+    [ -z "${quiet}" ] || return 0   # `kiste update`: there is internet, so this version has none
+    die "there is no app to download. No internet, or this version has none yet"
+  }
   sum="$(cut -d' ' -f1 "${TMP}/sum")"
   if [ -e "${app}" ] && [ "$(cat "${NOTES}/installed" 2>/dev/null)" = "${sum}" ]; then
     [ -n "${quiet}" ] || { echo "The app is up to date: ${app}"; open "${app}"; }

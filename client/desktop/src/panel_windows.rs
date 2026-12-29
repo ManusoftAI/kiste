@@ -3,7 +3,7 @@
 use crate::paste::{before, in_front, ours};
 use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering::Relaxed};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
-use windows::Win32::Graphics::Dwm::{DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute};
+use windows::Win32::Graphics::Dwm::{DWMWA_BORDER_COLOR, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute};
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
     GWL_EXSTYLE, GetWindowLongPtrW, HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, WM_MOVING, WS_EX_APPWINDOW,
@@ -35,10 +35,10 @@ pub fn leaves_the_cursor(window: &tauri::WebviewWindow) {
     refuse_clicks(true);
     unsafe {
         let _ = SetWindowSubclass(window, Some(moves_at_once), 1, 0);
-        let (round, none) = (DWMWCP_ROUND, DWMWA_COLOR_NONE);
-        // Since Windows 11. Before that the corners are square, and that is all
+        let (round, grey) = (DWMWCP_ROUND, 0x0033_3333_u32); // a thin line, or it is lost in front of something black
+        // Since Windows 11. Before that, and in a virtual machine, the corners are square, and that is all
         let _ = DwmSetWindowAttribute(window, DWMWA_WINDOW_CORNER_PREFERENCE, (&raw const round).cast(), 4);
-        let _ = DwmSetWindowAttribute(window, DWMWA_BORDER_COLOR, (&raw const none).cast(), 4);
+        let _ = DwmSetWindowAttribute(window, DWMWA_BORDER_COLOR, (&raw const grey).cast(), 4);
     }
 }
 

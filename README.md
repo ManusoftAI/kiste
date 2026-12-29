@@ -98,6 +98,13 @@ loads the rest (up to 4 GB), starts the server together with the computer and tr
 
 **With an iPhone:** say yes when it asks, scan the code in the terminal, and the page behind it explains the rest. Later: `kiste phone`.
 
+**With a Mac:** say yes to the app as well. Hold a key and talk, or [dictate into any program](client/README.md). Later: `kiste app`. Is the server on another computer?
+Then only the app, and paste the connection that `kiste phone` shows there:
+
+```
+curl -fsSL https://raw.githubusercontent.com/ManusoftAI/kiste/main/install/app.sh | bash
+```
+
 **With the box:** connect it with a USB cable, choose your Wi-Fi, type its password, done. Later, or for another box: `kiste box`. The server runs on
 another computer than the one with the cable? [That works too](docs/using.md#setup-page). Several boxes
 share one conversation, and each reads out the answers to its own questions.
@@ -110,11 +117,12 @@ Without questions, for scripts and agents: `./install.sh --yes --name Anna --pla
 |---|---|
 | `kiste setup` | change an answer |
 | `kiste phone` | set up an iPhone |
+| `kiste app` | the app for this Mac, or its newest version |
 | `kiste box` | set up a box |
 | `kiste ask "What time is it?"` | ask on the computer |
 | `kiste doctor` | find out what is wrong and what to do |
 | `kiste logs`, `kiste restart` | watch the server, restart it |
-| `kiste version`, `kiste update` | which version you have, get the newest one, for the box as well |
+| `kiste version`, `kiste update` | which version you have, get the newest one, for the box and the app as well |
 | `kiste uninstall` | stop it and remove it from the autostart |
 
 ## Set up the box without a cable

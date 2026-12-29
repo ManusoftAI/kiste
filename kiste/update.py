@@ -8,7 +8,7 @@ import shlex
 import subprocess
 import sys
 
-from . import usb, version
+from . import app, usb, version
 from .settings import ROOT
 
 REPO = "https://github.com/ManusoftAI/kiste"   # the same as in install.sh
@@ -67,6 +67,8 @@ def main(_args: list[str]) -> int:
         if code := subprocess.run([sys.executable, "-m", "kiste", "restart"], cwd=ROOT).returncode:
             return code
         unfinished.unlink()
+    if app.installed():
+        app.get("--quiet")   # if that does not work, the old one still does
     try:
         usb.newest(ROOT / "box/dist")   # the box loads it when nobody is using it
     except usb.Stop as e:

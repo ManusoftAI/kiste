@@ -417,7 +417,8 @@ fn open(handle: &AppHandle) {
 
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let handle = app.handle().clone();
-    let settings = Settings::load(app.path().app_config_dir()?.join("settings.json"));
+    let mut settings = Settings::load(app.path().app_config_dir()?.join("settings.json"));
+    settings.connect();
     let devices = Arc::new(Mutex::new(settings.devices.clone()));
     let view: Arc<Mutex<View>> = Arc::default();
     let (seen, window) = (view.clone(), handle.clone());

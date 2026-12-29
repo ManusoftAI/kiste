@@ -247,7 +247,8 @@ def options(args: list[str]):
     p.add_argument("--awake", action="store_true", help="Mac: do not sleep while on mains power (closing the lid still does it)")
     p.add_argument("--no-autostart", action="store_true", help="only set it up, start it yourself with kiste serve")
     p.add_argument("--no-test", action="store_true", help="no question at the end")
-    p.add_argument("--no-box", action="store_true", help="do not ask about the box and the iPhone")
+    p.add_argument("--no-box", action="store_true", help="do not ask about the box, the iPhone and the app")
+    p.add_argument("--app", action="store_true", help="Mac: install the app as well")
     return p.parse_args(args)
 
 
@@ -260,8 +261,10 @@ def set_up(ask: Ask, o) -> None:
     awake = o.awake or (sys.platform == "darwin" and background and ask.on(
         "Keep the Mac awake while it is plugged in? Asleep, it cannot answer the box", False))
     box = not (o.no_box or ask.yes) and ask.on("Do you already have a Kiste, the box, and want to set it up now with a USB cable?")
-    from . import phone, usb   # both need this file
+    from . import app, phone, usb   # they need this file
     iphone = not (o.no_box or ask.yes) and phone.possible(now.data) and ask.on("Do you want to ask with an iPhone as well, without the box?")
+    window = o.app or (sys.platform == "darwin" and answers["place"] != "cloud" and not (o.no_box or ask.yes)
+                       and ask.on("Do you want the app for this Mac as well, to talk and to dictate into any program?"))
     print(f"\n{paint('That was all.', 'bold')} Now it loads up to 4 GB the first time, which takes a while.")
 
     write_settings(answers)   # first of all: whatever goes wrong from here on, nobody has to answer again
@@ -312,13 +315,17 @@ def set_up(ask: Ask, o) -> None:
     print(f"\n  {mark(True)} {paint('Done', 'bold')}, this is Kiste {version.here(ROOT)}\n")
     for what, how in [("Ask here", f'{command} ask "What time is it?"'), ("Something is wrong", f"{command} doctor"),
                       *([] if background else [("Start it", f"{command} serve")]),
-                      ("Set up a box over USB", f"{command} box"), ("Ask with the iPhone", f"{command} phone")]:
+                      ("Set up a box over USB", f"{command} box"), ("Ask with the iPhone", f"{command} phone"),
+                      *([("The app for this Mac", f"{command} app")] if sys.platform == "darwin" else [])]:
         print(f"  {what:<23}{paint(how, 'orange')}")
     print(f"\n  Without a cable the box needs this (Settings, Setup):\n  {'Address':<23}{address(now.int('port', 10041))}\n"
           f"  {'Token':<23}{now.str('token')}")
     if sys.platform == "darwin":
         print("\n  If macOS asks whether Python may accept incoming connections: allow it, otherwise the box cannot reach the server.")
     os.environ |= read_env(ROOT / ".env")
+    if window:
+        say("App")
+        app.main([])   # if that does not work the server runs all the same
     if box:
         usb.main([])
     if iphone:

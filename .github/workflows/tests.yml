@@ -24,6 +24,15 @@ jobs:
       - run: uv sync --frozen
       - run: uv run --no-sync python -m pytest -q tests/${{ matrix.part }}
 
+  # The app without its window
+  client:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo test --locked -p kiste-core --no-default-features
+        working-directory: client
+
   # The logic of the firmware on the PC. Of all libraries it needs only cJSON, in the version of dependencies.lock
   box:
     runs-on: ubuntu-latest

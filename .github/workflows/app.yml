@@ -1,0 +1,32 @@
+# The app for the Mac, for a release: with a tag, or by hand. It only builds; attaching kiste-app.tar.gz and .sha256 to the release is done
+# by whoever publishes it, like the firmware. install/app.sh and `kiste app` load it from there.
+name: App
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 45
+    environment: release   # its secret is only for this job, see install/app-certificate.sh
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo install tauri-cli --version "^2" --locked
+      - run: cargo test --locked -p kiste-core --no-default-features
+        working-directory: client
+      - run: install/app-release.sh
+        env:
+          KISTE_APP_CERTIFICATE: ${{ secrets.APP_CERTIFICATE }}
+      - run: '[ -n "$C" ] || { echo "::error::APP_CERTIFICATE is missing, do not publish this one"; exit 1; }'
+        if: github.ref_type == 'tag'
+        env:
+          C: ${{ secrets.APP_CERTIFICATE }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: kiste-app
+          path: client/target/kiste-app.tar.gz*
+          if-no-files-found: error

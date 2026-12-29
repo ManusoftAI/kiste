@@ -70,6 +70,19 @@ impl Settings {
         settings
     }
 
+    /// `kiste app` on the computer of the server leaves the connection beside the settings, see kiste/app.py. The token must not stay there.
+    pub fn connect(&mut self) {
+        let file = self.file.with_file_name("connect.json");
+        let Ok(text) = std::fs::read(&file) else { return };
+        let _ = std::fs::remove_file(&file);
+        let Ok(new) = serde_json::from_slice::<Server>(&text) else { return };
+        match self.servers.iter_mut().find(|s| s.link.url == new.link.url) {
+            Some(old) => old.link = new.link,
+            None => self.servers.push(new), // the first one is in use at once, otherwise nobody has asked for a change
+        }
+        self.save();
+    }
+
     pub fn server(&self) -> Option<&Server> {
         self.servers.get(self.active)
     }
@@ -146,6 +159,32 @@ mod tests {
         s.remove(7);
         s.remove(0);
         assert_eq!(used(&s), "");
+    }
+
+    #[test]
+    fn connected_by_the_installer() {
+        let dir = std::env::temp_dir().join(format!("kiste-connect-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let leave = |url: &str, token: &str| {
+            let text = format!(r#"{{"name": "", "place": "home", "link": {{"url": "{url}", "token": "{token}"}}}}"#);
+            std::fs::write(dir.join("connect.json"), text).unwrap();
+        };
+        let start = || {
+            let mut s = Settings::load(dir.join("settings.json"));
+            s.connect();
+            assert!(!dir.join("connect.json").exists());
+            (s.active, s.servers.iter().map(|s| format!("{} {}", s.link.url, s.link.token)).collect::<Vec<_>>())
+        };
+        assert_eq!(start(), (0, vec![]));
+        leave("http://a", "1");
+        assert_eq!(start(), (0, vec!["http://a 1".into()]));
+        leave("http://b", "2");
+        assert_eq!(start(), (0, vec!["http://a 1".into(), "http://b 2".into()]), "the one in use stays in use");
+        leave("http://a", "3");
+        assert_eq!(start(), (0, vec!["http://a 3".into(), "http://b 2".into()]), "a new token, not a second one");
+        std::fs::write(dir.join("connect.json"), "broken").unwrap();
+        assert_eq!(start().1.len(), 2);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

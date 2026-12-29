@@ -4,6 +4,7 @@
     kiste ask "..."    ask a question here, without a box
     kiste box          put the firmware on a new box and set it up, over USB
     kiste phone        ask with the iPhone, without a box
+    kiste app          the app for this Mac: talk, and dictate into any program
     kiste doctor       find out what is wrong
     kiste logs         what the server is doing right now
     kiste update       get the newest version, for the box as well
@@ -25,7 +26,7 @@ import sys
 from .service import certificates
 from .settings import ROOT, read_env
 
-COMMANDS = {"setup": "setup", "ask": "client", "box": "usb", "phone": "phone", "doctor": "doctor", "logs": "service", "update": "update", "version": "version",
+COMMANDS = {"setup": "setup", "ask": "client", "box": "usb", "phone": "phone", "app": "app", "doctor": "doctor", "logs": "service", "update": "update", "version": "version",
             "restart": "restart", "check": "check", "do": "do", "serve": "serve", "uninstall": "service"}
 
 

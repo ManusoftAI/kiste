@@ -1,7 +1,21 @@
 # The app for the computer
 
 A small window that does what the box does: talk to your server, hear and read the answer. And it writes for you: **dictate into any program.**
-So far for the Mac only, and you build it yourself. Windows and Linux compile the same code, but dictation does not insert anything there yet.
+So far for the Mac only. Windows and Linux compile the same code, but dictation does not insert anything there yet.
+
+## Install
+
+A Mac with Apple chip and macOS 14.2 or newer. If the server runs on it, the installer of the server asks whether you want the app, and connects it. Later: `kiste app`. Without a server on this Mac:
+
+```
+curl -fsSL https://raw.githubusercontent.com/ManusoftAI/kiste/main/install/app.sh | bash
+```
+
+Then paste the connection that `kiste phone` shows on the computer of the server. The app goes to `/Applications`, or to `Applications` in your own folder if you may not write there.
+
+- **Newer version:** `kiste update` gets it if the app is not open. Or run the line above, or `kiste app`, again. It never closes the app: it might be recording.
+- **Loaded with a browser, macOS refuses to open it:** Apple only vouches for developers who pay for an account. The line above does not have this problem, it checks the package itself.
+- **Remove it:** move the app to the Trash. Its settings are in `~/Library/Application Support/io.github.manusoftai.kiste`.
 
 ## Use
 
@@ -64,15 +78,16 @@ holding the button for 2 seconds ends it, and the server writes it down. Under *
 - If the headset is unplugged, it goes on with the next microphone.
 - When it is written down, there is the gong, not between 22:00 and 8:00 nor with the sound off, and the meeting opens unless you are doing something else.
 
-macOS asks twice, for the microphone and, with the first dictation, under Privacy & Security → Accessibility. It forgets both whenever you build the app
-again, because it is not signed with a certificate: remove the old entry there with "−", then allow it once more. Signed with one of your own
-(`codesign --force --sign <certificate> --preserve-metadata=entitlements,flags,identifier Kiste.app`), it remembers.
+macOS asks twice, for the microphone and, with the first dictation, under Privacy & Security → Accessibility. It remembers that for all published versions. If you
+[build it yourself](#build) it forgets both every time: remove the old entry there with "−", then allow it once more.
 
 The server needs `POST /api/dictate`, see [the protocol](../docs/protocol.md). An older one still talks, but cannot take dictation.
 
 ## Build
 
 Rust and `cargo install tauri-cli`, then in `client/desktop`: `cargo tauri build`. The app is in `client/target/release/bundle/macos`.
+For a release `.github/workflows/app.yml` does that with `install/app-release.sh`, signed with the certificate of the project. With a certificate of your own (`install/app-certificate.sh`)
+macOS remembers its permissions for your builds, too.
 
 | | |
 |---|---|

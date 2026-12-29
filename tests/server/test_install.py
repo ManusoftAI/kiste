@@ -15,7 +15,7 @@ import pytest
 from conftest import ROOT
 from kiste import __main__ as command, agent_setup
 from kiste.adapters.brain import _openai_setup
-from kiste import doctor, phone, serve, service, setup, update, usb, version
+from kiste import app, doctor, phone, serve, service, setup, update, usb, version
 from kiste.settings import Settings, read_env
 
 
@@ -376,6 +376,16 @@ def test_box_and_iphone_follow_when_wanted(place, monkeypatch):
         assert setup.main(QUIET) == 0 and order == want
 
 
+@pytest.mark.parametrize("args, answers, want", [([], ["n", "y"], True), ([], ["n", "n"], False), (["--no-box"], [], False), (["--no-box", "--app"], [], True)])
+def test_the_app_for_a_mac(place, monkeypatch, args, answers, want):
+    order = []
+    monkeypatch.setattr(setup.sys, "platform", "darwin")
+    monkeypatch.setattr(setup, "address", lambda port: "http://mac.local")
+    monkeypatch.setattr(app, "main", lambda _: order.append("app") or 1)   # nor does the server need the app
+    left = answer(monkeypatch, "1", "", "1", "1", "", "2", *answers)
+    assert setup.main([*QUIET, *args]) == 0 and order == ["app"] * want and next(left, None) is None
+
+
 def test_no_to_the_autostart_removes_an_old_one(place, monkeypatch):
     gone = []
     fake = argparse.Namespace(available=lambda: True, installed=lambda: ["server"], uninstall=lambda: gone.append(1))
@@ -495,7 +505,7 @@ def test_update_keeps_own_work(place, monkeypatch, capsys):
     for who in ("AUTHOR", "COMMITTER"):
         monkeypatch.setenv(f"GIT_{who}_NAME", "t")
         monkeypatch.setenv(f"GIT_{who}_EMAIL", "t@localhost")
-    real, done = subprocess.run, []
+    real, done, apps = subprocess.run, [], []
     git = lambda where, *a: real(["git", "-C", str(where), *a], check=True, capture_output=True)
     origin, mine = place.home / "origin", place.home / "mine"
     origin.mkdir()
@@ -506,6 +516,8 @@ def test_update_keeps_own_work(place, monkeypatch, capsys):
     git(place.home, "clone", "-q", str(origin), str(mine))
     monkeypatch.setattr(update, "ROOT", mine)
     monkeypatch.setattr(update.usb, "newest", lambda dist: True)
+    monkeypatch.setattr(app, "installed", lambda: True)
+    monkeypatch.setattr(app, "get", lambda *a: apps.append(a) or 1)
     monkeypatch.setattr(update.subprocess, "run",
                         lambda cmd, **k: real(cmd, **k) if cmd[0] == "git" else done.append(cmd) or subprocess.CompletedProcess(cmd, 0))
     assert update.main([]) == 0 and "nothing new" in capsys.readouterr().out and not done
@@ -519,6 +531,7 @@ def test_update_keeps_own_work(place, monkeypatch, capsys):
     assert update.main([]) == 1 and "not committed" in capsys.readouterr().out
     git(mine, "checkout", "a")
     assert update.main([]) == 0 and (mine / "a").read_text() == "2" and (mine / "b").exists() and done[-1][-1] == "restart"
+    assert apps == [("--quiet",)] * 2, "the app as well, and it does not matter if that fails"
 
 
 def test_update_without_git_says_what_to_do(place, monkeypatch, capsys):

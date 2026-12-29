@@ -1,4 +1,4 @@
-"""German: what `kiste setup`, `kiste box` and `kiste phone` ask and say in the terminal. {} stands for whatever is in there, in the same order.
+"""German: what `kiste setup`, `kiste connect`, `kiste box`, `kiste app` and `kiste phone` ask and say in the terminal. {} stands for whatever is in there, in the same order.
 What is missing stays English; tests/server/test_static.py looks after that."""
 
 TEXTS = {
@@ -18,10 +18,10 @@ TEXTS = {
     "Natural (Pocket TTS)": "Natürlich (Pocket TTS)", "wants a computer with four cores": "braucht vier Prozessorkerne",
     "Small (Piper)": "Klein (Piper)", "also fast on a weak computer": "auch auf schwachen Computern schnell",
     "Start it together with the computer?": "Zusammen mit dem Computer starten?",
-    "Keep the computer awake while it is plugged in? Asleep, it cannot answer the box":
-        "Den Computer wach halten, solange er am Strom hängt? Im Schlaf kann er der Kiste nicht antworten",
-    "Keep the Mac awake while it is plugged in? Asleep, it cannot answer the box":
-        "Den Mac wach halten, solange er am Strom hängt? Im Schlaf kann er der Kiste nicht antworten",
+    "Keep the computer awake while it is plugged in? Asleep, it answers nobody":
+        "Den Computer wach halten, solange er am Strom hängt? Im Schlaf antwortet er niemandem",
+    "Keep the Mac awake while it is plugged in? Asleep, it answers nobody":
+        "Den Mac wach halten, solange er am Strom hängt? Im Schlaf antwortet er niemandem",
     "Do you already have a Kiste, the box, and want to set it up now with a USB cable?":
         "Hast du schon eine Kiste, das Gerät, und möchtest sie jetzt mit einem USB-Kabel einrichten?",
     "Do you want to ask with an iPhone as well, without the box?": "Möchtest du auch mit einem iPhone fragen, ohne das Gerät?",
@@ -29,12 +29,12 @@ TEXTS = {
         "Möchtest du auch die App für diesen Mac, zum Sprechen und zum Diktieren in jedes Programm?",
     "Do you want the app for this computer as well, to talk and to dictate into any program?":
         "Möchtest du auch die App für diesen Computer, zum Sprechen und zum Diktieren in jedes Programm?",
-    "May the box and your phone reach this computer? Then please say yes when Windows asks right after this. It only opens the firewall for devices "
-    "in your own network":
-        "Dürfen die Kiste und dein Handy diesen Computer erreichen? Dann sag bitte Ja, wenn Windows gleich danach fragt. Das öffnet die Firewall nur "
+    "May the box, your phone and other computers reach this one? Then please say yes when Windows asks right after this. It only opens the firewall "
+    "for devices in your own network":
+        "Dürfen die Kiste, dein Handy und andere Computer diesen hier erreichen? Dann sag bitte Ja, wenn Windows gleich danach fragt. Das öffnet die Firewall nur "
         "für Geräte in deinem eigenen Netz",
-    "That did not work, so for now only this computer reaches the server. Try again with:  kiste setup":
-        "Das hat nicht geklappt, der Server ist vorerst nur von diesem Computer aus erreichbar. Noch einmal versuchen:  kiste setup",
+    "That did not work, so for now only this computer reaches the server. Try again with:  kiste connect":
+        "Das hat nicht geklappt, der Server ist vorerst nur von diesem Computer aus erreichbar. Noch einmal versuchen:  kiste connect",
     "That was all.": "Das war alles.",
     "Now it loads up to 4 GB the first time, which takes a while.": "Beim ersten Mal lädt sie jetzt bis zu 4 GB, das dauert eine Weile.",
     "Voice": "Stimme", "Speech recognition": "Spracherkennung", "Starting": "Start", "Trying it out": "Probefrage", "App": "App",
@@ -45,12 +45,9 @@ TEXTS = {
     "That did not work: {}\nWhat is wrong: kiste doctor": "Das hat nicht geklappt: {}\nWoran es liegt: kiste doctor",
     "Done": "Fertig", "this is Kiste {}": "das ist Kiste {}",
     "Ask here": "Hier fragen", "What time is it?": "Wie spät ist es?", "Something is wrong": "Etwas geht nicht", "Start it": "Starten",
-    "Set up a box over USB": "Gerät per USB", "Ask with the iPhone": "Mit dem iPhone fragen", "The app for this Mac": "Die App für den Mac",
-    "The app for this computer": "Die App dazu",
-    "Without a cable the box needs this (Settings, Setup):": "Ohne Kabel braucht die Kiste das hier (Einstellungen, Einrichten):",
-    "Address": "Adresse", "Token": "Token",
-    "If macOS asks whether Python may accept incoming connections: allow it, otherwise the box cannot reach the server.":
-        "Fragt macOS, ob Python eingehende Verbindungen annehmen darf: erlauben, sonst erreicht die Kiste den Server nicht.",
+    "Box, app or iPhone": "Kiste, App, iPhone",
+    "If macOS asks whether Python may accept incoming connections: allow it, otherwise no other device reaches the server.":
+        "Fragt macOS, ob Python eingehende Verbindungen annehmen darf: erlauben, sonst erreicht kein anderes Gerät den Server.",
     "The command kiste works in every new window, not in this one yet.": "Der Befehl kiste geht in jedem neuen Fenster, in diesem noch nicht.",
     "The server runs while you are logged in, and not while the computer sleeps.":
         "Der Server läuft, solange du angemeldet bist, und nicht, während der Computer schläft.",
@@ -139,8 +136,8 @@ TEXTS = {
     "The password needs 8 to 64 characters": "Das Passwort braucht 8 bis 64 Zeichen", "The name is missing or too long": "Der Name fehlt oder ist zu lang",
     "The box knows too many networks already": "Die Kiste kennt schon zu viele Netze", "The box could not save it": "Die Kiste konnte es nicht speichern",
     "The box says: {}": "Die Kiste sagt: {}",
-    "No Kiste Server answers at {}. The address looks like http://ADDRESS:10041, `kiste setup` shows it there at the end":
-        "Unter {} antwortet kein Kiste Server. Die Adresse sieht aus wie http://ADRESSE:10041, `kiste setup` zeigt sie dort am Ende",
+    "No Kiste Server answers at {}. The address looks like http://ADDRESS:10041, `kiste connect` shows it there":
+        "Unter {} antwortet kein Kiste Server. Die Adresse sieht aus wie http://ADRESSE:10041, `kiste connect` zeigt sie dort",
     "The server does not accept this token. It is in .env there, after KISTE_TOKEN=":
         "Der Server nimmt dieses Token nicht an. Es steht dort in .env hinter KISTE_TOKEN=",
     "Token of that server (goes to the box only)": "Token dieses Servers (geht nur an die Kiste)",
@@ -191,7 +188,27 @@ TEXTS = {
     "Waiting for a question. Ctrl-C ends this": "Warte auf eine Frage. Strg-C beendet das",
     "Your iPhone is set up.": "Dein iPhone ist eingerichtet.",
     "The question arrived, but: {}. What is wrong: kiste doctor": "Die Frage kam an, aber: {}. Woran es liegt: kiste doctor",
+    # ---------------------------------------------------------------- kiste/connect.py
+    "This server is not set up yet: kiste setup": "Dieser Server ist noch nicht eingerichtet: kiste setup",
+    "What do you want to connect?": "Was möchtest du verbinden?",
+    "The app on another computer": "Die App auf einem anderen Computer", "Mac or Windows": "Mac oder Windows",
+    "The app on this computer": "Die App auf diesem Computer", "An iPhone": "Ein iPhone",
+    "A box with a USB cable": "Eine Kiste mit USB-Kabel", "also puts the program on a new one": "bringt auch das Programm auf eine neue",
+    "A box without a cable": "Eine Kiste ohne Kabel", "on its setup page": "auf ihrer Seite zum Einrichten",
+    "1. Get the app there. On Windows load this and start it:": "1. Hol dort die App. Unter Windows das hier laden und starten:",
+    "On a Mac, in the Terminal:": "Am Mac, im Terminal:",
+    '2. In the app choose "I have one", or later Settings, Server, "Add a server", and paste this line as the connection:':
+        "2. Wähle in der App „Habe schon einen“, oder später Einstellungen, Server, „Server hinzufügen“, und füge diese Zeile als Verbindung ein:",
+    "On the box: tap Settings, then Setup, the entry with the pencil. Open that page on a phone or computer, add a server there,\n"
+    "and paste this line as its address:":
+        "Auf der Kiste: Tippe auf Einstellungen, dann Einrichten, den Eintrag mit dem Stift. Öffne die Seite am Handy oder Computer, füge dort\n"
+        "einen Server hinzu, und setze diese Zeile als Adresse ein:",
+    "If the server is not found by its name, take this one:": "Wird der Server unter seinem Namen nicht gefunden, nimm diese:",
+    "It holds your token, so only give it to people who may ask your server.":
+        "Darin steckt dein Token, gib sie also nur Leuten, die deinen Server fragen dürfen.",
     # ---------------------------------------------------------------- kiste/app.py
+    "So far the app is only for the Mac and Windows. How it gets on such a computer and to this server:  kiste connect app":
+        "Die App gibt es bisher nur für Mac und Windows. Wie sie auf so einen Computer und an diesen Server kommt:  kiste connect app",
     "There is no app to download. No internet, or this version has none yet": "Es gibt keine App zum Laden. Kein Internet, oder diese Version hat noch keine",
     "The app is up to date, it is in the start menu": "Die App ist aktuell, sie ist im Startmenü",
     "There is a newer app. Quit the one that is open through its symbol beside the clock, then: kiste app":

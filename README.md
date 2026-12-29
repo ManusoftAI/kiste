@@ -6,7 +6,7 @@ A small box you talk to (the **Kiste**, German for box) and the program it talks
 button, ask, and the AI agent on your own computer answers out loud. It can do what the agent can do there: read your
 notes, look into your projects, search the web, change files.
 
-**No box? Start with your iPhone.** Install the server, run `kiste phone`, scan the code, ask. [The box can come later, or never](#with-or-without-the-box).
+**No box? Start with your computer or your iPhone.** Install the server, say yes to the app, ask. Or run `kiste connect`, choose the iPhone and scan the code. [The box can come later, or never](#with-or-without-the-box).
 
 [![Somebody asks the Kiste about the garden shed](docs/kiste.webp)](docs/kiste.mp4)
 
@@ -51,25 +51,27 @@ No settings file, no app, no exact wording:
 
 ## With or without the box
 
-The server does the thinking and the talking, so it is useful alone. Both ways can be used side by side and share one conversation.
+The server does the thinking and the talking, so it is useful alone. Box, app and iPhone can be used side by side and share one conversation.
+`kiste connect` on the computer of the server connects each of them.
 
-| | iPhone | Box |
-|---|---|---|
-| Set up with | `kiste phone` | `kiste box` |
-| Ask with | "Hey Siri, Kiste", the action button or an icon | one key, also out of deep sleep |
-| Same agent, same voices, first sentence while it still thinks | yes | yes |
-| Dictate instead of recording, for noisy places | yes | no |
-| Interrupt an answer, get missed ones later | no | yes |
-| Keeps recordings while the server cannot be reached | no | yes, with a microSD card |
-| Away from home | with WireGuard on the phone | WireGuard is built in |
+| | Box | App for Mac and Windows | iPhone |
+|---|---|---|---|
+| Ask with | one key, also out of deep sleep | a key that works in every program | "Hey Siri, Kiste", the action button or an icon |
+| Same agent, same voices, first sentence while it still thinks | yes | yes | yes |
+| Dictation: what you say becomes text | yes, also into the computer | [yes, into any program](client/README.md) | no, but you can dictate the question |
+| Record meetings, with minutes | yes, with a microSD card | yes | no |
+| Interrupt an answer | yes | yes | no |
+| Older conversations | yes | yes | no |
+| Keeps recordings while the server cannot be reached | yes, with a microSD card | meetings only | no |
+| Away from home | WireGuard is built in | with WireGuard on the computer | with WireGuard on the phone |
 
-At the moment the iPhone is the only phone that is supported. For anything else there is `kiste ask` on the computer, and [the protocol](docs/protocol.md):
-one HTTP call with a recording or a text, which any device can send.
+For anything else there is `kiste ask` on the computer, and [the protocol](docs/protocol.md):
+one HTTP call with a recording or a text, which any device can send. Other phones than the iPhone are not supported yet.
 
 ## What you need
 
-- **Something to ask with:** an iPhone, or the box, a Waveshare ESP32-S3-Touch-AMOLED-2.16 with a battery. A microSD card for it is optional; with
-  one, recordings survive when the server cannot be reached.
+- **Something to ask with:** a Mac or Windows computer, an iPhone, or the box, a Waveshare ESP32-S3-Touch-AMOLED-2.16 with a battery. A microSD card for it is
+  optional; with one, recordings survive when the server cannot be reached.
 - **A computer at home that stays on:** a Mac with Apple chip and macOS 14 or newer, Windows 10 or 11 with a processor of Intel or AMD, or Linux. 8 GB of memory, 6 GB of
   disk, no graphics card.
 - **A language model,** one of:
@@ -101,22 +103,23 @@ Or without the app, in PowerShell from the start menu:
 irm https://raw.githubusercontent.com/ManusoftAI/kiste/main/install.ps1 | iex
 ```
 
-This works without sudo, and everything ends up in the folder `kiste` of your user folder. Windows asks for an administrator once, to let the box and your phone through its
+This works without sudo, and everything ends up in the folder `kiste` of your user folder. Windows asks for an administrator once, to let the box, your phone and other computers through its
 firewall. It finds out which language models you have, asks a few questions,
 loads the rest (up to 4 GB), starts the server together with the computer and tries it out with a real question.
 
-**With an iPhone:** say yes when it asks, scan the code in the terminal, and the page behind it explains the rest. Later: `kiste phone`.
+**Then connect what you want to talk to.** The installer asks about all three. Later, `kiste connect` on the computer of the server asks which one, and shows what it needs:
 
-**With a Mac or Windows computer:** say yes to the app as well. Hold a key and talk, or [dictate into any program](client/README.md). Later: `kiste app`. Is the server on another computer?
-Then only the app, and paste the connection that `kiste phone` shows there. On Windows that is `kiste-setup.exe` again, on a Mac:
+- **The app on the computer of the server:** hold a key and talk, or [dictate into any program](client/README.md). Nothing to connect, `kiste app` does it.
+- **The app on another computer:** get the app there and paste the line that `kiste connect` shows. On Windows the app is `kiste-setup.exe` again, on a Mac:
 
-```
-curl -fsSL https://raw.githubusercontent.com/ManusoftAI/kiste/main/install/app.sh | bash
-```
+  ```
+  curl -fsSL https://raw.githubusercontent.com/ManusoftAI/kiste/main/install/app.sh | bash
+  ```
 
-**With the box:** connect it with a USB cable, choose your Wi-Fi, type its password, done. Later, or for another box: `kiste box`. The server runs on
-another computer than the one with the cable? [That works too](docs/using.md#setup-page). Several boxes
-share one conversation, and each reads out the answers to its own questions.
+- **An iPhone:** scan the code in the terminal, the page behind it explains the rest.
+- **The box:** connect it with a USB cable, choose your Wi-Fi, type its password, done. The server runs on another computer than the one with the cable, or there is no
+  cable? [That works too](docs/using.md#setup-page). Several boxes share one conversation, and each reads out the answers to its own questions.
+
 After that the box updates itself from your server.
 
 **On Windows** it runs directly, without WSL or Docker, and only while you are logged in: `kiste setup` can keep the computer awake.
@@ -127,9 +130,9 @@ Without questions, for scripts and agents: `./install.sh --yes --name Anna --pla
 | Afterwards | |
 |---|---|
 | `kiste setup` | change an answer |
-| `kiste phone` | set up an iPhone |
+| `kiste connect` | connect a box, the app on another computer, or an iPhone |
 | `kiste app` | the app for this Mac or Windows computer, or its newest version |
-| `kiste box` | set up a box |
+| `kiste box`, `kiste phone` | set up a box over USB, an iPhone, without being asked which |
 | `kiste ask "What time is it?"` | ask on the computer |
 | `kiste doctor` | find out what is wrong and what to do |
 | `kiste logs`, `kiste restart` | watch the server, restart it |

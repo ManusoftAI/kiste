@@ -68,7 +68,7 @@
   "privacy": "Niemand, bevor du drückst: Es gibt kein Aktivierungswort. Spracherkennung und Stimme laufen auf deinem Rechner, deine Aufnahme bleibt dort. Nur der Text geht an die KI, die du ausgesucht hast. Sag früh „Lerne meine Stimme“, sonst antwortet die Kiste jedem, der drückt.",
   "setup_title": "Einmal einrichten",
   "setup": "Auf einem Rechner, der anbleibt: Mac (Apple-Chip), Linux oder Windows (auch: kiste-setup.exe):",
-  "setup_after": "Ein paar Fragen beantworten, die Kiste per USB-Kabel anstecken, WLAN wählen, fertig. Updates holt sie sich danach selbst. Noch keine Kiste? Ein iPhone reicht für den Anfang.",
+  "setup_after": "Ein paar Fragen beantworten, die Kiste per USB-Kabel anstecken, WLAN wählen, fertig. Updates holt sie sich danach selbst. App und iPhone verbindet dort <b>kiste connect</b>, auch ohne Kiste.",
   "trouble_title": "Wenn etwas hakt",
   "trouble": [
     ["Nichts passiert", "Rechte Taste drücken, sie schläft. Sonst zehn Minuten laden."],

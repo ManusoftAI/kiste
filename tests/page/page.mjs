@@ -24,6 +24,15 @@ await add(1); await p.getByLabel("Name",{exact:true}).fill("Zuhause"); await p.g
 await p.getByRole("button",{name:"Verbindung testen"}).click(); await p.getByText("der Token ist falsch").waitFor(); await p.getByLabel("Token").fill("richtig");
 await p.getByRole("button",{name:"Verbindung testen"}).click(); await p.getByText("der Token stimmt").waitFor(); await save();
 await p.getByRole("button",{name:"Ändern: Zuhause",exact:true}).waitFor();
+await add(1);   // the line of kiste connect in one piece, behind the http:// that is there already, and as the page for the iPhone writes it
+for (const [line, host] of [["http://http://mac.local:10041#eins_1-2","mac.local"],["http://192.168.1.9:10041/phone#eins_1-2","192.168.1.9"],["http://mac.local:10041 eins_1-2","mac.local"]]) {
+  await p.getByLabel("Token").fill(""); await p.getByLabel(/^Adresse/).fill(line); await p.getByLabel("Token").focus();
+  ok("line taken apart: "+host, await p.getByLabel(/^Adresse/).inputValue()===`http://${host}:10041` && await p.getByLabel("Token").inputValue()==="eins_1-2");
+}
+await p.getByLabel(/^Adresse/).fill("http://"); await p.getByLabel(/^Adresse/).focus(); await p.keyboard.press("End");
+await p.evaluate(()=>{ const i=document.activeElement; i.dispatchEvent(new ClipboardEvent("paste",{bubbles:true})); i.setRangeText("http://a.local:10041#zwei"); });
+await p.waitForFunction(()=>document.activeElement.value==="http://a.local:10041"); ok("also at once when it is pasted",await p.getByLabel("Token").inputValue()==="zwei");
+await p.getByRole("button",{name:"Abbrechen"}).click();
 ok("place is in the list",await p.getByText("Firma, http://192.168.1.27:10041").count()===1);
 await p.getByRole("button",{name:"Ändern: Zuhause",exact:true}).click(); ok("place stays chosen",await p.getByLabel("Wo steht er?").inputValue()==="work"); await p.getByRole("button",{name:"Abbrechen"}).click();
 await p.getByRole("button",{name:"Ändern: WireGuard"}).click(); await p.getByLabel("oder Datei auswählen").setInputFiles({name:"w.conf",mimeType:"text/plain",buffer:Buffer.from(conf)});

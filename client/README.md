@@ -13,7 +13,7 @@ With Apple chip and macOS 14.2 or newer. If the server runs on it, the installer
 curl -fsSL https://raw.githubusercontent.com/ManusoftAI/kiste/main/install/app.sh | bash
 ```
 
-Then paste the connection that `kiste phone` shows on the computer of the server. The app goes to `/Applications`, or to `Applications` in your own folder if you may not write there.
+Then paste the connection: run `kiste connect` on the computer of the server, choose *The app on another computer*, and copy the line. The app goes to `/Applications`, or to `Applications` in your own folder if you may not write there.
 
 - **Newer version:** `kiste update` gets it if the app is not open. Or run the line above, or `kiste app`, again. It never closes the app: it might be recording.
 - **Loaded with a browser, macOS refuses to open it:** Apple only vouches for developers who pay for an account. The line above does not have this problem, it checks the package itself.
@@ -28,7 +28,7 @@ At the first start it needs a server:
 
 - **Set it up:** opens a terminal with the installer of the server, the same as in the [README](../README.md#install). It asks its questions there, loads up to 4 GB, and at
   the end asks the server a first question itself. The app then connects by itself. If it breaks off, begin again: it goes on where it stopped.
-- **I have one:** paste what `kiste phone` shows on the computer of the server.
+- **I have one:** run `kiste connect` on the computer of the server, choose *The app on another computer*, and paste the line it shows.
 
 The page draws the frame of the window itself, so that it looks as on a Mac. The corners are round since Windows 11.
 
@@ -42,7 +42,7 @@ shows it as the box does, another click asks again. The arrow or Escape leads ba
 The [designs of the box](../docs/designs.md) are there, too: settings, *Window*, *Design*. They change colours, corners, font, wave and background; where things are stays the same.
 Your own designs from the memory card of the box do not count here yet.
 
-- Paste the connection that `kiste phone` shows on the server: `http://…/phone#…`. Several servers are possible, one is in use.
+- Several servers are possible, one is in use: settings, *Server*, *Add a server*, and paste the line that `kiste connect` shows there: `http://…#…`. If the name of the server is not found, take the second line, with the number.
 - **Talk: ⌃ Space.** Hold it, or press it shortly to start and once more to send. Works in every program.
 - **Dictate: ⌥ Space.** The same, but what you say appears where the cursor is. The server recognises it and lets the brain correct what was misheard,
   punctuation and "uh"; that takes a few seconds. If the brain is too slow or changes too much, you get what was heard. Without correction: Settings → Keys.

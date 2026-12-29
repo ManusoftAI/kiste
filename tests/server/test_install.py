@@ -137,7 +137,8 @@ def test_setup_without_questions(place, capsys):
     c, env = place.read(), read_env(place.root / ".env")
     assert (c["brain"], c["language"], c["owner"]["name"]) == ("claude-code", "de", 'An"na')
     assert c["claude_code"]["folder"] == str(place.home / "notes") and (place.home / "notes").is_dir()
-    assert len(env["KISTE_TOKEN"]) == 48 and env["KISTE_TOKEN"] in capsys.readouterr().out
+    shown = capsys.readouterr().out   # the token only comes with `kiste connect`: what an installer writes gets copied and shown around
+    assert len(env["KISTE_TOKEN"]) == 48 and env["KISTE_TOKEN"] not in shown and "connect" in shown
     if os.name == "nt":   # no such rights there, and the command: test_windows.py
         return
     assert (place.root / ".env").stat().st_mode & 0o777 == 0o600

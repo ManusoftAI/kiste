@@ -312,18 +312,19 @@ def answers(url: str, path: str, token: str = "") -> int:
 
 
 def another_server(ask: Ask, typed: str) -> Target:
-    """Asks for the token of a server on another computer and tries both, before anything on the box is touched."""
-    url = typed.strip().rstrip("/")
+    """The line of `kiste connect` there, or only the address, then it asks for the token. Tries both, before anything on the box is touched."""
+    from .connect import parts   # it needs this file
+    url, given = parts(typed) or (typed.strip().rstrip("/"), None)
     url = url if "://" in url else f"http://{url}"
     if answers(url, "/health") != 200:
-        raise Stop(f"No Kiste Server answers at {url}. The address looks like http://ADDRESS:10041, `kiste setup` shows it there at the end")
+        raise Stop(f"No Kiste Server answers at {url}. The address looks like http://ADDRESS:10041, `kiste connect` shows it there")
 
     def about_token(typed: str) -> tuple[str, str]:
         token = typed.strip()
         if answers(url, "/api/jobs?limit=1", token) != 200:
             raise Stop("The server does not accept this token. It is in .env there, after KISTE_TOKEN=")
         return token, ""
-    token = ask.secret("Token of that server (goes to the box only)", about_token)
+    token = about_token(given)[0] if given else ask.secret("Token of that server (goes to the box only)", about_token)
     place = ask.choice("Where is that server?", [("home", "At home"), ("work", "At work"), ("cloud", "In a data centre"), ("other", "Somewhere else")], "home")
     return Target(url, token, place)
 

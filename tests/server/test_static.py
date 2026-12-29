@@ -437,7 +437,7 @@ def test_the_app_has_the_designs_of_the_box():
 
 
 def test_the_setup_speaks_german():
-    """Everything `kiste setup`, `kiste box` and `kiste phone` ask and say is in kiste/lang/de/setup.py, otherwise there is English in between."""
+    """Everything `kiste setup`, `kiste connect` and what belongs to them ask and say is in kiste/lang/de/setup.py, otherwise there is English in between."""
     def texts(node):   # what is put in is "{}", as there
         match node:
             case ast.JoinedStr():
@@ -456,7 +456,7 @@ def test_the_setup_speaks_german():
                 return [t for x in node.elts[1:] for t in texts(x)]
         return []
 
-    asked, files = set(), ["terminal", "setup", "agent_setup", "usb", "phone", "app", *(p.relative_to(ROOT / "kiste").with_suffix("")
+    asked, files = set(), ["terminal", "setup", "agent_setup", "usb", "phone", "app", "connect", *(p.relative_to(ROOT / "kiste").with_suffix("")
                                                                                      for p in (ROOT / "kiste/adapters/brain").glob("*.py"))]
     for name in files:
         for node in ast.walk(ast.parse((ROOT / f"kiste/{name}.py").read_text(encoding="utf-8"))):

@@ -2,12 +2,22 @@
 
 Installing it: [README](../README.md). This is what you can do once it runs.
 
-## Without a box
+## Box, app or iPhone
 
-The box is optional. `kiste phone` on the computer of the server sets up an iPhone: scan the code, copy the connection, add a shortcut. "Kiste" records what you
+Whatever you ask with, the same server answers, and all share one conversation. `kiste connect` on its computer connects a new one.
+
+- **The box:** this page describes it. [Setting it up](#setup-page).
+- **The app** for Mac and Windows looks and works like the box: ask, dictate, meetings, kids mode, older conversations, and the same things to say, except those
+  about the display, and the volume only on a Mac. What is different there, such as the keys and dictating into any program: [the app](../client/README.md).
+- **An iPhone** asks with two shortcuts, see below.
+
+What the server does is the same everywhere: a new conversation after a pause, your notes, the pronunciation, [its settings](server.md).
+
+### iPhone
+
+`kiste connect`, or `kiste phone` at once, shows a code: scan it, copy the connection, add a shortcut. "Kiste" records what you
 say, "Kiste Text" dictates and works in noise. The page behind the code explains every tap. The answer
-is read out sentence by sentence, like on the box, and both share one conversation. What the server does is the same as well: a new conversation
-after a pause, your notes, the pronunciation, [its settings](server.md). More: [iOS shortcuts](server.md#ios-shortcuts).
+is read out sentence by sentence, like on the box. More: [iOS shortcuts](server.md#ios-shortcuts).
 
 Start them the way you like:
 
@@ -22,7 +32,7 @@ Start them the way you like:
 A shortcut cannot do everything: it does not keep a recording if the server is out of reach, and an answer you stop does not come back. Other
 phones are not supported yet; [the protocol](protocol.md) is open for them.
 
-Everything below is about the box.
+Everything below is about the box, and mostly true for the app.
 
 ## Talk
 
@@ -179,8 +189,8 @@ With a cable the computer does it: `kiste box` puts on the firmware, the box ope
 The server gets the place you chose in `kiste setup`: home, work, a data centre. What it had stored stays. For the settings alone tap Settings, then Setup, leave the page open, and run `kiste box --settings`. If the box knows
 another server already, this one is added; tap Server on the start screen to choose it.
 
-**The server runs on another computer than the one with the cable?** Install it there first; address and token are shown at the end. Then, on the computer
-with the cable: `kiste box --server http://192.168.1.20:10041`. It asks for the token, tries both, and gives them to the box instead of its own. This also works
+**The server runs on another computer than the one with the cable?** Install it there first and run `kiste connect wifi`: it shows one line with address and token. Then, on the computer
+with the cable: `kiste box --server "http://192.168.1.20:10041#…"`, with that line. It tries both, and gives them to the box instead of its own. With the address alone it asks for the token. This also works
 together with `--erase` and `--settings`. The computer with the cable needs an installed Kiste as well, but its server does not have to run.
 
 **Like new,** to give the box away or to see what a new user sees: `kiste box --erase` copies what is stored on the box to `data/box-stored.bin` on the
@@ -188,13 +198,13 @@ computer, erases the box, and sets it up again. Until the firmware is on, the di
 the copy back: Wi-Fi, servers, WireGuard, everything. The copy holds passwords and keys in plain text, so keep it to yourself; after restoring you are asked
 whether it can go. An existing copy is never overwritten. The memory card is not touched, so take it out before you give the box away.
 
-Without a cable:
+Without a cable, `kiste connect wifi` shows the line for the server:
 
 Settings → Setup opens a page for your phone: scan the code, or join the Wi-Fi shown on the display. You can also open it in the Wi-Fi you
 are in, with a six-digit code from the display. It closes after 10 minutes without use.
 
 - up to 20 Wi-Fi networks. "Home" is preferred over others
-- up to four servers with a connection test, and where they are: the box shows a symbol, and with "At work" it always says whom you are talking to
+- up to four servers with a connection test: paste the whole line as the address, the token then goes to its place, and where they are: the box shows a symbol, and with "At work" it always says whom you are talking to
 - WireGuard from a `.conf` file. Every box needs an access of its own
 - the language of the screens. The voice speaks the language of the server
 
@@ -228,7 +238,7 @@ conversations and models move with it.
 ## On the computer and on the phone
 
 - `./voice-resume` opens the current conversation in the terminal, in Claude Code or Codex, with everything you have said.
-- `kiste phone` sets up two [iOS shortcuts](server.md#ios-shortcuts) that do without the box: one records, one dictates.
+- [The app](../client/README.md) for Mac and Windows, and two [shortcuts for the iPhone](#iphone).
 - **A word sounds wrong?** Tell the Kiste: "You say Zoe wrong, it is Zo-ee." With Claude Code or Codex it adds the word itself. Or write `ZOE = Zoey` into
   `config/pronunciation.txt`. Both count from the next answer on.
 - **It keeps hearing a word wrong?** Tell it: "You always hear repita, I mean repeater." With Claude Code or Codex it adds the word itself. Or write
@@ -249,7 +259,7 @@ On the computer, `kiste doctor` looks at every part and says what to do.
 | "Server not reachable" | Settings → Setup, "Test the connection" says what is missing. On the computer: `kiste doctor`. A Mac has to allow incoming connections for Python, and must not sleep: `kiste setup` asks about that. On Linux a firewall may block port 10041 |
 | It worked on Windows and now it does not | The server only runs while you are logged in, and not while the computer sleeps. "Server not reachable" from the beginning: `kiste setup` opens the firewall |
 | It only fails with a name ending in `.local` | Enter the IP address of the computer instead, and let your router always give it the same |
-| "The server answers, but the token is wrong" | It is in `.env` on the server, after `KISTE_TOKEN=` |
+| "The server answers, but the token is wrong" | `kiste connect` on the server shows address and token in one line, paste it as the address |
 | Answers take long | The log of the server (`kiste logs`) has a line `done` with the seconds for every step: `stt` hearing, `claude` thinking, `tts` speaking. If all are small, it is the Wi-Fi: Settings → Wi-Fi shows the signal, `data/box-log` on the server has the log of the box and a ping history |
 | It does not know my voice | Say a full sentence, not one word. If that does not help, learn again: [whose voice?](server.md#whose-voice) |
 | "The quota is used up" | The limit of your language model. The start screen shows when it starts again |

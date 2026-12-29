@@ -37,7 +37,7 @@ en: {title:"Set up the Kiste", intro:"Changes are saved at once.", codeT:"Code",
  closed:"The setup is closed. Open it on the Kiste: Settings, Setup.", gone:"No connection to the Kiste. Is this device still in its Wi-Fi?",
  nets:"Wi-Fi", netsP:"The Kiste connects by itself to the network it knows. Up to {n}.", add:"Add", edit:"Change", del:"Remove", save:"Save", cancel:"Cancel", sure:"Tap again to remove",
  ssid:"Name of the network", pwd:"Password", keep:"Leave empty to keep the stored one", open:"Network without a password", home:"Home, prefer over others", tunnel:"Use WireGuard here", isHome:"Home", isTunnel:"with WireGuard",
- servers:"Server", serversP:"The first one is in use.", name:"Name", url:"Address, such as http://192.168.1.20:10041", token:"Token", test:"Test the connection", testing:"Testing …", ok:"The server answers, the token is right.", used:"in use", place:"Where is it?", p_home:"At home", p_work:"At work", p_cloud:"On the internet", p_other:"Somewhere else", placeP:"The Kiste shows it as a symbol. With \"At work\" it always says so while this server is in use.",
+ servers:"Server", serversP:"The first one is in use.", name:"Name", url:"Address, or the whole line from \"kiste connect\"", token:"Token", test:"Test the connection", testing:"Testing …", ok:"The server answers, the token is right.", used:"in use", place:"Where is it?", p_home:"At home", p_work:"At work", p_cloud:"On the internet", p_other:"Somewhere else", placeP:"The Kiste shows it as a symbol. With \"At work\" it always says so while this server is in use.",
  wg:"WireGuard", wgP:"Way home from other networks. Every Kiste needs an access of its own, never one that another device uses.", wgNone:"Not set up", wgConf:"Contents of the .conf file", wgFile:"or choose the file", via:"via {h}, for {n}",
  lang:"Language of the Kiste", langP:"Changes after a restart. The voice follows the server.",
  done:"Finish", doneR:"Finish and restart", bye:"Done. The Kiste restarts if necessary and connects. You can close this page.",
@@ -48,7 +48,7 @@ de: {title:"Kiste einrichten", intro:"Änderungen sind sofort gespeichert.", cod
  closed:"Die Einrichtung ist zu. Öffne sie auf der Kiste: Einstellungen, Einrichten.", gone:"Keine Verbindung zur Kiste. Ist dieses Gerät noch in ihrem WLAN?",
  nets:"WLAN", netsP:"Die Kiste verbindet sich von selbst mit einem Netz, das sie kennt. Bis zu {n}.", add:"Hinzufügen", edit:"Ändern", del:"Entfernen", save:"Speichern", cancel:"Abbrechen", sure:"Zum Entfernen noch einmal tippen",
  ssid:"Name des WLANs", pwd:"Passwort", keep:"Leer lassen, um das gespeicherte zu behalten", open:"WLAN ohne Passwort", home:"Zuhause, vor anderen bevorzugen", tunnel:"Hier WireGuard benutzen", isHome:"Zuhause", isTunnel:"mit WireGuard",
- servers:"Server", serversP:"Der erste wird benutzt.", name:"Name", url:"Adresse, etwa http://192.168.1.20:10041", token:"Token", test:"Verbindung testen", testing:"Teste …", ok:"Der Server antwortet, der Token stimmt.", used:"wird benutzt", place:"Wo steht er?", p_home:"Zuhause", p_work:"Firma", p_cloud:"Im Internet", p_other:"Woanders", placeP:"Die Kiste zeigt es als Symbol. Bei „Firma“ steht es immer dabei, solange dieser Server benutzt wird.",
+ servers:"Server", serversP:"Der erste wird benutzt.", name:"Name", url:"Adresse, oder die ganze Zeile aus „kiste connect“", token:"Token", test:"Verbindung testen", testing:"Teste …", ok:"Der Server antwortet, der Token stimmt.", used:"wird benutzt", place:"Wo steht er?", p_home:"Zuhause", p_work:"Firma", p_cloud:"Im Internet", p_other:"Woanders", placeP:"Die Kiste zeigt es als Symbol. Bei „Firma“ steht es immer dabei, solange dieser Server benutzt wird.",
  wg:"WireGuard", wgP:"Der Weg nach Hause aus anderen Netzen. Jede Kiste braucht einen eigenen Zugang, nie den eines anderen Geräts.", wgNone:"Nicht eingerichtet", wgConf:"Inhalt der .conf-Datei", wgFile:"oder Datei auswählen", via:"über {h}, für {n}",
  lang:"Sprache der Kiste", langP:"Ändert sich nach einem Neustart. Die Stimme richtet sich nach dem Server.",
  done:"Fertig", doneR:"Fertig und neu starten", bye:"Fertig. Die Kiste startet falls nötig neu und verbindet sich. Du kannst diese Seite schließen.",
@@ -130,8 +130,14 @@ function editNet(place, n) {
     null, n && {op: "net_del", ssid: n.ssid});
 }
 function editServer(place, s, index) {
+  // Address and token in one piece: http://server:10041#token, from the page for the iPhone also with /phone or a space
+  const split = () => {
+    const m = url.value.replace(/^(https?:\/\/)+(?=https?:)/, "").match(/^\s*(https?:\/\/[^\/#\s]+)(?:\/[^#\s]*)?(?:#|\s+)([!-~]+)\s*$/);
+    if (m) [url.value, token.value] = [m[1], m[2]];
+  };
   const name = el("input", {value: s ? s.name : "", required: true, maxLength: 20});
-  const url = el("input", {value: s ? s.url : "http://", required: true, inputMode: "url", autocapitalize: "off", autocomplete: "off"});
+  const url = el("input", {value: s ? s.url : "http://", required: true, inputMode: "url", autocapitalize: "off", autocomplete: "off",
+    onchange: split, onpaste: () => setTimeout(split)});
   const token = el("input", {type: "password", autocomplete: "off", placeholder: s && s.secret ? L.keep : ""});
   const place_ = el("select", {}, ...["home", "work", "cloud", "other"].map(v => el("option", {value: v, textContent: L["p_" + v]})));
   place_.value = s ? s.place : S.servers.length ? "other" : "home";

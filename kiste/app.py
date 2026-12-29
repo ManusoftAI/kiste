@@ -17,6 +17,7 @@ from .terminal import show, speak, system_language
 
 ID = "io.github.manusoftai.kiste"
 SETUP = "https://github.com/ManusoftAI/kiste/releases/latest/download/kiste-setup.exe"   # from .github/workflows/app.yml
+FOR_MAC = "curl -fsSL https://raw.githubusercontent.com/ManusoftAI/kiste/main/install/app.sh | bash"
 
 
 def notes() -> Path:
@@ -88,12 +89,11 @@ def connect(s: Settings) -> None:
 
 
 def main(_args: list[str]) -> int:
-    if not WINDOWS and sys.platform != "darwin":
-        print("So far the app is only for the Mac and Windows. For Windows: " + SETUP + "\nOn a Mac without a server:\n\n"
-              "curl -fsSL https://raw.githubusercontent.com/ManusoftAI/kiste/main/install/app.sh | bash\n\nThe connection for it: kiste phone")
-        return 1
     s = Settings(os.environ)
     speak(s.str("language") or system_language())
+    if not WINDOWS and sys.platform != "darwin":
+        show("So far the app is only for the Mac and Windows. How it gets on such a computer and to this server:  kiste connect app")
+        return 1
     connect(s)
     if code := get():
         return code

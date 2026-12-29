@@ -88,12 +88,28 @@ def address(port: int) -> str:
         host = socket.gethostname().partition(".")[0]
     if host:
         return f"http://{host}.local:{port}"
+    return number(port) or f"http://<address of this computer>:{port}"
+
+
+def number(port: int) -> str:
+    """The same without a name, "" without a network. Not every network and not every Windows finds a name."""
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         try:
             s.connect(("192.0.2.1", 9))   # sends nothing, only asks which way it would go
             return f"http://{s.getsockname()[0]}:{port}"
         except OSError:
-            return f"http://<address of this computer>:{port}"
+            return ""
+
+
+def reachable(ask: Ask, port: int) -> None:
+    """Only Windows asks an administrator before other devices may in."""
+    if not WINDOWS:
+        return
+    from . import windows
+    if not windows.firewall_open(port) and not ask.yes and ask.on(
+            "May the box, your phone and other computers reach this one? Then please say yes when Windows asks right after this. It only opens the "
+            "firewall for devices in your own network") and not windows.open_firewall(port):
+        show("That did not work, so for now only this computer reaches the server. Try again with:  kiste connect")
 
 
 # ------------------------------------------------------------------ questions
@@ -318,8 +334,8 @@ def set_up(ask: Ask, o) -> None:
     answers = questions(ask, o, now)
     background = not o.no_autostart and service.autostart().available() and ask.on("Start it together with the computer?")
     awake = o.awake or (sys.platform in ("darwin", "win32") and background and ask.on(
-        "Keep the computer awake while it is plugged in? Asleep, it cannot answer the box" if WINDOWS else
-        "Keep the Mac awake while it is plugged in? Asleep, it cannot answer the box", False))
+        "Keep the computer awake while it is plugged in? Asleep, it answers nobody" if WINDOWS else
+        "Keep the Mac awake while it is plugged in? Asleep, it answers nobody", False))
     box = not (o.no_box or ask.yes) and ask.on("Do you already have a Kiste, the box, and want to set it up now with a USB cable?")
     from . import app, phone, usb   # they need this file
     iphone = not (o.no_box or ask.yes) and phone.possible(now.data) and ask.on("Do you want to ask with an iPhone as well, without the box?")
@@ -327,16 +343,11 @@ def set_up(ask: Ask, o) -> None:
     window = o.app or (sys.platform in ("darwin", "win32") and answers["place"] != "cloud" and not (o.no_box or ask.yes or from_app) and ask.on(
         "Do you want the app for this Mac as well, to talk and to dictate into any program?" if sys.platform == "darwin" else
         "Do you want the app for this computer as well, to talk and to dictate into any program?"))
-    if WINDOWS:
-        from . import windows
-        port = o.port or now.int("port", 10041)
-        if not windows.firewall_open(port) and not ask.yes and ask.on(
-                "May the box and your phone reach this computer? Then please say yes when Windows asks right after this. It only opens the "
-                "firewall for devices in your own network") and not windows.open_firewall(port):
-            show("That did not work, so for now only this computer reaches the server. Try again with:  kiste setup")
+    reachable(ask, o.port or now.int("port", 10041))
     print(f"\n{paint(tr('That was all.'), 'bold')} {tr('Now it loads up to 4 GB the first time, which takes a while.')}")
 
     if WINDOWS:
+        from . import windows
         windows.write_certificates(ROOT / "data/certificates.pem")
         os.environ |= service.certificates()
     write_settings(answers)   # first of all: whatever goes wrong from here on, nobody has to answer again
@@ -392,14 +403,10 @@ def set_up(ask: Ask, o) -> None:
     print(f"\n  {mark(True)} {paint(tr('Done'), 'bold')}, {tr(f'this is Kiste {version.here(ROOT)}')}\n")
     for what, how in [("Ask here", f'{command} ask "{tr("What time is it?")}"'), ("Something is wrong", f"{command} doctor"),
                       *([] if background else [("Start it", f"{command} serve")]),
-                      ("Set up a box over USB", f"{command} box"), ("Ask with the iPhone", f"{command} phone"),
-                      *([("The app for this Mac" if sys.platform == "darwin" else "The app for this computer", f"{command} app")]
-                        if sys.platform in ("darwin", "win32") else [])]:
+                      ("Box, app or iPhone", f"{command} connect")]:
         print(f"  {tr(what):<23}{paint(how, 'orange')}")
-    print(f"\n  {tr('Without a cable the box needs this (Settings, Setup):')}\n  {tr('Address'):<23}{address(now.int('port', 10041))}\n"
-          f"  {'Token':<23}{now.str('token')}")
     if sys.platform == "darwin":
-        print("\n  " + tr("If macOS asks whether Python may accept incoming connections: allow it, otherwise the box cannot reach the server."))
+        print("\n  " + tr("If macOS asks whether Python may accept incoming connections: allow it, otherwise no other device reaches the server."))
     if WINDOWS and not shutil.which("kiste"):
         print("\n  " + tr("The command kiste works in every new window, not in this one yet."))
     if WINDOWS and background:

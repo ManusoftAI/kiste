@@ -1,10 +1,11 @@
 """The command `kiste`, on the computer of the server:
 
     kiste setup        ask everything and set it up; again to change an answer
-    kiste ask "..."    ask a question here, without a box
+    kiste connect      connect a box, the app on another computer, or an iPhone: it asks which, and shows what that needs
+    kiste ask "..."    ask a question here, without anything else
     kiste box          put the firmware on a new box and set it up, over USB
-    kiste phone        ask with the iPhone, without a box
     kiste app          the app for this computer: talk, and dictate into any program
+    kiste phone        ask with the iPhone
     kiste doctor       find out what is wrong
     kiste logs         what the server is doing right now
     kiste update       get the newest version, for the box as well
@@ -29,7 +30,7 @@ from .service import certificates
 from .settings import ROOT, WINDOWS, read_env
 
 GIT = Path(os.environ.get("LOCALAPPDATA", "")) / "Kiste/git/cmd"   # install.ps1 puts it there if there is none
-COMMANDS = {"setup": "setup", "ask": "client", "box": "usb", "phone": "phone", "app": "app", "doctor": "doctor", "logs": "service", "update": "update", "version": "version",
+COMMANDS = {"setup": "setup", "connect": "connect", "ask": "client", "box": "usb", "phone": "phone", "app": "app", "doctor": "doctor", "logs": "service", "update": "update", "version": "version",
             "restart": "restart", "check": "check", "do": "do", "serve": "serve", "uninstall": "service"}
 
 

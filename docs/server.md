@@ -193,7 +193,7 @@ to answer.
 
 ## iOS Shortcuts
 
-`kiste phone` shows a code in the terminal. Scan it with the camera of the iPhone: a page of your own server opens, copies the connection (address and
+`kiste phone`, or `kiste connect` and then the iPhone, shows a code in the terminal. Scan it with the camera of the iPhone: a page of your own server opens, copies the connection (address and
 token), and offers both shortcuts, one records, one dictates. Each asks for the connection when it is added, paste it there. The page goes through it tap by tap, in English or
 German, and says how to start them faster. Then the command waits for
 the first question from the phone and says whether it worked. The code holds your token, so only show it to people who may ask your server.

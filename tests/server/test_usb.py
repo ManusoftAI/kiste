@@ -158,6 +158,12 @@ def test_a_server_on_another_computer(monkeypatch, tmp_path, capsys):
         {"url": "http://192.168.1.20:10041", "token": "right", "place": "work", "name": "Work"}
     shown = capsys.readouterr().out
     assert "does not accept" in shown and "right" not in shown
+    fake.got.clear()   # the whole line of `kiste connect` there: it does not ask for the token
+    secrets, typed = iter(["wifi-password"]), iter(["2", "1"])
+    assert usb.main(["--settings", "--server", "http://192.168.1.20:10041#right"]) == 0
+    got = {g["op"]: g for g in fake.got}
+    assert (got["server_set"]["url"], got["server_set"]["token"]) == ("http://192.168.1.20:10041", "right")
+    assert usb.main(["--settings", "--server", "http://192.168.1.20:10041#wrong"]) == 1 and "does not accept" in capsys.readouterr().err
 
 
 @pytest.fixture

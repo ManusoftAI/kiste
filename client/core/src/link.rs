@@ -1,5 +1,5 @@
-//! The connection to a server in one piece, as `kiste phone` prints it: `http://server:10041/phone#token`,
-//! or as its page copies it: `http://server:10041 token`.
+//! The connection to a server in one piece, as `kiste connect` prints it: `http://server:10041#token`. Also as `kiste phone` does:
+//! `http://server:10041/phone#token`, or as its page copies it: `http://server:10041 token`.
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
@@ -35,8 +35,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn both_forms() {
+    fn all_forms() {
         let want = Some(Link { url: "http://10.0.0.5:10041".into(), token: "abc_1-2".into() });
+        assert_eq!(Link::parse("http://10.0.0.5:10041#abc_1-2"), want);
         assert_eq!(Link::parse("http://10.0.0.5:10041/phone#abc_1-2"), want);
         assert_eq!(Link::parse("  http://10.0.0.5:10041 abc_1-2\n"), want);
     }

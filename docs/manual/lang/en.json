@@ -68,7 +68,7 @@
   "privacy": "Nobody before you press: there is no wake word. Speech recognition and voice run on your computer, your recording stays there. Only the text goes to the AI you have chosen. Say “Learn my voice” early, otherwise the Kiste answers everybody who presses the key.",
   "setup_title": "Set it up once",
   "setup": "On a computer that stays on: Mac (Apple chip), Linux or Windows (also: kiste-setup.exe):",
-  "setup_after": "Answer a few questions, connect the Kiste with a USB cable, choose the Wi-Fi, done. It then gets its updates by itself. No box yet? An iPhone is enough to start.",
+  "setup_after": "Answer a few questions, connect the Kiste with a USB cable, choose the Wi-Fi, done. It then gets its updates by itself. <b>kiste connect</b> adds the app and an iPhone, also without a box.",
   "trouble_title": "If something is wrong",
   "trouble": [
     ["Nothing happens", "Press the right key, it sleeps. Otherwise charge it for ten minutes."],

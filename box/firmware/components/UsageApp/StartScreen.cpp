@@ -696,7 +696,7 @@ static void page_tiles(void)   // the button and the list, beside them the symbo
         symbol_button(348, 124, 108, 158, SYM_GEAR, 3, s_settings, true);
     }
     quota_card(button(s_first, 24, 294, 432, 168, s_usage));
-    modes_create(s_first, 66, s_meeting, pick);
+    modes_create(s_first, 66, 124, s_meeting, pick);
 }
 
 static void page_clock(void)   // large clock, the button to talk, symbols
@@ -706,7 +706,7 @@ static void page_clock(void)   // large clock, the button to talk, symbols
     talk_card(190, 432, 104, 52, 40);
     list_button(120, 306, 240, 44);
     symbol_row(362, 98, true);
-    modes_create(s_first, 130, s_meeting, pick);
+    modes_create(s_first, 130, 190, s_meeting, pick);
 }
 
 static void page_ball(void)   // one large round button, small symbols below
@@ -721,7 +721,7 @@ static void page_ball(void)   // one large round button, small symbols below
     lv_obj_align(s_hint, LV_ALIGN_TOP_MID, 0, 303);
     list_button(120, 353, 240, 42);
     symbol_row(396, 72, false);
-    modes_create(s_first, 62, s_meeting, pick);
+    modes_create(s_first, 62, 128, s_meeting, pick);
 }
 
 static void draw(void)

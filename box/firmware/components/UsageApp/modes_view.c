@@ -5,6 +5,7 @@
 #define TABS 3
 #define TAB_H 42
 #define ROW 54
+#define ABOVE 20   // a finger is wider than the switch, and in the header there is nothing to tap
 
 static lv_obj_t *s_tab[TABS], *s_word[TABS], *s_more, *s_choice, *s_kind[2];
 static ui_look_t s_now;
@@ -43,6 +44,14 @@ static void tab_cb(lv_event_t *e)
     else s_pick(look);
 }
 
+// The tab shows what its zone feels
+static void zone_cb(lv_event_t *e)
+{
+    lv_obj_t *tab = lv_event_get_user_data(e);
+    if (lv_event_get_code(e) == LV_EVENT_PRESSED) lv_obj_add_state(tab, LV_STATE_PRESSED);
+    else lv_obj_remove_state(tab, LV_STATE_PRESSED);
+}
+
 static void kind_cb(lv_event_t *e)
 {
     modes_choose(false);
@@ -73,7 +82,7 @@ static lv_obj_t *text(lv_obj_t *parent, const char *s)
     return l;
 }
 
-void modes_create(lv_obj_t *parent, int y, bool meeting, void (*pick)(ui_look_t look))
+void modes_create(lv_obj_t *parent, int y, int bottom, bool meeting, void (*pick)(ui_look_t look))
 {
     s_pick = pick;
     const int n = meeting ? TABS : TABS - 1, w = (432 - 6) / n;
@@ -84,9 +93,20 @@ void modes_create(lv_obj_t *parent, int y, bool meeting, void (*pick)(ui_look_t 
     s_tab[TABS - 1] = NULL;
     for (int i = 0; i < n; i++) {
         s_tab[i] = box(bar, 3 + i * w, 3, w, TAB_H, tab_cb, (ui_look_t)i);
-        lv_obj_set_ext_click_area(s_tab[i], 8);   // a finger is wider than this
+        lv_obj_remove_flag(s_tab[i], LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_style_radius(s_tab[i], ui_radius(TAB_H / 2), 0);
         s_word[i] = text(s_tab[i], "");
+        // Not lv_obj_set_ext_click_area: it ends at the edge of the bar. The outer ones go on to the edge of the display
+        const int from = i ? 27 + i * w : 0, to = i < n - 1 ? 27 + (i + 1) * w : 480;
+        lv_obj_t *zone = lv_obj_create(parent);
+        lv_obj_remove_style_all(zone);
+        lv_obj_set_pos(zone, from, y - ABOVE);
+        lv_obj_set_size(zone, to - from, bottom - y + ABOVE);
+        lv_obj_remove_flag(zone, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_add_event_cb(zone, tab_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+        lv_obj_add_event_cb(zone, zone_cb, LV_EVENT_PRESSED, s_tab[i]);
+        lv_obj_add_event_cb(zone, zone_cb, LV_EVENT_RELEASED, s_tab[i]);
+        lv_obj_add_event_cb(zone, zone_cb, LV_EVENT_PRESS_LOST, s_tab[i]);
     }
     s_more = lv_label_create(s_tab[0]);
     lv_obj_set_style_text_font(s_more, ui_font(16), 0);

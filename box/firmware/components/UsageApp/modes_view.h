@@ -9,7 +9,8 @@
 extern "C" {
 #endif
 
-void modes_create(lv_obj_t *parent, int y, bool meeting, void (*pick)(ui_look_t look));   // as the last one: the choice lies on top
+// bottom: where the next button begins, down to there a tap is meant for the switch. As the last one: the choice lies on top
+void modes_create(lv_obj_t *parent, int y, int bottom, bool meeting, void (*pick)(ui_look_t look));
 void modes_set(ui_look_t now);
 void modes_choose(bool open);
 bool modes_choosing(void);

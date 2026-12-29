@@ -183,6 +183,31 @@ static bool touches(systems::phone::Phone &phone, apps::VoiceApp *voice)
     tap(90, 86);
     tap(120, 140);
     is("and out of it again", mode == VE_ASK);
+    // A finger is wider than the switch: a bit below or above it is still meant for it, in every design. The glow of the button is not the button
+    for (int i = 0; const ui_theme_t *t = ui_theme_at(i); i++) {
+        ui_theme_use(t->id);
+        run_for(500);
+        const int top = t->home == UI_HOME_BALL ? 62 : t->home == UI_HOME_CLOCK ? 130 : 66;
+        for (int y : {top - 14, top + 24, top + 56}) {
+            mode = VE_ASK; started = 0; wished = 0;
+            run_for(300);
+            tap(240, y);
+            char what[80];
+            snprintf(what, sizeof(what), "%s: a tap at %d reaches the switch, mode %d, started %d", t->id, y - top, mode, started);
+            is(what, mode == VE_DICTATE && !started);
+        }
+    }
+    ui_theme_use(NULL);
+    mode = VE_ASK; started = 0;
+    run_for(500);
+    auto pressed_at = [&](int x, int y) {   // does the button feel it?
+        lv_point_t p = {x, y};
+        for (lv_obj_t *o = lv_indev_search_obj(phone.getDisplay().getSystemScreenObject(), &p); o; o = lv_obj_get_parent(o))
+            if (lv_obj_check_type(o, &lv_image_class)) return true;
+        return false;
+    };
+    is("the round button feels a finger up to its edge", pressed_at(240, 208) && pressed_at(240, 132) && pressed_at(164, 208));
+    is("but not in its glow", !pressed_at(152, 208) && !pressed_at(240, 120) && !pressed_at(240, 296));
     test("tap, an answer waits", 100, 0, true, 0, 0, KEY_IDLE);
     test("tap", 100, 0, false, 1, 0, KEY_LATCHED);   // and then away with the left key
     cancelled = 0;

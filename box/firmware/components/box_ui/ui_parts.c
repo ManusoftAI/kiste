@@ -356,6 +356,7 @@ lv_obj_t *ui_ball_create(lv_obj_t *parent, int size)
         lv_obj_set_size(o, w, w);
         lv_obj_set_style_image_recolor(o, lv_color_black(), LV_STATE_PRESSED);
         lv_obj_set_style_image_recolor_opa(o, LV_OPA_20, LV_STATE_PRESSED);
+        lv_obj_set_ext_click_area(o, -RING);   // its glow is not the button: a finger there means something beside it
     } else {
         o = plain(parent, size, size);
     }

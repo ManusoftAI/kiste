@@ -1,4 +1,5 @@
 """Checks of the source: no secrets in git, texts of the box complete and with letters that its fonts have."""
+import ast
 import hashlib
 import importlib.util
 import json
@@ -431,3 +432,31 @@ def test_the_app_has_the_designs_of_the_box():
     designs = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(designs)
     assert designs.TO.read_text(encoding="utf-8") == designs.script(), "run client/designs.py"
+
+
+def test_the_window_knows_the_questions_of_the_setup_in_german():
+    """client/desktop/ui/installer.js shows what `kiste setup` asks. What is missing there would be English in between."""
+    def texts(node):   # "{…}" in an f-string becomes ".+", the name of an option is never shown
+        if isinstance(node, ast.JoinedStr):
+            return ["".join(re.escape(v.value) if isinstance(v, ast.Constant) else ".+" for v in node.values)]
+        if isinstance(node, ast.Tuple):
+            return [t for part in node.elts[1:] for t in texts(part)]
+        if isinstance(node, ast.List):
+            return [t for part in node.elts for t in texts(part)]
+        return [re.escape(node.value)] if isinstance(node, ast.Constant) and isinstance(node.value, str) else []
+
+    asked = set()
+    for name in ("setup", "agent_setup", "adapters/brain/_openai_setup", "adapters/brain/codex"):
+        for node in ast.walk(ast.parse((ROOT / f"kiste/{name}.py").read_text(encoding="utf-8"))):
+            does = getattr(node.func, "attr", getattr(node.func, "id", "")) if isinstance(node, ast.Call) else ""
+            for arg in {"on": node.args[:1], "text": node.args[:1], "secret": node.args[:1], "choice": node.args[:2], "say": node.args,
+                        "busy": node.args, "Switch": node.args[1:]}.get(does, []) if does else []:
+                for text in texts(arg):
+                    first, _, more = text.partition(r"\?\ ")
+                    asked |= {first + r"\?", more} if more else {text}
+    for script, pattern in (("install.ps1", r"Say '(.+?)'$"), ("install.sh", r"work \"(.+?)\"")):
+        asked |= {re.escape(t) for t in re.findall(pattern, (ROOT / script).read_text(encoding="utf-8"), re.M)}
+    js = (ROOT / "client/desktop/ui/installer.js").read_text(encoding="utf-8")
+    known = re.findall(r'"((?:[^"\\]|\\.)+)": "', js[:js.index("};")]) + ["English", "Deutsch", "Log in to Somebody"]   # LOGIN there
+    in_the_terminal = r"Do\ you\ "   # the box, the iPhone and the app: the window does not ask that
+    assert len(asked) > 25 and not [t for t in asked if not t.startswith(in_the_terminal) and not any(re.fullmatch(t, k) for k in known)]

@@ -9,7 +9,7 @@
     ["Zuhören", "Die Antwort kommt Satz für Satz und steht auf dem Display. Noch eine Frage oder etwas vergessen? Einfach wieder drücken, auch mittendrin."]
   ],
   "banner": "Das war die ganze Anleitung. Auf den nächsten Seiten steht nur noch, was du alles sagen kannst.",
-  "hold": "Lieber wie ein Funkgerät? Taste halten, sprechen, loslassen. Oben wählst du, was daraus wird: Frage, Diktat (mit der App auch am Computer) oder Meeting. Darunter steht, was vorher war.",
+  "hold": "Lieber wie ein Funkgerät? Taste halten, sprechen, loslassen. Oben wählst du: Frage, Diktat (auch am Computer) oder Meeting. Darunter: was vorher war. „Enter“ am Ende schickt es ab.",
   "say_title": "Sag es einfach",
   "say_intro": "Fast alles geht per Sprache. Der genaue Wortlaut ist egal: „Kiste, meine Stimme lernen du musst“ klappt auch.",
   "say": [
@@ -67,7 +67,7 @@
   "privacy_title": "Wer hört mit?",
   "privacy": "Niemand, bevor du drückst: Es gibt kein Aktivierungswort. Spracherkennung und Stimme laufen auf deinem Rechner, deine Aufnahme bleibt dort. Nur der Text geht an die KI, die du ausgesucht hast. Sag früh „Lerne meine Stimme“, sonst antwortet die Kiste jedem, der drückt.",
   "setup_title": "Einmal einrichten",
-  "setup": "Auf einem Rechner, der anbleibt: Mac (Apple-Chip) oder Linux, oder Windows (PowerShell):",
+  "setup": "Auf einem Rechner, der anbleibt: Mac (Apple-Chip), Linux oder Windows (auch: kiste-setup.exe):",
   "setup_after": "Ein paar Fragen beantworten, die Kiste per USB-Kabel anstecken, WLAN wählen, fertig. Updates holt sie sich danach selbst. Noch keine Kiste? Ein iPhone reicht für den Anfang.",
   "trouble_title": "Wenn etwas hakt",
   "trouble": [

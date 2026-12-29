@@ -1,25 +1,31 @@
 //! Puts dictated text where the cursor stands, in whatever program that is: through the clipboard and the keys for "paste", which
 //! every program understands. What was in the clipboard before comes back.
-//! Other systems than the Mac: not yet.
+//! Windows: paste_windows.rs. Linux: not yet.
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", windows)))]
 pub use Nowhere as Paste;
+
+#[cfg(windows)]
+#[path = "paste_windows.rs"]
+mod win;
+#[cfg(windows)]
+pub use win::{Paste, before, in_front, ours, press, tap, untouched, watch};
 
 #[cfg(target_os = "macos")]
 pub use mac::{Paste, untouched, watch, we_are_in_front};
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", windows)))]
 pub struct Nowhere;
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", windows)))]
 pub fn watch(_: tauri::AppHandle) {}
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", windows)))]
 pub fn untouched() -> Option<u64> {
     None
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", windows)))]
 impl kiste_core::Cursor for Nowhere {
     fn here(&self) -> Result<i64, &'static str> {
         Err("system")
@@ -52,13 +58,13 @@ mod mac {
     use std::time::Duration;
 
     const V: u16 = 9; // where the V is on the keyboard, on all common ones
+    const RETURN: u16 = 36;
     /// The program fetches the text some time after the keys. Too early, and it would get what was there before.
     const FETCHED: Duration = Duration::from_millis(500);
     const STEP: Duration = Duration::from_millis(20);
 
     /// The program the user was in before this one. A click on our window brings us to the front, but nobody dictates into the Kiste.
     static BEFORE: AtomicI64 = AtomicI64::new(-1);
-    const RETURN: u16 = 36;
     static HANDLE: OnceLock<tauri::AppHandle> = OnceLock::new();
 
     fn us() -> i64 {

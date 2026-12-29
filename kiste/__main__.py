@@ -4,7 +4,7 @@
     kiste ask "..."    ask a question here, without a box
     kiste box          put the firmware on a new box and set it up, over USB
     kiste phone        ask with the iPhone, without a box
-    kiste app          the app for this Mac: talk, and dictate into any program
+    kiste app          the app for this computer: talk, and dictate into any program
     kiste doctor       find out what is wrong
     kiste logs         what the server is doing right now
     kiste update       get the newest version, for the box as well

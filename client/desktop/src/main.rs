@@ -1,10 +1,12 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 //! The window, the symbol in the menu bar and the keys that work everywhere. Everything else is in kiste-core.
+mod installer;
 mod panel;
 mod paste;
 mod settings;
 
 use kiste_core::{Client, Command, Computer, Cursor, Devices, Engine, Failure, Link, Listing, MeetingView, Meetings, Table, View};
+use installer::Installer;
 use paste::Paste;
 use serde::Serialize;
 use settings::{Server, Settings};
@@ -177,7 +179,7 @@ fn page(handle: AppHandle, app: State<App>) -> Page {
         shortcut: settings.shortcut.clone(),
         dictate: settings.dictate.clone(),
         correct: !settings.literal,
-        from_box: cfg!(target_os = "macos").then_some(settings.from_box),
+        from_box: cfg!(any(target_os = "macos", windows)).then_some(settings.from_box),
         autostart: handle.autolaunch().is_enabled().unwrap_or(false),
         on_top: settings.on_top,
         microphones,
@@ -251,7 +253,7 @@ fn called(names: Vec<String>, app: State<App>) {
 }
 
 /// What can be asked for by voice, as on the box, see `do` in docs/protocol.md.
-const DOES: &str = if cfg!(target_os = "macos") {
+const DOES: &str = if cfg!(any(target_os = "macos", windows)) {
     "server meeting.start open.meetings open.dictations open.settings open.home volume.up volume.down"
 } else {
     "server meeting.start open.meetings open.dictations open.settings open.home"
@@ -278,11 +280,54 @@ fn do_it(what: &str, handle: &AppHandle) {
 }
 
 /// The volume of the computer, in percent. Some devices have none, such as a screen: then nothing happens.
+#[cfg(not(windows))]
 fn louder(by: i32) {
     std::thread::spawn(move || {
         let script = format!("set volume output volume ((output volume of (get volume settings)) + ({by}))");
         let _ = std::process::Command::new("osascript").args(["-e", &script]).output();
     });
+}
+
+/// With the keys for it, two percent each: then the system shows it as well.
+#[cfg(windows)]
+fn louder(by: i32) {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{VK_VOLUME_DOWN, VK_VOLUME_UP};
+    let key = if by > 0 { VK_VOLUME_UP } else { VK_VOLUME_DOWN };
+    for _ in 0..by.abs() / 2 {
+        paste::press(&paste::tap(key));
+    }
+}
+
+/// Sets up the server on this computer. The window hears of it through "install".
+#[tauri::command]
+fn install(lang: &str, handle: AppHandle, installer: State<Installer>) -> Result<(), String> {
+    let home = handle.path().home_dir().map_err(|e| e.to_string())?;
+    installer.start(home, lang, move |news| {
+        if news.get("done").is_some() {
+            let app = handle.state::<App>();
+            let mut settings = lock(&app.settings);
+            settings.connect();
+            app.engine.send(Command::Server(settings.server().map(|s| client(&s.link))));
+        }
+        let _ = handle.emit("install", news);
+    });
+    Ok(())
+}
+
+/// Where it stands: null if it has not begun.
+#[tauri::command]
+fn installing(installer: State<Installer>) -> serde_json::Value {
+    installer.last()
+}
+
+#[tauri::command]
+fn install_answer(answer: serde_json::Value, installer: State<Installer>) {
+    installer.answer(&answer);
+}
+
+#[tauri::command]
+fn install_stop(installer: State<Installer>) {
+    installer.stop();
 }
 
 #[tauri::command]
@@ -455,6 +500,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         window.set_zoom(0.5)?; // the 480 x 480 of the box on half as many points: its real size, and on a good screen no pixel is lost
         window.set_always_on_top(settings.on_top)?;
     }
+    app.manage(Installer::default());
     app.manage(App { engine, settings: Mutex::new(settings), devices: devices.clone(), view });
     let writes = handle.clone();
     kiste_core::listen(Arc::new(Paste), move || {
@@ -492,7 +538,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
-            act, about, dictates, kids, insert, called, dictations, forget_dictation, conversations, conversation, go_on, typing, copy, meeting, record, meetings, view, page, servers, set_server, use_server, remove_server, reachable, server_version, usage, on_top, choose, autostart, shortcut, correct, from_box, menu
+            install, installing, install_answer, install_stop, act, about, dictates, kids, insert, called, dictations, forget_dictation, conversations, conversation, go_on, typing, copy, meeting, record, meetings, view, page, servers, set_server, use_server, remove_server, reachable, server_version, usage, on_top, choose, autostart, shortcut, correct, from_box, menu
         ])
         .setup(setup)
         .on_window_event(|window, event| {

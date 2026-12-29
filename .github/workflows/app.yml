@@ -1,5 +1,5 @@
-# The app for the Mac, for a release: with a tag, or by hand. It only builds; attaching kiste-app.tar.gz and .sha256 to the release is done
-# by whoever publishes it, like the firmware. install/app.sh and `kiste app` load it from there.
+# The app for the Mac and for Windows, for a release: with a tag, or by hand. It only builds; attaching kiste-app.tar.gz, kiste-setup.exe and
+# both .sha256 to the release is done by whoever publishes it, like the firmware. install/app.sh and `kiste app` load them from there.
 name: App
 on:
   push:
@@ -29,4 +29,26 @@ jobs:
         with:
           name: kiste-app
           path: client/target/kiste-app.tar.gz*
+          if-no-files-found: error
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo install tauri-cli --version "^2" --locked
+      - run: cargo test --locked -p kiste-core -p kiste-desktop
+        working-directory: client
+      - run: cargo tauri build
+        working-directory: client/desktop
+      - run: |
+          cp release/bundle/nsis/*-setup.exe kiste-setup.exe
+          sha256sum --text kiste-setup.exe > kiste-setup.exe.sha256
+        working-directory: client/target
+      - uses: actions/upload-artifact@v7
+        with:
+          name: kiste-setup
+          path: client/target/kiste-setup.exe*
           if-no-files-found: error

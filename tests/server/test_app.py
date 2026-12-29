@@ -1,9 +1,10 @@
-"""Installing the app for the Mac: install/app.sh with a Mac that is only played, and kiste/app.py."""
+"""Installing the app: install/app.sh with a Mac that is only played, and kiste/app.py."""
 import hashlib
 import json
 import subprocess
 import tarfile
 import tomllib
+from pathlib import Path
 
 import pytest
 
@@ -123,6 +124,49 @@ def test_connected_with_this_server(tmp_path, monkeypatch):
     file = app.notes() / "connect.json"
     assert json.loads(file.read_text()) == {"name": "", "place": "work", "link": {"url": "http://127.0.0.1:10050", "token": "t"}}
     assert file.stat().st_mode & 0o777 == 0o600
+
+
+@pytest.fixture
+def windows(tmp_path, monkeypatch):
+    class Windows:
+        web, there, is_open, ran = {}, False, False, []
+
+        @staticmethod
+        def publish(content, of=None):
+            Windows.web = {app.SETUP: content, f"{app.SETUP}.sha256": hashlib.sha256(of or content).hexdigest().encode() + b"  kiste-setup.exe\n"}
+
+        @staticmethod
+        def run(cmd, **_):
+            if cmd[0] == "curl":
+                url, to = next(c for c in cmd if c.startswith("https:")), cmd[cmd.index("-o") + 1]
+                if url not in Windows.web:
+                    return subprocess.CompletedProcess(cmd, 22)
+                Path(to).write_bytes(Windows.web[url])
+            else:
+                Windows.ran.append((Path(cmd[0]).read_bytes(), *cmd[1:]))
+                Windows.there = True
+            return subprocess.CompletedProcess(cmd, 0)
+    Windows.ran.clear()
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    monkeypatch.setattr(app, "WINDOWS", True)
+    monkeypatch.setattr(app, "installed", lambda: Windows.there)
+    monkeypatch.setattr(app, "is_open", lambda: Windows.is_open)
+    monkeypatch.setattr(app, "subprocess", type("", (), {"run": Windows.run}))
+    return Windows
+
+
+def test_the_same_on_windows(windows, capsys):
+    assert app.get() == 1 and "no app" in capsys.readouterr().out
+    windows.publish(b"one")
+    assert app.get() == 0 and windows.ran == [(b"one",)]
+    assert app.get("--quiet") == 0 and len(windows.ran) == 1
+    windows.publish(b"two")
+    windows.is_open = True
+    assert app.get("--quiet") == 0 and app.get() == 1 and len(windows.ran) == 1 and "Quit" in capsys.readouterr().out   # it may be recording
+    windows.is_open = False
+    assert app.get("--quiet") == 0 and windows.ran[1:] == [(b"two", "/S")]
+    windows.publish(b"thr", of=b"three")
+    assert app.get() == 1 and "damaged" in capsys.readouterr().out and len(windows.ran) == 2
 
 
 def test_the_app_has_the_version_and_the_name_of_the_server():

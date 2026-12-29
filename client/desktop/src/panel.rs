@@ -2,7 +2,7 @@
 //! it takes the click and leaves the program in front that was there. But then nobody sees where the keys go, so it has them only
 //! while the Kiste is in front (through its symbol in the Dock or the menu bar), or while a field for text in it is used.
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", windows)))]
 mod other {
     pub fn leaves_the_cursor(_: &tauri::WebviewWindow) {}
     pub fn take_the_keys() {}
@@ -10,8 +10,14 @@ mod other {
     pub fn has_lost_them() {}
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", windows)))]
 pub use other::*;
+
+#[cfg(windows)]
+#[path = "panel_windows.rs"]
+mod win;
+#[cfg(windows)]
+pub use win::*;
 
 #[cfg(target_os = "macos")]
 pub use mac::*;

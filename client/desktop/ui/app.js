@@ -400,7 +400,8 @@ function choose() {
     if (i === active) row.insertBefore(symbol("ok"), pen);
     return row;
   });
-  draw(L.server, () => came === close ? close() : go(home), ...rows, item(L.add, {icon: square("plus", servers.length), onclick: () => go(edit)}));
+  draw(L.server, () => came === close ? close() : go(home), ...rows, item(L.add, {icon: square("plus", servers.length), onclick: () => go(edit)}),
+    !servers.some(s => local(s.url)) && item(L.install, {icon: square("home", servers.length + 1), detail: line("detail", L.here), onclick: () => go(installer)}));
 }
 
 function edit(at) {
@@ -518,4 +519,12 @@ document.documentElement.classList.toggle("mac", mac);
 $("again").textContent = L.again;
 invoke("menu", {open: L.open, new: L.fresh, quit: L.quit});
 start_meetings();
-listen("view", e => show(e.payload)).then(async () => { show(await invoke("view")); load(); });
+start_installer();
+listen("view", e => show(e.payload)).then(async () => {
+  show(await invoke("view"));
+  await load();
+  step = await invoke("installing") || null;
+  if (step?.done || (!step && servers.length)) return;
+  $("settings").hidden = false;   // the first start, or the setup is still at work
+  go(installer);
+});

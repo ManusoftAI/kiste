@@ -93,7 +93,9 @@ check back before it deletes or sends something, but that is a request to the mo
 curl -fsSL https://raw.githubusercontent.com/ManusoftAI/kiste/main/install.sh | bash
 ```
 
-On Windows open PowerShell from the start menu, and there:
+On Windows load [kiste-setup.exe](https://github.com/ManusoftAI/kiste/releases/latest/download/kiste-setup.exe) and start it with a double click. That is the [app](client/README.md): **Set it up** installs the server
+with the same questions, in its window. Windows may warn about an unknown publisher, because the project does not pay for a certificate: *More info*, *Run anyway*.
+Or without the app, in PowerShell from the start menu:
 
 ```
 irm https://raw.githubusercontent.com/ManusoftAI/kiste/main/install.ps1 | iex
@@ -105,8 +107,8 @@ loads the rest (up to 4 GB), starts the server together with the computer and tr
 
 **With an iPhone:** say yes when it asks, scan the code in the terminal, and the page behind it explains the rest. Later: `kiste phone`.
 
-**With a Mac:** say yes to the app as well. Hold a key and talk, or [dictate into any program](client/README.md). Later: `kiste app`. Is the server on another computer?
-Then only the app, and paste the connection that `kiste phone` shows there:
+**With a Mac or Windows computer:** say yes to the app as well. Hold a key and talk, or [dictate into any program](client/README.md). Later: `kiste app`. Is the server on another computer?
+Then only the app, and paste the connection that `kiste phone` shows there. On Windows that is `kiste-setup.exe` again, on a Mac:
 
 ```
 curl -fsSL https://raw.githubusercontent.com/ManusoftAI/kiste/main/install/app.sh | bash
@@ -117,7 +119,7 @@ another computer than the one with the cable? [That works too](docs/using.md#set
 share one conversation, and each reads out the answers to its own questions.
 After that the box updates itself from your server.
 
-**On Windows** it runs directly, without WSL or Docker, and only while you are logged in: `kiste setup` can keep the computer awake. The app for the computer is not there yet.
+**On Windows** it runs directly, without WSL or Docker, and only while you are logged in: `kiste setup` can keep the computer awake.
 
 Do you prefer to look first? `git clone https://github.com/ManusoftAI/kiste ~/kiste`, read [`install.sh`](install.sh), then start it there, on Windows [`install.ps1`](install.ps1).
 Without questions, for scripts and agents: `./install.sh --yes --name Anna --place work --folder ~/notes`, all options with `--help`.
@@ -126,7 +128,7 @@ Without questions, for scripts and agents: `./install.sh --yes --name Anna --pla
 |---|---|
 | `kiste setup` | change an answer |
 | `kiste phone` | set up an iPhone |
-| `kiste app` | the app for this Mac, or its newest version |
+| `kiste app` | the app for this Mac or Windows computer, or its newest version |
 | `kiste box` | set up a box |
 | `kiste ask "What time is it?"` | ask on the computer |
 | `kiste doctor` | find out what is wrong and what to do |

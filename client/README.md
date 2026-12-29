@@ -1,11 +1,13 @@
 # The app for the computer
 
 A small window that does what the box does: talk to your server, hear and read the answer. And it writes for you: **dictate into any program.**
-So far for the Mac only. Windows and Linux compile the same code, but dictation does not insert anything there yet.
+For the Mac and for Windows. Linux compiles the same code, but dictation does not insert anything there yet.
 
 ## Install
 
-A Mac with Apple chip and macOS 14.2 or newer. If the server runs on it, the installer of the server asks whether you want the app, and connects it. Later: `kiste app`. Without a server on this Mac:
+### Mac
+
+With Apple chip and macOS 14.2 or newer. If the server runs on it, the installer of the server asks whether you want the app, and connects it. Later: `kiste app`. Without a server on this Mac:
 
 ```
 curl -fsSL https://raw.githubusercontent.com/ManusoftAI/kiste/main/install/app.sh | bash
@@ -16,6 +18,19 @@ Then paste the connection that `kiste phone` shows on the computer of the server
 - **Newer version:** `kiste update` gets it if the app is not open. Or run the line above, or `kiste app`, again. It never closes the app: it might be recording.
 - **Loaded with a browser, macOS refuses to open it:** Apple only vouches for developers who pay for an account. The line above does not have this problem, it checks the package itself.
 - **Remove it:** move the app to the Trash. Its settings are in `~/Library/Application Support/io.github.manusoftai.kiste`.
+
+### Windows
+
+Windows 10 or 11 with a processor of Intel or AMD. Load [kiste-setup.exe](https://github.com/ManusoftAI/kiste/releases/latest/download/kiste-setup.exe) and start it. It is installed for you alone, without an administrator.
+Windows may warn about an unknown publisher, the project does not pay for a certificate: *More info*, *Run anyway*. Whoever wants to check the file first: its SHA-256 is beside it, with `.sha256` at the end.
+
+At the first start it needs a server:
+
+- **Set it up:** installs the server on this computer. The questions are those of `kiste setup`, one after the other in the window. It loads up to 4 GB, that takes a while, and at
+  the end it asks a first question itself. Windows asks once for an administrator, to let the box and your phone through the firewall. If it breaks off, begin again: it goes on where it stopped.
+- **I have one:** paste what `kiste phone` shows on the computer of the server.
+
+Newer version: `kiste update` or `kiste app` if the server runs here, otherwise load the setup again. Remove it: Windows settings, *Apps*. The server stays: answer *no* in `kiste setup` when it asks about starting with the computer, then delete the folder `kiste` in your user folder.
 
 ## Use
 
@@ -29,7 +44,7 @@ Your own designs from the memory card of the box do not count here yet.
 - **Talk: ⌃ Space.** Hold it, or press it shortly to start and once more to send. Works in every program.
 - **Dictate: ⌥ Space.** The same, but what you say appears where the cursor is. The server recognises it and lets the brain correct what was misheard,
   punctuation and "uh"; that takes a few seconds. If the brain is too slow or changes too much, you get what was heard. Without correction: Settings → Keys.
-- Both keys can be changed under Settings → Keys. On other systems they are Ctrl Alt K and Ctrl Alt D.
+- Both keys can be changed under Settings → Keys. On Windows and Linux they are Ctrl Alt K and Ctrl Alt D.
 - It uses the microphone of the system, Settings → Microphone chooses another one. A Bluetooth headset takes a moment to begin: talk after the tone.
 
 It also works with the key for questions, if you begin with "Dictate": "Dictate Dear Anna, …". That takes a server of the same age.
@@ -61,7 +76,7 @@ also after a click on the button: then into the program you were in before. And 
 #### From the box
 
 Settings, *Keys*, **Insert from the box**: then what you dictate to the box appears here, where the cursor is, also with the window closed. Switch the box to **Dictate**, or begin with "Dictate": "Dictate Dear Anna, …".
-While the box is switched to **Dictate** it shows the computer the text goes to, and afterwards whether it was inserted; otherwise the text is with the dictations. The app has to be running, both have to use the same server, and it is off until you switch it on. So far only on a Mac.
+While the box is switched to **Dictate** it shows the computer the text goes to, and afterwards whether it was inserted; otherwise the text is with the dictations. The app has to be running, both have to use the same server, and it is off until you switch it on. On a Mac and on Windows.
 
 - Only your voice does that, as long as the server [checks voices](../docs/server.md#whose-voice).
 - Nothing is written while the screen is locked, the cursor is in a field for a password, or nobody has touched the computer for 30 minutes, and never what the box recorded without a network and sent later.
@@ -79,6 +94,8 @@ holding the button for 2 seconds ends it, and the server writes it down. Under *
 - If the headset is unplugged, it goes on with the next microphone.
 - When it is written down, there is the gong, not between 22:00 and 8:00 nor with the sound off, and the meeting opens unless you are doing something else.
 
+On Windows a program that runs as administrator takes no text from others: it is then in the clipboard and in the window.
+
 macOS asks twice, for the microphone and, with the first dictation, under Privacy & Security → Accessibility. It remembers that for all published versions. If you
 [build it yourself](#build) it forgets both every time: remove the old entry there with "−", then allow it once more.
 
@@ -86,12 +103,12 @@ The server needs `POST /api/dictate`, see [the protocol](../docs/protocol.md). A
 
 ## Build
 
-Rust and `cargo install tauri-cli`, then in `client/desktop`: `cargo tauri build`. The app is in `client/target/release/bundle/macos`.
+Rust and `cargo install tauri-cli`, then in `client/desktop`: `cargo tauri build`. The app is in `client/target/release/bundle/macos`, on Windows the setup in `bundle/nsis`.
 For a release `.github/workflows/app.yml` does that with `install/app-release.sh`, signed with the certificate of the project. With a certificate of your own (`install/app-certificate.sh`)
 macOS remembers its permissions for your builds, too.
 
 | | |
 |---|---|
 | `core` | everything without a window: server, sound, order of the answers, dictation. `cargo test -p kiste-core` |
-| `desktop/src` | window, menu bar, keys, `paste.rs` inserts the text, `panel.rs` leaves the cursor where it is |
+| `desktop/src` | window, menu bar, keys, `paste.rs` inserts the text, `panel.rs` leaves the cursor where it is, both with a file of their own for Windows; `installer.rs` sets up the server |
 | `desktop/ui` | what the window shows, `tests/page/client.mjs` tries it out |

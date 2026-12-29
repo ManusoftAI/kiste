@@ -1974,6 +1974,7 @@ dependencies = [
 name = "kiste-desktop"
 version = "0.3.0"
 dependencies = [
+ "block2",
  "kiste-core",
  "objc2",
  "objc2-app-kit",
@@ -1986,6 +1987,7 @@ dependencies = [
  "tauri-plugin-autostart",
  "tauri-plugin-global-shortcut",
  "tauri-plugin-single-instance",
+ "windows",
 ]
 
 [[package]]

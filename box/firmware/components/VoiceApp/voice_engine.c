@@ -1446,7 +1446,7 @@ static void servers_field(char *out, size_t size, const char *boundary)
 // otherwise from RAM (s_pcm). m: ID, time of the recording, note about an interruption, length.
 // *refused: the server refuses it for good (empty, too big), another attempt does not help.
 static const char *s_refused;        // why
-static char s_text[sizeof(((ve_status_t *)0)->answer)];   // what the last dictation has become
+static char *s_text;   // what the last dictation has become, as long as an answer. In PSRAM: 4 KB of internal memory are missing at the start
 #define DICTATE_WAIT_MS 120000       // the answer is the text: it is written down and corrected meanwhile
 
 static bool upload(char *job_id, char *created, const rq_item_t *m, bool from_file, bool *refused)
@@ -1537,7 +1537,7 @@ static bool upload(char *job_id, char *created, const rq_item_t *m, bool from_fi
             const char *cr = cJSON_GetStringValue(cJSON_GetObjectItem(j, "created"));
             const char *said = cJSON_GetStringValue(cJSON_GetObjectItem(j, "text"));
             if (text) {
-                text_copy(s_text, said ? said : "", sizeof(s_text));
+                text_copy(s_text, said ? said : "", sizeof(s_st.answer));
                 ok = said != NULL;
             } else if (cJSON_IsString(id)) {
                 strlcpy(job_id, id->valuestring, 40);
@@ -3111,6 +3111,7 @@ void ve_init(void)
     esp_log_level_set("HTTP_CLIENT", ESP_LOG_ERROR);   // otherwise reports every short wait as "timed out"
     s_lock = xSemaphoreCreateMutex();
     s_pcm = heap_caps_malloc((size_t)RQ_RATE * MAX_REC_S * sizeof(int16_t), MALLOC_CAP_SPIRAM);
+    s_text = heap_caps_calloc(1, sizeof(s_st.answer), MALLOC_CAP_SPIRAM);
     nvs_handle_t h;
     uint8_t mute = 0, told = 0;
     if (nvs_open("voice", NVS_READONLY, &h) == ESP_OK) {

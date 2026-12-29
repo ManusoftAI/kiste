@@ -80,6 +80,7 @@ TaskHandle_t sim_current_task(void);
 // Speicher, System
 #define MALLOC_CAP_SPIRAM 0
 #define heap_caps_malloc(n, c) malloc(n)
+#define heap_caps_calloc(k, n, c) calloc(k, n)
 #define heap_caps_realloc(p, n, c) realloc(p, n)
 void esp_fill_random(void *b, size_t n);
 typedef enum { ESP_RST_POWERON = 1, ESP_RST_PANIC = 4, ESP_RST_DEEPSLEEP = 8, ESP_RST_BROWNOUT = 9 } esp_reset_reason_t;

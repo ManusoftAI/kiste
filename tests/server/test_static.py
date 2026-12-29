@@ -240,6 +240,15 @@ def test_keys_always_get_their_memory():
         assert not re.findall(r"^ *xTaskCreate(?!Static)\w*\(", (COMP / name).read_text(), re.M), f"{name}: nobody notices when there is no memory"
 
 
+def test_wireguard_and_long_texts_leave_the_internal_memory_alone():
+    """In 7 of 21 starts out of deep sleep there was no piece of 8 KB left for WireGuard, and on the road no tunnel until the next one."""
+    service = (COMP / "box_service/box_service.c").read_text()
+    assert re.search(r'WithCaps\(wg_task, .*MALLOC_CAP_SPIRAM\)', service)
+    task = service[service.index("static void wg_task(void *arg)"):]
+    assert not re.search(r"nvs_|esp_ota|esp_partition", task[:task.index("\n}")]), "a stack in PSRAM and the flash do not go together"
+    assert "static char s_text[" not in (COMP / "VoiceApp/voice_engine.c").read_text()
+
+
 def test_what_is_opened_by_voice_is_not_covered():
     """"Start a meeting" with a dark box: the light went on, the voice app opened on top of the meeting, and because the
     keys do nothing while it records, there was no way back to it."""

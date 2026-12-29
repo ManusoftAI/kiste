@@ -21,6 +21,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
 #include "freertos/task.h"
+#include "freertos/idf_additions.h"
 #include "esp_wireguard.h"
 #include "esp_netif_sntp.h"
 #include "esp_sntp.h"
@@ -451,11 +452,6 @@ static bool wg_up(void)
 
 static void wg_task(void *arg)
 {
-    if (!cfg_wg()) {
-        wg_msg(N_("not set up"));
-        s_wg_task = NULL;
-        vTaskDelete(NULL);
-    }
     int64_t up_since = 0, next_try = 0;
     int backoff_s = 0;
     for (;;) {
@@ -676,6 +672,9 @@ void box_service_start(void)
     // Stack in internal RAM: while flash is written, the cache (and so PSRAM) is off for a moment
     if (xTaskCreate(ota_task, "box_ota", 8192, NULL, 3, &s_ota_task) != pdPASS)
         ESP_LOGE(TAG, "no memory for updates and the web server");
-    // WireGuard: X25519 needs space when it is created, so 8 KB
-    if (xTaskCreate(wg_task, "box_wg", 8192, NULL, 3, &s_wg_task) != pdPASS) ESP_LOGE(TAG, "no memory for WireGuard");
+    // WireGuard: X25519 needs space, so 8 KB. In PSRAM, the task does not touch the flash: after deep sleep there was often no piece
+    // of internal memory left that is large enough, and then no tunnel until the next start
+    if (!cfg_wg()) wg_msg(N_("not set up"));
+    else if (xTaskCreatePinnedToCoreWithCaps(wg_task, "box_wg", 8192, NULL, 3, &s_wg_task, tskNO_AFFINITY, MALLOC_CAP_SPIRAM) != pdPASS)
+        ESP_LOGE(TAG, "no memory for WireGuard");
 }

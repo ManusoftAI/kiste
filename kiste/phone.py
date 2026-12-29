@@ -21,7 +21,7 @@ import segno
 from .client import Client
 from .settings import ROOT, Settings
 from .setup import address
-from .terminal import Stop, busy, fancy, say, talking
+from .terminal import Stop, busy, fancy, say, show, speak, system_language, talking, wrong
 
 NAMES = ("Kiste", "Kiste Text")
 READY = ROOT / "shortcut/ready"
@@ -92,6 +92,7 @@ def first_question(client: Client, since: str, seconds: float = 900) -> dict | N
 def main(args: list[str]) -> int:
     from .usb import needs_server
     settings = Settings(os.environ, root=ROOT)
+    speak(settings.str("language") or system_language())
     try:
         needs_server(settings)
         say("iPhone")
@@ -100,8 +101,8 @@ def main(args: list[str]) -> int:
         code = f"{url}#{settings.str('token')}"
         if fancy():
             print(f"{picture(code)}\n")
-        print(f"Point the camera of the iPhone at the code, in the same Wi-Fi. Or open this there:\n{code}\n"
-              "It holds your token, so only show it to people who may ask your server. The page explains every tap.", flush=True)
+        show(f"Point the camera of the iPhone at the code, in the same Wi-Fi. Or open this there:\n{code}\n"
+              "It holds your token, so only show it to people who may ask your server. The page explains every tap.")
         if not sys.stdout.isatty():
             return 0
         since = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -110,13 +111,13 @@ def main(args: list[str]) -> int:
         if job and job.get("answer"):
             with talking(job.get("transcript") or "", job["answer"]):
                 pass
-            print("Your iPhone is set up.")
+            show("Your iPhone is set up.")
         elif job:
-            print(f"The question arrived, but: {job.get('error') or 'no answer'}. What is wrong: kiste doctor")
+            show(f"The question arrived, but: {job.get('error') or 'no answer'}. What is wrong: kiste doctor")
         return 0
     except KeyboardInterrupt:
         print()
         return 0
     except Stop as e:
-        print(f"\nERROR: {e}", file=sys.stderr)
+        wrong(e)
     return 1

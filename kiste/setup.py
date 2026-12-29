@@ -25,7 +25,7 @@ from . import registry, service, version
 from .agent_setup import about_folder, run
 from .client import Client
 from .settings import PYTHON, ROOT, WINDOWS, Settings, read_env
-from .terminal import Ask, Stop, Window, busy, mark, paint, say, talking, tell, windowed
+from .terminal import Ask, Stop, busy, mark, paint, say, show, speak, system_language, talking, tr, wrong
 
 PIPER = {"de": "de_DE-thorsten-medium", "en": "en_US-lessac-medium"}
 POCKET_VOICES = {"de": "azelma", "en": ""}
@@ -123,11 +123,11 @@ def choose_brain(ask: Ask, o, now: Settings) -> dict:
 
 def questions(ask: Ask, o, now: Settings) -> dict:
     """All answers as settings. Everything is asked here at the beginning, after that nobody has to wait."""
-    german = os.environ.get("LANG", "").startswith("de")
     language = o.language or ask.choice("Which language do you speak with it?", [("en", "English"), ("de", "Deutsch")],
-                                        now.str("language") or ("de" if german else "en"))
+                                        now.str("language") or ("de" if system_language() == "de" else "en"))
     if language not in PIPER:
         raise Stop("--language en or de. How to add another one: docs/extend.md")
+    speak(language)
     name = ask.text("How should it call you?", now.str("owner.name"), given=o.name)
     place = o.place or ask.choice("Where is this computer?", [
         ("home", "At home"), ("work", "At work", "the box then always says whom you are talking to"), ("cloud", "In a data centre"),
@@ -229,7 +229,7 @@ def load_pocket(now: Settings) -> bool:
                               cwd=ROOT, env={**os.environ, **service.environment(now)}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     if done.returncode:
         why = done.stdout.decode(errors="replace").strip().splitlines()[-1:] or [f"error {done.returncode}"]
-        print(f"The natural voice does not work yet, so the small one speaks: {why[0][:200]}\nTry again with:  kiste setup")
+        show(f"The natural voice does not work yet, so the small one speaks: {why[0][:200]}\nTry again with:  kiste setup")
     return not done.returncode
 
 
@@ -314,24 +314,27 @@ def set_up(ask: Ask, o) -> None:
     if shutil.disk_usage(ROOT).free < 6 * GB:
         raise Stop("Please make room first: this needs 6 GB")
     now = settings_now()
+    speak(now.str("language") or system_language())
     answers = questions(ask, o, now)
     background = not o.no_autostart and service.autostart().available() and ask.on("Start it together with the computer?")
     awake = o.awake or (sys.platform in ("darwin", "win32") and background and ask.on(
-        f"Keep the {'computer' if WINDOWS else 'Mac'} awake while it is plugged in? Asleep, it cannot answer the box", False))
+        "Keep the computer awake while it is plugged in? Asleep, it cannot answer the box" if WINDOWS else
+        "Keep the Mac awake while it is plugged in? Asleep, it cannot answer the box", False))
     box = not (o.no_box or ask.yes) and ask.on("Do you already have a Kiste, the box, and want to set it up now with a USB cable?")
     from . import app, phone, usb   # they need this file
     iphone = not (o.no_box or ask.yes) and phone.possible(now.data) and ask.on("Do you want to ask with an iPhone as well, without the box?")
-    window = o.app or (sys.platform in ("darwin", "win32") and answers["place"] != "cloud" and not (o.no_box or ask.yes)
-                       and ask.on(
-                           f"Do you want the app for this {'Mac' if sys.platform == 'darwin' else 'computer'} as well, to talk and to dictate into any program?"))
+    from_app = "KISTE_FROM_APP" in os.environ   # it has opened this terminal: client/desktop/src/terminal.rs
+    window = o.app or (sys.platform in ("darwin", "win32") and answers["place"] != "cloud" and not (o.no_box or ask.yes or from_app) and ask.on(
+        "Do you want the app for this Mac as well, to talk and to dictate into any program?" if sys.platform == "darwin" else
+        "Do you want the app for this computer as well, to talk and to dictate into any program?"))
     if WINDOWS:
         from . import windows
         port = o.port or now.int("port", 10041)
         if not windows.firewall_open(port) and not ask.yes and ask.on(
                 "May the box and your phone reach this computer? Then please say yes when Windows asks right after this. It only opens the "
                 "firewall for devices in your own network") and not windows.open_firewall(port):
-            print("That did not work, so for now only this computer reaches the server. Try again with:  kiste setup")
-    print(f"\n{paint('That was all.', 'bold')} Now it loads up to 4 GB the first time, which takes a while.")
+            show("That did not work, so for now only this computer reaches the server. Try again with:  kiste setup")
+    print(f"\n{paint(tr('That was all.'), 'bold')} {tr('Now it loads up to 4 GB the first time, which takes a while.')}")
 
     if WINDOWS:
         windows.write_certificates(ROOT / "data/certificates.pem")
@@ -380,30 +383,31 @@ def set_up(ask: Ask, o) -> None:
                 with talking(question, job["answer"]):
                     client.play(job)
             else:
-                print(f"That did not work: {job.get('error') or 'no answer'}\nWhat is wrong: kiste doctor")
+                show(f"That did not work: {job.get('error') or 'no answer'}\nWhat is wrong: kiste doctor")
     finally:
         for p in temporary:
             p.terminate()
             p.wait()
     command = put_command()
-    print(f"\n  {mark(True)} {paint('Done', 'bold')}, this is Kiste {version.here(ROOT)}\n")
-    for what, how in [("Ask here", f'{command} ask "What time is it?"'), ("Something is wrong", f"{command} doctor"),
+    print(f"\n  {mark(True)} {paint(tr('Done'), 'bold')}, {tr(f'this is Kiste {version.here(ROOT)}')}\n")
+    for what, how in [("Ask here", f'{command} ask "{tr("What time is it?")}"'), ("Something is wrong", f"{command} doctor"),
                       *([] if background else [("Start it", f"{command} serve")]),
                       ("Set up a box over USB", f"{command} box"), ("Ask with the iPhone", f"{command} phone"),
-                      *([("The app for this Mac", f"{command} app")] if sys.platform == "darwin" else [])]:
-        print(f"  {what:<23}{paint(how, 'orange')}")
-    print(f"\n  Without a cable the box needs this (Settings, Setup):\n  {'Address':<23}{address(now.int('port', 10041))}\n"
+                      *([("The app for this Mac" if sys.platform == "darwin" else "The app for this computer", f"{command} app")]
+                        if sys.platform in ("darwin", "win32") else [])]:
+        print(f"  {tr(what):<23}{paint(how, 'orange')}")
+    print(f"\n  {tr('Without a cable the box needs this (Settings, Setup):')}\n  {tr('Address'):<23}{address(now.int('port', 10041))}\n"
           f"  {'Token':<23}{now.str('token')}")
     if sys.platform == "darwin":
-        print("\n  If macOS asks whether Python may accept incoming connections: allow it, otherwise the box cannot reach the server.")
+        print("\n  " + tr("If macOS asks whether Python may accept incoming connections: allow it, otherwise the box cannot reach the server."))
     if WINDOWS and not shutil.which("kiste"):
-        print("\n  The command kiste works in every new window, not in this one yet.")
+        print("\n  " + tr("The command kiste works in every new window, not in this one yet."))
     if WINDOWS and background:
-        print("\n  The server runs while you are logged in, and not while the computer sleeps.")
+        print("\n  " + tr("The server runs while you are logged in, and not while the computer sleeps."))
     os.environ |= read_env(ROOT / ".env")
-    if windowed():   # it is the app that asks
+    if from_app:
         app.connect(Settings(os.environ))
-        return tell(done=True)
+        print(f"\n  {mark(True)} {tr('The app is connected now. You can close this window.')}")
     if window:
         say("App")
         app.main([])   # if that does not work the server runs all the same
@@ -415,23 +419,15 @@ def set_up(ask: Ask, o) -> None:
 
 def main(args: list[str]) -> int:
     o = options(args)
-    if windowed():
-        o.no_box = True
-        sys.stdin = os.fdopen(os.dup(0), encoding="utf-8")   # the answers are for us, not for the programs we start
-        with open(os.devnull) as nothing:
-            os.dup2(nothing.fileno(), 0)
     try:
-        set_up(Window() if windowed() else Ask(o.yes), o)
+        set_up(Ask(o.yes), o)
         return 0
     except Stop as e:
-        why = str(e)
+        wrong(e)
     except OSError as e:
-        why = f"{e}\nRun kiste setup again, it goes on where it stopped"
+        wrong(f"{e}\nRun kiste setup again, it goes on where it stopped")
     except EOFError:
-        why = "Nobody answers. Without questions: --yes"
+        wrong("Nobody answers. Without questions: --yes")
     except subprocess.CalledProcessError as e:
-        why = f"{Path(e.cmd[0]).name} failed. Run kiste setup again, it goes on where it stopped"
-    if windowed():
-        tell(wrong=why)
-    print(f"\n{paint('ERROR:', 'red')} {why}", file=sys.stderr)
+        wrong(f"{Path(e.cmd[0]).name} failed. Run kiste setup again, it goes on where it stopped")
     return 1

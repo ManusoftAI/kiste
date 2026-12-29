@@ -1,5 +1,4 @@
 """How the commands look and ask, in a real (pseudo) terminal."""
-import json
 import os
 import pty
 import re
@@ -94,26 +93,35 @@ def test_plain_text_where_it_has_to_be(capsys):
     assert piped == "\n== Part\nok x\nWait\nAnswer\n"
 
 
-def test_the_same_questions_in_a_window():
-    code = """def fits(x):
-    if x == "bad": raise Stop("no such folder")
-    return x.upper(), "Really?" if x == "odd" else ""
-a = Window()
-say("Part")
-with busy("Wait"): pass
-print("details")
-print("GOT", a.choice("Who? The first is fine", [(None, "A"), ("b", "B", "about b")], "b"), a.on("Sure?"), a.text("Where?", "home", fits), a.secret("Key"))
-a.on("Nobody there?")"""
-    answers = '0\nfalse\n"bad"\n"odd"\nfalse\n""\n"s"\n'
-    r = subprocess.run([sys.executable, "-c", "from kiste.terminal import *\n" + code], input=answers, capture_output=True, text=True, cwd=ROOT,
-                       env={**os.environ, "KISTE_WINDOW": "1"})
-    told = [json.loads(x[1:]) for x in r.stdout.split("\n") if x[:1] == terminal.SIGN]
-    assert told[:3] == [{"say": "Part"}, {"busy": "Wait"}, {"busy": ""}]
-    assert told[3] == {"ask": "choice", "question": "Who?", "more": "The first is fine", "at": 1,
-                       "options": [{"label": "A", "more": ""}, {"label": "B", "more": "about b"}]}
-    assert [(q["ask"], q.get("wrong")) for q in told[4:]] == [
-        ("on", None), ("text", None), ("text", "no such folder"), ("on", None), ("text", None), ("secret", None), ("on", None)]
-    assert "GOT None False HOME s" in r.stdout and "details" in r.stdout and "EOFError" in r.stderr
+def test_in_german():
+    shown = play("""speak("de")
+def fits(x):
+    if x == "bad": raise Stop("You may not write in /root")
+    return x, ""
+a = Ask(False)
+print("GOT", a.on("Start it together with the computer?"), a.text("Which model?", "", fits), a.choice("Where is this computer?", [("h", "At home"), ("x", "My own")], "h"))
+wrong("curl failed. Run kiste setup again, it goes on where it stopped")""", ("Zusammen mit dem Computer starten?", "j"), ("Welches Modell?", "bad\n"),
+                 ("In /root darfst du nicht schreiben", "good\n"), ("Zuhause", DOWN + "\n"))
+    assert "GOT True good x" in shown and "My own" in shown and "FEHLER:" in shown and "curl ist fehlgeschlagen. Starte kiste setup noch einmal" in shown
+
+
+def test_what_is_put_in_stays_as_it_is():
+    terminal.speak("de")
+    assert terminal.tr("Password of Voice (goes to the box only)") == "Passwort von Voice (geht nur an die Kiste)"
+    assert terminal.tr("There is no /a {} b yet, it would be new.") == "/a {} b gibt es noch nicht, der Ordner wäre neu."
+    assert terminal.tr("The address does not know a, but b, c.") == "Die Adresse kennt a nicht, aber b, c."
+    assert terminal.tr("There is a {} and b") == "There is a {} and b"
+    assert terminal.tr("The box did not accept it ({}: x)") == "Die Kiste hat es nicht angenommen ({}: x)"
+    assert terminal.tr("(1|2") == "(1|2"
+
+
+@pytest.mark.parametrize("env, language", [({"LANG": "de_DE.UTF-8"}, "de"), ({"LANG": "de_DE.UTF-8", "LC_ALL": "en_GB.UTF-8"}, "en"), ({}, "en")])
+def test_language_of_the_computer(monkeypatch, env, language):
+    for k in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        monkeypatch.delenv(k, raising=False)
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    assert terminal.system_language() == language
 
 
 def test_the_box_has_straight_edges():

@@ -10,7 +10,7 @@ import urllib.error
 import urllib.request
 
 from kiste.contracts import ELSEWHERE, LOCAL, Offer
-from kiste.terminal import Stop
+from kiste.terminal import Stop, tr
 
 SERVERS = {"Ollama": "http://127.0.0.1:11434/v1", "LM Studio": "http://127.0.0.1:1234/v1"}
 OPENAI = "https://api.openai.com/v1"
@@ -47,7 +47,7 @@ class Setup:
 
     def offers(self) -> list[Offer]:
         local = {name: models for name, url in SERVERS.items() if (models := models_at(url)[1])}
-        return [*(Offer(name, f"{name} on this computer", f"{', '.join(models[:3])}, {ONLY}", LOCAL, ready=True) for name, models in local.items()),
+        return [*(Offer(name, f"{name} on this computer", f"{', '.join(models[:3])}, {tr(ONLY)}", LOCAL, ready=True) for name, models in local.items()),
                 Offer("openai-compatible", "OpenAI, OpenRouter, Mistral or another address", ONLY, ELSEWHERE)]
 
     def questions(self, ask, options, now, name: str) -> dict:
@@ -67,7 +67,7 @@ class Setup:
             if not models or model in models or f"{model}:latest" in models:
                 return model, ""
             near = difflib.get_close_matches(model, models, 3, 0.5)
-            return model, f"The address does not know {model}{', but ' + ', '.join(near) if near else ''}."
+            return model, f"The address does not know {model}, but {', '.join(near)}." if near else f"The address does not know {model}."
 
         if name not in SERVERS:   # a key never goes to another address than the one it was typed in for
             key = now.str("openai_compatible.key") if ask.yes or before in ("", url) else ""

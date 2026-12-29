@@ -13,6 +13,7 @@ from pathlib import Path
 
 from .settings import ROOT, WINDOWS, Settings
 from .setup import write
+from .terminal import show
 
 ID = "io.github.manusoftai.kiste"
 SETUP = "https://github.com/ManusoftAI/kiste/releases/latest/download/kiste-setup.exe"   # from .github/workflows/app.yml
@@ -47,22 +48,22 @@ def get_setup(quiet: bool) -> int:
     with tempfile.TemporaryDirectory() as d:
         file, note = Path(d, "kiste-setup.exe"), notes() / "installed"
         if subprocess.run(["curl", "-fsSL", "--retry", "2", f"{SETUP}.sha256", "-o", f"{d}/sum"]).returncode:
-            print("There is no app to download. No internet, or this version has none yet")
+            show("There is no app to download. No internet, or this version has none yet")
             return 1
         wanted = Path(d, "sum").read_text(encoding="ascii", errors="replace").split()[:1]
         if installed() and note.exists() and [note.read_text()] == wanted:
             if not quiet:
-                print("The app is up to date, it is in the start menu")
+                show("The app is up to date, it is in the start menu")
             return 0
         if is_open():
-            print("There is a newer app. Quit the one that is open through its symbol beside the clock, then: kiste app")
+            show("There is a newer app. Quit the one that is open through its symbol beside the clock, then: kiste app")
             return 0 if quiet else 1
-        print("Getting the app", flush=True)
+        show("Getting the app")
         if subprocess.run(["curl", "-fsSL", "--retry", "2", SETUP, "-o", str(file)]).returncode:
-            print("The download broke off, please try again")
+            show("The download broke off, please try again")
             return 1
         if [hashlib.sha256(file.read_bytes()).hexdigest()] != wanted:
-            print("The download is damaged, please try again")
+            show("The download is damaged, please try again")
             return 1
         if code := subprocess.run([str(file), *(["/S"] if quiet else [])]).returncode:
             return code
@@ -93,8 +94,8 @@ def main(_args: list[str]) -> int:
     if code := get():
         return code
     if WINDOWS:
-        print("Hold Ctrl, Alt and K, and talk. With Ctrl, Alt and D it writes where the cursor is.")
+        show("Hold Ctrl, Alt and K, and talk. With Ctrl, Alt and D it writes where the cursor is.")
         return 0
-    print("Hold Control and Space, and talk. With Option and Space it writes where the cursor is.\n"
+    show("Hold Control and Space, and talk. With Option and Space it writes where the cursor is.\n"
           "macOS asks for the microphone, and with the first dictation for Accessibility: allow both.")
     return 0

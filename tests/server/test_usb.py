@@ -107,7 +107,7 @@ def test_a_second_server_is_added_and_nobody_waits_for_a_report(monkeypatch, tmp
     monkeypatch.setattr(usb, "wait_until_it_reports", lambda *_: pytest.fail("waits"))
     monkeypatch.setattr("builtins.input", lambda _: "")
     monkeypatch.setenv("KISTE_LANGUAGE", "de")
-    assert usb.main(["--settings"]) == 0 and "number 2" in capsys.readouterr().out
+    assert usb.main(["--settings"]) == 0 and "als Nummer 2" in capsys.readouterr().out
     added = next(g for g in fake.got if g["op"] == "server_set")
     assert (added["index"], added["name"]) == (1, "MacBook")
 

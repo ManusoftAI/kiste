@@ -9,7 +9,9 @@ from pathlib import Path
 
 import pytest
 
+from kiste import terminal
 from kiste.box import SETTINGS
+from kiste.lang.de import setup as lang_setup
 
 ROOT = Path(__file__).resolve().parents[2]
 COMP = ROOT / "box/firmware/components"
@@ -434,29 +436,42 @@ def test_the_app_has_the_designs_of_the_box():
     assert designs.TO.read_text(encoding="utf-8") == designs.script(), "run client/designs.py"
 
 
-def test_the_window_knows_the_questions_of_the_setup_in_german():
-    """client/desktop/ui/installer.js shows what `kiste setup` asks. What is missing there would be English in between."""
-    def texts(node):   # "{…}" in an f-string becomes ".+", the name of an option is never shown
-        if isinstance(node, ast.JoinedStr):
-            return ["".join(re.escape(v.value) if isinstance(v, ast.Constant) else ".+" for v in node.values)]
-        if isinstance(node, ast.Tuple):
-            return [t for part in node.elts[1:] for t in texts(part)]
-        if isinstance(node, ast.List):
-            return [t for part in node.elts for t in texts(part)]
-        return [re.escape(node.value)] if isinstance(node, ast.Constant) and isinstance(node.value, str) else []
+def test_the_setup_speaks_german():
+    """Everything `kiste setup`, `kiste box` and `kiste phone` ask and say is in kiste/lang/de/setup.py, otherwise there is English in between."""
+    def texts(node):   # what is put in is "{}", as there
+        match node:
+            case ast.JoinedStr():
+                return ["".join(v.value if isinstance(v, ast.Constant) else "{}" for v in node.values)]
+            case ast.Constant(value=str(text)):
+                return [text]
+            case ast.IfExp():
+                return texts(node.body) + texts(node.orelse)
+            case ast.BinOp():
+                return [t + "{}" * t.endswith("\n") for t in texts(node.left)]
+            case ast.Call(func=ast.Attribute(value=ast.Dict() as known)):   # {...}.get(...)
+                return [t for v in known.values for t in texts(v)]
+            case ast.List():
+                return [t for x in node.elts for t in texts(x)]
+            case ast.Tuple():   # an option: its value is not shown
+                return [t for x in node.elts[1:] for t in texts(x)]
+        return []
 
-    asked = set()
-    for name in ("setup", "agent_setup", "adapters/brain/_openai_setup", "adapters/brain/codex"):
+    asked, files = set(), ["terminal", "setup", "agent_setup", "usb", "phone", "app", *(p.relative_to(ROOT / "kiste").with_suffix("")
+                                                                                     for p in (ROOT / "kiste/adapters/brain").glob("*.py"))]
+    for name in files:
         for node in ast.walk(ast.parse((ROOT / f"kiste/{name}.py").read_text(encoding="utf-8"))):
-            does = getattr(node.func, "attr", getattr(node.func, "id", "")) if isinstance(node, ast.Call) else ""
-            for arg in {"on": node.args[:1], "text": node.args[:1], "secret": node.args[:1], "choice": node.args[:2], "say": node.args,
-                        "busy": node.args, "Switch": node.args[1:]}.get(does, []) if does else []:
-                for text in texts(arg):
-                    first, _, more = text.partition(r"\?\ ")
-                    asked |= {first + r"\?", more} if more else {text}
-    for script, pattern in (("install.ps1", r"Say '(.+?)'$"), ("install.sh", r"work \"(.+?)\"")):
-        asked |= {re.escape(t) for t in re.findall(pattern, (ROOT / script).read_text(encoding="utf-8"), re.M)}
-    js = (ROOT / "client/desktop/ui/installer.js").read_text(encoding="utf-8")
-    known = re.findall(r'"((?:[^"\\]|\\.)+)": "', js[:js.index("};")]) + ["English", "Deutsch", "Log in to Somebody"]   # LOGIN there
-    in_the_terminal = r"Do\ you\ "   # the box, the iPhone and the app: the window does not ask that
-    assert len(asked) > 25 and not [t for t in asked if not t.startswith(in_the_terminal) and not any(re.fullmatch(t, k) for k in known)]
+            if isinstance(node, ast.Return) and isinstance(node.value, ast.Tuple) and len(node.value.elts) == 2 and name in ("agent_setup", files[-1]):
+                asked.update(t for t in texts(node.value) if t)   # a doubt about an answer
+            if not isinstance(node, ast.Call):
+                continue
+            does = getattr(node.func, "attr", getattr(node.func, "id", ""))
+            asked.update(t for arg in {"choice": node.args[:2], "Switch": node.args[1:2], "Offer": node.args[1:3], "talking": node.args}.get(
+                does, node.args[:1] if does in ("on", "text", "secret", "say", "busy", "show", "wrong", "tr", "Stop") else []) for t in texts(arg))
+            asked.update(k.value.value for k in node.keywords if k.arg == "needs" and k.value.value)
+    known = lang_setup.TEXTS
+    assert not [k for k, v in known.items() if k.count("{}") != v.count("{}")]
+    names = re.compile(r"English|Deutsch|[{}\s:,?]*|.*\bcannot go on in the terminal\.|the program of .*|its folder .*|not logged in: .*|there is no model .*|.* does not list any models.*")
+    terminal.speak("de")
+    missing = [t for t in asked if t not in known and terminal.tr(t) == t and not names.fullmatch(t)]   # `kiste doctor` says the last ones, in English
+    terminal.speak("en")
+    assert len(asked) > 100 and not missing

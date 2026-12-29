@@ -36,7 +36,7 @@ from .agent_setup import program
 from .client import Client, _direct
 from .settings import ROOT, WINDOWS, Settings
 from .setup import address
-from .terminal import Ask, Stop, busy, say, talking
+from .terminal import Ask, Stop, busy, say, show, speak, system_language, talking, wrong
 
 RELEASE = "https://github.com/ManusoftAI/kiste/releases/latest/download/kiste-firmware.tar.gz"
 ESPRESSIF = 0x303A   # makes the chip in the box
@@ -109,8 +109,8 @@ def ports() -> list[str]:
 
 def find_port(seconds: float = 120) -> str:
     if not (found := ports()):
-        print("Connect the box to this computer with a USB cable. If nothing happens: many cables can only charge. Or hold the\n"
-              "left key while you plug it in.", flush=True)
+        show("Connect the box to this computer with a USB cable. If nothing happens: many cables can only charge. Or hold the\n"
+              "left key while you plug it in.")
         with busy("Waiting for the box"):
             end = time.monotonic() + seconds
             while not (found := ports()) and time.monotonic() < end:
@@ -146,7 +146,7 @@ def erase(port: str, copy: Path) -> None:
     if copy.exists():
         if not complete(copy):
             raise Stop(f"{copy} is not complete. Nothing was erased. If you do not need it, delete it yourself")
-        print(f"There is a copy from before, it stays as it is: {copy}")
+        show(f"There is a copy from before, it stays as it is: {copy}")
     else:
         new = copy.with_suffix(".new")
         new.parent.mkdir(parents=True, exist_ok=True)
@@ -158,9 +158,9 @@ def erase(port: str, copy: Path) -> None:
             raise Stop("There is nothing stored on the box, or it could not be read. Nothing was erased. For a new box: kiste box")
         new.rename(copy)
         copy.chmod(0o600)
-        print(f"What was stored on the box is in {copy}")
+        show(f"What was stored on the box is in {copy}")
     esptool(port, "erase-flash")
-    print("Erased. The display stays dark or keeps its last picture until the firmware is on.", flush=True)
+    show("Erased. The display stays dark or keeps its last picture until the firmware is on.")
 
 
 def restore(ask: Ask, port: str, copy: Path) -> int:
@@ -172,7 +172,7 @@ def restore(ask: Ask, port: str, copy: Path) -> int:
     if ask.on("The box starts again. Does it know its Wi-Fi and servers? Then the copy, with your passwords in it, is deleted.", False):
         copy.unlink()
     else:
-        print(f"The copy stays: {copy}")
+        show(f"The copy stays: {copy}")
     return 0
 
 
@@ -290,7 +290,7 @@ def choose_wifi(ask: Ask, box: Box, state: dict, home: bool = True) -> None:
                            home=stored.get("home", home), tunnel=stored.get("tunnel", False))
         if not error:
             return
-        print(ERRORS.get(error, f"The box says: {error}"))
+        show(ERRORS.get(error, f"The box says: {error}"))
 
 
 class Target(NamedTuple):
@@ -370,7 +370,7 @@ def needs_server(settings: Settings, seconds: float = 300) -> None:
     client = Client(settings)
     if client.healthy():
         return
-    print("Kiste Server is not running on this computer, but it is needed now. Start it in another window:  kiste serve", flush=True)
+    show("Kiste Server is not running on this computer, but it is needed now. Start it in another window:  kiste serve")
     with busy("Waiting for Kiste Server"):
         if not client.wait_healthy(seconds):
             raise Stop("It still does not run. What is wrong: kiste doctor. Then try again")
@@ -391,6 +391,7 @@ def options(args: list[str]) -> argparse.Namespace:
 def main(args: list[str]) -> int:
     o = options(args)
     settings, ask = Settings(os.environ, root=ROOT), Ask(False)
+    speak(settings.str("language") or system_language())
     copy = settings.data / "box-stored.bin"
     try:
         target = None
@@ -407,7 +408,7 @@ def main(args: list[str]) -> int:
             wipe = o.erase
             if not ask.on(f"There is a device at {port}. This erases everything on it, after a copy of its settings. Is that the box?" if wipe else
                           f"There is a device at {port}. This replaces the program on it, its settings stay. Is that the box?", not wipe):
-                print("Nothing was changed. If it is not the box: unplug it, connect the box, and start again")
+                show("Nothing was changed. If it is not the box: unplug it, connect the box, and start again")
                 return 1
             if wipe:
                 erase(port, copy)
@@ -415,40 +416,40 @@ def main(args: list[str]) -> int:
         if o.firmware:
             return 0
         say("Settings of the box")
-        print("The box starts again now and opens its setup by itself." if not o.settings else
-              "On the box: tap Settings, then Setup, the entry with the pencil. Leave that page open.", flush=True)
+        show("The box starts again now and opens its setup by itself." if not o.settings else
+              "On the box: tap Settings, then Setup, the entry with the pencil. Leave that page open.")
         started, box = time.time(), Box(port)
         try:
             place = give_settings(ask, box, settings, target)
         finally:
             box.close()
         if place:   # updates and reports stay with the first server
-            print(f"The box knows this server now, as number {place + 1}. Tap Server on its start screen to choose it.")
+            show(f"The box knows this server now, as number {place + 1}. Tap Server on its start screen to choose it.")
             return 0
-        print("The box has everything.", flush=True)
+        show("The box has everything.")
         if target:   # it reports there, not here
-            print(f"It connects to {target.url} now. Press its button and ask something.")
+            show(f"It connects to {target.url} now. Press its button and ask something.")
             if o.erase:
-                print(RESTORE_HINT)
+                show(RESTORE_HINT)
             return 0
         with busy("Waiting until the box reports here"):
             seen = wait_until_it_reports(settings, started)
         if seen:
-            print(f"It is connected, version {seen['version']}.")
+            show(f"It is connected, version {seen['version']}.")
             with talking("Hello!", "Press the button and ask me something."):
                 pass
             if not settings.str("speaker.check"):
-                print(f'It answers everybody. Only you? Say to it: "{registry.language(settings).LEARN_VOICE_EXAMPLE}"')
+                show(f'It answers everybody. Only you? Say to it: "{registry.language(settings).LEARN_VOICE_EXAMPLE}"')
             if o.erase:
-                print(RESTORE_HINT)
+                show(RESTORE_HINT)
             return 0
-        print("It has not reported yet. Its display says why: is the password right, does the Wi-Fi have 2.4 GHz, does a firewall on this\n"
+        show("It has not reported yet. Its display says why: is the password right, does the Wi-Fi have 2.4 GHz, does a firewall on this\n"
               "computer block the port? Change something: kiste box --settings")
         return 1
     except Stop as e:
-        print(f"\nERROR: {e}", file=sys.stderr)
+        wrong(e)
     except subprocess.CalledProcessError:
-        print("\nERROR: That did not work. Unplug the box, hold its left key while you plug it in again, then: kiste box", file=sys.stderr)
+        wrong("That did not work. Unplug the box, hold its left key while you plug it in again, then: kiste box")
     except EOFError:
-        print("\nThis asks questions, so it needs a terminal", file=sys.stderr)
+        wrong("This asks questions, so it needs a terminal")
     return 1

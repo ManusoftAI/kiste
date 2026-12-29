@@ -12,7 +12,7 @@ from pathlib import Path
 
 from .contracts import FOUND, INSTALL, Offer
 from .settings import BRAIN, ROOT, WINDOWS, Settings
-from .terminal import Ask, Stop, say
+from .terminal import Ask, Stop, say, show, tr
 
 PROTECTED = ("Documents", "Desktop", "Downloads", "Library/Mobile Documents")   # by macOS, the last one is iCloud
 
@@ -63,7 +63,7 @@ def choose_folder(ask: Ask, o, before: str) -> str:
         except OSError as e:
             if ask.yes or o.folder:
                 raise Stop(f"{folder}: {e.strerror}") from None
-            print(f"{folder}: {e.strerror}")
+            show(f"{folder}: {e.strerror}")
 
 
 @dataclass(frozen=True)
@@ -113,7 +113,7 @@ class AgentProgram:
         if path := program(self.command):
             note = "ready" if self.logged_in(path) else "found, you still have to log in"
             return [Offer(self.brain, self.title, note, FOUND, ready=True)]
-        return [Offer(self.brain, self.title, f"gets installed now{self.needs and ', ' + self.needs}", INSTALL)] if self._script else []
+        return [Offer(self.brain, self.title, f"gets installed now, {tr(self.needs)}" if self.needs else "gets installed now", INSTALL)] if self._script else []
 
     def questions(self, ask: Ask, options, now: Settings, name: str) -> dict:
         path = os.path.abspath(shutil.which(options.program)) if options.program else program(self.command)
@@ -137,7 +137,7 @@ class AgentProgram:
             out = {self._key("program"): path}
         if not self.logged_in(path):
             if ask.yes:
-                print(f"Not logged in yet. Do that before the first question: {self.command} {self.login}")
+                show(f"Not logged in yet. Do that before the first question: {f'{self.command} {self.login}'}")
             else:
                 say(f"Log in to {self.title}")
                 subprocess.run([path, *self.login.split()])

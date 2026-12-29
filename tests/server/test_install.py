@@ -76,23 +76,6 @@ def test_installer_leaves_other_folders_alone(fresh):
     assert r.returncode == 1 and "something else" in r.stderr and not calls
 
 
-@pytest.mark.parametrize("update, code, says", [("echo KISTE_WINDOW > kiste/terminal.py", 0, ""), ("exit 1", 1, "In a terminal: kiste update")])
-def test_an_older_kiste_is_updated_before_it_asks_in_a_window(fresh, update, code, says):
-    here = fresh.home / "kiste"
-    for d in ("kiste", ".venv/bin"):
-        (here / d).mkdir(parents=True)
-    for f in ("server.py", "terminal.py"):
-        (here / "kiste" / f).touch()
-    python = here / ".venv/bin/python"
-    python.write_text(f'#!/bin/sh\n[ "$*" = "-m kiste update" ] || exit 9\n{update}\n')
-    python.chmod(0o755)
-    r, calls = fresh(SCRIPT, KISTE_WINDOW="1")
-    assert r.returncode == code and says in r.stderr and [c.split()[0] for c in calls] == ["uv"] * (not code)
-    if not code:   # the next time there is nothing to update
-        python.write_text("#!/bin/sh\nexit 9\n")
-        assert fresh(SCRIPT, KISTE_WINDOW="1")[0].returncode == 0
-
-
 def test_package_has_what_the_readme_links_to():
     """install/pack.sh once left out half of the guides."""
     packed = re.search(r"FILES=\(([^)]*)\)", (ROOT / "install/pack.sh").read_text())[1].split()
@@ -424,6 +407,20 @@ def test_the_app_for_a_mac(place, monkeypatch, args, answers, want):
     monkeypatch.setattr(app, "main", lambda _: order.append("app") or 1)   # nor does the server need the app
     left = answer(monkeypatch, "1", "", "1", "1", "", "2", *answers)
     assert setup.main([*QUIET, *args]) == 0 and order == ["app"] * want and next(left, None) is None
+
+
+def test_opened_by_the_app_it_connects_the_app(place, monkeypatch, capsys):
+    """client/desktop/src/terminal.rs: whoever comes from the app is not asked whether they want it."""
+    connected = []
+    monkeypatch.setattr(setup.sys, "platform", "darwin")
+    monkeypatch.setattr(setup, "address", lambda port: "http://mac.local")
+    monkeypatch.setenv("KISTE_FROM_APP", "1")
+    monkeypatch.setattr(app, "main", lambda _: pytest.fail("it is there already"))
+    monkeypatch.setattr(app, "connect", lambda s: connected.append(s.str("token")))
+    left = answer(monkeypatch, "2", "", "1", "1", "", "2", "n")   # the last one: the box
+    assert setup.main(QUIET) == 0 and connected == [setup.settings_now().str("token")] and connected[0] and next(left, None) is None
+    said = capsys.readouterr().out
+    assert "Wo steht dieser Computer?" in said and "Die App ist jetzt verbunden" in said
 
 
 def test_no_to_the_autostart_removes_an_old_one(place, monkeypatch):

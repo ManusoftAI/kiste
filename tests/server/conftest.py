@@ -11,10 +11,11 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 for _k in [k for k in os.environ if k.startswith(("VOICE_", "KISTE_"))]:
     del os.environ[_k]
+os.environ |= {"LC_ALL": "C.UTF-8", "LANG": "C.UTF-8"}   # kiste setup asks in the language of the computer
 sys.path.insert(0, str(ROOT))
 
 import speaker  # noqa: E402
-from kiste import registry  # noqa: E402
+from kiste import registry, terminal  # noqa: E402
 from kiste.contracts import Capabilities, Done, Say  # noqa: E402
 from kiste.jobs import now_iso  # noqa: E402
 from kiste.server import Server  # noqa: E402
@@ -33,6 +34,13 @@ SHELL = {"test_app.py", "test_terminal.py", "test_usb.py", "test_run_claude_read
          "test_old_codex_cannot_copy_a_session", "test_codex_fails", "test_a_new_agent_is_one_file", "test_a_wrong_folder_is_asked_again_at_once"}
 if os.name == "nt":
     collect_ignore = sorted(x for x in SHELL if x.endswith(".py"))
+
+
+@pytest.fixture(autouse=True)
+def in_english():
+    """Whoever has set something up in German must not leave that to the next test."""
+    yield
+    terminal.speak("en")
 
 
 def pytest_collection_modifyitems(items):

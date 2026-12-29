@@ -125,6 +125,7 @@ raises an error, Piper speaks instead.
 **Server.** Copy `kiste/lang/en/__init__.py` to `extensions/<code>/language.py` and translate: what the server says itself, the
 instructions for the model, how numbers are read out. `python -m kiste.check language <code>` tells you what is missing. Then set
 `language = "<code>"` and a voice for it. The speech recognition Parakeet knows 25 European languages, `whisper` almost all.
+What `kiste setup` asks in the terminal is in `kiste/lang/<code>/setup.py`, German is the example. It only counts there, not in `extensions/`.
 
 **Box.** Copy `box/firmware/components/box_config/lang/de.h`, translate the right-hand column, and add the file in `box_lang.c`
 next to it. The code holds the English texts, `tr("…")` looks up the others. The setup page for the phone has its texts in

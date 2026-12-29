@@ -114,10 +114,6 @@ main() {
   fi
   cd "$home"
   mkdir -p data
-  if [ "${KISTE_WINDOW:-}" = 1 ] && ! grep -q KISTE_WINDOW kiste/terminal.py; then   # an older one cannot ask in a window
-    work "The Kiste here is an older one, it gets the update" .venv/bin/python -m kiste update || true
-    grep -q KISTE_WINDOW kiste/terminal.py || die "$home holds an older Kiste, and its update did not work. In a terminal: kiste update"
-  fi
 
   if [ "$system" = Darwin ]; then
     # Company proxies such as Zscaler open encrypted connections and sign them with their own certificate. The Mac trusts
@@ -131,7 +127,6 @@ main() {
   command -v uv >/dev/null || work "uv, it gets Python and the packages" get_uv
   work "Python and packages" uv sync --frozen --no-dev --python 3.12
 
-  [ "${KISTE_WINDOW:-}" != 1 ] || return 0   # the app goes on: client/desktop/src/installer.rs
   if { : </dev/tty; } 2>/dev/null; then   # through a pipe, the input is this script and not the keyboard
     exec .venv/bin/python -m kiste setup "$@" </dev/tty
   else

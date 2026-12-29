@@ -17,7 +17,7 @@ function Install-Kiste {
   $repo = if ($env:KISTE_REPO) { $env:KISTE_REPO } else { 'https://github.com/ManusoftAI/kiste' }
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072   # TLS 1.2, for an old PowerShell
 
-  function Say($text) { if ($env:KISTE_WINDOW -eq '1') { Write-Host "* $text"; return }; Write-Host ''; Write-Host '  * ' -ForegroundColor DarkYellow -NoNewline; Write-Host $text }
+  function Say($text) { Write-Host ''; Write-Host '  * ' -ForegroundColor DarkYellow -NoNewline; Write-Host $text }
   function Need($what) { if ($LASTEXITCODE) { throw "$what did not work, see above. Try again, it goes on where it stopped" } }
 
   if ([Environment]::OSVersion.Version.Build -lt 17763) { throw 'Windows 10 (1809) or newer is needed' }
@@ -59,12 +59,6 @@ function Install-Kiste {
     Need 'Getting the Kiste'
   }
   Set-Location $home_
-  # An older one that is there already cannot ask in a window
-  if ($env:KISTE_WINDOW -eq '1' -and -not (Select-String -Quiet KISTE_WINDOW kiste\terminal.py)) {
-    Say 'The Kiste here is an older one, it gets the update'
-    if (Test-Path .venv\Scripts\python.exe) { .\.venv\Scripts\python.exe -m kiste update }
-    if (-not (Select-String -Quiet KISTE_WINDOW kiste\terminal.py)) { throw "$home_ holds an older Kiste, and its update did not work. In a terminal: kiste update" }
-  }
   New-Item -ItemType Directory -Force data | Out-Null
 
   $env:UV_SYSTEM_CERTS = '1'
@@ -78,12 +72,10 @@ function Install-Kiste {
   uv sync -q --frozen --no-dev --python 3.12
   Need 'Python and packages'
 
-  if ($env:KISTE_WINDOW -eq '1') { return }   # the app goes on: client/desktop/src/installer.rs
-
   $env:PYTHONUTF8 = '1'
   $options = @($args)
   if ([Console]::IsInputRedirected -and $options -notcontains '--yes') { $options = @('--yes') + $options }   # nobody can answer
   .\.venv\Scripts\python.exe -m kiste setup @options
 }
 
-try { Install-Kiste @args } catch { Write-Host ''; Write-Host 'ERROR: ' -ForegroundColor Red -NoNewline; Write-Host $_.Exception.Message; if ($env:KISTE_WINDOW -eq '1') { exit 1 } }
+try { Install-Kiste @args } catch { Write-Host ''; Write-Host 'ERROR: ' -ForegroundColor Red -NoNewline; Write-Host $_.Exception.Message }

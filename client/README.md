@@ -43,6 +43,15 @@ As on the box: "Connect me to the Mac", "Start a meeting", "Show my meetings", "
 each has three buttons: copy it, insert it where the cursor is, delete it. While it is switched to **Dictate**, everything you say is a dictation, with both keys and without saying "Dictate". It goes where the cursor is,
 also after a click on the button: then into the program you were in before. And into the list in any case. Switching back or closing the window ends that.
 
+#### From the box
+
+Settings, *Keys*, **Insert from the box**: then what you dictate to the box appears here, where the cursor is, also with the window closed. Switch the box to **Dictate**, or begin with "Dictate": "Dictate Dear Anna, …".
+The box says or shows whether it was inserted; otherwise the text is with the dictations. Both have to use the same server, and it is off until you switch it on. So far only on a Mac.
+
+- Only your voice does that, as long as the server [checks voices](../docs/server.md#whose-voice).
+- Nothing is written while the screen is locked, the cursor is in a field for a password, or nobody has touched the computer for 30 minutes, and never what the box recorded without a network and sent later.
+- With several computers it is the one you used last.
+
 ### Meetings
 
 **Meeting** on the start screen works as [on the box](../docs/using.md#meetings): ask everybody first, one click starts,

@@ -64,15 +64,7 @@ class VoiceCheck:
             if not job.get("input") or not self.active:
                 return self.jobs.update(job_id, who="owner")["who"]
             t = time.monotonic()
-            failed = not_learned = False
-            try:
-                import speaker
-                score, secs = speaker.score_file(self.jobs.dir(job_id) / job["input"])
-                short = 0 < secs < speaker.MIN_SECONDS
-                not_learned = score is None and not speaker.PROFILE.exists()
-            except Exception:
-                log.exception("job %s: voice check failed", job_id)
-                score, secs, short, failed = None, 0.0, False, True
+            score, secs, short, not_learned, failed = self._measure(self.jobs.dir(job_id) / job["input"], job_id)
             who = self._decide(score, secs, short, bool(job.get("new")))
             if self.mode == "log":
                 log.info("job %s would be %s (only measuring)", job_id, who)
@@ -84,6 +76,27 @@ class VoiceCheck:
                                       "short": who == "short", "failed": failed,
                                       **({"not_learned": True} if not_learned else {})})
             return who
+
+    @staticmethod
+    def _measure(recording: Path, what: str) -> tuple[float | None, float, bool, bool, bool]:
+        """How much it sounds like the owner, seconds of speech, too short, no voice learned yet, failed."""
+        try:
+            import speaker
+            score, secs = speaker.score_file(recording)
+            return score, secs, 0 < secs < speaker.MIN_SECONDS, score is None and not speaker.PROFILE.exists(), False
+        except Exception:
+            log.exception("job %s: voice check failed", what)
+            return None, 0.0, False, False, True
+
+    def is_owner(self, recording: Path) -> bool:
+        """For a text that is to be written into a computer at once. Without a voice check everybody is the owner, as with questions."""
+        if not self.active:
+            return True
+        with self._lock:
+            score, secs, short, _, _ = self._measure(recording, "dictation")
+            who = self._decide(score, secs, short, False)
+            log.info("dictation speaker score=%s secs=%.1f who=%s mode=%s", None if score is None else round(score, 3), secs, who, self.mode)
+            return self.mode == "log" or who in ("owner", "short")
 
     def switch_on(self) -> None:
         """A voice has just been learned: the one who is speaking."""

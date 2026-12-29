@@ -297,6 +297,8 @@ static int stills(systems::phone::Phone &phone, apps::VoiceApp *voice, int n, ch
                 now_st = {}; now_st.seq = 100 + o.mode; mode = now_st.mode = o.mode; now_st.level = 75; now_st.rec_ms = 3000;
                 look(o.name, VE_RECORDING, "", "");
             }
+            now_st.level = 0; now_st.inserted = true;
+            look("9inserted", VE_DONE, "", a);
             mode = VE_ASK;
             now_st = {};
         }

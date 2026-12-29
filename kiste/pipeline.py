@@ -96,6 +96,7 @@ class Pipeline:
         self._waiting: set[str] = set()    # questions of the owner in the queue: nothing said later may overtake them
         self._ahead = InTurn()             # what is said while the brain works is taken in one by one, as it came
         self.topic = topic
+        self.insert: Callable[[str, str, str], str] = lambda key, text, sender: ""   # see kiste/cursors.py
         self.took: Callable[[int, float], None] = lambda recordings, seconds: None   # told how long recordings sent late took
         self.lesson, self.switch_kids = lesson, switch_kids
         self.jobs, self.stt, self.voice, self.lang, self.voices = jobs, stt, voice, lang, voices
@@ -563,8 +564,9 @@ class Pipeline:
         self.jobs.update(job_id, status="done", answer=answer, audio=audio.name, timings=timings, fixed=True)
 
     def _dictation(self, job: dict, text: str) -> Optional[str]:
-        """What somebody wants to have written: "Dictate Dear Anna, ...". Only from a program that can insert it."""
-        if not (job.get("inserts") and job.get("input")) or job.get("about"):
+        """What somebody wants to have written: "Dictate Dear Anna, ...". Only from a program that can insert it, or from a box
+        that can show the dictations."""
+        if not (job.get("inserts") or (job.get("source") == "box" and (job.get("can") or 0) >= 4)) or not job.get("input") or job.get("about"):
             return None
         m = self.lang.DICTATE.match(text)
         return text[m.end():] if m else None
@@ -579,11 +581,17 @@ class Pipeline:
             return True
         self.jobs.drop_recording(job["id"])
         said, t = said[0].upper() + said[1:], time.monotonic()
-        if job["inserts"] != "literal":
+        if job.get("inserts") != "literal":
             said = self.correct(said)
         timings["correct"] = round(time.monotonic() - t, 1)
         self.texts.add(said, job["id"], job.get("device") or job.get("source") or "")
-        self.jobs.update(job["id"], status="done", transcript="", answer="", dictated=True, timings=timings)
+        if job.get("inserts"):
+            self.jobs.update(job["id"], status="done", transcript="", answer="", dictated=True, timings=timings)
+            return True
+        # The box has no cursor. What was recorded an hour ago is not written into what is open now
+        there = not self.late(job) and self.insert(job["id"], said, job.get("device") or "")
+        self.jobs.update(job["id"], transcript="")
+        self._fixed(job["id"], self.lang.DICTATE_INSERTED if there else self.lang.DICTATE_KEPT, timings)
         return True
 
     def _box_does(self, job: dict, wish: str, who: str, timings: dict) -> None:

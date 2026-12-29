@@ -6,13 +6,18 @@
 pub use Nowhere as Paste;
 
 #[cfg(target_os = "macos")]
-pub use mac::{Paste, watch, we_are_in_front};
+pub use mac::{Paste, untouched, watch, we_are_in_front};
 
 #[cfg(not(target_os = "macos"))]
 pub struct Nowhere;
 
 #[cfg(not(target_os = "macos"))]
 pub fn watch(_: tauri::AppHandle) {}
+
+#[cfg(not(target_os = "macos"))]
+pub fn untouched() -> Option<u64> {
+    None
+}
 
 #[cfg(not(target_os = "macos"))]
 impl kiste_core::Cursor for Nowhere {
@@ -30,7 +35,8 @@ mod mac {
     use block2::RcBlock;
     use objc2::MainThreadMarker;
     use objc2::rc::{Retained, autoreleasepool};
-    use objc2::runtime::ProtocolObject;
+    use objc2::msg_send;
+    use objc2::runtime::{AnyObject, ProtocolObject};
     use objc2_app_kit::{
         NSApplication, NSApplicationActivationOptions, NSPasteboard, NSPasteboardContentsOptions, NSPasteboardItem, NSPasteboardTypeString,
         NSPasteboardWriting, NSRunningApplication, NSWorkspace, NSWorkspaceDidActivateApplicationNotification,
@@ -38,9 +44,9 @@ mod mac {
     use objc2_core_graphics::{
         CGEvent, CGEventFlags, CGEventSource, CGEventSourceStateID, CGEventTapLocation, CGPreflightPostEventAccess, CGRequestPostEventAccess,
     };
-    use objc2_foundation::{NSArray, NSData, NSNotification, NSString};
+    use objc2_foundation::{NSArray, NSData, NSDictionary, NSNotification, NSString};
     use std::ptr::NonNull;
-    use std::sync::OnceLock;
+    use std::sync::{Mutex, OnceLock};
     use std::sync::atomic::{AtomicI64, Ordering::Relaxed};
     use std::thread::sleep;
     use std::time::Duration;
@@ -121,6 +127,31 @@ mod mac {
         fn IsSecureEventInputEnabled() -> u8;
     }
 
+    #[link(name = "CoreGraphics", kind = "framework")]
+    unsafe extern "C" {
+        fn CGSessionCopyCurrentDictionary() -> *mut NSDictionary<NSString, AnyObject>;
+        fn CGEventSourceSecondsSinceLastEventType(state: i32, kind: u32) -> f64;
+    }
+
+    /// Nobody is logged in at the screen, or it is locked.
+    fn locked() -> bool {
+        autoreleasepool(|_| {
+            let Some(session) = (unsafe { Retained::from_raw(CGSessionCopyCurrentDictionary()) }) else { return true };
+            session.objectForKey(&NSString::from_str("CGSSessionScreenIsLocked")).is_some_and(|yes| unsafe { msg_send![&*yes, boolValue] })
+        })
+    }
+
+    /// Seconds since somebody has touched keyboard or mouse. None: nothing can be written now. Never asks the user for anything.
+    pub fn untouched() -> Option<u64> {
+        const HARDWARE: i32 = 1;
+        const ANYTHING: u32 = u32::MAX;
+        let secret = unsafe { IsSecureEventInputEnabled() } != 0;
+        (CGPreflightPostEventAccess() && !secret && !locked()).then(|| unsafe { CGEventSourceSecondsSinceLastEventType(HARDWARE, ANYTHING) }.max(0.0) as u64)
+    }
+
+    /// Two texts at once would get each other's clipboard.
+    static WRITING: Mutex<()> = Mutex::new(());
+
     pub struct Paste;
 
     impl Cursor for Paste {
@@ -142,6 +173,7 @@ mod mac {
         }
 
         fn write(&self, text: &str, program: Option<i64>) -> bool {
+            let _one = WRITING.lock().unwrap_or_else(|e| e.into_inner());
             autoreleasepool(|_| {
                 let there = program.is_some_and(|p| p != us() && bring(p));
                 let secret = unsafe { IsSecureEventInputEnabled() } != 0;

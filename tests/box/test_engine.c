@@ -2055,7 +2055,22 @@ STORY(dictation)   // the text is shown, nothing is read out, and it is no quest
     sim_run(60);
     CHECK(S->texts == 1 && !S->texts_same && !S->jobs_n && !rq_count(), "%d texts, %d jobs, %d in the queue", S->texts, S->jobs_n, rq_count());
     CHECK(s_st.state == VE_DONE && shown("Text 1") && s_st.mode == VE_DICTATE, "state %d: %s", s_st.state, s_st.answer);
+    CHECK(S->inserts == 1 && !s_st.inserted, "%d for a computer, inserted %d", S->inserts, s_st.inserted);
     HEARD("pling plong ");
+}
+static void check_inserted(void) { CHECK(s_st.state == VE_DONE && s_st.inserted, "state %d, inserted %d", s_st.state, s_st.inserted); }
+static void no_computer(void) { S->computer = false; }
+DECL(dictation_into_the_computer);
+STORY(dictation_into_the_computer)   // it says where the text is, each time anew
+{
+    S->computer = true;
+    sim_at(9, to_dictation);
+    speak(10, 3);
+    sim_at(30, check_inserted);
+    sim_at(31, no_computer);
+    speak(35, 3);
+    sim_run(60);
+    CHECK(s_st.state == VE_DONE && !s_st.inserted && S->inserts == 2, "state %d, inserted %d", s_st.state, s_st.inserted);
 }
 DECL(dictation_nothing_said);
 STORY(dictation_nothing_said)
@@ -2076,6 +2091,7 @@ STORY(dictation_without_wifi)   // it waits on the card and stays a dictation
     sim_at(300, net_on);
     sim_run(500);
     CHECK(S->texts == 1 && !S->jobs_n && !rq_count(), "%d texts, %d jobs, %d in the queue", S->texts, S->jobs_n, rq_count());
+    CHECK(!S->inserts, "what was said five minutes ago must not be written into what is open now");
     HEARD("pling plong ");
 }
 DECL(dictation_does_not_hold_up_the_key);
@@ -2115,7 +2131,7 @@ int main(int argc, char **argv)
 {
 #define T(n) {#n, n}
     static const struct { const char *name; void (*fn)(void); } tests[] = {
-        T(kids_mode_whoever_speaks), T(kids_mode_unknown_to_the_server), T(mode_ends_by_itself), T(dictation), T(dictation_nothing_said), T(dictation_without_wifi),
+        T(kids_mode_whoever_speaks), T(kids_mode_unknown_to_the_server), T(mode_ends_by_itself), T(dictation), T(dictation_into_the_computer), T(dictation_nothing_said), T(dictation_without_wifi),
         T(dictation_does_not_hold_up_the_key), T(dictation_while_an_answer_is_awaited), T(topic_wins_over_the_mode),
         T(question), T(too_short), T(too_short_keeps_waiting_ones), T(answer_lost_same_id), T(waiting_then_second_question),
         T(reading_interrupted), T(key_works_at_once_while_waiting),

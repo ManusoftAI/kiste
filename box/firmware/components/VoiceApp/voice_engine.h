@@ -40,6 +40,7 @@ typedef struct {
     int held;               // finished answers waiting for the owner because a stranger's voice asked last
     bool bat_low;           // battery almost empty and not on the cable
     int queued;             // recordings waiting on the microSD to be sent
+    bool inserted;          // VE_DONE of a dictation: a computer has put it where the cursor stands
     bool wait_net;          // VE_SENDING: still waiting for the Wi-Fi
     char transcript[512];   // what was recognised
     char answer[4096];      // text of the answer, grows part by part

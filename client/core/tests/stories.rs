@@ -42,6 +42,10 @@ struct Kiste {
     /// What the next dictations become: text or an error.
     texts: VecDeque<Result<&'static str, u16>>,
     dictated: Vec<String>,
+    /// Dictated to the box: id and text for this computer, and what it says has become of them.
+    wanted: VecDeque<(&'static str, Option<&'static str>)>,
+    taken: Option<&'static str>,
+    done: Vec<String>,
     down: bool,
 }
 
@@ -109,6 +113,30 @@ fn answer(path: &str, body: &[u8], kiste: &Shared<Kiste>) -> (u16, Vec<u8>) {
         return match next {
             Ok(text) => (200, serde_json::json!({"text": text, "heard": "", "corrected": true}).to_string().into_bytes()),
             Err(code) => (code, br#"{"error":"no"}"#.to_vec()),
+        };
+    }
+    if path.starts_with("/api/cursor?") {
+        assert!(path.contains("device=test&idle=7&wait="));
+        for _ in 0..20 {
+            let mut k = kiste.lock().unwrap();
+            if let Some((id, text)) = k.wanted.pop_front() {
+                k.taken = text;
+                return (200, serde_json::json!({"id": id}).to_string().into_bytes());
+            }
+            drop(k);
+            sleep(ms(5));
+        }
+        return (200, br#"{"id":""}"#.to_vec());
+    }
+    if let Some(rest) = path.strip_prefix("/api/cursor/") {
+        let mut k = kiste.lock().unwrap();
+        if rest.contains("/done?ok=") {
+            k.done.push(rest.into());
+            return (200, b"{}".to_vec());
+        }
+        return match k.taken.take() {
+            Some(text) => (200, serde_json::json!({"text": text}).to_string().into_bytes()),
+            None => (410, br#"{"error":"too late"}"#.to_vec()),
         };
     }
     if path.starts_with("/api/ask") || path.starts_with("/api/kids/ask") {
@@ -810,4 +838,43 @@ fn kids_are_asked_for_at_a_path_of_their_own() {
     t.talk();
     t.state(State::Done);
     assert!(t.asked(1)["path"].starts_with("/api/ask"));
+}
+
+// ---------------------------------------------------------------------- dictated to the box
+
+/// The box has a text for this computer. Returns what was written into the program, and what the server was told.
+fn from_the_box(wanted: &[(&'static str, Option<&'static str>)], program: Result<i64, &'static str>, ready: impl Fn() -> bool + Send + 'static) -> (Vec<String>, Vec<String>) {
+    let (kiste, link) = serve(&[]);
+    kiste.lock().unwrap().wanted = wanted.to_vec().into();
+    let desktop = Arc::new(Mutex::new(Desktop { program, text: vec![], copied: vec![] }));
+    let client = Client::new(link, "desktop", "test").impatient();
+    listen(Arc::new(Pen(desktop.clone())), move || ready().then(|| (client.clone(), 7)));
+    sleep(ms(400));
+    let (text, done) = (desktop.lock().unwrap().text.clone(), kiste.lock().unwrap().done.clone());
+    (text, done)
+}
+
+#[test]
+fn dictated_to_the_box_and_written_here() {
+    let (text, done) = from_the_box(&[("a", Some("Hello.")), ("b", Some("And bye."))], Ok(1), || true);
+    assert_eq!(text, ["Hello.", "And bye."]);
+    assert_eq!(done, ["a/done?ok=1", "b/done?ok=1"]);
+}
+
+#[test]
+fn too_late_for_the_text_of_the_box() {
+    let (text, done) = from_the_box(&[("a", None), ("b", Some("And bye."))], Ok(1), || true);
+    assert_eq!((text, done), (vec!["And bye.".to_string()], vec!["b/done?ok=1".to_string()]));
+}
+
+#[test]
+fn locked_while_it_waited() {
+    let asked = std::sync::atomic::AtomicUsize::new(0);
+    let once = move || asked.fetch_add(1, std::sync::atomic::Ordering::Relaxed) == 0;
+    assert_eq!(from_the_box(&[("a", Some("Hello."))], Ok(1), once), (vec![], vec![]));
+}
+
+#[test]
+fn nothing_can_be_written_here() {
+    assert_eq!(from_the_box(&[("a", Some("Hello."))], Err("system"), || true), (vec![], vec![]));
 }

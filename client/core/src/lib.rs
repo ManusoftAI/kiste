@@ -5,6 +5,7 @@ mod engine;
 mod key;
 mod link;
 mod meeting;
+mod remote;
 mod server;
 mod sound;
 #[cfg(feature = "sound")]
@@ -14,6 +15,7 @@ pub use cursor::Cursor;
 pub use engine::{Command, Engine, State, View};
 pub use link::Link;
 pub use meeting::{Listing, MeetingView, Meetings, Microphone, Phase};
+pub use remote::listen;
 pub use server::{Ask, Client, Dictated, Failure, Meeting, Question};
 pub use sound::{Clip, Sound, Tone};
 #[cfg(feature = "sound")]

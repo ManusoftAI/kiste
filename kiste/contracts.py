@@ -232,6 +232,9 @@ class Language(Protocol):
     NEW_CONVERSATION: str
     FINISHED: str                  # the brain worked, but wrote nothing
     PASSED_ON: str                 # said something while the brain works: it has been told
+    DICTATE_INSERTED: str          # dictated to the box: it stands where the cursor is on a computer
+    DICTATE_KEPT: str              # nobody could insert it, it is in the list
+    DICTATE_EMPTY: str             # "Dictate", and nothing behind it
     UNKNOWN_VOICE: str
     TOO_SHORT: str
     NO_VOICE_LEARNED: str          # the voice check is on, but there is no profile yet

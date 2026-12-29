@@ -392,7 +392,8 @@ void VoiceApp::refresh(bool force)
             hint = !st.muted ? tr("Tap to hear it") : st.hidden ? tr("Tap below to show it") : "";
         } else {
             snprintf(state, sizeof(state), tr("Done"));
-            hint = tr("Press the key for the next question");
+            hint = mode != VE_DICTATE ? tr("Press the key for the next question")
+                   : st.inserted ? tr("Inserted on the computer") : tr("It is with your dictations");
         }
         break;
     case VE_ERROR:

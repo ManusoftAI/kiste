@@ -19,7 +19,7 @@ function pretend(base) {   // runs in the page: what main.rs does
   const heard = {};
   const servers = [{name: "", place: "home", url: "http://10.0.0.5:10041"}, {name: "", place: "work", url: "http://127.0.0.1:10041"}];
   let active = 0;
-  const p = {shortcut: "Control+Alt+KeyK", dictate: "Control+Alt+KeyD", correct: true, autostart: false, on_top: false, version: "0.3.0", devices: {microphone: "a", speaker: null},
+  const p = {shortcut: "Control+Alt+KeyK", dictate: "Control+Alt+KeyD", correct: true, from_box: false, autostart: false, on_top: false, version: "0.3.0", devices: {microphone: "a", speaker: null},
     microphones: [["a", "MacBook Pro-Mikrofon"], ["b", "AirPods Pro"]], speakers: [["c", "AirPods Pro"]]};
   const now = Math.floor(Date.now() / 1000), m = (id, state, more) => ({id, state, t: 1798200000 - 90000 * id.length, s: 754, days: 6, title: "", done: false, ...more});
   window.meetings = {online: true, meetings: [m("a", "here", {days: -1}), m("bb", "writing"), m("ccc", "names", {title: "Budget 2027 und die neue Werkstatt", s: 4210, days: 2}), m("dddd", "ready", {title: "Küche"}), m("eeeee", "silent"), m("ffffff", "failed")]};
@@ -34,7 +34,7 @@ function pretend(base) {   // runs in the page: what main.rs does
     view: () => base, page: () => structuredClone(p), servers: () => [structuredClone(servers), active], reachable: ({at}) => at !== 1, server_version: () => "0.3.0 (1a2b3c4, 2026-12-28)",
     usage: () => { const t = Math.floor(Date.now() / 1000); return {name: "Claude", updated: t - 130, age_s: 130, error: null, limits: structuredClone(window.limits || [
       {label: "5 Stunden", used: .27, resets_at: t + 8000, window_s: 18000, status: "allowed"}, {label: "Woche", used: .34, resets_at: t + 290000, window_s: 604800, status: "allowed"}])}; },
-    use_server: ({at}) => { active = at; }, on_top: ({on}) => { p.on_top = on; }, autostart: ({on}) => on, shortcut: ({keys}) => !keys.includes("KeyX"),
+    use_server: ({at}) => { active = at; }, on_top: ({on}) => { p.on_top = on; }, from_box: ({on}) => p.from_box = on, autostart: ({on}) => on, shortcut: ({keys}) => !keys.includes("KeyX"),
     remove_server: ({at}) => { servers.splice(at, 1); active = 0; },
     set_server: ({at, name, place, text}) => {
       if (text === "wrong") throw "token";
@@ -222,6 +222,8 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
 
   await tile(3); await fits("5keys"); await row(2); await p.waitForSelector('[aria-checked=false]');
   assert((await calls()).includes('correct {"on":false}'));
+  await row(3); await p.waitForSelector('.item:nth-of-type(4)[aria-checked=true]'); await fits("5from_box");
+  assert((await calls()).includes('from_box {"on":true}'));
   await row(0); await fits("5talk"); await p.click("#back"); await row(1); await fits("5dictate");
   for (const [keys, sent] of [["Control+Shift+KeyX", true], ["KeyJ", false], ["Control+Shift+KeyJ", true]]) {
     if (!await p.isVisible(".wait")) await p.click(".do");

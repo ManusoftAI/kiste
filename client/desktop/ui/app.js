@@ -448,7 +448,8 @@ function sounds(which) {
 function keys() {
   const row = (which, symbol, i) => item(L[which], {icon: square(symbol, i), detail: line("detail", nice(p[which])), onclick: () => go(key, which)});
   draw(L.keys, () => go(home), row("shortcut", "mic", 0), row("dictate", "pen", 1),
-    flip(L.correct, p.correct, async on => { await invoke("correct", {on}); return p.correct = on; }));
+    flip(L.correct, p.correct, async on => { await invoke("correct", {on}); return p.correct = on; }),
+    p.from_box !== null && flip(L.fromBox, p.from_box, async on => p.from_box = await invoke("from_box", {on})), p.from_box !== null && line("note", L.fromBoxHint));
 }
 
 function key(which, error) {

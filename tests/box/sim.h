@@ -65,6 +65,8 @@ typedef struct {   // survives a simulated restart (shared memory)
     int64_t dictate_us;               // so long it takes to write a text down
     int texts;                        // dictations that have arrived, texts_same: the last one again
     int texts_same;
+    int inserts;                      // of those, how many may be written into a computer. computer: there is one
+    bool computer;
     char text_id[40];
     int jobs_n;
     sim_job_t jobs[64];

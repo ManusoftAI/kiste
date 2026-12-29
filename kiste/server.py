@@ -11,6 +11,7 @@ from .arrivals import Arrivals
 from .box import Box, settings_for_box
 from .contracts import BrainError, Say, Turn, usage_shape
 from .conversation import HistoryMemory, Interruptions, SessionMemory, Summaries, conversations
+from .cursors import Cursors
 from .dictation import KEEP_DAYS, Dictation, Texts
 from .jobs import Jobs
 from .lesson import Lesson
@@ -54,7 +55,8 @@ class Server:
         self.dictation = Dictation(self.pipeline.hear, self._quick() if s.on("dictation.correct", True) else None,
                                    WordList(s.config / "words.txt"))
         self.texts = Texts(s.data / "dictations", s.float("dictation.keep_days", KEEP_DAYS))
-        self.pipeline.correct, self.pipeline.texts = self.dictation.correct, self.texts
+        self.cursors = Cursors()
+        self.pipeline.correct, self.pipeline.texts, self.pipeline.insert = self.dictation.correct, self.texts, self.cursors.insert
         self.summaries = Summaries(s.data / "conversations.json", self._sum_up if s.on("owner.summaries", True) and self._quick(self.owner.brain) else None,
                                    self.conversations)   # not those of the kids: they may have a brain of their own because nothing shall leave the house
         self._memories: dict[Path, object] = {}

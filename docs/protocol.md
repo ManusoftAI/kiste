@@ -24,7 +24,7 @@ appears in the log of the server). Errors are `{"error": "…"}` with a fitting 
 | `can` | which commands the device knows, today `4`, see `do` below |
 | `does` | not for the box: what your device can do of these, with spaces between, such as `open.meetings volume.up server` |
 | `servers` | together with `can`, if there are several: what it can change to by voice, `[{"id": 1, "name": "Home", "place": "home", "on": true}, …]`. `place` is `home`, `work`, `cloud` or empty, `on` the one in use. No addresses |
-| `inserts=1` | your program can put text where the cursor stands. If the recording begins with "Dictate …", it then becomes text instead of a question, see `dictated` below. With `literal` it is not corrected |
+| `inserts=1` | your program can put text where the cursor stands. A box with `can` from `4` on does not need it: there the text goes to a waiting computer, see `/api/cursor` below, and the answer says where it is. If the recording begins with "Dictate …", it then becomes text instead of a question, see `dictated` below. With `literal` it is not corrected |
 | `recorded_at` | Unix time of the recording, if it was made earlier. Several of a device that arrive more than two minutes late, one right after the other, get one answer together, see `answered_in` |
 | `about` | `app:key`, a conversation of its own about something: `meetings:<id>` for a recorded meeting. It has its own memory, and only the owner is answered |
 | `interrupted`, `heard` | the user talked into an answer: id of that job, and how many of its parts were heard completely. The model is told what was missed |
@@ -39,6 +39,13 @@ stored and the voice is checked.
 answer `{"text": "…", "heard": "…", "corrected": true}`: `text` is what to insert, `heard` what the speech recognition understood, `corrected` false if both
 are the same because there was no correction. `text` is empty if nobody spoke. With `literal=1` nothing is corrected. The call returns when the text is ready. The recording
 is not stored, the text for some days. After a broken connection just send it again, with the same UUID as `id` it stays one. `device` is a name for this device. Older servers answer 404. See [dictation](server.md#dictation).
+
+With `insert=1` the device has no cursor of its own, like the box, and the text goes to a computer that waits for it. `inserted` in the answer is the name of that computer,
+or empty: there was none, or another voice was speaking. Leave `insert` out for what was recorded long ago.
+
+**`GET /api/cursor?device=<name>&idle=<seconds>&wait=<seconds>`** is that computer: it waits up to `wait` seconds (at most 55) for such a text and answers `{"id": "…"}`, empty if there was none, then
+it asks again. `idle` says how long nobody has touched it: the one used last gets the text, and none that was not used for 30 minutes. **`POST /api/cursor/{key}`** fetches the text, `{"text": "…"}`,
+within 3 seconds and only once, otherwise 410: a computer that was asleep must not write it later. **`POST /api/cursor/{key}/done?ok=<0 or 1>`** says whether it is written.
 
 **`GET /api/dictations?limit=<n>&chars=<n>`** returns what was dictated in the last days, by all devices, newest first:
 `{"days": 7, "dictations": [{"id": "…", "t": <Unix time>, "text": "…", "device": "mac"}]}`. `chars` cuts long texts.

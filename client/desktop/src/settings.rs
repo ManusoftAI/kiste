@@ -29,6 +29,8 @@ pub struct Settings {
     pub dictate: String,
     /// Dictated text stays as it was heard.
     pub literal: bool,
+    /// What is dictated to the box appears where the cursor stands here.
+    pub from_box: bool,
     pub muted: bool,
     #[serde(skip)]
     file: PathBuf,
@@ -49,6 +51,7 @@ impl Default for Settings {
             shortcut: TALK.into(),
             dictate: DICTATE.into(),
             literal: false,
+            from_box: false,
             muted: false,
             file: PathBuf::new(),
         }

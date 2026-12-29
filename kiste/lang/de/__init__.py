@@ -21,6 +21,8 @@ UNKNOWN_VOICE = "Deine Stimme kenne ich nicht."
 # "Diktiere Liebe Anna, ...": what follows is text for another program. Not "Diktiere mir das Rezept", nor "Diktat geht nicht"
 DICTATE = re.compile(r"\W*(?:(?:hey|hallo|okay|ok)\W+)?(?:kiste\W+)?(?:bitte\W+)?(?:diktiere?\b(?!\W+(?:mir|uns)\b)|diktieren(?=\s*[:,.])"
                      r"|diktat\b(?!\W+(?:ist|war|von|für|geht|klappt|funktioniert|app|starten|beenden|ende)\b))\W*", re.I)
+DICTATE_INSERTED = "Ist eingefügt."
+DICTATE_KEPT = "Steht bei deinen Diktaten."
 DICTATE_EMPTY = "Sag den Text gleich hinter „Diktiere“."
 TOO_SHORT = "Das war zu kurz. Sag es bitte in einem ganzen Satz."
 NO_VOICE_LEARNED = "Ich habe deine Stimme noch nicht gelernt. Sag: Lerne meine Stimme."

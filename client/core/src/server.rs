@@ -215,6 +215,32 @@ impl Client {
         serde_json::from_slice(&read(answer)?).map_err(|e| Failure::Refused(200, e.to_string()))
     }
 
+    pub(crate) fn same_server(&self, other: &Client) -> bool {
+        self.link.url == other.link.url
+    }
+
+    /// Waits up to `wait` seconds for a text from another device that belongs where the cursor stands here. Only its id: whoever
+    /// wakes up later must not write it any more. `idle`: seconds since somebody has touched this computer.
+    pub fn wanted(&self, idle: u64, wait: u32) -> Result<Option<String>, Failure> {
+        #[derive(Deserialize)]
+        struct Wanted {
+            id: String,
+        }
+        let said = self.get(&format!("/api/cursor?device={}&idle={idle}&wait={wait}", self.device), wait as u64 + 15)?;
+        let id = serde_json::from_slice::<Wanted>(&said).map_err(|e| Failure::Refused(200, e.to_string()))?.id;
+        Ok(Some(id).filter(|id| !id.is_empty()))
+    }
+
+    /// The text, if it is not too late.
+    pub fn take(&self, id: &str) -> Result<String, Failure> {
+        let said = self.post(&format!("/api/cursor/{id}"), 3)?;
+        serde_json::from_slice::<Dictated>(&said).map(|d| d.text).map_err(|e| Failure::Refused(200, e.to_string()))
+    }
+
+    pub fn written(&self, id: &str, fine: bool) -> Result<(), Failure> {
+        self.post(&format!("/api/cursor/{id}/done?ok={}", u8::from(fine)), 3).map(|_| ())
+    }
+
     /// What was dictated in the last days, by all devices, as the server says it, see docs/protocol.md.
     pub fn dictations(&self) -> Result<serde_json::Value, Failure> {
         serde_json::from_slice(&self.get("/api/dictations", 8)?).map_err(|e| Failure::Refused(200, e.to_string()))
@@ -231,15 +257,7 @@ impl Client {
 
     /// The next question belongs to this one.
     pub fn go_on(&self, id: &str, of_kids: bool) -> Result<(), Failure> {
-        let answer = self
-            .agent
-            .post(format!("{}/api/{}conversations/{id}/continue", self.link.url, kids(of_kids)))
-            .config()
-            .timeout_global(Some(Duration::from_secs(8)))
-            .build()
-            .header("Authorization", format!("Bearer {}", self.link.token))
-            .send_empty();
-        read(answer).map(|_| ())
+        self.post(&format!("/api/{}conversations/{id}/continue", kids(of_kids)), 8).map(|_| ())
     }
 
     pub fn forget_dictation(&self, id: &str) -> Result<(), Failure> {
@@ -264,6 +282,18 @@ impl Client {
     pub fn sound(&self, url: &str) -> Result<Vec<u8>, Failure> {
         let path = url.split_once("://").and_then(|(_, rest)| rest.find('/').map(|i| &rest[i..])).unwrap_or(url);
         self.get(&format!("{path}?format=wav"), 30)
+    }
+
+    fn post(&self, path: &str, seconds: u64) -> Result<Vec<u8>, Failure> {
+        read(
+            self.agent
+                .post(format!("{}{path}", self.link.url))
+                .config()
+                .timeout_global(Some(Duration::from_secs(seconds)))
+                .build()
+                .header("Authorization", format!("Bearer {}", self.link.token))
+                .send_empty(),
+        )
     }
 
     fn get(&self, path: &str, seconds: u64) -> Result<Vec<u8>, Failure> {

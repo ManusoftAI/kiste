@@ -147,6 +147,8 @@
 {"Press shortly to send", "Kurz drücken zum Senden"},
 {"Press the key and ask again", "Taste drücken und neu fragen"},
 {"Press the key for the next question", "Taste für die nächste Frage"},
+{"Inserted on the computer", "Am Computer eingefügt"},
+{"It is with your dictations", "Steht bei deinen Diktaten"},
 {"Press to interrupt", "Drücken unterbricht"},
 {"Press: ask something else", "Drücken: noch etwas fragen"},
 {"Protected", "Gesichert"},

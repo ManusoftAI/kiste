@@ -96,7 +96,7 @@ the server in use and the settings. Press the left key to go back. [The app for 
 |---|---|---|
 | **Ask** | asks your agent | **Conversations:** what each was about. Tap one to read it, *Go on with it* continues it at once, also one you started on another device |
 | **Ask**, tapped again: **Kids** | [kids mode](server.md#kids-mode), whoever speaks: patient answers, no access to your files. Needs a model for it on the server | the conversations of the children |
-| **Dictate** | whatever you say becomes text, corrected, and is not answered | **Dictations** of the last 7 days from all your devices. Copy or insert them in the app for the computer, delete them here with two taps |
+| **Dictate** | whatever you say becomes text, corrected, and is not answered | **Dictations** of the last 7 days from all your devices. Copy or insert them in the app for the computer, delete them here with two taps. With the app the text also appears [where the cursor is on your computer](../client/README.md#from-the-box) |
 | **Meeting** | the button [records a meeting](#meetings), the talk key still asks | **Recordings** |
 
 Swiping left and right changes the switch as well. After 10 minutes without a word, and after deep sleep, it is back at *Ask*, so that the key never does something unexpected in the dark; the left key

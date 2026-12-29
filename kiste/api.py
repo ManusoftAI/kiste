@@ -258,16 +258,40 @@ def create_app(server: Server) -> FastAPI:
         return await run(job, wait, request)
 
     @app.post("/api/dictate", dependencies=protected)
-    async def dictate(request: Request, literal: str = Query(default=""), id: str = Query(default=""), device: str = Query(default="")) -> dict:
-        """The body is a recording, the answer its text, corrected by the brain. No job, and the recording is not kept."""
+    async def dictate(request: Request, literal: str = Query(default=""), id: str = Query(default=""), device: str = Query(default=""),
+                      insert: str = Query(default="")) -> dict:
+        """The body is a recording, the answer its text, corrected by the brain. No job, and the recording is not kept.
+        `insert=1`: this device has no cursor, the text goes to the computer that was used last, if the owner is speaking."""
+        device = re.sub(r"[^\w-]", "", device)[:40]
         ctype = request.headers.get("content-type", "").split(";")[0].strip().lower()
         with tempfile.TemporaryDirectory(prefix="kiste-") as folder:
             recording = Path(folder) / f"input{AUDIO_EXT.get(ctype, '.wav')}"
             await store(recording, request.stream(), "empty body")
             out = await anyio.to_thread.run_sync(server.dictation.write, recording, yes(literal), limiter=waiting)
+            fits = bool(yes(insert) and out["text"] and server.cursors.ready(device)
+                        and await anyio.to_thread.run_sync(voices.is_owner, recording, limiter=waiting))
         if out["text"]:
-            out["id"] = server.texts.add(out["text"], id, re.sub(r"[^\w-]", "", device)[:40])
+            out["id"] = server.texts.add(out["text"], id, device)
+        if yes(insert):
+            out["inserted"] = await anyio.to_thread.run_sync(server.cursors.insert, out["id"], out["text"], device, limiter=waiting) if fits else ""
         return out
+
+    @app.get("/api/cursor", dependencies=protected)
+    async def cursor(device: str = Query(default=""), idle: float = Query(default=0), wait: float = Query(default=25)) -> dict:
+        """A computer waits for text that was dictated to another device. Only the id: see kiste/cursors.py."""
+        return {"id": await anyio.to_thread.run_sync(server.cursors.wait, re.sub(r"[^\w-]", "", device)[:40], idle, min(max(wait, 0), 55),
+                                                     limiter=waiting)}
+
+    @app.post("/api/cursor/{key}", dependencies=protected)
+    def take_text(key: str) -> dict:
+        if (text := server.cursors.take(key)) is None:
+            raise HTTPException(410, "too late")
+        return {"text": text}
+
+    @app.post("/api/cursor/{key}/done", dependencies=protected)
+    def text_written(key: str, ok: str = Query(default="1")) -> dict:
+        server.cursors.written(key, yes(ok))
+        return {"ok": True}
 
     @app.get("/api/dictations", dependencies=protected)
     def dictations(limit: int = Query(default=100), chars: int = Query(default=0)) -> dict:

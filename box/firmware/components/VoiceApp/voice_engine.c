@@ -1447,6 +1447,7 @@ static void servers_field(char *out, size_t size, const char *boundary)
 // *refused: the server refuses it for good (empty, too big), another attempt does not help.
 static const char *s_refused;        // why
 static char *s_text;   // what the last dictation has become, as long as an answer. In PSRAM: 4 KB of internal memory are missing at the start
+static bool s_inserted;              // and it stands where the cursor is on a computer
 #define DICTATE_WAIT_MS 120000       // the answer is the text: it is written down and corrected meanwhile
 
 static bool upload(char *job_id, char *created, const rq_item_t *m, bool from_file, bool *refused)
@@ -1456,7 +1457,8 @@ static bool upload(char *job_id, char *created, const rq_item_t *m, bool from_fi
     const bool text = m->mode == VE_DICTATE;
     char url[200];
     // The kids mode has a path of its own: a server that does not know it must not answer as always
-    if (text) snprintf(url, sizeof(url), "%s/api/dictate?id=%s&device=%s", box_server_url(), m->id, box_device());
+    // insert: also where the cursor stands on a computer, but not what was said long ago
+    if (text) snprintf(url, sizeof(url), "%s/api/dictate?id=%s&device=%s%s", box_server_url(), m->id, box_device(), is_old(m) ? "" : "&insert=1");
     else snprintf(url, sizeof(url), "%s/api/%sask?wait=0", box_server_url(), m->mode == VE_KIDS ? "kids/" : "");
     int64_t t0 = esp_timer_get_time();
     static const char *B = "----kiste7f3a";
@@ -1538,6 +1540,8 @@ static bool upload(char *job_id, char *created, const rq_item_t *m, bool from_fi
             const char *said = cJSON_GetStringValue(cJSON_GetObjectItem(j, "text"));
             if (text) {
                 text_copy(s_text, said ? said : "", sizeof(s_st.answer));
+                const char *there = cJSON_GetStringValue(cJSON_GetObjectItem(j, "inserted"));
+                s_inserted = there && there[0];
                 ok = said != NULL;
             } else if (cJSON_IsString(id)) {
                 strlcpy(job_id, id->valuestring, 40);
@@ -2736,6 +2740,7 @@ static void dictated(void)
     }
     xSemaphoreTake(s_lock, portMAX_DELAY);
     strlcpy(s_st.answer, s_text, sizeof(s_st.answer));
+    s_st.inserted = s_inserted;
     xSemaphoreGive(s_lock);
     tell_finished();
     st_set(VE_DONE);
@@ -2749,6 +2754,7 @@ static void send_and_answer(bool queued)
     s_st.mode = (ve_mode_t)s_rec_meta.mode;
     xSemaphoreGive(s_lock);
     s_text[0] = 0;
+    s_inserted = false;
     audio_close();   // no I2S during upload/waiting, the answer opens it again
     // Older saved recordings first, in their order: otherwise the model gets the new question before
     // the old ones. If it is the same conversation, their answers are read out before (waiting list).

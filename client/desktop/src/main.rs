@@ -37,6 +37,8 @@ struct Page {
     shortcut: String,
     dictate: String,
     correct: bool,
+    /// None: this system cannot do it.
+    from_box: Option<bool>,
     autostart: bool,
     on_top: bool,
     microphones: Vec<(String, String)>,
@@ -175,6 +177,7 @@ fn page(handle: AppHandle, app: State<App>) -> Page {
         shortcut: settings.shortcut.clone(),
         dictate: settings.dictate.clone(),
         correct: !settings.literal,
+        from_box: cfg!(target_os = "macos").then_some(settings.from_box),
         autostart: handle.autolaunch().is_enabled().unwrap_or(false),
         on_top: settings.on_top,
         microphones,
@@ -377,6 +380,18 @@ fn correct(on: bool, app: State<App>) {
     app.engine.send(Command::Literal(!on));
 }
 
+/// What is dictated to the box appears here. Returns whether it is on.
+#[tauri::command(async)]
+fn from_box(on: bool, app: State<App>) -> bool {
+    if on {
+        let _ = Paste.here(); // now is the moment for the dialog of the system, not when the first text comes
+    }
+    let mut settings = lock(&app.settings);
+    settings.from_box = on;
+    settings.save();
+    on
+}
+
 /// The window knows the language, so it brings the texts of the menu.
 #[tauri::command]
 fn menu(open: &str, new: &str, quit: &str, handle: AppHandle) -> tauri::Result<()> {
@@ -440,6 +455,13 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         window.set_always_on_top(settings.on_top)?;
     }
     app.manage(App { engine, settings: Mutex::new(settings), devices: devices.clone(), view });
+    let writes = handle.clone();
+    kiste_core::listen(Arc::new(Paste), move || {
+        let app = writes.state::<App>();
+        let settings = lock(&app.settings);
+        let server = settings.server().filter(|_| settings.from_box)?;
+        paste::untouched().map(|idle| (client(&server.link), idle))
+    });
     let (servers, seen, news) = (handle.clone(), handle.clone(), handle.clone());
     app.manage(Meetings::start(
         app.path().app_data_dir()?.join("meetings"),
@@ -469,7 +491,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
-            act, about, dictates, kids, insert, called, dictations, forget_dictation, conversations, conversation, go_on, typing, copy, meeting, record, meetings, view, page, servers, set_server, use_server, remove_server, reachable, server_version, usage, on_top, choose, autostart, shortcut, correct, menu
+            act, about, dictates, kids, insert, called, dictations, forget_dictation, conversations, conversation, go_on, typing, copy, meeting, record, meetings, view, page, servers, set_server, use_server, remove_server, reachable, server_version, usage, on_top, choose, autostart, shortcut, correct, from_box, menu
         ])
         .setup(setup)
         .on_window_event(|window, event| {

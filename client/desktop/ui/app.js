@@ -297,7 +297,7 @@ function rings() {
 let page = null, p = null, servers = [], active = 0;   // page: the open one, a function that draws it
 let wanted = "";   // "shortcut" or "dictate": the next keys are the new ones for it
 const PLACES = ["home", "work", "cloud", "other"];
-const NAMES = mac ? {Control: "⌃", Alt: "⌥", Shift: "⇧", Super: "⌘"} : {Control: "Ctrl", Super: "Win"};
+const NAMES = mac ? {Control: "⌃", Alt: "⌥", Shift: "⇧", Super: "⌘"} : {Control: document.documentElement.lang === "de" ? "Strg" : "Ctrl", Super: "Win"};
 const nice = keys => keys.split("+").map(k => NAMES[k] || k.replace(/^(Key|Digit)/, "")).join(mac ? " " : " + ");
 const say = e => (L.errors[e] || L.error).replace("\n", ". ");
 
@@ -401,7 +401,15 @@ function choose() {
     return row;
   });
   draw(L.server, () => came === close ? close() : go(home), ...rows, item(L.add, {icon: square("plus", servers.length), onclick: () => go(edit)}),
-    !servers.some(s => local(s.url)) && item(L.install, {icon: square("home", servers.length + 1), detail: line("detail", L.here), onclick: () => go(installer)}));
+    !servers.some(s => local(s.url)) && item(L.install, {icon: square("home", servers.length + 1), detail: line("detail", L.here), onclick: () => go(server_first)}));
+}
+
+// Without a server nothing works. It is set up in a terminal; when it is ready the connection comes by itself.
+function server_first(started) {
+  const back = () => servers.length ? go(choose) : go(home);
+  const start = () => invoke("install").then(() => server_first(true), e => draw(L.install, back, line("name", L.error), line("note bad", String(e))));
+  draw(L.install, back, line("note", started ? L.installTerminal : L.installWhat),
+    el("div", {className: "pair"}, button(L.installHave, () => go(edit)), button(started ? L.installAgain : L.installGo, start, !started)));
 }
 
 function edit(at) {
@@ -516,15 +524,21 @@ $("quota").onclick = () => {
 // ---------------------------------------------------------------- start
 
 document.documentElement.classList.toggle("mac", mac);
+document.documentElement.classList.toggle("win", navigator.userAgent.includes("Windows"));
+$("minimise").onclick = () => invoke("frame", {what: "minimise"});
+$("shut").onclick = () => invoke("frame", {what: "close"});
 $("again").textContent = L.again;
 invoke("menu", {open: L.open, new: L.fresh, quit: L.quit});
 start_meetings();
-start_installer();
+listen("connected", async () => {
+  await load();
+  if (page === server_first) close();
+  else if (page === choose) choose();
+});
 listen("view", e => show(e.payload)).then(async () => {
   show(await invoke("view"));
   await load();
-  step = await invoke("installing") || null;
-  if (step?.done || (!step && servers.length)) return;
-  $("settings").hidden = false;   // the first start, or the setup is still at work
-  go(installer);
+  if (servers.length) return;
+  $("settings").hidden = false;   // the first start
+  go(server_first);
 });

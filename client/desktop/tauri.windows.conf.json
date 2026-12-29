@@ -1,5 +1,10 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
+  "app": {
+    "windows": [
+      { "label": "main", "title": "Kiste", "width": 240, "height": 240, "resizable": false, "maximizable": false, "backgroundColor": "#000000", "theme": "Dark", "decorations": false, "shadow": true }
+    ]
+  },
   "bundle": {
     "targets": ["nsis"],
     "publisher": "ManusoftAI",

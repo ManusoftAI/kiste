@@ -26,9 +26,11 @@ Windows may warn about an unknown publisher, the project does not pay for a cert
 
 At the first start it needs a server:
 
-- **Set it up:** installs the server on this computer. The questions are those of `kiste setup`, one after the other in the window. It loads up to 4 GB, that takes a while, and at
-  the end it asks a first question itself. Windows asks once for an administrator, to let the box and your phone through the firewall. If it breaks off, begin again: it goes on where it stopped.
+- **Set it up:** opens a terminal with the installer of the server, the same as in the [README](../README.md#install). It asks its questions there, loads up to 4 GB, and at
+  the end asks the server a first question itself. The app then connects by itself. If it breaks off, begin again: it goes on where it stopped.
 - **I have one:** paste what `kiste phone` shows on the computer of the server.
+
+The page draws the frame of the window itself, so that it looks as on a Mac. The corners are round since Windows 11.
 
 Newer version: `kiste update` or `kiste app` if the server runs here, otherwise load the setup again. Remove it: Windows settings, *Apps*. The server stays: answer *no* in `kiste setup` when it asks about starting with the computer, then delete the folder `kiste` in your user folder.
 
@@ -110,5 +112,5 @@ macOS remembers its permissions for your builds, too.
 | | |
 |---|---|
 | `core` | everything without a window: server, sound, order of the answers, dictation. `cargo test -p kiste-core` |
-| `desktop/src` | window, menu bar, keys, `paste.rs` inserts the text, `panel.rs` leaves the cursor where it is, both with a file of their own for Windows; `installer.rs` sets up the server |
+| `desktop/src` | window, menu bar, keys, `paste.rs` inserts the text, `panel.rs` leaves the cursor where it is, both with a file of their own for Windows; `terminal.rs` opens a terminal to set up the server |
 | `desktop/ui` | what the window shows, `tests/page/client.mjs` tries it out |

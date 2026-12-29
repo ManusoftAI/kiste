@@ -93,8 +93,8 @@ check back before it deletes or sends something, but that is a request to the mo
 curl -fsSL https://raw.githubusercontent.com/ManusoftAI/kiste/main/install.sh | bash
 ```
 
-On Windows load [kiste-setup.exe](https://github.com/ManusoftAI/kiste/releases/latest/download/kiste-setup.exe) and start it with a double click. That is the [app](client/README.md): **Set it up** installs the server
-with the same questions, in its window. Windows may warn about an unknown publisher, because the project does not pay for a certificate: *More info*, *Run anyway*.
+On Windows load [kiste-setup.exe](https://github.com/ManusoftAI/kiste/releases/latest/download/kiste-setup.exe) and start it with a double click. That is the [app](client/README.md): **Set it up** there opens a terminal
+and starts the installer in it. Windows may warn about an unknown publisher, because the project does not pay for a certificate: *More info*, *Run anyway*.
 Or without the app, in PowerShell from the start menu:
 
 ```

@@ -1,9 +1,12 @@
 //! Windows: a window that is never activated by a click. Whoever comes through the taskbar or the symbol beside the clock activates it all the same.
+//! And one without the frame of the system: the page draws its two buttons, so that the rest can be where it is on a Mac.
 use crate::paste::{before, in_front, ours};
 use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering::Relaxed};
-use windows::Win32::Foundation::HWND;
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
+use windows::Win32::Graphics::Dwm::{DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute};
+use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GWL_EXSTYLE, GetWindowLongPtrW, HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, WS_EX_APPWINDOW,
+    GWL_EXSTYLE, GetWindowLongPtrW, HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, WM_MOVING, WS_EX_APPWINDOW,
     WS_EX_NOACTIVATE,
 };
 
@@ -30,6 +33,24 @@ pub fn leaves_the_cursor(window: &tauri::WebviewWindow) {
     let Ok(window) = window.hwnd() else { return };
     WINDOW.store(window.0 as isize, Relaxed);
     refuse_clicks(true);
+    unsafe {
+        let _ = SetWindowSubclass(window, Some(moves_at_once), 1, 0);
+        let (round, none) = (DWMWCP_ROUND, DWMWA_COLOR_NONE);
+        // Since Windows 11. Before that the corners are square, and that is all
+        let _ = DwmSetWindowAttribute(window, DWMWA_WINDOW_CORNER_PREFERENCE, (&raw const round).cast(), 4);
+        let _ = DwmSetWindowAttribute(window, DWMWA_BORDER_COLOR, (&raw const none).cast(), 4);
+    }
+}
+
+/// While it is dragged, Windows shows a window that is not active only at its new place when the mouse is let go.
+unsafe extern "system" fn moves_at_once(window: HWND, message: u32, w: WPARAM, l: LPARAM, _: usize, _: usize) -> LRESULT {
+    unsafe {
+        if message == WM_MOVING {
+            let to = *(l.0 as *const RECT);
+            let _ = SetWindowPos(window, None, to.left, to.top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER);
+        }
+        DefSubclassProc(window, message, w, l)
+    }
 }
 
 /// The caller then brings the window to the front.

@@ -46,9 +46,9 @@ const TEXTS = {
     quota: "Quota", used: "used", usedUp: "used up", resets: "resets", resetsIn: "resets in", resetsNow: "being reset right now", time: "Time",
     loading: "Loading …", justNow: "just now", ago: "% min ago", failed: "Error", noQuota: "no quota known",
     open: "Open", fresh: "New conversation", quit: "Quit",
-    install: "Set up", installWhat: "The Kiste needs a server that listens and answers. It can run on this computer, then your recordings stay here. Setting it up takes about 15 minutes and loads up to 4 GB.",
-    installGo: "Set it up", installHave: "I have one", installAgain: "Try again", installWait: "You can use the computer meanwhile.", installLogin: "Your browser opens for this. Then come back here.",
-    installDone: "Done", installDoneHint: "Hold the key and ask something.", installTalk: "Off we go", yes: "Yes", no: "No", next: "Next",
+    install: "Set up", installWhat: "The Kiste needs a server that listens and answers. It can run on this computer, then your recordings stay here. It is set up in a terminal, that takes about 15 minutes and loads up to 4 GB.",
+    installGo: "Set it up", installHave: "I have one", installAgain: "Open it again",
+    installTerminal: "It goes on in the terminal: answer the questions there. When the server is ready, this window notices it by itself.",
   },
   de: {
     readyHint: "Taste halten zum Sprechen\noder kurz drücken", listening: "Ich höre zu", latched: "Kurz drücken zum Senden", held: "Loslassen zum Senden",
@@ -96,9 +96,9 @@ const TEXTS = {
     quota: "Kontingent", used: "verbraucht", usedUp: "aufgebraucht", resets: "neu", resetsIn: "neu in", resetsNow: "wird gerade erneuert", time: "Zeit",
     loading: "Lade …", justNow: "gerade eben", ago: "vor % min", failed: "Fehler", noQuota: "kein Kontingent bekannt",
     open: "Öffnen", fresh: "Neues Gespräch", quit: "Beenden",
-    install: "Einrichten", installWhat: "Die Kiste braucht einen Server, der zuhört und antwortet. Er kann auf diesem Computer laufen, dann bleiben deine Aufnahmen hier. Das Einrichten dauert etwa 15 Minuten und lädt bis zu 4 GB.",
-    installGo: "Einrichten", installHave: "Habe schon einen", installAgain: "Noch einmal", installWait: "Du kannst den Computer solange benutzen.", installLogin: "Dafür öffnet sich dein Browser. Komm danach hierher zurück.",
-    installDone: "Fertig", installDoneHint: "Halte die Taste und frag etwas.", installTalk: "Los geht's", yes: "Ja", no: "Nein", next: "Weiter",
+    install: "Einrichten", installWhat: "Die Kiste braucht einen Server, der zuhört und antwortet. Er kann auf diesem Computer laufen, dann bleiben deine Aufnahmen hier. Eingerichtet wird er in einem Terminal, das dauert etwa 15 Minuten und lädt bis zu 4 GB.",
+    installGo: "Einrichten", installHave: "Habe schon einen", installAgain: "Nochmal öffnen",
+    installTerminal: "Es geht im Terminal weiter: Beantworte dort die Fragen. Ist der Server fertig, merkt dieses Fenster es von selbst.",
   },
 };
 const L = TEXTS[navigator.language.slice(0, 2)] || TEXTS.en;

@@ -71,16 +71,18 @@ impl Settings {
     }
 
     /// `kiste app` on the computer of the server leaves the connection beside the settings, see kiste/app.py. The token must not stay there.
-    pub fn connect(&mut self) {
+    /// True: there was one.
+    pub fn connect(&mut self) -> bool {
         let file = self.file.with_file_name("connect.json");
-        let Ok(text) = std::fs::read(&file) else { return };
+        let Ok(text) = std::fs::read(&file) else { return false };
         let _ = std::fs::remove_file(&file);
-        let Ok(new) = serde_json::from_slice::<Server>(&text) else { return };
+        let Ok(new) = serde_json::from_slice::<Server>(&text) else { return false };
         match self.servers.iter_mut().find(|s| s.link.url == new.link.url) {
             Some(old) => old.link = new.link,
             None => self.servers.push(new), // the first one is in use at once, otherwise nobody has asked for a change
         }
         self.save();
+        true
     }
 
     pub fn server(&self) -> Option<&Server> {

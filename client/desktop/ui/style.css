@@ -35,6 +35,16 @@ svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 #drag { left: 0; top: 0; right: 90px; height: 60px; z-index: 1; }
 .corner.right { right: 6px; }
 .muted { color: var(--warn); }
+/* On Windows the page draws the two buttons of the window itself, where everybody looks for them. The loudspeaker is beside them */
+#frame { position: fixed; top: 0; right: 0; height: 56px; display: none; z-index: 5; }
+.win #frame { display: flex; }
+#frame button { width: 56px; display: grid; place-items: center; color: var(--dim); }
+#frame svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+#frame button:hover { background: var(--pressed); color: var(--fg); }
+#frame #shut:hover { background: #c42b1c; color: #fff; }
+.win .corner.right { right: 112px; width: 56px; }
+.win #drag { right: 168px; }
+.win #settings header { padding-right: 124px; }
 /* What becomes of what is said: the big button, and the switch above it */
 .ask { --g: var(--g-ask); --glow: var(--glow-ask); }
 .dictation { --g: var(--g-dictation); --glow: var(--glow-dictation); }

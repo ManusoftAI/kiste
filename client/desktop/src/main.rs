@@ -1,16 +1,16 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 //! The window, the symbol in the menu bar and the keys that work everywhere. Everything else is in kiste-core.
-mod installer;
 mod panel;
 mod paste;
 mod settings;
+mod terminal;
 
 use kiste_core::{Client, Command, Computer, Cursor, Devices, Engine, Failure, Link, Listing, MeetingView, Meetings, Table, View};
-use installer::Installer;
 use paste::Paste;
 use serde::Serialize;
 use settings::{Server, Settings};
 use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::Duration;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow, WindowEvent};
@@ -298,36 +298,37 @@ fn louder(by: i32) {
     }
 }
 
-/// Sets up the server on this computer. The window hears of it through "install".
+/// Sets up the server on this computer, in a terminal. `connect_later` notices when it is done.
 #[tauri::command]
-fn install(lang: &str, handle: AppHandle, installer: State<Installer>) -> Result<(), String> {
-    let home = handle.path().home_dir().map_err(|e| e.to_string())?;
-    installer.start(home, lang, move |news| {
-        if news.get("done").is_some() {
+fn install() -> Result<(), String> {
+    terminal::set_up().map_err(|e| e.to_string())
+}
+
+/// Whoever sets up the server, or types `kiste app`, leaves the connection beside our settings. Looking there costs next to nothing.
+fn connect_later(handle: AppHandle) {
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(Duration::from_secs(2));
             let app = handle.state::<App>();
             let mut settings = lock(&app.settings);
-            settings.connect();
-            app.engine.send(Command::Server(settings.server().map(|s| client(&s.link))));
+            let before = settings.server().map(|s| s.link.clone());
+            if !settings.connect() {
+                continue;
+            }
+            let now = settings.server().map(|s| s.link.clone());
+            if now != before {
+                app.engine.send(Command::Server(now.map(|link| client(&link))));
+            }
+            drop(settings);
+            let _ = handle.emit("connected", ());
         }
-        let _ = handle.emit("install", news);
     });
-    Ok(())
 }
 
-/// Where it stands: null if it has not begun.
+/// The two buttons of the frame, which the window draws itself where the system cannot put its own over it.
 #[tauri::command]
-fn installing(installer: State<Installer>) -> serde_json::Value {
-    installer.last()
-}
-
-#[tauri::command]
-fn install_answer(answer: serde_json::Value, installer: State<Installer>) {
-    installer.answer(&answer);
-}
-
-#[tauri::command]
-fn install_stop(installer: State<Installer>) {
-    installer.stop();
+fn frame(what: &str, window: tauri::WebviewWindow) -> tauri::Result<()> {
+    if what == "close" { window.close() } else { window.minimize() }
 }
 
 #[tauri::command]
@@ -500,8 +501,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         window.set_zoom(0.5)?; // the 480 x 480 of the box on half as many points: its real size, and on a good screen no pixel is lost
         window.set_always_on_top(settings.on_top)?;
     }
-    app.manage(Installer::default());
     app.manage(App { engine, settings: Mutex::new(settings), devices: devices.clone(), view });
+    connect_later(handle.clone());
     let writes = handle.clone();
     kiste_core::listen(Arc::new(Paste), move || {
         let app = writes.state::<App>();
@@ -538,7 +539,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
-            install, installing, install_answer, install_stop, act, about, dictates, kids, insert, called, dictations, forget_dictation, conversations, conversation, go_on, typing, copy, meeting, record, meetings, view, page, servers, set_server, use_server, remove_server, reachable, server_version, usage, on_top, choose, autostart, shortcut, correct, from_box, menu
+            install, frame, act, about, dictates, kids, insert, called, dictations, forget_dictation, conversations, conversation, go_on, typing, copy, meeting, record, meetings, view, page, servers, set_server, use_server, remove_server, reachable, server_version, usage, on_top, choose, autostart, shortcut, correct, from_box, menu
         ])
         .setup(setup)
         .on_window_event(|window, event| {

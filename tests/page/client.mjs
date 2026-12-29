@@ -268,45 +268,41 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
   assert(await p.isHidden("#settings"));
   await p.close();
 
-  // The first start: nothing is connected, so it offers to set up a server, with the questions of kiste/setup.py
+  // The first start: nothing is connected, so it offers to set up a server, in a terminal. And the frame that Windows leaves to us
   const f = await b.newPage({viewport: {width: 480, height: 480}, locale, userAgent: "Windows"}), de = lang === "de";
   f.setDefaultTimeout(3000);
   f.on("pageerror", e => { throw e; });
   await f.addInitScript(pretend, {...base, state: "error", error: "setup"});
   await f.addInitScript(() => {
     const {core, event} = window.__TAURI__, invoke = core.invoke;
-    core.invoke = async (n, x) => n === "servers" ? [window.there || [], 0] : n === "installing" ? (calls.push([n]), null) : invoke(n, x);
+    core.invoke = async (n, x) => n === "servers" ? [window.there || [], 0] : n === "install" || n === "frame" ? (calls.push([n, x?.what]), null) : invoke(n, x);
     const listen = event.listen;
-    event.listen = async (n, f) => { if (n === "install") window.asks = v => f({payload: v}); return listen(n, f); };
+    event.listen = async (n, f) => { if (n === "connected") window.connected = () => f({}); return listen(n, f); };
   });
   await f.goto("file:///ui/index.html");
   await f.waitForSelector("#page .do.main");
   const seen = async (name, text) => {
     assert((await f.textContent("#page")).includes(text), `${name}: ${await f.textContent("#page")}`);
-    assert(await f.evaluate(() => $("page").scrollWidth <= $("page").clientWidth), `${name}: too wide`);
+    assert(await f.evaluate(() => $("page").scrollWidth <= $("page").clientWidth && $("page").scrollHeight <= $("page").clientHeight), `${name}: too big`);
     if (SHOT) await f.screenshot({path: `${SHOT}/${lang}-9install-${name}.png`});
   };
-  const asks = v => f.evaluate(v => window.asks(v), v), answered = () => f.evaluate(() => calls.filter(c => c[0] === "install_answer").at(-1)[1].answer);
   await seen("start", "4 GB");
   await f.click(".do.main");
-  await asks({busy: "Python and packages"}); await seen("busy", de ? "Pakete" : "packages");
-  await asks({ask: "choice", question: "Where is this computer?", more: "", at: 0, options: [{label: "At home", more: ""}, {label: "At work", more: "the box then always says whom you are talking to"}, {label: "In a data centre", more: ""}, {label: "Somewhere else", more: ""}]});
-  await seen("choice", de ? "Rechenzentrum" : "data centre"); await f.click(".item >> nth=1"); assert.equal(await answered(), 1);
-  await asks({ask: "text", question: "In which folder does it work?", more: "If you have notes or a second brain already, take that folder. If not, a new one is fine", default: "C:\\Users\\Anna\\notes", wrong: "This folder cannot be used"});
-  await seen("text", "cannot be used"); await f.fill("input", "D:\\n"); await f.keyboard.press("Enter"); assert.equal(await answered(), "D:\\n");
-  await asks({ask: "on", question: "May the box and your phone reach this computer?", more: "Then please say yes when Windows asks right after this. It only opens the firewall for devices in your own network", default: true});
-  await seen("on", de ? "Firewall nur" : "opens the firewall"); await f.click(".do.main"); assert.equal(await answered(), true);
-  await asks({say: "Log in to Claude Code"}); await seen("login", de ? "Bei Claude Code anmelden" : "Log in to Claude Code");
-  await asks({ask: "text", question: "Address of the interface", more: "", default: "", wrong: "It has to begin with http:// or https://"}); await seen("address", de ? "Sie muss mit http:// oder https:// beginnen" : "It has to begin");
-  await asks({ask: "choice", question: "Who answers?", more: "", at: 0, options: [{label: "Claude Code", more: "gets installed now, needs an account with Anthropic"}, {label: "OpenAI, OpenRouter, Mistral or another address", more: "only talks, no files and no tools"}]});
-  await seen("who", de ? "wird jetzt installiert, braucht ein Konto bei Anthropic" : "gets installed now, needs"); if (de) await seen("who", "oder eine andere Adresse"); if (de) await seen("who", "redet nur");
-  if (de) for (const why of ["uv failed. Run kiste setup again, it goes on where it stopped", "Python and packages did not work, see above. Try again, it goes on where it stopped", "Another Kiste server with another token is running on port 10041: python (1).\nStop it"]) {
-    await asks({wrong: why}); assert(!/ (again|works?|running) /.test(await f.textContent("#page")), await f.textContent("#page"));
-  }
-  await asks({wrong: "no room left"}); await seen("wrong", "no room left");
-  await f.evaluate(() => { window.there = [{name: "", place: "home", url: "http://127.0.0.1:10041"}]; });
-  await asks({done: true}); await seen("done", de ? "Fertig" : "Done");
-  await f.click(".do.main"); assert(await f.isHidden("#settings"));
+  await f.waitForFunction(() => !document.querySelector("#page .do.main"));
+  await seen("terminal", de ? "Beantworte dort die Fragen" : "answer the questions there");
+  assert.equal(await f.evaluate(() => calls.filter(c => c[0] === "install").length), 1);
+  await f.evaluate(() => { window.there = [{name: "", place: "home", url: "http://127.0.0.1:10041"}]; return connected(); });
+  await f.waitForSelector("#settings", {state: "hidden"});
+  // Nothing at the top may lie over something else, and both buttons are there on every screen
+  const boxes = await f.evaluate(() => ["#minimise", "#shut", "#mute", "#rec"].map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.right]; }));
+  assert(boxes[3][1] <= boxes[2][0] && boxes[2][1] <= boxes[0][0] && boxes[0][1] <= boxes[1][0] && boxes[1][1] === 480, JSON.stringify(boxes));
+  await f.click("#minimise"); await f.click("#open");
+  if (SHOT) await f.screenshot({path: `${SHOT}/${lang}-9windows-settings.png`});
+  assert(await f.evaluate(() => $("title").getBoundingClientRect().right <= $("frame").getBoundingClientRect().left && $("title").scrollWidth <= $("title").clientWidth), "the title has room");
+  await f.click("#shut");
+  assert.deepEqual(await f.evaluate(() => calls.filter(c => c[0] === "frame").map(c => c[1])), ["minimise", "close"]);
+  await f.click("#back");
+  if (SHOT) await f.screenshot({path: `${SHOT}/${lang}-9windows-start.png`});
   await f.close();
 }));
 await b.close();

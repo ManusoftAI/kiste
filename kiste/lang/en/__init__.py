@@ -24,6 +24,9 @@ DICTATE = re.compile(r"\W*(?:(?:hey|hello|okay|ok)\W+)?(?:kiste\W+)?(?:please\W+
 # "... see you tomorrow. Enter": the key is pressed when the text is there. Only the very last word, and not in "confirm with Enter"
 ENTER = re.compile(r"(?P<about>\b(?:on|with|by|to|the|a|an|no|or|without|in|please|press\w*|hit\w*|push\w*|type|click\w*|tap\w*)[ -]+)?"
                    r"(?<![\w-])(?:enter|return)\W*$", re.I)
+# "Dictate to Windows: ...", right behind DICTATE: only this text, only there. The names are those the apps give themselves
+DICTATE_TO = re.compile(r"(?:to|on|into|onto|in)\s+(?:(?:the|my)\s+)?(?P<to>mac|windows|linux)(?:book)?(?:[- ]?(?:pc|machine|computer|app))?\b\W*", re.I)
+DICTATE_ABSENT = "{name} is not there right now. The text is with your dictations."
 DICTATE_INSERTED = "It is inserted."
 DICTATE_KEPT = "It is with your dictations."
 DICTATE_EMPTY = "Say the text right after \"dictate\"."

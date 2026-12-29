@@ -72,7 +72,7 @@ no job, no recording is kept, and the conversation does not know of it. The text
 - **Or as a question:** one that begins with "Dictate …" is a dictation as well, if the program that asks can insert text, and on the box. The job
   stays, but without the recording and the words.
 - **From the box into the computer:** `kiste/cursors.py`. If [the app](../client/README.md#dictations) is allowed to, it waits at the server for what is dictated to the box and
-  puts it where the cursor is. Only if the voice check recognises you; without a voice check everybody counts as you. Of several computers the one used last gets the text. In any case it is with the dictations.
+  puts it where the cursor is. Only if the voice check recognises you; without a voice check everybody counts as you. Of several computers the one used last gets the text, unless one was chosen on the box (kept in `data/cursors.json`, for 30 minutes after the last dictation) or named: "Dictate to Windows: …". In any case it is with the dictations.
 - **Corrected by the brain:** words that were heard wrong, punctuation, "um", and what you take back yourself ("on Tuesday, no, Wednesday"). It gets the words
   of `config/words.txt`, but no tools, and is told to write down questions and instructions instead of following them.
 - **It has little time:** 3 seconds, longer texts a little more. If it takes longer, fails or returns something quite different, you get the text as it was

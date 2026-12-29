@@ -2,18 +2,32 @@
 
 The app on that computer keeps a call open. If there is a text it only learns the id, and has to fetch the text at once: a computer
 that wakes up an hour later must not write into whatever is open then. If nobody takes it, the text is with the dictations as always.
+
+Of several computers it is the one used last, unless the owner has chosen one: for this text by saying so, or on the box for all of
+them. A chosen one that is not there is never replaced by another.
 """
 from __future__ import annotations
 
+import json
+import logging
 import threading
 import time
 from collections import OrderedDict
 from dataclasses import dataclass, field
+from pathlib import Path
+
+log = logging.getLogger("kiste.cursors")
 
 IDLE_MAX_S = 30 * 60   # nobody has touched this computer for so long: the owner is somewhere else
 TAKEN_S = 3.0          # so long it has to answer
 WRITTEN_S = 4.0        # and then to insert it
 BETWEEN_S = 2.0        # between two calls it is there all the same
+CHOSEN_S = 30 * 60     # without a dictation for so long the choice on the box is forgotten, nobody remembers it either
+SPEAKING_S = 5 * 60    # but not for a text that was begun while the choice was still on the display
+
+
+def shown(device: str) -> str:
+    return device[:1].upper() + device[1:20]
 
 
 @dataclass(eq=False)
@@ -37,8 +51,10 @@ class Offer:
 
 
 class Cursors:
-    def __init__(self):
+    def __init__(self, file: Path | None = None):
         self._changed = threading.Condition()
+        self._file = file
+        self._chosen: dict[str, dict] = self._load()   # {box: {"to": computer, "at": Unix time of the last use}}
         self._seats: list[Seat] = []
         self._offers: dict[str, Offer] = {}
         self._left: dict[str, float] = {}           # when a computer ended its last call
@@ -71,29 +87,53 @@ class Cursors:
                 offer.written = fine
                 self._changed.notify_all()
 
-    def ready(self, sender: str = "") -> bool:
+    def ready(self, sender: str = "", to: str = "") -> bool:
         with self._changed:
-            return self._best(sender) is not None or self._comes_back(sender)
+            to = to or self._choice(sender, CHOSEN_S + SPEAKING_S)
+            return self._best(sender, to) is not None or self._comes_back(sender, to)
 
     def name(self, sender: str = "") -> str:
         """Of the computer a text would go to now, to be shown."""
         with self._changed:
+            if to := self._choice(sender):
+                return to
             if seat := self._best(sender):
                 return seat.device
             left = [(at, device) for device, at in self._left.items() if device != sender and time.monotonic() - at < BETWEEN_S]
             return max(left)[1] if left else ""
 
-    def insert(self, key: str, text: str, sender: str = "", enter: bool = False) -> str:
-        """The name of the computer that has it now, empty if there was none."""
+    def names(self, sender: str = "") -> list[str]:
+        """All that are there, always in the same order."""
         with self._changed:
+            return sorted({s.device for s in self._seats if s.device != sender}
+                          | {device for device, at in self._left.items() if device != sender and time.monotonic() - at < BETWEEN_S})
+
+    def chosen(self, sender: str) -> str:
+        """The computer that was chosen on this box, empty: the one used last."""
+        with self._changed:
+            return self._choice(sender)
+
+    def choose(self, sender: str, to: str) -> None:
+        with self._changed:
+            self._chosen.pop(sender, None)
+            if to:
+                self._chosen[sender] = {"to": to, "at": time.time()}
+            self._save()
+
+    def insert(self, key: str, text: str, sender: str = "", enter: bool = False, to: str = "") -> str:
+        """The name of the computer that has it now, empty if there was none. `to`: only this one."""
+        with self._changed:
+            if not to and (to := self._choice(sender, CHOSEN_S + SPEAKING_S)):
+                self._chosen[sender]["at"] = time.time()
+                self._save()
             if key in self._done:
                 return self._done[key]
             if key in self._offers:   # the same upload a second time, while the first one is still at it
                 self._changed.wait_for(lambda: key not in self._offers, TAKEN_S + WRITTEN_S)
                 return self._done.get(key, "")
-            if self._best(sender) is None and self._comes_back(sender):
-                self._changed.wait_for(lambda: self._best(sender) is not None, BETWEEN_S)
-            if (seat := self._best(sender)) is None:
+            if self._best(sender, to) is None and self._comes_back(sender, to):
+                self._changed.wait_for(lambda: self._best(sender, to) is not None, BETWEEN_S)
+            if (seat := self._best(sender, to)) is None:
                 return ""
             offer = self._offers[key] = Offer(text, seat.device, enter)
             seat.key = key
@@ -109,10 +149,36 @@ class Cursors:
                 self._changed.notify_all()
             return self._done[key]
 
-    def _best(self, sender: str) -> Seat | None:
-        """The one that was used last."""
-        there = [s for s in self._seats if not s.key and s.device != sender and s.untouched() < IDLE_MAX_S]
+    def _best(self, sender: str, to: str = "") -> Seat | None:
+        """The one that was used last, or the chosen one, no matter when it was used."""
+        there = [s for s in self._seats if not s.key and s.device != sender and (s.device == to if to else s.untouched() < IDLE_MAX_S)]
         return min(there, key=Seat.untouched, default=None)
 
-    def _comes_back(self, sender: str) -> bool:
-        return any(time.monotonic() - at < BETWEEN_S for device, at in self._left.items() if device != sender)
+    def _comes_back(self, sender: str, to: str = "") -> bool:
+        return any(time.monotonic() - at < BETWEEN_S for device, at in self._left.items() if device != sender and to in ("", device))
+
+    def _choice(self, sender: str, lasts: float = CHOSEN_S) -> str:
+        if not (one := self._chosen.get(sender)):
+            return ""
+        if not 0 <= time.time() - one["at"] < lasts:
+            del self._chosen[sender]
+            self._save()
+            return ""
+        return one["to"]
+
+    def _load(self) -> dict[str, dict]:
+        """Kept in a file: after a restart of the server a text must not go somewhere else without a word."""
+        try:
+            return {k: {"to": str(v["to"]), "at": float(v["at"])} for k, v in json.loads(self._file.read_text(encoding="utf-8")).items()}
+        except (AttributeError, OSError, ValueError, KeyError, TypeError):
+            return {}
+
+    def _save(self) -> None:
+        if not self._file:
+            return
+        try:
+            part = self._file.with_suffix(".part")
+            part.write_text(json.dumps(self._chosen), encoding="utf-8")
+            part.replace(self._file)
+        except OSError as e:
+            log.warning("the chosen computer is not kept: %s", e)

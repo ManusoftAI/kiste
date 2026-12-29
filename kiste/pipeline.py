@@ -17,6 +17,7 @@ from .commands import BOX, able, command, other_server
 from .do import Wishes
 from .contracts import BrainError, Done, FollowUps, Say, Turn
 from .conversation import Interruptions
+from .cursors import Cursors, shown
 from .dictation import without_enter
 from .jobs import Jobs, is_done
 from .lesson import Lesson
@@ -97,7 +98,7 @@ class Pipeline:
         self._waiting: set[str] = set()    # questions of the owner in the queue: nothing said later may overtake them
         self._ahead = InTurn()             # what is said while the brain works is taken in one by one, as it came
         self.topic = topic
-        self.insert: Callable[[str, str, str], str] = lambda key, text, sender: ""   # see kiste/cursors.py
+        self.cursors = Cursors()
         self.took: Callable[[int, float], None] = lambda recordings, seconds: None   # told how long recordings sent late took
         self.lesson, self.switch_kids = lesson, switch_kids
         self.jobs, self.stt, self.voice, self.lang, self.voices = jobs, stt, voice, lang, voices
@@ -581,20 +582,37 @@ class Pipeline:
             self._fixed(job["id"], self.lang.DICTATE_EMPTY, timings)
             return True
         self.jobs.drop_recording(job["id"])
+        said, to = self._addressed(text, said)
+        if not said:
+            self._fixed(job["id"], self.lang.DICTATE_EMPTY, timings)
+            return True
         said, enter = without_enter(said, getattr(self.lang, "ENTER", None))
         said, t = said[0].upper() + said[1:], time.monotonic()
         if job.get("inserts") != "literal":
             said = self.correct(said)
         timings["correct"] = round(time.monotonic() - t, 1)
         self.texts.add(said, job["id"], job.get("device") or job.get("source") or "")
-        if job.get("inserts"):
+        device = job.get("device") or ""
+        if job.get("inserts") and to in ("", device):
             self.jobs.update(job["id"], status="done", transcript="", answer="", dictated=True, enter=enter, timings=timings)
             return True
-        # The box has no cursor. What was recorded an hour ago is not written into what is open now
-        there = not self.late(job) and self.insert(job["id"], said, job.get("device") or "", enter)
+        # The box has no cursor, or it is for another computer. What was recorded an hour ago is not written into what is open now
+        late, only = self.late(job), to or self.cursors.chosen(device)
+        there = not late and self.cursors.insert(job["id"], said, device, enter, to)
         self.jobs.update(job["id"], transcript="")
-        self._fixed(job["id"], self.lang.DICTATE_INSERTED if there else self.lang.DICTATE_KEPT, timings)
+        absent = not (there or late) and only and only not in self.cursors.names(device)
+        self._fixed(job["id"], self.lang.DICTATE_INSERTED if there else self.lang.DICTATE_ABSENT.format(name=shown(only)) if absent
+                    else self.lang.DICTATE_KEPT, timings)
         return True
+
+    def _addressed(self, text: str, said: str) -> tuple[str, str]:
+        """"Dictate to Windows: Dear Anna": the text and the computer. "Dictate: On Windows this works" is only text: then the
+        name follows a pause, and there is none after it."""
+        m = p.match(said) if (p := getattr(self.lang, "DICTATE_TO", None)) else None
+        pause = not text[:len(text) - len(said)].rstrip(" ")[-1:].isalnum()
+        if not m or (pause and not m[0].rstrip(" ")[-1:] in ":,.;!–-"):
+            return said, ""
+        return said[m.end():], m["to"].lower()
 
     def _box_does(self, job: dict, wish: str, who: str, timings: dict) -> None:
         """The box acts after it has read this out. Never on a recording that had to wait: nobody expects it any more."""

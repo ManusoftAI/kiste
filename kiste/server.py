@@ -55,8 +55,8 @@ class Server:
         self.dictation = Dictation(self.pipeline.hear, self._quick() if s.on("dictation.correct", True) else None,
                                    WordList(s.config / "words.txt"), getattr(self.lang, "ENTER", None))
         self.texts = Texts(s.data / "dictations", s.float("dictation.keep_days", KEEP_DAYS))
-        self.cursors = Cursors()
-        self.pipeline.correct, self.pipeline.texts, self.pipeline.insert = self.dictation.correct, self.texts, self.cursors.insert
+        self.cursors = Cursors(s.data / "cursors.json")
+        self.pipeline.correct, self.pipeline.texts, self.pipeline.cursors = self.dictation.correct, self.texts, self.cursors
         self.summaries = Summaries(s.data / "conversations.json", self._sum_up if s.on("owner.summaries", True) and self._quick(self.owner.brain) else None,
                                    self.conversations)   # not those of the kids: they may have a brain of their own because nothing shall leave the house
         self._memories: dict[Path, object] = {}

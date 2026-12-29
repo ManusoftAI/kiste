@@ -24,7 +24,7 @@ appears in the log of the server). Errors are `{"error": "…"}` with a fitting 
 | `can` | which commands the device knows, today `4`, see `do` below |
 | `does` | not for the box: what your device can do of these, with spaces between, such as `open.meetings volume.up server` |
 | `servers` | together with `can`, if there are several: what it can change to by voice, `[{"id": 1, "name": "Home", "place": "home", "on": true}, …]`. `place` is `home`, `work`, `cloud` or empty, `on` the one in use. No addresses |
-| `inserts=1` | your program can put text where the cursor stands. A box with `can` from `4` on does not need it: there the text goes to a waiting computer, see `/api/cursor` below, and the answer says where it is. If the recording begins with "Dictate …", it then becomes text instead of a question, see `dictated` below. With `literal` it is not corrected |
+| `inserts=1` | your program can put text where the cursor stands. A box with `can` from `4` on does not need it: there the text goes to a waiting computer, see `/api/cursor` below, and the answer says where it is. If the recording begins with "Dictate …", it then becomes text instead of a question, see `dictated` below. "Dictate to Windows …" goes to that computer; if it is not `device`, the server passes it on, and the answer says whether it was inserted. With `literal` it is not corrected |
 | `recorded_at` | Unix time of the recording, if it was made earlier. Several of a device that arrive more than two minutes late, one right after the other, get one answer together, see `answered_in` |
 | `about` | `app:key`, a conversation of its own about something: `meetings:<id>` for a recorded meeting. It has its own memory, and only the owner is answered |
 | `interrupted`, `heard` | the user talked into an answer: id of that job, and how many of its parts were heard completely. The model is told what was missed |
@@ -44,7 +44,11 @@ is not stored, the text for some days. After a broken connection just send it ag
 With `insert=1` the device has no cursor of its own, like the box, and the text goes to a computer that waits for it. `inserted` in the answer is the name of that computer,
 or empty: there was none, or another voice was speaking. Leave `insert` out for what was recorded long ago.
 
-**`GET /api/box/cursor?device=<name>`** answers `{"name": "Mac"}`: that computer would get the text now. Empty if there is none. For the display, before somebody speaks.
+**`GET /api/box/cursor?device=<name>`** answers `{"name": "Mac", "names": ["Mac", "Windows"], "chosen": false, "there": true}`: that computer would get the text now. Empty if there is none. For the display, before somebody speaks.
+`names` are all that wait. Older servers send only `name`.
+
+**`POST /api/box/cursor?device=<name>&to=<computer>`** chooses one of `names` for this device, with an empty `to` the one used last again; the answer is the same. It then gets every text of this
+device, also from `/insert` and "Dictate …", no matter when it was used. If it is not `there`, nobody gets the text. 30 minutes after the last dictation the choice is forgotten.
 
 **`GET /api/cursor?device=<name>&idle=<seconds>&wait=<seconds>`** is that computer: it waits up to `wait` seconds (at most 55) for such a text and answers `{"id": "…"}`, empty if there was none, then
 it asks again. `idle` says how long nobody has touched it: the one used last gets the text, and none that was not used for 30 minutes. **`POST /api/cursor/{key}`** fetches the text, `{"text": "…", "enter": false}`,

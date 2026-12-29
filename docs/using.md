@@ -69,6 +69,7 @@ These the server does by itself, at once and without the language model. The wor
 | Record a meeting, on the box and in the app | "Start a meeting" | "Starte ein Meeting" |
 | Open something on the box and in the app (the QR code only on the box) | "Open the meetings", "Open the dictations", "Open the settings", "Show me the QR code", "Go to the start screen" | "Öffne die Meetings", "Öffne die Diktate", "Öffne die Einstellungen", "Zeig mir den QR-Code", "Geh zum Startbildschirm" |
 | Volume (also in the app on a Mac) and display of the box | "Louder", "Quieter", "Make the display brighter", "Make the display darker" | "Lauter", "Leiser", "Mach das Display heller", "Mach das Display dunkler" |
+| [Dictate](../client/README.md#dictations), to the computer used last or to the one you name | "Dictate Dear Anna, …", "Dictate to Windows: Dear Anna, …" | "Diktiere Liebe Anna, …", "Diktiere auf Windows: Liebe Anna, …" |
 | Change to [another server](#the-screens), on the box and in the app | "Connect me to the Mac", "Switch to the office" | "Verbinde mich mit dem Mac", "Wechsle zur Firma" |
 
 For another server say its name, the beginning of it, or where it is ("home", "work"). If it does not answer, you hear a *tock* and stay where you are. The server you are talking to learns the names of the others for this, not their addresses. Each of them has to know the command, so update them all, or the way back is only on the display.
@@ -107,7 +108,7 @@ the server in use and the settings. Press the left key to go back. [The app for 
 |---|---|---|
 | **Ask** | asks your agent | **Conversations:** what each was about. Tap one to read it, *Go on with it* continues it at once, also one you started on another device |
 | **Ask**, tapped again: **Kids** | [kids mode](server.md#kids-mode), whoever speaks: patient answers, no access to your files. Needs a model for it on the server | the conversations of the children |
-| **Dictate** | whatever you say becomes text, corrected, and is not answered | **Dictations** of the last 7 days from all your devices. Open one to insert it once more where the cursor is on your computer, or to delete it with two taps; the app for the computer can also copy it. With the app the text also appears [where the cursor is on your computer](../client/README.md#from-the-box); if "Enter" is your very last word, the key is pressed there after it |
+| **Dictate** | whatever you say becomes text, corrected, and is not answered | **Dictations** of the last 7 days from all your devices. Open one to insert it once more where the cursor is on your computer, or to delete it with two taps; the app for the computer can also copy it. With the app the text also appears [where the cursor is on your computer](../client/README.md#from-the-box), and with several computers a button beside the list chooses which one; if "Enter" is your very last word, the key is pressed there after it |
 | **Meeting** | the button [records a meeting](#meetings), the talk key still asks | **Recordings** |
 
 Swiping left and right changes the switch as well. It stays that way when the display goes dark and the box falls asleep. After 10 minutes without a word it is back at *Ask*, so that the key never does something unexpected hours later; the left key

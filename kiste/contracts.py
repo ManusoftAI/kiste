@@ -233,6 +233,8 @@ class Language(Protocol):
     FINISHED: str                  # the brain worked, but wrote nothing
     PASSED_ON: str                 # said something while the brain works: it has been told
     # ENTER, a pattern, may be missing: "Enter" as the last word of a dictation. The group `about` matches if it is only spoken about
+    # DICTATE_TO, a pattern, may be missing: the computer named right behind DICTATE, in the group `to`
+    DICTATE_ABSENT: str            # {name}, the computer that was named or chosen, cannot take it
     DICTATE_INSERTED: str          # dictated to the box: it stands where the cursor is on a computer
     DICTATE_KEPT: str              # nobody could insert it, it is in the list
     DICTATE_EMPTY: str             # "Dictate", and nothing behind it

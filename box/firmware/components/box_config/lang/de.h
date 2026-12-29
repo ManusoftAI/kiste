@@ -250,6 +250,8 @@
 {"Record", "Aufnehmen"},
 {"Conversations", "Gespräche"},
 {"Dictations", "Diktate"},
+{"Automatic", "Automatisch"},
+{"%s is not there,\nyour text stays in the list", "%s ist nicht da,\nText bleibt in der Liste"},
 {"Whatever you say becomes text,\nalso with the key", "Alles Gesagte wird Text,\nauch mit der Taste"},
 {"Answers everybody like a child", "Antwortet jedem wie einem Kind"},
 {"Writing it down …", "Wird aufgeschrieben …"},

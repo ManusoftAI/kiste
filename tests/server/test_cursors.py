@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from kiste import cursors
 from kiste.api import create_app
 from kiste.cursors import Cursors
-from kiste.lang import de
+from kiste.lang import de, en
 
 KEY = "11111111-2222-3333-4444-555555555555"
 
@@ -150,7 +150,7 @@ def test_the_calls_of_the_app(api, w):
     t.start()
     while not w.server.cursors.ready():
         time.sleep(0.005)
-    assert api.get("/api/box/cursor", params={"device": "box1"}).json() == {"name": "Mac"}
+    assert api.get("/api/box/cursor", params={"device": "box1"}).json()["name"] == "Mac"
     assert dictated(api, insert="1")["inserted"] == "mac"
     t.join()
     assert got == {"key": KEY, "text": "Hallo.", "enter": False, "again": 410}
@@ -166,6 +166,94 @@ def test_said_to_the_box_like_a_question(w, computer):
     assert w.server.texts.get(job["id"]) == "Hallo Anna." and not w.calls and not job.get("transcript")
     assert job["answer"] == (de.DICTATE_INSERTED if computer else de.DICTATE_KEPT) and "dictated" not in job
     assert not computer or mac.got == ["Hallo Anna."]
+
+
+# ------------------------------------------------------------------ the owner chooses the computer
+
+def test_the_chosen_one_gets_it_and_no_other():
+    seats = Cursors()
+    mac, windows = Computer(seats, "mac", idle=1), Computer(seats, "windows", idle=cursors.IDLE_MAX_S + 1)
+    seats.choose("box", "windows")
+    assert (seats.name("box"), seats.names("box"), seats.name("kitchen")) == ("windows", ["mac", "windows"], "mac")
+    assert seats.insert(KEY, "Hallo.", "box") == "windows" and not mac.got, "even if nobody has touched it for long"
+    windows.join()
+    time.sleep(cursors.BETWEEN_S + 0.05)
+    assert seats.insert("2", "Geheim.", "box") == "" and not mac.got and not seats.ready("box"), "it is gone: never on the other one"
+    seats.choose("box", "")
+    assert seats.insert("3", "Hallo.", "box") == "mac"
+
+
+def test_a_choice_stays_as_long_as_it_is_used(monkeypatch, tmp_path):
+    now = [1000.0]
+    monkeypatch.setattr(cursors.time, "time", lambda: now[0])
+    file = tmp_path / "cursors.json"
+    seats = Cursors(file)
+    seats.choose("box", "windows")
+    now[0] += cursors.CHOSEN_S - 1
+    seats.insert(KEY, "Hallo.", "box")
+    now[0] += cursors.CHOSEN_S - 1
+    assert Cursors(file).chosen("box") == "windows", "also after a restart of the server"
+    now[0] += 60
+    assert not seats.ready("box") and seats._chosen, "begun while it was still on the display"
+    assert seats.chosen("box") == "" and Cursors(file).chosen("box") == ""
+
+
+def test_an_unreadable_file_is_no_choice(tmp_path):
+    for text in ("", "[]", '{"box": 1}'):
+        (tmp_path / "c.json").write_text(text)
+        assert Cursors(tmp_path / "c.json").chosen("box") == ""
+
+
+def test_the_box_chooses(api, w):
+    w.heard = "Hallo."
+    mac, windows = Computer(w.server.cursors), Computer(w.server.cursors, "windows", idle=60)
+    both = {"names": ["Mac", "Windows"], "there": True}
+    assert api.get("/api/box/cursor", params={"device": "box1"}).json() == both | {"name": "Mac", "chosen": False}
+    assert api.post("/api/box/cursor", params={"device": "box1", "to": "Windows"}).json() == both | {"name": "Windows", "chosen": True}
+    assert dictated(api, insert="1")["inserted"] == "windows" and not mac.got
+    windows.join()
+    time.sleep(cursors.BETWEEN_S + 0.05)
+    assert api.get("/api/box/cursor", params={"device": "box1"}).json() == {"name": "Windows", "names": ["Mac"], "chosen": True, "there": False}
+    assert api.post(f"/api/dictations/{KEY}/insert", params={"device": "box1"}).json() == {"inserted": ""} and not mac.got
+
+
+@pytest.mark.parametrize("lang,said,to,text", [
+    (de, "Diktiere auf Windows: Hallo Anna.", "windows", "Hallo Anna."),
+    (de, "Kiste, diktiere an den Mac hallo Anna.", "mac", "Hallo Anna."),
+    (de, "Diktiere. Auf Windows. Hallo Anna.", "windows", "Hallo Anna."),
+    (de, "Diktiere auf dem Windows-Rechner, hallo Anna.", "windows", "Hallo Anna."),
+    (de, "Diktiere: Auf Windows läuft das.", "", "Auf Windows läuft das."),
+    (de, "Diktiere hallo Anna, auf Windows läuft das.", "", "Hallo Anna, auf Windows läuft das."),
+    (de, "Diktiere an Macarena.", "", "An Macarena."),
+    (en, "Dictate to my MacBook: dear Anna.", "mac", "Dear Anna."),
+    (en, "Dictate: On Windows this works.", "", "On Windows this works.")])
+def test_the_computer_is_said(w, monkeypatch, lang, said, to, text):
+    w.server.dictation.quick, w.heard = None, said
+    monkeypatch.setattr(w.server.pipeline, "lang", lang)
+    both = [Computer(w.server.cursors, "mac", idle=5), Computer(w.server.cursors, "windows", idle=60)]
+    w.server.cursors.choose("box1", "linux")
+    job = w.ask(source="box", can=4, device="box1")
+    assert w.server.texts.get(job["id"]) == text
+    assert {c.device: c.got for c in both} == {c.device: [text] if c.device == to else [] for c in both}
+    assert job["answer"] == (lang.DICTATE_INSERTED if to else lang.DICTATE_ABSENT.format(name="Linux"))
+    assert w.server.cursors.chosen("box1") == "linux", "what is said counts for this text only"
+
+
+def test_said_to_an_app_for_another_computer(w):
+    """The app on the Mac writes its own texts itself, the others go to where they belong."""
+    w.server.dictation.quick, w.heard = None, "Diktiere auf Windows: hallo Anna."
+    windows = Computer(w.server.cursors, "windows")
+    job = w.ask(source="desktop", inserts="1", device="mac")
+    assert job["answer"] == de.DICTATE_INSERTED and "dictated" not in job and windows.got == ["Hallo Anna."]
+    assert w.ask(source="desktop", inserts="1", device="windows")["dictated"]
+    windows.join()
+    time.sleep(cursors.BETWEEN_S + 0.05)
+    assert w.ask(source="desktop", inserts="1", device="mac")["answer"] == de.DICTATE_ABSENT.format(name="Windows")
+
+
+def test_a_computer_and_no_text(w):
+    w.heard = "Diktiere auf Windows."
+    assert w.ask(source="box", can=4)["answer"] == de.DICTATE_EMPTY
 
 
 def test_an_older_box_asks_as_always(w):

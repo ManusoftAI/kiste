@@ -22,6 +22,7 @@ from . import audio as sound
 from . import phone
 from . import commands, version
 from .commands import DO_FRESH_S
+from .cursors import shown
 from .jobs import is_done, now_iso
 from .server import Server
 
@@ -461,9 +462,17 @@ def create_app(server: Server) -> FastAPI:
 
     @app.get("/api/box/cursor", dependencies=protected)
     def box_cursor(device: str = "") -> dict:
-        """The computer that would get a dictation now, for the display. Empty: it only goes to the dictations."""
-        name = server.cursors.name(re.sub(r"[^\w-]", "", device)[:40])
-        return {"name": name[:1].upper() + name[1:20]}
+        """The computer that would get a dictation now, for the display. Empty: it only goes to the dictations.
+        `chosen`: it was chosen on this box and stays that, even while it is not `there`."""
+        device = re.sub(r"[^\w-]", "", device)[:40]
+        name, names = server.cursors.name(device), server.cursors.names(device)
+        return {"name": shown(name), "names": [shown(n) for n in names], "chosen": bool(server.cursors.chosen(device)), "there": name in names}
+
+    @app.post("/api/box/cursor", dependencies=protected)
+    def choose_cursor(device: str = "", to: str = "") -> dict:
+        """All dictations of this box go to that computer from now on. Empty: to the one used last."""
+        server.cursors.choose(re.sub(r"[^\w-]", "", device)[:40], re.sub(r"[^\w-]", "", to)[:20].lower())
+        return box_cursor(device)
 
     @app.post("/api/box/arrived", dependencies=protected)
     def box_arrived(device: str = "") -> dict:

@@ -14,6 +14,7 @@
 #include "usage_view.hpp"
 extern "C" {
 #include "voice_engine.h"
+#include "cursor_target.h"
 #include "box_power.h"
 #include "box_battery.h"
 #include "box_setup.h"
@@ -86,6 +87,10 @@ bool ve_about(char *title, size_t) { *title = 0; return false; }
 void ve_stay_back(void) {}
 static const char *target = "";
 bool ct_name(char *out, size_t n) { snprintf(out, n, "%s", target); return *out; }
+static int nexts, computers = 1;
+static bool chosen, away;
+void ct_target(ct_target_t *t) { *t = {}; ct_name(t->name, sizeof t->name); t->chosen = chosen; t->there = *target && !away; t->several = computers > 1; }
+void ct_next(void) { nexts++; chosen = true; target = "Windows"; }
 bool ve_command_waiting(void) { return false; }
 int cfg_tune(int) { return 20; }
 }
@@ -168,6 +173,21 @@ static bool touches(systems::phone::Phone &phone, apps::VoiceApp *voice)
     run_for(300);
     tap(240, 372);
     is("the list of the dictations", listed == UI_DICTATION);
+    computers = 2; target = "Mac"; listed = -1;
+    run_for(1200);
+    tap(330, 372);
+    is("several computers: the button beside the list chooses one", nexts == 1 && listed == -1 && !started);
+    phone.manager.active = nullptr;
+    run_for(300);
+    tap(110, 372);
+    is("and the list is still there", listed == UI_DICTATION && nexts == 1);
+    phone.manager.active = nullptr;
+    computers = 1; target = ""; chosen = false; listed = -1;
+    run_for(1200);
+    tap(330, 372);
+    is("only one: the list has the row for itself", listed == UI_DICTATION && nexts == 1);
+    phone.manager.active = nullptr;
+    run_for(300);
     tap(90, 86);
     is("the switch: ask", mode == VE_ASK);
     tap(90, 86);
@@ -233,8 +253,9 @@ static bool touches(systems::phone::Phone &phone, apps::VoiceApp *voice)
     run_for(300);
     idle("voice app, dimmed", true);
     ok &= still("touch", "idle");
-    resting = false;   // the touch switches the light on
     finger = {240, 208, true};
+    run_for(40);
+    resting = false;   // the touch switches the light on, so LVGL has read it before
     run_for(300);
     idle("finger still down", true);
     finger.down = false;
@@ -335,7 +356,13 @@ static int stills(systems::phone::Phone &phone, apps::VoiceApp *voice, int n, ch
                     target = "Mac";
                     run_for(1500);
                     ok &= still(t->id, "1goes");
-                    target = "";
+                    computers = 2;
+                    run_for(1500);
+                    ok &= still(t->id, "1several");
+                    target = "Windows"; chosen = away = true;
+                    run_for(1500);
+                    ok &= still(t->id, "1away");
+                    target = ""; chosen = away = false; computers = 1;
                     run_for(1500);
                 }
                 run_for(300);

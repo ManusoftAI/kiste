@@ -42,6 +42,13 @@ pub fn leaves_the_cursor(window: &tauri::WebviewWindow) {
     }
 }
 
+/// Windows does the rest until the mouse is let go.
+pub fn drag(window: &tauri::WebviewWindow, begins: bool) {
+    if !begins {
+        let _ = window.start_dragging();
+    }
+}
+
 /// While it is dragged, Windows shows a window that is not active only at its new place when the mouse is let go.
 unsafe extern "system" fn moves_at_once(window: HWND, message: u32, w: WPARAM, l: LPARAM, _: usize, _: usize) -> LRESULT {
     unsafe {

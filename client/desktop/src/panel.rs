@@ -8,6 +8,11 @@ mod other {
     pub fn take_the_keys() {}
     pub fn give_them_back() {}
     pub fn has_lost_them() {}
+    pub fn drag(window: &tauri::WebviewWindow, begins: bool) {
+        if !begins {
+            let _ = window.start_dragging();
+        }
+    }
 }
 
 #[cfg(not(any(target_os = "macos", windows)))]
@@ -26,7 +31,9 @@ pub use mac::*;
 mod mac {
     use objc2::runtime::{AnyClass, AnyObject};
     use objc2::{ClassType, MainThreadOnly, define_class, msg_send, sel};
-    use objc2_app_kit::{NSPanel, NSWindowStyleMask};
+    use objc2_app_kit::{NSEvent, NSPanel, NSWindowStyleMask};
+    use objc2_foundation::NSPoint;
+    use std::sync::Mutex;
     use std::sync::atomic::{AtomicBool, AtomicPtr, Ordering::Relaxed};
     use std::sync::mpsc::channel;
     use std::time::Duration;
@@ -35,6 +42,9 @@ mod mac {
     static WANTED: AtomicBool = AtomicBool::new(false);
     /// It lives as long as the app: closing only hides it.
     static WINDOW: AtomicPtr<AnyObject> = AtomicPtr::new(std::ptr::null_mut());
+
+    /// Where in the window the mouse has taken hold of it.
+    static GRIP: Mutex<(f64, f64)> = Mutex::new((0.0, 0.0));
 
     fn may_have_the_keys() -> bool {
         WANTED.load(Relaxed) || crate::paste::we_are_in_front()
@@ -58,6 +68,22 @@ mod mac {
             }
         }
     );
+
+    /// On the main thread. By hand: the system drags a window only for the program in front, and a click on this one does not bring it there.
+    pub fn drag(_: &tauri::WebviewWindow, begins: bool) {
+        let window = WINDOW.load(Relaxed);
+        if window.is_null() {
+            return;
+        }
+        let panel = unsafe { &*window.cast::<Panel>() };
+        let (mouse, mut grip) = (NSEvent::mouseLocation(), GRIP.lock().unwrap_or_else(|e| e.into_inner()));
+        if begins {
+            let at = panel.frame().origin;
+            *grip = (mouse.x - at.x, mouse.y - at.y);
+        } else {
+            panel.setFrameOrigin(NSPoint::new(mouse.x - grip.0, mouse.y - grip.1));
+        }
+    }
 
     pub fn take_the_keys() {
         WANTED.store(true, Relaxed);

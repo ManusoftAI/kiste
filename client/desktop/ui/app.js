@@ -521,6 +521,29 @@ $("quota").onclick = () => {
   quota();
 };
 
+// ---------------------------------------------------------------- the window
+
+// It can be taken wherever nothing else is: at its upper edge always, below only while a click there means nothing
+const GRIPS = ["drag", "talk", "state", "hint", "time", "loud"];
+let grip = null;
+
+addEventListener("pointerdown", e => {
+  const bar = e.target.id === "drag" || (e.target.closest("header") && !e.target.closest("button"));
+  if (e.button || !(bar || (GRIPS.includes(e.target.id) && !["listening", "thinking"].includes(view.state)))) return;
+  grip = {x: e.clientX, y: e.clientY, moves: false};
+  e.target.setPointerCapture(e.pointerId);
+  invoke("drag", {begins: true});
+});
+addEventListener("pointermove", e => {
+  if (!grip) return;
+  if (!e.buttons) { grip = null; return; }   // let go where nobody told us
+  if (!grip.moves && Math.hypot(e.clientX - grip.x, e.clientY - grip.y) < 6) return;   // a click with an unsteady hand
+  if (grip.moves && !mac) return;            // Windows moves it by itself from the first time on
+  grip.moves = true;
+  invoke("drag", {begins: false});
+});
+for (const what of ["pointerup", "pointercancel", "blur"]) addEventListener(what, () => { grip = null; });
+
 // ---------------------------------------------------------------- start
 
 document.documentElement.classList.toggle("mac", mac);

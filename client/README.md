@@ -61,7 +61,7 @@ The switch at the top says what becomes of your words: **Ask** gets an answer, *
 A click on **Ask** while it is chosen shows the other way to ask: **Kids**, the [kids mode](../docs/server.md#kids-mode), whoever speaks. The button below leads to what was before: conversations, dictations, recordings, and what was asked in the kids mode. An older conversation shows what it was about; it can be read again, and
 **Go on with it** makes the next question belong to it, on the box too. Dictation and the kids mode end when the window is closed.
 
-A click into the window leaves the cursor in the program you are writing in. The window takes the keyboard only for the fields in the settings, or if you open the Kiste itself
+Move the window by its upper edge or by any free place in it. A click into the window leaves the cursor in the program you are writing in. The window takes the keyboard only for the fields in the settings, or if you open the Kiste itself
 through its symbol. To copy a part of an answer, select it and click it with the right button.
 
 ### By voice
@@ -82,8 +82,8 @@ While the box is switched to **Dictate** it shows the computer the text goes to,
 
 - Only your voice does that, as long as the server [checks voices](../docs/server.md#whose-voice).
 - Nothing is written while the screen is locked, the cursor is in a field for a password, or nobody has touched the computer for 30 minutes, and never what the box recorded without a network and sent later.
-- With several computers it is the one you used last. To choose another one, tap the button beside **Dictations** on the box, it is there as soon as two computers wait: *Automatic*, then each
-  of them. A chosen one gets every text, also after 30 minutes without a touch; if it is not there, the text stays with the dictations and never goes to another. After 30 minutes without a dictation it is *Automatic* again.
+- With several computers it is the one you used last. The box shows it beside **Dictations**. As soon as two computers wait this is a button: *Auto* is the one used last, then comes each
+  of them. A chosen one gets every text, also after 30 minutes without a touch; if it is not there, the text stays with the dictations and never goes to another. After 30 minutes without a dictation it is *Auto* again.
 - For one text only, say it: "Dictate to Windows: Dear Anna, …", also to the app on another computer. It works with "Mac", "Windows" and "Linux", two Macs cannot be told apart yet.
 - If you control one computer from another, over remote desktop or in a browser, both count as used: choose the one with the cursor.
 

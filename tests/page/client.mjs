@@ -66,7 +66,7 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
       .map(e => e.textContent)), [], `${lang} ${name}: too long`);
     await shot(name);
   };
-  const calls = async () => (await p.evaluate(() => calls.splice(0).filter(([n]) => n !== "meetings" && !["dictations", "conversations", "conversation"].includes(n)))).map(([n, x]) => n + (x ? " " + JSON.stringify(x) : ""));
+  const calls = async () => (await p.evaluate(() => calls.splice(0).filter(([n]) => n !== "meetings" && !["dictations", "conversations", "conversation", "drag"].includes(n)))).map(([n, x]) => n + (x ? " " + JSON.stringify(x) : ""));
   const title = () => p.textContent("#title"), tile = i => p.click(`.tile >> nth=${i}`), row = i => p.click(`.item >> nth=${i}`);
 
   assert.deepEqual(await p.evaluate(() => { const keys = o => Object.entries(o).flatMap(([k, v]) => typeof v === "object" ? keys(v).map(x => k + "." + x) : k).sort(); return keys(TEXTS.de).filter(k => !keys(TEXTS.en).includes(k)).concat(keys(TEXTS.en).filter(k => !keys(TEXTS.de).includes(k))); }), []);
@@ -74,6 +74,18 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
     await p.evaluate(v => tell(v), {...base, ...v});
     await fits("0" + name);
   }
+  await p.evaluate(v => tell(v), base);
+
+  // The window can be taken at its upper edge and wherever nothing else is, but not by the buttons, nor where a click ends a recording
+  const drags = async (x, y, state = "ready", far = 30) => {
+    await p.evaluate(v => { tell(v); calls.length = 0; }, {...base, state});
+    await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + far, y, {steps: 3}); await p.mouse.up(); await p.mouse.move(x, y + 40);
+    return p.evaluate(() => calls.splice(0).filter(([n]) => n === "drag").map(([, x]) => x.begins));
+  };
+  for (const [x, y] of [[150, 20], [20, 240], [450, 330]]) assert.deepEqual(await drags(x, y), [true, false, false, false], `at ${x}, ${y}`);
+  assert.deepEqual(await drags(150, 20, "listening"), [true, false, false, false]);
+  assert.deepEqual([await drags(240, 190), await drags(20, 240, "listening"), await drags(450, 20)], [[], [], []]);
+  assert.deepEqual(await drags(20, 240, "ready", 3), [true], "an unsteady hand");
   await p.evaluate(v => tell(v), base);
 
   // The key: ball, wave, space bar
@@ -299,6 +311,9 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
   await f.click("#minimise"); await f.click("#open");
   if (SHOT) await f.screenshot({path: `${SHOT}/${lang}-9windows-settings.png`});
   assert(await f.evaluate(() => $("title").getBoundingClientRect().right <= $("frame").getBoundingClientRect().left && $("title").scrollWidth <= $("title").clientWidth), "the title has room");
+  const dragged = () => f.evaluate(() => calls.filter(c => c[0] === "drag").length);
+  await f.mouse.move(200, 25); await f.mouse.down(); await f.mouse.move(260, 60, {steps: 5}); await f.mouse.up();
+  assert.equal(await dragged(), 2, "Windows moves it by itself, once it is told to; also in the settings");
   await f.click("#shut");
   assert.deepEqual(await f.evaluate(() => calls.filter(c => c[0] === "frame").map(c => c[1])), ["minimise", "close"]);
   await f.click("#back");

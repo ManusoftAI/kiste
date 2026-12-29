@@ -331,6 +331,12 @@ fn frame(what: &str, window: tauri::WebviewWindow) -> tauri::Result<()> {
     if what == "close" { window.close() } else { window.minimize() }
 }
 
+/// The mouse has taken hold of the window, or moves it. Not async: this has to be the main thread.
+#[tauri::command]
+fn drag(begins: bool, window: tauri::WebviewWindow) {
+    panel::drag(&window, begins);
+}
+
 #[tauri::command]
 fn remove_server(at: usize, app: State<App>) {
     let mut settings = lock(&app.settings);
@@ -539,7 +545,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
-            install, frame, act, about, dictates, kids, insert, called, dictations, forget_dictation, conversations, conversation, go_on, typing, copy, meeting, record, meetings, view, page, servers, set_server, use_server, remove_server, reachable, server_version, usage, on_top, choose, autostart, shortcut, correct, from_box, menu
+            install, frame, drag, act, about, dictates, kids, insert, called, dictations, forget_dictation, conversations, conversation, go_on, typing, copy, meeting, record, meetings, view, page, servers, set_server, use_server, remove_server, reachable, server_version, usage, on_top, choose, autostart, shortcut, correct, from_box, menu
         ])
         .setup(setup)
         .on_window_event(|window, event| {

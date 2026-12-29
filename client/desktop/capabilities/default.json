@@ -1,1 +1,1 @@
-{ "identifier": "default", "description": "The window hears what the engine says", "windows": ["main"], "permissions": ["core:event:default", "core:window:allow-start-dragging"] }
+{ "identifier": "default", "description": "The window hears what the engine says", "windows": ["main"], "permissions": ["core:event:default"] }

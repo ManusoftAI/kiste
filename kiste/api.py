@@ -451,6 +451,12 @@ def create_app(server: Server) -> FastAPI:
             raise HTTPException(404, "no firmware built")
         return FileResponse(path, media_type="application/octet-stream")
 
+    @app.get("/api/box/cursor", dependencies=protected)
+    def box_cursor(device: str = "") -> dict:
+        """The computer that would get a dictation now, for the display. Empty: it only goes to the dictations."""
+        name = server.cursors.name(re.sub(r"[^\w-]", "", device)[:40])
+        return {"name": name[:1].upper() + name[1:20]}
+
     @app.post("/api/box/arrived", dependencies=protected)
     def box_arrived(device: str = "") -> dict:
         """The box has sent what was waiting on it: how many recordings are being worked on, and for how long."""

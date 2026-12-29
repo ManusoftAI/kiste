@@ -21,6 +21,7 @@
 #include <initializer_list>
 #include "box_battery.h"
 #include "voice_engine.h"
+#include "cursor_target.h"
 #include "VoiceApp.hpp"
 #include "idle_view.h"
 #include "tiles_view.h"
@@ -460,7 +461,11 @@ static void update_hint(void)
     const char *does = s_look == UI_DICTATION ? tr("Whatever you say becomes text,\nalso with the key")
                        : s_look == UI_MEETING ? tr("Records until you stop it,\nalso without Wi-Fi")
                        : s_look == UI_KIDS ? tr("Answers everybody like a child") : tr("Hold the key to talk\nor press it shortly");
-    char line[192];
+    char line[192], target[24], goes[64];
+    if (s_look == UI_DICTATION && ct_name(target, sizeof(target))) {
+        snprintf(goes, sizeof(goes), tr("Your text goes to: %s"), target);
+        does = goes;
+    }
     const bool news = s_wait[0] || s_with[0];
     if (news) snprintf(line, sizeof(line), "%s%s%s", s_wait, s_wait[0] && s_with[0] ? "\n" : "", s_with);
     else snprintf(line, sizeof(line), "%s", does);

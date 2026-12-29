@@ -77,6 +77,13 @@ def test_between_two_calls_it_is_still_there():
     assert seats.insert(KEY, "Hallo.", "box") == "mac"
 
 
+def test_which_one_is_shown():
+    seats = Cursors()
+    assert seats.name("box") == ""
+    Computer(seats, "old", idle=500), Computer(seats, "mac", idle=3)
+    assert seats.name("box") == "mac"
+
+
 # ------------------------------------------------------------------ the server around it
 
 @pytest.fixture
@@ -118,6 +125,7 @@ def test_the_calls_of_the_app(api, w):
     t.start()
     while not w.server.cursors.ready():
         time.sleep(0.005)
+    assert api.get("/api/box/cursor", params={"device": "box1"}).json() == {"name": "Mac"}
     assert dictated(api, insert="1")["inserted"] == "mac"
     t.join()
     assert got == {"key": KEY, "text": "Hallo.", "again": 410}

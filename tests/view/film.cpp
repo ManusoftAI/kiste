@@ -84,6 +84,8 @@ bool ve_stranger(void) { return false; }
 void ve_talk_about(const char *, const char *) {}
 bool ve_about(char *title, size_t) { *title = 0; return false; }
 void ve_stay_back(void) {}
+static const char *target = "";
+bool ct_name(char *out, size_t n) { snprintf(out, n, "%s", target); return *out; }
 bool ve_command_waiting(void) { return false; }
 int cfg_tune(int) { return 20; }
 }
@@ -262,6 +264,13 @@ static int stills(systems::phone::Phone &phone, apps::VoiceApp *voice, int n, ch
             for (auto &o : others) {
                 apps::start_screen_pick(o.look);
                 if (o.look == UI_ASK) modes_choose(true);
+                if (o.look == UI_DICTATION) {
+                    target = "Mac";
+                    run_for(1500);
+                    ok &= still(t->id, "1goes");
+                    target = "";
+                    run_for(1500);
+                }
                 run_for(300);
                 ok &= still(t->id, o.look == UI_ASK ? "1ways" : o.name);
             }
@@ -295,6 +304,7 @@ static int stills(systems::phone::Phone &phone, apps::VoiceApp *voice, int n, ch
             static const struct { ve_mode_t mode; const char *name; } others[] = {{VE_KIDS, "9kids"}, {VE_DICTATE, "9dictate"}};
             for (auto &o : others) {
                 now_st = {}; now_st.seq = 100 + o.mode; mode = now_st.mode = o.mode; now_st.level = 75; now_st.rec_ms = 3000;
+                target = o.mode == VE_DICTATE ? "Mac" : "";
                 look(o.name, VE_RECORDING, "", "");
             }
             now_st.level = 0; now_st.inserted = true;

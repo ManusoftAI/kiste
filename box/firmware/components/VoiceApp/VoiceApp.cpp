@@ -20,6 +20,7 @@
 #include "esp_lib_utils.h"
 #include "VoiceApp.hpp"
 #include "voice_engine.h"
+#include "cursor_target.h"
 #include "box_power.h"
 #include "box_setup.h"
 #include "box_config.h"
@@ -344,6 +345,15 @@ void VoiceApp::refresh(bool force)
     portEXIT_CRITICAL(&s_key_lock);
     ui_wave_level(_wave, recording ? st.level : 0);
     ui_wave_level(_bar_wave, ve_play_level());
+    static char target[24];   // the computer the text goes to, "" = only to the list
+    char goes[sizeof(target)] = "";
+    // Not for a text that has stayed in the list, or a recording that still waits on the card
+    const bool leaves = st.state == VE_DONE ? st.inserted : st.state != VE_ERROR && st.state != VE_SAVED;
+    if (leaves && (st.state == VE_IDLE ? ve_get_mode() : st.mode) == VE_DICTATE) ct_name(goes, sizeof(goes));
+    if (strcmp(goes, target) != 0) {
+        strcpy(target, goes);
+        force = true;
+    }
     if (!force && st.seq == _seen_seq && !(recording && key.state == KEY_PRESSED)) {
         return;
     }
@@ -410,6 +420,10 @@ void VoiceApp::refresh(bool force)
     const bool topic = ve_about(about, sizeof(about) - 8);
     if (topic && st.state == VE_DONE && !st.late) hint = tr("Press the key to go on, left key: back");
     if (!topic && mode != VE_ASK) strlcpy(about, mode == VE_KIDS ? tr("Kids") : tr("Dictate"), sizeof(about));
+    if (!topic && mode == VE_DICTATE && target[0]) {
+        strlcat(about, "  " LV_SYMBOL_RIGHT "  ", sizeof(about));
+        strlcat(about, target, sizeof(about));
+    }
     const bool title = topic || mode != VE_ASK;
     const char *where = place == PLACE_HOME || !cfg_server()->url[0] ? "" : ui_place_symbol(place);
     if (title && where[0]) {

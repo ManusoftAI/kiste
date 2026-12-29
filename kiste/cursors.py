@@ -74,6 +74,14 @@ class Cursors:
         with self._changed:
             return self._best(sender) is not None or self._comes_back(sender)
 
+    def name(self, sender: str = "") -> str:
+        """Of the computer a text would go to now, to be shown."""
+        with self._changed:
+            if seat := self._best(sender):
+                return seat.device
+            left = [(at, device) for device, at in self._left.items() if device != sender and time.monotonic() - at < BETWEEN_S]
+            return max(left)[1] if left else ""
+
     def insert(self, key: str, text: str, sender: str = "") -> str:
         """The name of the computer that has it now, empty if there was none."""
         with self._changed:

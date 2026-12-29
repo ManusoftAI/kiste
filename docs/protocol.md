@@ -43,6 +43,8 @@ is not stored, the text for some days. After a broken connection just send it ag
 With `insert=1` the device has no cursor of its own, like the box, and the text goes to a computer that waits for it. `inserted` in the answer is the name of that computer,
 or empty: there was none, or another voice was speaking. Leave `insert` out for what was recorded long ago.
 
+**`GET /api/box/cursor?device=<name>`** answers `{"name": "Mac"}`: that computer would get the text now. Empty if there is none. For the display, before somebody speaks.
+
 **`GET /api/cursor?device=<name>&idle=<seconds>&wait=<seconds>`** is that computer: it waits up to `wait` seconds (at most 55) for such a text and answers `{"id": "…"}`, empty if there was none, then
 it asks again. `idle` says how long nobody has touched it: the one used last gets the text, and none that was not used for 30 minutes. **`POST /api/cursor/{key}`** fetches the text, `{"text": "…"}`,
 within 3 seconds and only once, otherwise 410: a computer that was asleep must not write it later. **`POST /api/cursor/{key}/done?ok=<0 or 1>`** says whether it is written.

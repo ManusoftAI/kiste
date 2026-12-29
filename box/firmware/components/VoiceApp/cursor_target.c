@@ -37,8 +37,9 @@ static uint32_t s_wish;           // counts them: another tap while the server i
 static int ask(const char *to, seen_t *out)
 {
     char url[240], auth[160], body[384], name[sizeof(out->t.name)] = "";
-    for (const char *c = to ? to : ""; *c; c++) {   // the server gives only names that need no encoding, but it is not ours to trust
-        if (isalnum((unsigned char)*c) || *c == '-' || *c == '_') strncat(name, c, 1);
+    size_t len = 0;
+    for (const char *c = to ? to : ""; *c && len < sizeof(name) - 1; c++) {   // the server gives only names that need no encoding, but it is not ours to trust
+        if (isalnum((unsigned char)*c) || *c == '-' || *c == '_') name[len++] = *c;
     }
     snprintf(url, sizeof(url), "%s/api/box/cursor?device=%s%s%s", box_server_url(), box_device(), to ? "&to=" : "", name);
     snprintf(auth, sizeof(auth), "Bearer %s", box_token());

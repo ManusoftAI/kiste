@@ -23,7 +23,7 @@ typedef int esp_err_t;
 #define BIT3 BIT(3)
 #define BIT4 BIT(4)
 #define BIT5 BIT(5)
-#define RTC_DATA_ATTR
+#define RTC_DATA_ATTR __attribute__((section("rtc_data")))   // sim_boot carries it over a deep sleep, and only over that
 #define EXT_RAM_NOINIT_ATTR
 void sim_log(char lvl, const char *tag, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
 typedef enum { ESP_LOG_ERROR = 1 } esp_log_level_t;

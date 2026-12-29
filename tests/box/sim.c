@@ -625,15 +625,21 @@ void sim_run(double s)
     if (!setjmp(s_out)) s_engine(NULL);
     s_running = false;
 }
+extern char __start_rtc_data[] __attribute__((weak)), __stop_rtc_data[] __attribute__((weak));   // the linker knows them
 void sim_boot(void (*script)(void), bool deepsleep)
 {
+    static char *rtc;
+    const size_t n = __stop_rtc_data - __start_rtc_data;
+    if (n && !rtc) rtc = mmap(NULL, n, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
     fflush(stdout);
     pid_t p = fork();
     if (p == 0) {
         s_boot = S->now;
         s_deepsleep = deepsleep;
         srand((unsigned)(S->now / 1000) + 7);
+        if (n && deepsleep) memcpy(__start_rtc_data, rtc, n);
         script();
+        if (n) memcpy(rtc, __start_rtc_data, n);
         fflush(stdout);
         _exit(0);
     }

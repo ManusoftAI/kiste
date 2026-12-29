@@ -180,6 +180,8 @@ static void forget_shown(void)   // under s_lock
     s_st.seq++;
 }
 
+static void keep(void);
+
 void ve_talk_about(const char *about, const char *title)
 {
     xSemaphoreTake(s_lock, portMAX_DELAY);
@@ -187,6 +189,7 @@ void ve_talk_about(const char *about, const char *title)
     strlcpy(s_about, about ? about : "", sizeof(s_about));
     strlcpy(s_about_title, title ? title : "", sizeof(s_about_title));
     s_about_at = esp_timer_get_time();
+    keep();
     s_st.seq++;
     xSemaphoreGive(s_lock);
 }
@@ -225,6 +228,33 @@ static ve_mode_t mode_now(void)   // under s_lock
     return s_ve_mode;
 }
 
+// Both last ten minutes, but on battery the box falls into deep sleep after two. The key wakes it and records in the dark:
+// without this, what was meant as a dictation went off as a question.
+static RTC_DATA_ATTR struct {
+    time_t at;   // 0 = nothing
+    ve_mode_t mode;
+    char about[sizeof(s_about)], title[sizeof(s_about_title)];
+} s_kept;
+
+static void keep(void)   // under s_lock
+{
+    s_kept.at = time(NULL);
+    s_kept.mode = mode_now();
+    strlcpy(s_kept.about, about_now() ? s_about : "", sizeof(s_kept.about));
+    strlcpy(s_kept.title, s_about_title, sizeof(s_kept.title));
+}
+
+static void go_on_after_sleep(void)   // before anybody else is there
+{
+    const time_t gone = time(NULL) - s_kept.at;   // this clock runs on during deep sleep, the timer does not
+    if (!s_kept.at || gone < 0 || gone * 1000000LL > ABOUT_US) return;
+    s_ve_mode = s_kept.mode;
+    strlcpy(s_about, s_kept.about, sizeof(s_about));
+    strlcpy(s_about_title, s_kept.title, sizeof(s_about_title));
+    s_about_at = s_ve_mode_at = esp_timer_get_time() - gone * 1000000LL;
+    if (s_ve_mode != VE_ASK || s_about[0]) ESP_LOGI(TAG, "goes on as before the sleep: mode %d%s", s_ve_mode, s_about[0] ? ", with a topic" : "");
+}
+
 void ve_set_mode(ve_mode_t mode)
 {
     xSemaphoreTake(s_lock, portMAX_DELAY);
@@ -234,6 +264,7 @@ void ve_set_mode(ve_mode_t mode)
         s_st.seq++;
     }
     s_ve_mode_at = esp_timer_get_time();
+    keep();
     xSemaphoreGive(s_lock);
 }
 
@@ -253,6 +284,7 @@ static void st_set(ve_state_t state)
     s_st.state = state;
     s_st.seq++;
     s_about_at = s_ve_mode_at = esp_timer_get_time();
+    keep();
     xSemaphoreGive(s_lock);
 }
 
@@ -263,6 +295,7 @@ static void st_error(const char *msg)
     s_st.state = VE_ERROR;
     s_st.seq++;
     s_about_at = s_ve_mode_at = esp_timer_get_time();
+    keep();
     xSemaphoreGive(s_lock);
     ESP_LOGW(TAG, "%s", msg);
 }
@@ -3116,6 +3149,7 @@ void ve_init(void)
     s_ev = xEventGroupCreate();
     esp_log_level_set("HTTP_CLIENT", ESP_LOG_ERROR);   // otherwise reports every short wait as "timed out"
     s_lock = xSemaphoreCreateMutex();
+    go_on_after_sleep();
     s_pcm = heap_caps_malloc((size_t)RQ_RATE * MAX_REC_S * sizeof(int16_t), MALLOC_CAP_SPIRAM);
     s_text = heap_caps_calloc(1, sizeof(s_st.answer), MALLOC_CAP_SPIRAM);
     nvs_handle_t h;

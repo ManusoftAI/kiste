@@ -2044,6 +2044,44 @@ STORY(mode_ends_by_itself)   // ten minutes after the last word
     sim_run(1240);
     CHECK(S->texts == 1 && S->jobs_n == 1, "%d texts, %d questions", S->texts, S->jobs_n);
 }
+static void asleep_after(void (*first)(void), int64_t gone_s, void (*then)(void), bool deepsleep)
+{
+    sim_boot(first, false);
+    S->now += gone_s * 1000000;
+    sim_boot(then, deepsleep);
+}
+static void left_in(ve_mode_t mode) { boot(); sim_at(9, mode == VE_KIDS ? to_kids : to_dictation); sim_run(130); }
+static void left_in_dictation(void) { left_in(VE_DICTATE); }
+static void left_in_kids(void) { left_in(VE_KIDS); }
+static void left_with_a_topic(void) { boot(); ve_talk_about("meetings:abc", "Budget"); sim_run(130); }
+static void woken_and_spoken(void) { boot(); speak(1, 3); sim_run(60); if (s_fail) _exit(1); }
+static void woken_much_later(void) { boot(); sim_at(2, check_dictation); speak(3, 3); sim_at(700, check_ask); sim_run(710); if (s_fail) _exit(1); }
+static void mode_survives_deep_sleep(void)   // it went to sleep after two minutes, and the dictation became a question
+{
+    asleep_after(left_in_dictation, 60, woken_and_spoken, true);
+    CHECK(S->texts == 1 && !S->jobs_n, "%d texts, %d questions", S->texts, S->jobs_n);
+}
+static void kids_mode_survives_deep_sleep(void)
+{
+    asleep_after(left_in_kids, 60, woken_and_spoken, true);
+    CHECK(S->jobs_n == 1 && S->jobs[0].kids, "%d questions", S->jobs_n);
+}
+static void topic_survives_deep_sleep(void)
+{
+    asleep_after(left_with_a_topic, 60, woken_and_spoken, true);
+    CHECK(S->jobs_n == 1 && !strcmp(S->jobs[0].about, "meetings:abc"), "%d questions, about %s", S->jobs_n, S->jobs[0].about);
+}
+static void mode_ends_during_deep_sleep(void)   // ten minutes are ten minutes, asleep or not
+{
+    asleep_after(left_in_dictation, 500, woken_and_spoken, true);
+    CHECK(!S->texts && S->jobs_n == 1, "%d texts, %d questions", S->texts, S->jobs_n);
+}
+static void mode_counts_on_after_deep_sleep(void) { asleep_after(left_in_dictation, 300, woken_much_later, true); CHECK(S->texts == 1, "%d texts", S->texts); }
+static void mode_ends_with_a_real_start(void)
+{
+    asleep_after(left_in_dictation, 5, woken_and_spoken, false);
+    CHECK(!S->texts && S->jobs_n == 1, "%d texts, %d questions", S->texts, S->jobs_n);
+}
 static void check_writing(void) { CHECK(s_st.state == VE_THINKING && s_st.mode == VE_DICTATE, "state %d", s_st.state); }
 DECL(dictation);
 STORY(dictation)   // the text is shown, nothing is read out, and it is no question
@@ -2131,7 +2169,8 @@ int main(int argc, char **argv)
 {
 #define T(n) {#n, n}
     static const struct { const char *name; void (*fn)(void); } tests[] = {
-        T(kids_mode_whoever_speaks), T(kids_mode_unknown_to_the_server), T(mode_ends_by_itself), T(dictation), T(dictation_into_the_computer), T(dictation_nothing_said), T(dictation_without_wifi),
+        T(kids_mode_whoever_speaks), T(kids_mode_unknown_to_the_server), T(mode_ends_by_itself), T(mode_survives_deep_sleep), T(kids_mode_survives_deep_sleep), T(topic_survives_deep_sleep), T(mode_ends_during_deep_sleep),
+        T(mode_counts_on_after_deep_sleep), T(mode_ends_with_a_real_start), T(dictation), T(dictation_into_the_computer), T(dictation_nothing_said), T(dictation_without_wifi),
         T(dictation_does_not_hold_up_the_key), T(dictation_while_an_answer_is_awaited), T(topic_wins_over_the_mode),
         T(question), T(too_short), T(too_short_keeps_waiting_ones), T(answer_lost_same_id), T(waiting_then_second_question),
         T(reading_interrupted), T(key_works_at_once_while_waiting),

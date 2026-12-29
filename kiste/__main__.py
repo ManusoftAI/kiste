@@ -21,11 +21,14 @@ from __future__ import annotations
 
 import importlib
 import os
+import subprocess
 import sys
+from pathlib import Path
 
 from .service import certificates
-from .settings import ROOT, read_env
+from .settings import ROOT, WINDOWS, read_env
 
+GIT = Path(os.environ.get("LOCALAPPDATA", "")) / "Kiste/git/cmd"   # install.ps1 puts it there if there is none
 COMMANDS = {"setup": "setup", "ask": "client", "box": "usb", "phone": "phone", "app": "app", "doctor": "doctor", "logs": "service", "update": "update", "version": "version",
             "restart": "restart", "check": "check", "do": "do", "serve": "serve", "uninstall": "service"}
 
@@ -37,6 +40,10 @@ def main() -> int:
         print(__doc__.strip())
         return 0 if name in ("", "help", "-h", "--help") else 2
     os.chdir(ROOT)
+    if WINDOWS:
+        if not sys.flags.utf8_mode:   # files, pipes and other programs: otherwise everything has the letters of the country
+            return subprocess.run([sys.executable, "-X", "utf8", "-m", "kiste", *sys.argv[1:]], env={**os.environ, "PYTHONUTF8": "1"}).returncode
+        os.environ["PATH"] += os.pathsep + str(GIT)
     for key, value in (certificates() | read_env(ROOT / ".env")).items():
         os.environ.setdefault(key, value)
     module = importlib.import_module(f".{COMMANDS[name]}", __package__)

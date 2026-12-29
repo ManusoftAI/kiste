@@ -49,6 +49,19 @@ def wav_to_m4a(srcs: list[Path], dst: Path) -> None:
     tmp.replace(dst)  # parts are polled while being written: never serve a half-written file
 
 
+def m4a_to_wav(src: Path, dst: Path) -> None:
+    """For a computer that only plays that."""
+    import av
+    import wave
+    with av.open(str(src)) as inp, wave.open(str(dst), "wb") as out:
+        ins = inp.streams.audio[0]
+        out.setparams((1, 2, ins.rate, 0, "NONE", None))
+        resampler = av.AudioResampler(format="s16", layout="mono", rate=ins.rate)
+        for frame in (*inp.decode(ins), None):
+            for f in resampler.resample(frame):
+                out.writeframes(f.to_ndarray().tobytes())
+
+
 def wav_to_mp3(src: Path, dst: Path, kbps: int = 40) -> Path:
     """Part of an answer for the box: MP3 mono is ~12x smaller than WAV (matters with weak Wi-Fi)."""
     import av

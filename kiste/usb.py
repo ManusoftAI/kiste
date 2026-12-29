@@ -23,9 +23,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
-import termios
 import time
-import tty
 import urllib.error
 import urllib.request
 from datetime import datetime
@@ -36,11 +34,12 @@ from urllib.parse import urlsplit
 from . import registry
 from .agent_setup import program
 from .client import Client, _direct
-from .settings import ROOT, Settings
+from .settings import ROOT, WINDOWS, Settings
 from .setup import address
 from .terminal import Ask, Stop, busy, say, talking
 
 RELEASE = "https://github.com/ManusoftAI/kiste/releases/latest/download/kiste-firmware.tar.gz"
+ESPRESSIF = 0x303A   # makes the chip in the box
 SETUP_MARK = b"KISTE SETUP\n"   # box_setup.c looks for it at the start and opens the setup
 MARK_AT = "0x110000"             # partition "model", which nobody uses
 STORED = (0x9000, 0x104000)      # start and size of the partitions "nvsfactory" and "nvs": all settings
@@ -96,7 +95,15 @@ def flash_folder(settings: Settings) -> Path:
     raise Stop("There is no firmware to download. Build it, that needs Docker: box/build.sh")
 
 
+if not WINDOWS:
+    import termios
+    import tty
+
+
 def ports() -> list[str]:
+    if WINDOWS:
+        from serial.tools.list_ports import comports
+        return sorted(p.device for p in comports() if p.vid == ESPRESSIF)
     return sorted(glob.glob("/dev/cu.usbmodem*") + glob.glob("/dev/ttyACM*"))
 
 
@@ -110,7 +117,7 @@ def find_port(seconds: float = 120) -> str:
                 time.sleep(1)
     if not found:
         raise Stop("No box found on USB. Try again: kiste box")
-    if not os.access(found[0], os.R_OK | os.W_OK):
+    if not WINDOWS and not os.access(found[0], os.R_OK | os.W_OK):
         raise Stop(f"You may not use {found[0]}. Run this and log in again:  sudo usermod -aG dialout $USER")
     return found[0]
 
@@ -118,7 +125,7 @@ def find_port(seconds: float = 120) -> str:
 def esptool(port: str, *args: str, folder: Path | None = None) -> None:
     uvx = program("uvx")   # a new terminal does not always find it
     if not uvx:
-        raise Stop("uv is missing. ./install.sh gets it")
+        raise Stop("uv is missing. ./install.sh gets it, on Windows install.ps1")
     subprocess.run([uvx, "esptool", "--chip", "esp32s3", "--port", port, *args], cwd=folder, check=True)
 
 
@@ -171,36 +178,71 @@ def restore(ask: Ask, port: str, copy: Path) -> int:
 
 # ------------------------------------------------------------------ settings
 
-class Box:
-    """The setup of the box over USB: one line of JSON each way, marked, because its log comes the same way."""
+class Line:
+    """The bytes to the box and back."""
 
     def __init__(self, port: str):
-        self.port, self.fd, self._rest = port, -1, b""
-
-    def close(self) -> None:
-        if self.fd >= 0:
-            os.close(self.fd)
-        self.fd, self._rest = -1, b""
-
-    def _open(self) -> None:
-        self.fd = os.open(self.port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+        self.fd = os.open(port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
         tty.setraw(self.fd)
         mode = termios.tcgetattr(self.fd)
         mode[2] = mode[2] & ~termios.HUPCL | termios.CLOCAL   # closing must not restart the box
         termios.tcsetattr(self.fd, termios.TCSANOW, mode)
 
+    def write(self, data: bytes) -> None:
+        os.write(self.fd, data)
+
+    def read(self, seconds: float) -> bytes:
+        """What is there, b"" = nothing came."""
+        return os.read(self.fd, 4096) if select.select([self.fd], [], [], seconds)[0] else b""
+
+    def close(self) -> None:
+        os.close(self.fd)
+
+
+class WindowsLine:
+    def __init__(self, port: str):
+        import serial
+        self.port = serial.Serial(None, 115200, timeout=0, write_timeout=5)
+        self.port.dtr = self.port.rts = False   # opening must not restart the box
+        self.port.port = port
+        self.port.open()
+
+    def write(self, data: bytes) -> None:
+        self.port.write(data)
+
+    def read(self, seconds: float) -> bytes:
+        self.port.timeout = seconds
+        first = self.port.read(1)
+        return first + self.port.read(self.port.in_waiting) if first else b""
+
+    def close(self) -> None:
+        self.port.close()
+
+
+class Box:
+    """The setup of the box over USB: one line of JSON each way, marked, because its log comes the same way."""
+
+    def __init__(self, port: str):
+        self.port, self.line, self._rest = port, None, b""
+
+    def close(self) -> None:
+        if self.line:
+            try:
+                self.line.close()
+            except OSError:   # it is unplugged
+                pass
+        self.line, self._rest = None, b""
+
     def ask(self, request: dict, seconds: float = 8) -> dict | None:
         """The answer, or None if there was none."""
         try:
-            if self.fd < 0:
-                self._open()
+            if not self.line:
+                self.line = (WindowsLine if WINDOWS else Line)(self.port)
             self._rest = b""
-            os.write(self.fd, b"\nKISTE " + json.dumps(request, ensure_ascii=False).encode() + b"\n")
+            self.line.write(b"\nKISTE " + json.dumps(request, ensure_ascii=False).encode() + b"\n")
             end = time.monotonic() + seconds
             while (left := end - time.monotonic()) > 0:
-                if not select.select([self.fd], [], [], left)[0]:
-                    break
-                data = os.read(self.fd, 4096)
+                data = self.line.read(left)
                 if not data:
                     break
                 *lines, self._rest = (self._rest + data).split(b"\n")

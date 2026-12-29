@@ -15,6 +15,7 @@ from pathlib import Path
 
 from kiste.agent_setup import AgentProgram
 from kiste.contracts import Capabilities
+from kiste.settings import WINDOWS
 
 from . import _claude
 
@@ -22,12 +23,16 @@ log = logging.getLogger("kiste.claude")
 
 SETUP = AgentProgram(
     "claude-code", "Claude Code", "claude", "https://code.claude.com", login="auth login", status="auth status", denies='"loggedIn": false',
-    installer="https://claude.ai/install.sh", needs="needs an account with Anthropic", resume_with="--resume {session}")
+    installer="https://claude.ai/install.sh",
+    installer_windows="https://claude.ai/install.ps1", needs="needs an account with Anthropic", resume_with="--resume {session}")
 
 
 def _command_lines():
     """The arguments of every running program."""
-    if Path("/proc/self/cmdline").exists():
+    if WINDOWS:
+        from kiste.windows import command_lines
+        yield from command_lines("claude.exe")
+    elif Path("/proc/self/cmdline").exists():
         for file in Path("/proc").glob("[0-9]*/cmdline"):
             try:
                 yield file.read_bytes().decode("utf-8", "replace").split("\0")
@@ -43,7 +48,7 @@ def _command_lines():
 
 def open_in_terminal(session: str) -> bool:
     """True if someone has this conversation open in an interactive `claude` (not -p)."""
-    return any(session in args and "-p" not in args and any(a.endswith("claude") for a in args[:2])
+    return any(session in args and "-p" not in args and any(a.endswith(("claude", "claude.exe")) for a in args[:2])
                for args in _command_lines())
 
 

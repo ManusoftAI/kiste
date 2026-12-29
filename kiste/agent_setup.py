@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .contracts import FOUND, INSTALL, Offer
-from .settings import BRAIN, ROOT, Settings
+from .settings import BRAIN, ROOT, WINDOWS, Settings
 from .terminal import Ask, Stop, say
 
 PROTECTED = ("Documents", "Desktop", "Downloads", "Library/Mobile Documents")   # by macOS, the last one is iCloud
@@ -23,13 +23,15 @@ def run(*cmd: str, **more) -> None:
 
 def program(name: str) -> str:
     places = (Path.home() / ".local/bin", Path("/opt/homebrew/bin"), Path("/usr/local/bin"))
-    return shutil.which(name) or next((str(p / name) for p in places if os.access(p / name, os.X_OK)), "")
+    return shutil.which(name) or shutil.which(name, path=os.pathsep.join(map(str, places))) or ""
 
 
 def about_folder(typed: str) -> tuple[str, str]:
     """The folder that is meant, and what speaks against it. Creates nothing yet."""
     try:
-        if len(parts := shlex.split(typed)) == 1:   # dragged from the Finder into the terminal: My\ Notes
+        if WINDOWS:   # there \ is part of the path, and copied as a path it has quotation marks
+            typed = typed.strip().strip('"')
+        elif len(parts := shlex.split(typed)) == 1:   # dragged from the Finder into the terminal: My\ Notes
             typed = parts[0]
     except ValueError:   # a single ' is part of the name
         pass
@@ -83,6 +85,7 @@ class AgentProgram:
     status: str                        # arguments that fail if nobody is logged in ...
     denies: str = ""                   # ... or print this
     installer: str = ""                # address of a script for bash. "" = the user has to do it
+    installer_windows: str = ""        # the same for PowerShell
     needs: str = ""                    # said before it is installed
     resume_with: str = ""              # arguments that go on with the conversation {session} in the terminal
     switches: tuple[Switch, ...] = ()
@@ -90,6 +93,10 @@ class AgentProgram:
 
     def _key(self, name: str) -> str:
         return f"{self.brain.replace('-', '_')}.{name}"
+
+    @property
+    def _script(self) -> str:
+        return self.installer_windows if WINDOWS else self.installer
 
     @property
     def hint(self) -> str:
@@ -106,11 +113,11 @@ class AgentProgram:
         if path := program(self.command):
             note = "ready" if self.logged_in(path) else "found, you still have to log in"
             return [Offer(self.brain, self.title, note, FOUND, ready=True)]
-        return [Offer(self.brain, self.title, f"gets installed now{self.needs and ', ' + self.needs}", INSTALL)] if self.installer else []
+        return [Offer(self.brain, self.title, f"gets installed now{self.needs and ', ' + self.needs}", INSTALL)] if self._script else []
 
     def questions(self, ask: Ask, options, now: Settings, name: str) -> dict:
         path = os.path.abspath(shutil.which(options.program)) if options.program else program(self.command)
-        if not path and not self.installer:
+        if not path and not self._script:
             raise Stop(f"{self.title} is missing: {self.website}")
         out = {"brain": self.brain, self._key("folder"): choose_folder(ask, options, now.str(self._key("folder"))), self._key("program"): path}
         for s in self.switches:
@@ -121,9 +128,9 @@ class AgentProgram:
         path, out = now.str(self._key("program")), {}
         if not path:
             say(self.title)
-            script = ROOT / f"data/{self.command}-install.sh"
-            run("curl", "-fsSL", self.installer, "-o", str(script))
-            run("bash", str(script))
+            script = ROOT / f"data/{self.command}-install.{'ps1' if WINDOWS else 'sh'}"
+            run("curl", "-fsSL", self._script, "-o", str(script))
+            run(*(("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File") if WINDOWS else ("bash",)), str(script))
             path = program(self.command)
             if not path:
                 raise Stop(f"{self.title} is installed, but not in ~/.local/bin. Open a new terminal and run kiste setup again")
@@ -163,4 +170,6 @@ def go_on(settings: Settings, session: str, args: list[str]) -> None:
         raise Stop(f"{settings.str('brain', BRAIN)} cannot go on in the terminal.")
     folder, cmd = how
     os.chdir(folder)
+    if WINDOWS:   # it cannot be replaced there
+        sys.exit(subprocess.run([*cmd, *args]).returncode)
     os.execvp(cmd[0], [*cmd, *args])

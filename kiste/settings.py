@@ -19,6 +19,8 @@ from pathlib import Path
 from typing import Any, Mapping
 
 ROOT = Path(__file__).resolve().parents[1]
+WINDOWS = os.name == "nt"
+PYTHON = ".venv/Scripts/python.exe" if WINDOWS else ".venv/bin/python"   # in ROOT
 BRAIN, KIDS_BRAIN = "claude-code", "claude-container"   # if kiste.toml names none
 # Not left in os.environ: agent programs started by the server would inherit them
 SECRET = re.compile(r"KISTE_(\w+_)?(TOKEN|KEY|SECRET|PASSWORD)|VOICE_(KIDS_)?TOKEN")
@@ -142,11 +144,20 @@ class Settings:
         return sorted(k for k in self._toml if k not in asked and k.rpartition(".")[0] in tables)
 
 
+def _zones() -> tuple[Path, str]:
+    """Where the time zones are, and the name of the local one."""
+    if WINDOWS:   # it has names of its own
+        import tzdata
+        import tzlocal
+        return Path(tzdata.__file__).parent / "zoneinfo", os.environ.get("TZ") or tzlocal.get_localzone_name() or ""
+    return Path("/usr/share/zoneinfo"), os.environ.get("TZ", "")
+
+
 def timezone_rule() -> str:
     """The local time zone as a rule for the box, such as CET-1CEST,M3.5.0,M10.5.0/3. "" if unknown."""
-    name = os.environ.get("TZ", "")
     try:   # time zone files end with it in a line of its own
-        data = (Path("/usr/share/zoneinfo") / name if name else Path("/etc/localtime")).read_bytes()
+        folder, name = _zones()
+        data = (folder / name if name else Path("/etc/localtime")).read_bytes()
         rule = data.rsplit(b"\n", 2)[-2].decode("ascii") if data.startswith(b"TZif") else ""
     except (OSError, IndexError, UnicodeDecodeError):
         return ""
@@ -155,5 +166,7 @@ def timezone_rule() -> str:
 
 def timezone() -> str:
     """Name of the local time zone, for programs in containers."""
+    if WINDOWS:
+        return _zones()[1] or "UTC"
     link = os.path.realpath("/etc/localtime")
     return os.environ.get("TZ") or (link.partition("zoneinfo/")[2] or "UTC")

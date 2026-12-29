@@ -70,7 +70,7 @@ one HTTP call with a recording or a text, which any device can send.
 
 - **Something to ask with:** an iPhone, or the box, a Waveshare ESP32-S3-Touch-AMOLED-2.16 with a battery. A microSD card for it is optional; with
   one, recordings survive when the server cannot be reached.
-- **A computer at home that stays on:** a Mac with Apple chip and macOS 14 or newer, or Linux. 8 GB of memory, 6 GB of
+- **A computer at home that stays on:** a Mac with Apple chip and macOS 14 or newer, Windows 10 or 11 with a processor of Intel or AMD, or Linux. 8 GB of memory, 6 GB of
   disk, no graphics card.
 - **A language model,** one of:
 
@@ -93,7 +93,14 @@ check back before it deletes or sends something, but that is a request to the mo
 curl -fsSL https://raw.githubusercontent.com/ManusoftAI/kiste/main/install.sh | bash
 ```
 
-This works on a Mac and on Linux, without sudo, and everything ends up in `~/kiste`. It finds out which language models you have, asks a few questions,
+On Windows open PowerShell from the start menu, and there:
+
+```
+irm https://raw.githubusercontent.com/ManusoftAI/kiste/main/install.ps1 | iex
+```
+
+This works without sudo, and everything ends up in the folder `kiste` of your user folder. Windows asks for an administrator once, to let the box and your phone through its
+firewall. It finds out which language models you have, asks a few questions,
 loads the rest (up to 4 GB), starts the server together with the computer and tries it out with a real question.
 
 **With an iPhone:** say yes when it asks, scan the code in the terminal, and the page behind it explains the rest. Later: `kiste phone`.
@@ -110,7 +117,9 @@ another computer than the one with the cable? [That works too](docs/using.md#set
 share one conversation, and each reads out the answers to its own questions.
 After that the box updates itself from your server.
 
-Do you prefer to look first? `git clone https://github.com/ManusoftAI/kiste ~/kiste`, read [`install.sh`](install.sh), then start it there.
+**On Windows** it runs directly, without WSL or Docker, and only while you are logged in: `kiste setup` can keep the computer awake. The app for the computer is not there yet.
+
+Do you prefer to look first? `git clone https://github.com/ManusoftAI/kiste ~/kiste`, read [`install.sh`](install.sh), then start it there, on Windows [`install.ps1`](install.ps1).
 Without questions, for scripts and agents: `./install.sh --yes --name Anna --place work --folder ~/notes`, all options with `--help`.
 
 | Afterwards | |

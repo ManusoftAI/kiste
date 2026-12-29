@@ -1,6 +1,7 @@
 """Server tests without network, models and real data. The server is built like the real one, but its brains, ears and
 voice are fakes, handed in at the same place where the real adapters go."""
 import os
+import shutil
 import sys
 import uuid
 from pathlib import Path
@@ -18,6 +19,28 @@ from kiste.contracts import Capabilities, Done, Say  # noqa: E402
 from kiste.jobs import now_iso  # noqa: E402
 from kiste.server import Server  # noqa: E402
 from kiste.settings import Settings  # noqa: E402
+
+
+# What only works with a shell, a pseudo terminal or the rights of files. For Windows there is test_windows.py
+SHELL = {"test_app.py", "test_terminal.py", "test_usb.py", "test_run_claude_reads_stream", "test_run_claude_timeout",
+         "test_run_claude_crash_keeps_reason", "test_claude_code_waits_for_the_text", "test_claude_code_is_not_left_running",
+         "test_claude_gets_messages_while_it_works", "test_claude_answers_what_came_at_the_last_moment", "test_claude_time_starts_again",
+         "test_vanished_session_takes_nothing_in", "test_timeout_kills_tools_too", "test_failure_while_speaking_stops_claude",
+         "test_vanished_session_as_claude_reports_it", "test_open_in_terminal_on_a_mac", "test_shortcut_with_token", "test_voice_resume",
+         "test_installer_through_a_pipe", "test_a_broken_download_does_nothing", "test_installer_says_why_not", "test_installer_leaves_other_folders_alone",
+         "test_launchd", "test_systemd", "test_serve_in_a_window_brings_the_voice", "test_an_agent_is_installed_and_logged_in", "test_logged_in",
+         "test_the_new_program_takes_the_place_of_the_old_one", "test_codex_answers_and_works", "test_codex_goes_on",
+         "test_old_codex_cannot_copy_a_session", "test_codex_fails", "test_a_new_agent_is_one_file", "test_a_wrong_folder_is_asked_again_at_once"}
+if os.name == "nt":
+    collect_ignore = sorted(x for x in SHELL if x.endswith(".py"))
+
+
+def pytest_collection_modifyitems(items):
+    for item in items:
+        if item.name.startswith(("test_update_", "test_which_version")) and not shutil.which("git"):
+            item.add_marker(pytest.mark.skip(reason="needs git"))
+        if os.name == "nt" and getattr(item, "originalname", item.name) in SHELL:
+            item.add_marker(pytest.mark.skip(reason="not on Windows"))
 
 
 class FakeBrain:

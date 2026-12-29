@@ -15,7 +15,7 @@ import time
 import traceback
 from pathlib import Path
 
-from .settings import Settings
+from .settings import WINDOWS, Settings
 
 log = logging.getLogger("kiste")
 
@@ -34,6 +34,10 @@ def watch(server) -> None:
         if wanted.exists() and server.pipeline.idle_s() >= IDLE_S:
             wanted.unlink(missing_ok=True)   # first of all, otherwise it would restart forever
             log.info("restarting, as asked for by kiste.restart")
+            if WINDOWS:   # whoever has started it does it again, see windows.py and serve.py
+                from .windows import RESTART
+                logging.shutdown()
+                os._exit(RESTART)
             os.execve(sys.executable, sys.orig_argv, server.settings.env)
 
 

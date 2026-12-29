@@ -13,6 +13,11 @@ dependencies = [
     "segno>=1.6.1",
     "sherpa-onnx>=2.0.4",
     "uvicorn[standard]>=0.56.0",
+    "msvc-runtime>=14.44; sys_platform == 'win32'",
+    "pyserial>=3.5; sys_platform == 'win32'",
+    "certifi; sys_platform == 'win32'",
+    "tzdata; sys_platform == 'win32'",
+    "tzlocal>=5.2; sys_platform == 'win32'",
 ]
 
 [dependency-groups]

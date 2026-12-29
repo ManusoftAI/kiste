@@ -19,6 +19,8 @@ import tempfile
 import threading
 from typing import Callable, Iterator, Optional
 
+from .settings import WINDOWS
+
 
 class AgentProcess:
     def __init__(self, cmd: list[str], folder: str, timeout: float, env: Optional[dict] = None,
@@ -32,15 +34,20 @@ class AgentProcess:
         self.stderr = ""
 
     def __enter__(self) -> "AgentProcess":
-        self._err = tempfile.TemporaryFile("w+")
+        self._err = tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace")
+        self._job = None
         given = subprocess.PIPE if self.keep_open else subprocess.DEVNULL
         try:
             if self.text is not None and not self.keep_open:
                 given = tempfile.TemporaryFile("w+", encoding="utf-8")
                 given.write(self.text)
                 given.seek(0)
-            self._proc = subprocess.Popen(self.cmd, cwd=self.folder, stdout=subprocess.PIPE, stderr=self._err, text=True,
-                                          stdin=given, env=self.env, start_new_session=True)
+            self._proc = subprocess.Popen(self.cmd, cwd=self.folder, stdout=subprocess.PIPE, stderr=self._err, encoding="utf-8",
+                                          errors="replace", stdin=given, env=self.env, start_new_session=not WINDOWS)
+            if WINDOWS:
+                from .windows import Job
+                self._job = Job()
+                self._job.add(self._proc)
         except BaseException:
             self._err.close()
             raise
@@ -99,6 +106,8 @@ class AgentProcess:
             self._err.seek(0)
             self.stderr = self._err.read()
             self._err.close()
+            if self._job:
+                self._job.close()
 
     def _too_late(self) -> None:
         self.timed_out.set()
@@ -110,6 +119,9 @@ class AgentProcess:
                 self.on_kill()
         finally:   # with its running tools (grep, curl ...), they would keep the output open
             try:
-                os.killpg(self._proc.pid, signal.SIGKILL)
+                if self._job:
+                    self._job.kill()
+                else:
+                    os.killpg(self._proc.pid, signal.SIGKILL)
             except (ProcessLookupError, PermissionError):
                 self._proc.kill()

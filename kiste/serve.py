@@ -7,11 +7,12 @@ from __future__ import annotations
 import os
 import socket
 import subprocess
+import sys
 from contextlib import contextmanager
 from pathlib import Path
 
 from . import service
-from .settings import ROOT, Settings
+from .settings import ROOT, WINDOWS, Settings
 
 
 def taken(port: int) -> bool:
@@ -48,5 +49,11 @@ def main(args: list[str]) -> int:
         run()
     else:
         with voice(settings):
-            run()
+            if not WINDOWS:
+                run()
+                return 0
+            from .windows import RESTART   # there the server cannot replace itself, see restart.py
+            while (code := subprocess.run([sys.executable, "-m", "kiste", "serve", "--alone"], cwd=ROOT).returncode) == RESTART:
+                pass
+            return code
     return 0

@@ -5,6 +5,7 @@ import json
 import logging
 import re
 import subprocess
+import tempfile
 import threading
 import time
 from datetime import datetime, timezone
@@ -101,7 +102,7 @@ def ask_usage(claude_bin: str, timeout: float = 40) -> dict:
            "--no-session-persistence", "--strict-mcp-config"]
     asks = "".join(json.dumps({"type": "control_request", "request_id": s, "request": {"subtype": s}}) + "\n"
                    for s in ("initialize", "get_usage"))
-    out = subprocess.run(cmd, input=asks, capture_output=True, text=True, timeout=timeout, cwd="/tmp").stdout
+    out = subprocess.run(cmd, input=asks, capture_output=True, encoding="utf-8", timeout=timeout, cwd=tempfile.gettempdir()).stdout
     for line in out.splitlines():
         try:
             answer = json.loads(line).get("response") or {}

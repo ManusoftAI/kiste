@@ -67,7 +67,7 @@
   "privacy_title": "Who is listening?",
   "privacy": "Nobody before you press: there is no wake word. Speech recognition and voice run on your computer, your recording stays there. Only the text goes to the AI you have chosen. Say “Learn my voice” early, otherwise the Kiste answers everybody who presses the key.",
   "setup_title": "Set it up once",
-  "setup": "On a Mac (Apple chip) or a Linux computer that stays on:",
+  "setup": "On a computer that stays on, a Mac (Apple chip) or Linux, or in PowerShell on Windows:",
   "setup_after": "Answer a few questions, connect the Kiste with a USB cable, choose the Wi-Fi, done. It then gets its updates by itself. No box yet? An iPhone is enough to start.",
   "trouble_title": "If something is wrong",
   "trouble": [

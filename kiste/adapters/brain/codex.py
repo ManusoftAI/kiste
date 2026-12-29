@@ -14,6 +14,7 @@ command then fails with "bwrap: ... Operation not permitted". Allow it for bwrap
 """
 import json
 import logging
+import os
 import re
 import shutil
 from pathlib import Path
@@ -81,6 +82,6 @@ def create(settings):
     if sandbox not in SANDBOXES:
         raise ValueError(f"codex.sandbox = {sandbox!r}, expected one of {', '.join(SANDBOXES)}")
     program = settings.str("codex.program")
-    program = str(settings.path("codex.program", "")) if "/" in program else shutil.which(program or "codex") or "codex"
+    program = str(settings.path("codex.program", "")) if os.path.dirname(program) else shutil.which(program or "codex") or "codex"
     return Codex(program, str(settings.path("codex.folder", Path.home())), settings.str("codex.model"), sandbox,
                  settings.int("codex.timeout", 600))

@@ -9,7 +9,7 @@ import time
 from collections import deque
 from contextlib import closing, contextmanager
 from dataclasses import replace
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Optional, Sequence
 
@@ -343,7 +343,7 @@ class Pipeline:
 
     @staticmethod
     def _recorded(job: dict) -> datetime:
-        return datetime.fromtimestamp(job["recorded_at"]).astimezone()
+        return datetime.fromtimestamp(job["recorded_at"], timezone.utc).astimezone()
 
     # ------------------------------------------------------------------ one question
 

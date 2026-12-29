@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -12,7 +13,8 @@ from pathlib import Path
 from .settings import Settings, timezone_rule
 
 LOG_KEEP_DAYS = 14
-PING_WAIT = "1000" if sys.platform == "darwin" else "1"   # one second: macOS counts in ms
+# One packet, waiting one second for it: macOS and Windows count in ms
+PING = ("ping", "-n", "1", "-w", "1000") if os.name == "nt" else ("ping", "-n", "-c1", "-W", "1000" if sys.platform == "darwin" else "1")
 _BUSY = "Failed to acquire LVGL lock"   # normal while the display draws, up to ten a second: only their number is kept
 
 # [box] in kiste.toml: what the box can be told without new firmware, with the limits it accepts. What they mean, and the defaults:
@@ -136,8 +138,8 @@ class Box:
                 flush(); minute, sent, lost, rtts = cur, 0, 0, []
             t0 = time.monotonic()
             try:
-                r = subprocess.run(["ping", "-n", "-c1", "-W", PING_WAIT, ip], capture_output=True, text=True, timeout=3)
-                m = re.search(r"time=([\d.]+) ms", r.stdout)
+                r = subprocess.run([*PING, ip], capture_output=True, text=True, timeout=3)
+                m = re.search(r"[=<]([\d.]+) ?ms", r.stdout)
             except (OSError, subprocess.TimeoutExpired):
                 m = None
             sent += 1

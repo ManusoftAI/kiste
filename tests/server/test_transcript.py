@@ -2,6 +2,7 @@
 import json
 import os
 import time
+from pathlib import Path
 from dataclasses import replace
 
 import numpy as np
@@ -103,7 +104,7 @@ def meeting(w, monkeypatch):
     sound = {"000.opus": talk((0, 8), (None, 2), (1, 280), (None, 10)), "001.opus": talk((0, 20), (None, 40))}
 
     def decode(path, sampling_rate=RATE):
-        data = sound[path.rsplit("/", 1)[-1]]
+        data = sound[Path(path).name]
         if data is None:
             raise ValueError("broken")
         return data

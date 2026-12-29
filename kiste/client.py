@@ -13,7 +13,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from .settings import Settings
+from .settings import WINDOWS, Settings
 
 _direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))   # never through the proxy of a company
 
@@ -64,6 +64,17 @@ class Client:
         return job
 
     def play(self, job: dict) -> None:
+        if WINDOWS and job["status"] == "done":
+            import winsound
+            from .audio import m4a_to_wav
+            with tempfile.TemporaryDirectory() as d:
+                (source := Path(d) / "answer.m4a").write_bytes(self.get(f"/api/jobs/{job['id']}/audio"))
+                m4a_to_wav(source, sound := Path(d) / "answer.wav")
+                try:
+                    winsound.PlaySound(str(sound), winsound.SND_FILENAME)
+                except RuntimeError:   # no loudspeaker, the text is there
+                    pass
+            return
         player = next(filter(None, map(shutil.which, ("afplay", "ffplay"))), None)
         if not player or job["status"] != "done":
             return

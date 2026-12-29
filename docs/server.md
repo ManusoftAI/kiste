@@ -27,6 +27,7 @@ Audio or text → speech recognition → who is speaking? → language model →
 The HTTP interface is described in [protocol.md](protocol.md).
 
 `kiste setup` puts the server and Pocket TTS into the autostart, `kiste/service.py` writes the files for launchd or systemd.
+On Windows an entry in the registry starts `kiste/windows.py` at login, which keeps both running without a window; their logs are in `data/logs`.
 `kiste serve` runs both in the window, `kiste setup --no-autostart` leaves the rest to you.
 
 ## Speech recognition

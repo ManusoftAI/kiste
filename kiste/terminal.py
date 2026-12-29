@@ -11,12 +11,17 @@ import os
 import select
 import shutil
 import sys
-import termios
 import textwrap
 import threading
 import time
-import tty
 from contextlib import contextmanager
+from functools import cache
+
+if os.name == "nt":
+    import msvcrt
+else:
+    import termios
+    import tty
 
 STYLES = {"bold": "1", "dim": "2", "red": "31", "green": "32", "orange": "38;5;202"}
 WAVE = "▁▂▄▆█▆▄▂"
@@ -28,8 +33,16 @@ class Stop(Exception):
 
 # ------------------------------------------------------------------ look
 
+@cache
+def _colours() -> bool:
+    if os.name != "nt":
+        return True
+    from .windows import colours
+    return colours()
+
+
 def fancy() -> bool:
-    return (sys.stdout.isatty() and os.environ.get("TERM", "dumb") != "dumb" and "NO_COLOR" not in os.environ
+    return (sys.stdout.isatty() and os.environ.get("TERM", "xterm" if os.name == "nt" else "dumb") != "dumb" and _colours() and "NO_COLOR" not in os.environ
             and (sys.stdout.encoding or "").lower().replace("-", "") == "utf8")
 
 
@@ -135,8 +148,35 @@ def _title(question: str) -> None:
         print(f"    {paint(line, 'dim')}")
 
 
+@contextmanager
+def _each_key(fd: int):
+    """Every key counts at once, not only after Enter."""
+    if os.name == "nt":   # there it depends on how it is read
+        yield
+        return
+    before = termios.tcgetattr(fd)
+    try:
+        tty.setcbreak(fd)
+        yield
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, before)
+
+
+def _windows_key() -> str:
+    key = msvcrt.getwch()
+    if key in ("\x00", "\xe0"):   # an arrow or the like, what it is comes next
+        return {"H": "\x1b[A", "P": "\x1b[B"}.get(msvcrt.getwch(), "")
+    if key == "\x03":
+        raise KeyboardInterrupt
+    if key == "\x1a":
+        raise EOFError
+    return key
+
+
 def _key(fd: int) -> str:
     """One key. An arrow is three bytes."""
+    if os.name == "nt":
+        return _windows_key()
     key = os.read(fd, 1)
     if not key:
         raise EOFError
@@ -152,6 +192,8 @@ def _folders(start: str, n: int) -> str | None:
 
 def _line(folder: bool) -> str:
     """A line that can be edited: arrow up brings back what was typed before, Tab completes folders."""
+    if os.name == "nt":   # the window itself can do that, only without completing folders
+        return input("    > ")
     import readline   # not at the top: it already changes input() for those who only want to see a colour
     readline.set_completer_delims("")
     readline.set_completer(_folders if folder else lambda *_: None)
@@ -238,25 +280,23 @@ class Ask:
                 about = paint(more[0][:max(0, room - len(label) - 2)], "dim") if more else ""
                 print(f"\r\x1b[K    {paint(f'❯ {label}', 'orange', 'bold') if i == at else f'  {label}'}  {about}")
 
-        before = termios.tcgetattr(fd)
         try:
-            tty.setcbreak(fd)
-            print("\x1b[?25l", end="")   # no cursor
-            draw()
-            while (key := _key(fd)) not in ("\r", "\n"):
-                if key.lower() in letters:
-                    at = letters[key.lower()]
-                    break
-                if key in ("\x1b[A", "\x1bOA"):
-                    at = (at - 1) % count
-                elif key in ("\x1b[B", "\x1bOB"):
-                    at = (at + 1) % count
-                elif key.isdecimal() and 1 <= int(key) <= count:
-                    at = int(key) - 1
-                print(f"\x1b[{count}A", end="")
+            with _each_key(fd):
+                print("\x1b[?25l", end="")   # no cursor
                 draw()
+                while (key := _key(fd)) not in ("\r", "\n"):
+                    if key.lower() in letters:
+                        at = letters[key.lower()]
+                        break
+                    if key in ("\x1b[A", "\x1bOA"):
+                        at = (at - 1) % count
+                    elif key in ("\x1b[B", "\x1bOB"):
+                        at = (at + 1) % count
+                    elif key.isdecimal() and 1 <= int(key) <= count:
+                        at = int(key) - 1
+                    print(f"\x1b[{count}A", end="")
+                    draw()
         finally:
-            termios.tcsetattr(fd, termios.TCSADRAIN, before)
             print("\x1b[?25h", end="", flush=True)
         print(f"\x1b[{count}A\x1b[J    > {options[at][1]}", flush=True)
         return options[at][0]

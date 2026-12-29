@@ -94,6 +94,13 @@ def place(tmp_path, monkeypatch):
     for f in (ROOT / "config.example").iterdir():
         (root / "config.example" / f.name).write_bytes(f.read_bytes())
     monkeypatch.setenv("HOME", str(tmp_path))
+    if os.name == "nt":   # the questions as on Linux, what is different there: test_windows.py
+        from kiste import windows
+        monkeypatch.setenv("USERPROFILE", str(tmp_path))
+        monkeypatch.setattr(setup.sys, "platform", "linux")
+        monkeypatch.setattr(windows, "firewall_open", lambda _: True)
+        monkeypatch.setattr(windows, "add_to_path", lambda _: True)
+        monkeypatch.setattr(windows, "write_certificates", lambda _: None)
     for name in [k for k in os.environ if k.startswith(("KISTE_", "VOICE_", "OPENAI"))]:
         monkeypatch.delenv(name)
     for module in (setup, agent_setup, serve, service, doctor, update):
@@ -131,6 +138,8 @@ def test_setup_without_questions(place, capsys):
     assert (c["brain"], c["language"], c["owner"]["name"]) == ("claude-code", "de", 'An"na')
     assert c["claude_code"]["folder"] == str(place.home / "notes") and (place.home / "notes").is_dir()
     assert len(env["KISTE_TOKEN"]) == 48 and env["KISTE_TOKEN"] in capsys.readouterr().out
+    if os.name == "nt":   # no such rights there, and the command: test_windows.py
+        return
     assert (place.root / ".env").stat().st_mode & 0o777 == 0o600
     shown = subprocess.run(["sh", str(place.home / ".local/bin/kiste")], capture_output=True, text=True).stderr
     assert ".venv/bin/python" in shown and "cd" not in shown   # it found the folder, there just is no python in it
@@ -550,8 +559,9 @@ def test_update_without_git_says_what_to_do(place, monkeypatch, capsys):
     said, commands = capsys.readouterr().out.split("\n\n", 1)
     assert "Kiste 0.1.0" in said and "secret" not in commands
     lines = commands.strip().splitlines()
-    assert lines[0] == "kiste uninstall" and lines[-1].endswith("&& ./install.sh")
-    subprocess.run(["bash", "-ec", "\n".join(lines[1:-1])], check=True, capture_output=True)
+    assert lines[0] == "kiste uninstall" and lines[-1].endswith("install.ps1" if os.name == "nt" else "&& ./install.sh")
+    shell = ["powershell", "-NoProfile", "-Command", "$ErrorActionPreference='Stop'\n"] if os.name == "nt" else ["bash", "-ec", ""]
+    subprocess.run([*shell[:-1], shell[-1] + "\n".join(lines[1:-1])], check=True, capture_output=True)
     assert (root / ".git").exists() and (root / "config/kiste.toml").read_text() == "mine" and (root / ".env").exists()
     assert (place.home / "it's mine-old/config/kiste.toml").exists()
     assert re.search(r'^REPO=.*?(https://[^}"]+)', SCRIPT, re.M)[1] == update.REPO

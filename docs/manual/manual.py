@@ -7,6 +7,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 INSTALL = "curl -fsSL https://raw.githubusercontent.com/ManusoftAI/kiste/main/install.sh | bash"
+WINDOWS = "irm https://raw.githubusercontent.com/ManusoftAI/kiste/main/install.ps1 | iex"
 
 
 def page(lang: str, t: dict) -> str:
@@ -42,7 +43,7 @@ def page(lang: str, t: dict) -> str:
 <section class="page"><h2>{t["brain_title"]}</h2><p class="lead small">{t["brain_intro"]}</p>
 <div class="brain"><img src="{HERE}/pictures/{lang}-brain.jpg"></div><p class="cap">{t["brain_caption"]}</p>
 <div class="two">{block("privacy", f"<p>{t['privacy']}</p>")}{block("trouble", table(t["trouble"]))}</div><hr class="close">
-<h3>{t["setup_title"]}</h3><p class="close">{t["setup"]}</p><code>{INSTALL}</code><p>{t["setup_after"]}</p>
+<h3>{t["setup_title"]}</h3><p class="close">{t["setup"]}</p><code>{INSTALL}<br>{WINDOWS}</code><p>{t["setup_after"]}</p>
 <p class="more">{t["more"]}</p>{foot(4)}</section></html>"""
 
 

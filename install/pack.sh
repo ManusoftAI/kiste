@@ -5,7 +5,7 @@ set -euo pipefail
 OUT="$(realpath "${1:?target file}")"
 FIRMWARE="${2:+$(realpath "$2")}"
 cd "$(dirname "$0")/.."
-FILES=(app.py speaker.py voice-resume install.sh install kiste shortcut config.example docs client/README.md pyproject.toml uv.lock
+FILES=(app.py speaker.py voice-resume install.sh install.ps1 install kiste shortcut config.example docs client/README.md pyproject.toml uv.lock
        README.md AGENTS.md CLAUDE.md CONTRIBUTING.md SECURITY.md LICENSE NOTICE.md COMMERCIAL.md CLA.md)
 [ -z "$(git status --porcelain -- "${FILES[@]}")" ] || { echo "commit first" >&2; exit 1; }
 MORE=()

@@ -13,7 +13,7 @@ from urllib.parse import urlparse
 
 from . import registry, service, version
 from .client import Client
-from .settings import BRAIN, ROOT, Settings
+from .settings import BRAIN, ROOT, WINDOWS, Settings
 from .terminal import Stop, mark
 
 
@@ -39,7 +39,7 @@ def look_at_token(s: Settings) -> str:
     if not s.str("token"):
         raise Wrong("KISTE_TOKEN is missing in .env, so every request is refused: kiste setup")
     env = ROOT / ".env"
-    if env.exists() and env.stat().st_mode & 0o077:
+    if not WINDOWS and env.exists() and env.stat().st_mode & 0o077:
         raise Wrong("others on this computer can read .env: chmod 600 .env")
     return "is set"
 

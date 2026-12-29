@@ -246,6 +246,7 @@ On the computer, `kiste doctor` looks at every part and says what to do.
 | Nothing happens at all | It sleeps: press the talk key. Still nothing: charge it for ten minutes, then hold PWR for 4 seconds and switch it on again |
 | "No Wi-Fi" | Settings → Wi-Fi. The box only knows 2.4 GHz |
 | "Server not reachable" | Settings → Setup, "Test the connection" says what is missing. On the computer: `kiste doctor`. A Mac has to allow incoming connections for Python, and must not sleep: `kiste setup` asks about that. On Linux a firewall may block port 10041 |
+| It worked on Windows and now it does not | The server only runs while you are logged in, and not while the computer sleeps. "Server not reachable" from the beginning: `kiste setup` opens the firewall |
 | It only fails with a name ending in `.local` | Enter the IP address of the computer instead, and let your router always give it the same |
 | "The server answers, but the token is wrong" | It is in `.env` on the server, after `KISTE_TOKEN=` |
 | Answers take long | The log of the server (`kiste logs`) has a line `done` with the seconds for every step: `stt` hearing, `claude` thinking, `tts` speaking. If all are small, it is the Wi-Fi: Settings → Wi-Fi shows the signal, `data/box-log` on the server has the log of the box and a ping history |

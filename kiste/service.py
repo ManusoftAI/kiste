@@ -1,7 +1,7 @@
 """kiste logs: shows what the server is doing right now, Ctrl+C ends it.
 kiste uninstall: stops the server and takes it out of the autostart. Everything else stays where it is.
 
-The autostart needs no sudo and is only for the logged-in user: launchd on a Mac, systemd on Linux.
+The autostart needs no sudo and is only for the logged-in user: launchd on a Mac, systemd on Linux, for Windows see windows.py.
 """
 from __future__ import annotations
 
@@ -14,9 +14,11 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from . import registry
-from .settings import ROOT, Settings
+from .settings import PYTHON, ROOT, WINDOWS, Settings
 
 POCKET_MODELS = {"de": "german_24l", "en": "english"}   # `german` is smaller, but repeats words
+
+UNIX = ("/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin")
 
 
 def quiet(*cmd: str) -> bool:
@@ -27,7 +29,7 @@ def quiet(*cmd: str) -> bool:
 
 
 def certificates() -> dict[str, str]:
-    file = ROOT / "data/certificates.pem"   # install.sh writes it on a Mac
+    file = ROOT / "data/certificates.pem"   # install.sh writes it on a Mac, setup.py on Windows
     return {"SSL_CERT_FILE": str(file), "REQUESTS_CA_BUNDLE": str(file)} if file.exists() else {}
 
 
@@ -36,17 +38,17 @@ def programs(settings: Settings) -> dict[str, list[str]]:
     out = {}
     if settings.str("tts", "piper") == "pocket":
         port = urlparse(settings.str("pocket.url", "http://127.0.0.1:10042")).port
-        out["pocket-tts"] = [str(ROOT / "bin/pocket-tts"), "serve", "--host", "127.0.0.1", "--port", str(port), "--language",
+        out["pocket-tts"] = [str(ROOT / ("bin/pocket-tts.exe" if WINDOWS else "bin/pocket-tts")), "serve", "--host", "127.0.0.1", "--port", str(port), "--language",
                              POCKET_MODELS.get(settings.str("language", "en"), "english"), "--quantize"]
-    return {**out, "server": [str(ROOT / ".venv/bin/python"), "-m", "kiste", "serve", "--alone"]}
+    return {**out, "server": [str(ROOT / PYTHON), "-m", "kiste", "serve", "--alone"]}
 
 
 def environment(settings: Settings) -> dict[str, str]:
     chosen = [settings.str(f"{brain.replace('-', '_')}.program") for brain in registry.available("brain", settings)]
-    agents = [str(Path(p).expanduser().parent) for p in chosen if "/" in p]
-    path = [*agents, str(Path.home() / ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
+    agents = [str(Path(p).expanduser().parent) for p in chosen if os.path.dirname(p)]
+    path = [*agents, str(Path.home() / ".local/bin"), *(os.environ["PATH"].split(os.pathsep) if WINDOWS else UNIX)]
     # Pocket TTS with a thread on every core was about twice as slow on a processor with four
-    env = {"PATH": ":".join(dict.fromkeys(path)), "RAYON_NUM_THREADS": str(max(2, min(4, (os.cpu_count() or 4) // 2)))}
+    env = {"PATH": os.pathsep.join(dict.fromkeys(path)), "RAYON_NUM_THREADS": str(max(2, min(4, (os.cpu_count() or 4) // 2)))}
     return env | certificates()
 
 
@@ -142,7 +144,10 @@ class Systemd:
         return ["journalctl", "--user", "-n", "50", "-f", *(x for n in self.installed() for x in ("-u", f"kiste-{n}.service"))]
 
 
-def autostart() -> Launchd | Systemd:
+def autostart():
+    if WINDOWS:
+        from .windows import RunKey
+        return RunKey()
     return Launchd() if sys.platform == "darwin" else Systemd()
 
 
@@ -156,8 +161,8 @@ def logs(_args: list[str]) -> int:
 
 def uninstall(_args: list[str]) -> int:
     autostart().uninstall()
-    command = Path.home() / ".local/bin/kiste"
-    if command.exists() and str(ROOT) in command.read_text(errors="ignore"):
+    command = Path.home() / ".local/bin" / ("kiste.cmd" if WINDOWS else "kiste")
+    if command.exists() and str(ROOT) in command.read_text(encoding="oem" if WINDOWS else "utf-8", errors="ignore"):
         command.unlink()
     print(f"Stopped and out of the autostart. Settings, conversations and models are still in {ROOT}")
     return 0

@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 import os
+import platform
 import re
 import secrets
 import shutil
@@ -15,18 +16,19 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import zipfile
 from pathlib import Path
 
 from . import registry, service, version
 from .agent_setup import about_folder, run
 from .client import Client
-from .settings import ROOT, Settings, read_env
+from .settings import PYTHON, ROOT, WINDOWS, Settings, read_env
 from .terminal import Ask, Stop, busy, mark, paint, say, talking
 
 PIPER = {"de": "de_DE-thorsten-medium", "en": "en_US-lessac-medium"}
 POCKET_VOICES = {"de": "azelma", "en": ""}
 POCKET = "https://github.com/kyutai-labs/pocket-tts/releases/download/v4.0.1"
-POCKET_FILE = "pocket-tts-3.3.0-{}.tar.gz"
+POCKET_FILE = "pocket-tts-3.3.0-{}"
 GB = 1 << 30
 
 
@@ -69,6 +71,9 @@ def put_env(file: Path, name: str, value: str) -> None:
 # ------------------------------------------------------------------ what is there
 
 def memory_gb() -> float:
+    if WINDOWS:
+        from .windows import memory_gb
+        return memory_gb()
     return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / GB
 
 
@@ -77,7 +82,7 @@ def address(port: int) -> str:
     host = ""
     if sys.platform == "darwin":
         host = subprocess.run(["scutil", "--get", "LocalHostName"], capture_output=True, text=True).stdout.strip()
-    elif Path("/run/avahi-daemon/socket").exists():
+    elif WINDOWS or Path("/run/avahi-daemon/socket").exists():
         host = socket.gethostname().partition(".")[0]
     if host:
         return f"http://{host}.local:{port}"
@@ -172,6 +177,9 @@ def settings_now() -> Settings:
 
 def who_listens(port: int) -> str:
     """The programs on this port as "name (number)", "" if that cannot be found out."""
+    if WINDOWS:
+        from .windows import who_listens
+        return who_listens(port)
     lsof = shutil.which("lsof") or "/usr/sbin/lsof"
     try:
         out = subprocess.run([lsof, "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-Fpc"], capture_output=True, text=True, timeout=20).stdout
@@ -181,20 +189,25 @@ def who_listens(port: int) -> str:
 
 
 def get_pocket() -> None:
-    target = ROOT / "bin/pocket-tts"
+    name = "pocket-tts.exe" if WINDOWS else "pocket-tts"
+    target = ROOT / "bin" / name
     if target.exists():
         return
-    machine = "aarch64" if os.uname().machine in ("arm64", "aarch64") else "x86_64"
-    file = POCKET_FILE.format(f"{machine}-{'apple-darwin' if sys.platform == 'darwin' else 'unknown-linux-gnu'}")
+    machine = "aarch64" if platform.machine() in ("arm64", "aarch64") else "x86_64"
+    system = {"darwin": "apple-darwin.tar.gz", "win32": "pc-windows-msvc.zip"}.get(sys.platform, "unknown-linux-gnu.tar.gz")
+    file = POCKET_FILE.format(f"{machine}-{system}")
     with tempfile.TemporaryDirectory() as d:
         run("curl", "-fL", "--progress-bar", f"{POCKET}/{file}", "-o", f"{d}/{file}")
         run("curl", "-fLsS", f"{POCKET}/SHA256SUMS", "-o", f"{d}/sums")
         packed = Path(d, file).read_bytes()
         if f"{hashlib.sha256(packed).hexdigest()}  {file}" not in Path(d, "sums").read_text().replace(" *", "  "):
             raise Stop("The download of Pocket TTS is damaged, please try again")
-        with tarfile.open(f"{d}/{file}") as t:
-            member = next(m for m in t.getmembers() if m.isfile() and Path(m.name).name == "pocket-tts")
-            content = t.extractfile(member).read()
+        if file.endswith(".zip"):
+            with zipfile.ZipFile(f"{d}/{file}") as z:
+                content = z.read(next(n for n in z.namelist() if Path(n).name == name))
+        else:
+            with tarfile.open(f"{d}/{file}") as t:
+                content = t.extractfile(next(m for m in t.getmembers() if m.isfile() and Path(m.name).name == name)).read()
     target.parent.mkdir(exist_ok=True)
     tmp = target.with_suffix(".tmp")
     tmp.write_bytes(content)
@@ -209,7 +222,9 @@ def get_piper(voice: str) -> None:
         return
     folder.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=folder) as d:   # into place only when complete, the download may be interrupted
-        run(sys.executable, "-m", "piper.download_voices", "--download-dir", d, voice)
+        # With kiste loaded first, which finds the libraries that Windows does not have
+        run(sys.executable, "-c", "import kiste, runpy; runpy.run_module('piper.download_voices', run_name='__main__', alter_sys=True)",
+            "--download-dir", d, voice, cwd=ROOT)
         for end in (".onnx.json", ".onnx"):
             Path(d, voice + end).replace(folder / (voice + end))
 
@@ -222,6 +237,8 @@ def get_ears(name: str) -> None:
 
 def put_command() -> str:
     """The command `kiste`. Returns how to call it."""
+    if WINDOWS:
+        return put_windows_command()
     file = Path.home() / ".local/bin/kiste"
     if file.exists() and "python -m kiste" not in file.read_text(errors="ignore"):
         return f"cd {ROOT} && .venv/bin/python -m kiste"   # something else with this name
@@ -229,6 +246,19 @@ def put_command() -> str:
     folder = str(ROOT).replace("'", "'\\''")
     write(file, f"#!/bin/sh\ncd '{folder}' && exec .venv/bin/python -m kiste \"$@\"\n", 0o755)
     return "kiste" if str(file.parent) in os.environ.get("PATH", "").split(":") and shutil.which("kiste") else str(file)
+
+
+def put_windows_command() -> str:
+    from .windows import add_to_path
+    file = Path.home() / ".local/bin/kiste.cmd"
+    if file.exists() and "python.exe -m kiste" not in file.read_text(encoding="oem", errors="ignore"):
+        return f'cd "{ROOT}"; .venv\\Scripts\\python.exe -m kiste'
+    file.parent.mkdir(parents=True, exist_ok=True)
+    folder = str(ROOT).replace("%", "%%")
+    text = f'@echo off\nsetlocal\nset PYTHONUTF8=1\ncd /d "{folder}" && .venv\\Scripts\\python.exe -m kiste %* & exit /b\n'   # in this line: uninstall deletes the file
+    file.write_text(text, encoding="oem", newline="\r\n")   # that is how cmd reads it
+    add_to_path(file.parent)
+    return "kiste"   # counts in a new window, set_up says so
 
 
 def options(args: list[str]):
@@ -244,7 +274,7 @@ def options(args: list[str]):
     p.add_argument("--model", help="name of the language model at this address")
     p.add_argument("--voice", choices=("natural", "small"))
     p.add_argument("--port", type=int, help="for a second server on the same computer; 10041 is what everybody expects")
-    p.add_argument("--awake", action="store_true", help="Mac: do not sleep while on mains power (closing the lid still does it)")
+    p.add_argument("--awake", action="store_true", help="Mac and Windows: do not sleep while on mains power (closing the lid still does it)")
     p.add_argument("--no-autostart", action="store_true", help="only set it up, start it yourself with kiste serve")
     p.add_argument("--no-test", action="store_true", help="no question at the end")
     p.add_argument("--no-box", action="store_true", help="do not ask about the box, the iPhone and the app")
@@ -258,15 +288,25 @@ def set_up(ask: Ask, o) -> None:
     now = settings_now()
     answers = questions(ask, o, now)
     background = not o.no_autostart and service.autostart().available() and ask.on("Start it together with the computer?")
-    awake = o.awake or (sys.platform == "darwin" and background and ask.on(
-        "Keep the Mac awake while it is plugged in? Asleep, it cannot answer the box", False))
+    awake = o.awake or (sys.platform in ("darwin", "win32") and background and ask.on(
+        f"Keep the {'computer' if WINDOWS else 'Mac'} awake while it is plugged in? Asleep, it cannot answer the box", False))
     box = not (o.no_box or ask.yes) and ask.on("Do you already have a Kiste, the box, and want to set it up now with a USB cable?")
     from . import app, phone, usb   # they need this file
     iphone = not (o.no_box or ask.yes) and phone.possible(now.data) and ask.on("Do you want to ask with an iPhone as well, without the box?")
     window = o.app or (sys.platform == "darwin" and answers["place"] != "cloud" and not (o.no_box or ask.yes)
                        and ask.on("Do you want the app for this Mac as well, to talk and to dictate into any program?"))
+    if WINDOWS:
+        from . import windows
+        port = o.port or now.int("port", 10041)
+        if not windows.firewall_open(port) and not ask.yes and ask.on(
+                "May the box and your phone reach this computer? Then please say yes when Windows asks right after this. It only opens the "
+                "firewall for devices in your own network") and not windows.open_firewall(port):
+            print("That did not work, so for now only this computer reaches the server. Try again with:  kiste setup")
     print(f"\n{paint('That was all.', 'bold')} Now it loads up to 4 GB the first time, which takes a while.")
 
+    if WINDOWS:
+        windows.write_certificates(ROOT / "data/certificates.pem")
+        os.environ |= service.certificates()
     write_settings(answers)   # first of all: whatever goes wrong from here on, nobody has to answer again
     if (setup := registry.setup_of(answers["brain"], now)) and (more := setup.prepare(ask, settings_now())):
         write_settings(more)
@@ -296,7 +336,8 @@ def set_up(ask: Ask, o) -> None:
         if not client.accepted():
             port = now.int("port", 10041)
             raise Stop(f"Another Kiste server with another token is running on port {port}: {who_listens(port) or 'unknown program'}.\n"
-                       "Stop it (kill and the number in brackets), then run ./install.sh again. Your answers are saved")
+                       "Stop it ({'taskkill /F /PID' if WINDOWS else 'kill'} and the number in brackets), then run "
+                       f"{'kiste setup' if WINDOWS else './install.sh'} again. Your answers are saved")
         if not o.no_test:
             question = {"de": "Was ist die Hauptstadt von Frankreich?"}.get(answers["language"], "What is the capital of France?")
             say("Trying it out")
@@ -322,6 +363,10 @@ def set_up(ask: Ask, o) -> None:
           f"  {'Token':<23}{now.str('token')}")
     if sys.platform == "darwin":
         print("\n  If macOS asks whether Python may accept incoming connections: allow it, otherwise the box cannot reach the server.")
+    if WINDOWS and not shutil.which("kiste"):
+        print("\n  The command kiste works in every new window, not in this one yet.")
+    if WINDOWS and background:
+        print("\n  The server runs while you are logged in, and not while the computer sleeps.")
     os.environ |= read_env(ROOT / ".env")
     if window:
         say("App")

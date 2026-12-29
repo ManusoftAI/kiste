@@ -46,7 +46,7 @@ You run on the computer of the server, in the working folder of the user. This f
 computer: `./voice-resume` in this folder opens this very conversation in the terminal, if the agent can do that.
 
 **Something is broken?** `uv run python -m kiste doctor` first. `data/jobs/` has every question with its times, `data/box-log/` the log of the box, `curl http://<ip>/info` (address in
-`data/box.json`) its state. The log of the server: `journalctl --user -u kiste-server`, on a Mac `~/Library/Logs/Kiste/`. Find the cause before you change anything.
+`data/box.json`) its state. The log of the server: `journalctl --user -u kiste-server`, on a Mac `~/Library/Logs/Kiste/`, on Windows `data/logs/`. Find the cause before you change anything.
 
 ## How it works
 
@@ -90,6 +90,7 @@ box or phone ──recording──▶ api.py ─▶ voices.py ─▶ pipeline.py
 | words the recognition should know, how strongly they count | `kiste/words.py`; measure a change with real recordings from `data/jobs/`, also with some where the word was not said | `tests/server/test_words.py` |
 | the quota tile | `usage()` of the brain | `tests/server/test_usage.py` |
 | installing, autostart, `kiste doctor`, a box over USB, erasing and restoring it | `install.sh`, `kiste/setup.py`, `kiste/service.py`, `kiste/usb.py`, the look and the questions: `kiste/terminal.py` | `tests/server/test_install.py`, `tests/server/test_usb.py`, `tests/server/test_terminal.py` |
+| everything that is different on Windows: installer, autostart, firewall, ending an agent, files in use | `install.ps1`, `kiste/windows.py`, `kiste/_runtime.py`, `WINDOWS` in `kiste/settings.py` | `tests/server/test_windows.py`, on GitHub also on Windows |
 | asking with an iPhone, `kiste phone` | `kiste/phone.py`, `kiste/phone.html`, `shortcut/build_shortcut.py` | `tests/server/test_phone.py`, `tests/page` |
 | the app for the computer: talking, servers, sound | `client/core` (no window in it, for every system) | `cargo test` in `client`, `client/core/tests/stories.rs` |
 | the app for the computer: meetings | recording, sending: `client/core/src/meeting.rs`; its pages: `client/desktop/ui/meeting.js`, like `MeetingApp` on the box | `client/core/tests/meetings.rs`, `tests/page/client.mjs` |

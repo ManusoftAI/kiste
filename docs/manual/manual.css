@@ -30,6 +30,6 @@ td:first-child{font-weight:650;padding-right:3mm;width:37mm}td:last-child{color:
 .brain{border-radius:5mm;overflow:hidden;background:#06070f;margin:0 0 2.5mm}.brain img{display:block;width:100%;height:79mm;object-fit:cover}
 .cap{font-size:9pt;color:#77778a;margin-bottom:6mm}
 hr{border:0;border-top:.3mm solid #e6e6ec;margin:6mm 0}hr.close{margin:3mm 0 5mm}
-code{font:9pt ui-monospace,Menlo,"DejaVu Sans Mono",monospace;background:#1b1b22;color:#fff;border-radius:2.5mm;padding:3mm 4mm;display:block;margin:2mm 0 3mm;white-space:nowrap;overflow:hidden}
+code{font:9pt ui-monospace,Menlo,"DejaVu Sans Mono",monospace;background:#1b1b22;color:#fff;border-radius:2.5mm;padding:2mm 4mm;display:block;margin:1mm 0 2mm;white-space:nowrap;overflow:hidden}
 .soft{color:#55555f}.hold{margin-top:5mm;color:#77778a;text-align:center}.more{color:#77778a;margin:0}p.close{margin:0}.note.close{margin-top:0}
 .lead.tight{margin-bottom:0}.lead.small{font-size:11.5pt;max-width:none;margin-bottom:4mm}

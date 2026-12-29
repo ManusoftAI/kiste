@@ -9,7 +9,8 @@ import subprocess
 import sys
 
 from . import app, usb, version
-from .settings import ROOT
+from .service import autostart
+from .settings import ROOT, WINDOWS
 
 REPO = "https://github.com/ManusoftAI/kiste"   # the same as in install.sh
 
@@ -24,8 +25,12 @@ def git(*args: str) -> str:
 def move() -> str:
     """The commands that turn an unpacked folder into one from Git. The old one stays, nothing is deleted."""
     old = next(p for n in range(1, 100) if not (p := ROOT.with_name(f"{ROOT.name}-old{n if n > 1 else ''}")).exists())
-    here, there = shlex.quote(str(ROOT)), shlex.quote(str(old))
     keep = [n for n in (".env", "config", "extensions", "data", "models") if (ROOT / n).exists()]
+    if WINDOWS:
+        from .windows import quoted
+        return "\n".join(["kiste uninstall", f"Move-Item {quoted(ROOT)} {quoted(old)}", f"git clone {quoted(os.environ.get('KISTE_REPO') or REPO)} {quoted(ROOT)}",
+                          *(f"Copy-Item -Recurse -Force {quoted(old / n)} {quoted(ROOT)}" for n in keep), f"cd {quoted(ROOT)}; .\\install.ps1"])
+    here, there = shlex.quote(str(ROOT)), shlex.quote(str(old))
     return "\n".join([
         "kiste uninstall", f"mv {here} {there}", f"git clone {shlex.quote(os.environ.get('KISTE_REPO') or REPO)} {here}",
         *([f"cp -Rp {' '.join(shlex.quote(str(old / n)) for n in keep)} {here}/"] if keep else []),
@@ -36,6 +41,9 @@ def main(_args: list[str]) -> int:
     if not (ROOT / ".git").exists():
         print(f"This is Kiste {version.here(ROOT)}. It did not come from Git, so it cannot update itself. These commands change that once and for all,\n"
               f"with your settings, conversations and models. The old folder stays until you delete it:\n\n{move()}")
+        return 1
+    if WINDOWS and "KISTE_KEPT" in os.environ:   # it would end itself half way
+        print("The server has to stop for this on Windows, and you run inside of it. Somebody has to type it in a window: kiste update")
         return 1
     try:
         if changed := git("status", "--porcelain", "--untracked-files=no"):
@@ -61,8 +69,15 @@ def main(_args: list[str]) -> int:
     if git("rev-parse", "HEAD") != before:
         unfinished.touch()
     if unfinished.exists():
-        if subprocess.run(["uv", "sync", "--frozen", "--no-dev"], cwd=ROOT).returncode:
-            return 1
+        kept = autostart() if WINDOWS else None   # a program that runs cannot be replaced there
+        if kept and (kept := kept if kept.running() else None):
+            kept.stop()
+        try:
+            if subprocess.run(["uv", "sync", "--frozen", "--no-dev"], cwd=ROOT).returncode:
+                return 1
+        finally:
+            if kept:
+                kept.start()
         # A process of its own, so that it already is the new code which is tried out
         if code := subprocess.run([sys.executable, "-m", "kiste", "restart"], cwd=ROOT).returncode:
             return code

@@ -67,7 +67,7 @@
   "privacy_title": "Wer hört mit?",
   "privacy": "Niemand, bevor du drückst: Es gibt kein Aktivierungswort. Spracherkennung und Stimme laufen auf deinem Rechner, deine Aufnahme bleibt dort. Nur der Text geht an die KI, die du ausgesucht hast. Sag früh „Lerne meine Stimme“, sonst antwortet die Kiste jedem, der drückt.",
   "setup_title": "Einmal einrichten",
-  "setup": "Auf einem Mac (Apple-Chip) oder Linux-Rechner, der anbleibt:",
+  "setup": "Auf einem Rechner, der anbleibt: Mac (Apple-Chip) oder Linux, oder Windows (PowerShell):",
   "setup_after": "Ein paar Fragen beantworten, die Kiste per USB-Kabel anstecken, WLAN wählen, fertig. Updates holt sie sich danach selbst. Noch keine Kiste? Ein iPhone reicht für den Anfang.",
   "trouble_title": "Wenn etwas hakt",
   "trouble": [

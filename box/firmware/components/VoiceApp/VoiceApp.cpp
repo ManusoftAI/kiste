@@ -32,6 +32,8 @@
 LV_IMG_DECLARE(img_app_voice);
 #define BAR_Y 376                 // bar below the answer: pause, wave, sound
 #define BAR_H 80
+#define TICK_MS 100
+#define READ_MS 67                // for one letter: the voices speak about 15 a second
 
 namespace esp_brookesia::apps {
 
@@ -153,6 +155,9 @@ bool VoiceApp::run(void)
     lv_obj_set_flex_flow(_box, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(_box, 10, LV_PART_MAIN);
     lv_obj_set_scroll_dir(_box, LV_DIR_VER);
+    lv_obj_add_event_cb(_box, [](lv_event_t *e) {
+        if (lv_indev_active()) static_cast<VoiceApp *>(lv_event_get_user_data(e))->_by_hand = true;
+    }, LV_EVENT_SCROLL_BEGIN, this);
     lv_obj_add_event_cb(_box, boxCb, LV_EVENT_CLICKED, this);   // answer to a saved question: read it out
     _transcript = label(_box, ui_font(20), UI_DIM, "");
     lv_obj_set_width(_transcript, lv_pct(100));
@@ -182,10 +187,13 @@ bool VoiceApp::run(void)
 
     _para_cnt = 0;
     _shown_hash = 0;
+    _length = 0;
+    _new_ms = 0;
+    _by_hand = false;
 
     _seen_seq = UINT32_MAX;
     refresh(true);
-    _timer = lv_timer_create(timerCb, 100, this);
+    _timer = lv_timer_create(timerCb, TICK_MS, this);
     return _timer != nullptr;
 }
 
@@ -345,6 +353,10 @@ void VoiceApp::refresh(bool force)
     portEXIT_CRITICAL(&s_key_lock);
     ui_wave_level(_wave, recording ? st.level : 0);
     ui_wave_level(_bar_wave, ve_play_level());
+    if (st.state == VE_SPEAKING && !st.paused && _new_ms && !force) {
+        _read_ms += TICK_MS;
+        follow();
+    }
     static char target[24];   // the computer the text goes to, "" = only to the list
     char goes[sizeof(target)] = "";
     // Not for a text that has stayed in the list, or a recording that still waits on the card
@@ -493,10 +505,41 @@ void VoiceApp::refresh(bool force)
     }
     if (h != _shown_hash) {
         _shown_hash = h;
+        // One part more, or something else? The first paragraph tells, it stays as it is
+        const char *first = _para_cnt ? lv_label_get_text(_paras[0]) : "";
+        const size_t length = strlen(st.answer);
+        const bool more = first[0] && length > _length && strncmp(st.answer, first, strlen(first)) == 0;
+        const int before = more ? lv_obj_get_height(_answer_box) : 0;
+        const size_t added = more ? length - _length : length;
+        _length = length;
         setAnswer(st.answer);
         lv_obj_update_layout(_box);
-        lv_obj_scroll_to_y(_box, LV_COORD_MAX, LV_ANIM_ON);   // the newest text is visible
+        _new_y = lv_obj_get_y(_answer_box) + before;
+        _new_ms = st.state == VE_SPEAKING && !st.muted ? added * READ_MS : 0;
+        _read_ms = 0;
+        _goal = -1;
+        if (!more) {
+            _by_hand = false;
+            lv_obj_scroll_to_y(_box, 0, LV_ANIM_OFF);   // muted, it is read from the beginning
+        }
+        follow();
     }
+}
+
+// The text goes along with the voice, a line at a time: a part can be longer than the display is high. Whoever scrolls is left alone
+void VoiceApp::follow(void)
+{
+    if (!_new_ms || _by_hand || _view != TEXT) return;
+    static constexpr int LINE = 30;
+    const int view = lv_obj_get_height(_box);
+    const int end = lv_obj_get_y(_answer_box) + lv_obj_get_height(_answer_box);
+    const int y = _new_y + (int)((int64_t)(end - _new_y) * (_read_ms < _new_ms ? _read_ms : _new_ms) / _new_ms);
+    int goal = (y - view * 2 / 5) / LINE * LINE;
+    if (goal > end - view) goal = end - view;
+    if (goal < 0) goal = 0;
+    if (goal == _goal) return;
+    _goal = goal;
+    lv_obj_scroll_to_y(_box, goal, LV_ANIM_ON);
 }
 
 // What is visible and where. The heights of the texts decide about the rest, so this runs with every change

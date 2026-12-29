@@ -58,6 +58,11 @@ private:
     lv_obj_t *_answer_box = nullptr;
     lv_obj_t *_paras[MAX_PARAS] = {};
     int _para_cnt = 0;
+    void follow(void);
+    int _new_y = 0, _goal = -1;   // where the part begins that is read out now, and where the text was scrolled for it
+    uint32_t _new_ms = 0, _read_ms = 0;   // how long it takes, about, and how much of that is over. 0 = nothing is read
+    size_t _length = 0;           // of the shown answer
+    bool _by_hand = false;        // somebody has scrolled this answer
     uint32_t _shown_hash = 0;   // checksum of the shown answer (saves 4 KB of internal RAM)
     lv_obj_t *_wave = nullptr;    // while listening
     lv_obj_t *_think = nullptr;

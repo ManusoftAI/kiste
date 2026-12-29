@@ -255,6 +255,48 @@ static bool touches(systems::phone::Phone &phone, apps::VoiceApp *voice)
     idle("start screen, dimmed", true);
     resting = false;
     run_for(300);
+    // A long answer goes along with the voice. The last part alone is higher than the display
+    phone.manager.active = voice; voice->_key = {}; now_st = {}; now_st.state = VE_SPEAKING; now_st.seq = 1;
+    snprintf(now_st.transcript, sizeof now_st.transcript, "Was steht in meiner Notiz zum Gartenhaus?");
+    voice->run();
+    auto at = [&] { return (int)lv_obj_get_scroll_y(voice->_box); };
+    auto top = [&](int para) { lv_area_t a, b; lv_obj_get_coords(voice->_paras[para], &a); lv_obj_get_coords(voice->_box, &b); return (int)(a.y1 - b.y1); };
+    const char *sentence = "In deiner Notiz vom M\xC3\xA4rz steht: dieses Wochenende, ganz sicher.";
+    auto part = [&](int sentences) {
+        if (now_st.answer[0]) strcat(now_st.answer, "\n");
+        for (int i = 0; i < sentences; i++) { if (i) strcat(now_st.answer, " "); strcat(now_st.answer, sentence); }
+        now_st.seq++;
+    };
+    part(1); run_for(1000);
+    const int view = lv_obj_get_height(voice->_box);
+    is("a short answer stays where it is", at() == 0);
+    run_for(3000); part(3); run_for(1000);
+    is("the second part is in sight from its beginning", top(1) >= 0 && top(1) < view / 2);
+    run_for(11000); part(9);
+    const int third = voice->_para_cnt;   // the part before was one paragraph
+    run_for(1000);
+    is("the beginning of a very long part", third == 2 && top(2) >= 0 && top(2) < view / 2);
+    ok &= still("touch", "reading");
+    run_for(17000);
+    const int middle = at();
+    now_st.paused = true; now_st.seq++; run_for(5000);
+    is("a pause stops the text, too", at() - middle < 40);
+    now_st.paused = false; now_st.seq++; run_for(25000);
+    is("its end", at() > middle + 100 && lv_obj_get_scroll_bottom(voice->_box) <= 30);
+    finger = {240, 100, true}; run_for(60);
+    for (int y = 100; y <= 330; y += 10) { finger.y = y; run_for(20); }
+    finger.down = false; run_for(1500);
+    const int mine = at();
+    part(2); run_for(1500);
+    is("scrolled by hand: it stays there", mine < middle + 200 && at() == mine);
+    now_st = {}; now_st.state = VE_DONE; now_st.muted = true; now_st.seq = 99;
+    part(1); part(9); run_for(1000);
+    is("muted, it is read from the beginning", at() == 0);
+    voice->close();
+    lv_obj_clean(lv_screen_active());
+    phone.manager.active = nullptr;
+    now_st = {};
+    run_for(300);
     return ok;
 }
 

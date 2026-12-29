@@ -34,7 +34,8 @@ Everything below is about the box.
 Both work with the **talk key** on the side and with the round button on the display, from every screen, also while the display is
 off. Then the box stays dark and tells you everything by sound. Asleep, it wakes up with the same press and records at once.
 
-Wait for the rising *pling*, then talk. The answer is read out sentence by sentence while the agent is still working, and stands on the display.
+Wait for the rising *pling*, then talk. The answer is read out sentence by sentence while the agent is still working, and stands on the display. A long one
+scrolls along with the voice; if you scroll yourself, it stays where you are.
 
 - **Add or correct something** at any time, also while it thinks or reads: "only the children's rooms", "stop, not today". With Claude Code it reaches the agent while
   it is still working. You hear "Got it, I pass it on", and the agent takes it into account as soon as the step it is at is done. Other agents answer it when they are
@@ -96,7 +97,7 @@ the server in use and the settings. Press the left key to go back. [The app for 
 |---|---|---|
 | **Ask** | asks your agent | **Conversations:** what each was about. Tap one to read it, *Go on with it* continues it at once, also one you started on another device |
 | **Ask**, tapped again: **Kids** | [kids mode](server.md#kids-mode), whoever speaks: patient answers, no access to your files. Needs a model for it on the server | the conversations of the children |
-| **Dictate** | whatever you say becomes text, corrected, and is not answered | **Dictations** of the last 7 days from all your devices. Open one to insert it once more where the cursor is on your computer, or to delete it with two taps; the app for the computer can also copy it. With the app the text also appears [where the cursor is on your computer](../client/README.md#from-the-box) |
+| **Dictate** | whatever you say becomes text, corrected, and is not answered | **Dictations** of the last 7 days from all your devices. Open one to insert it once more where the cursor is on your computer, or to delete it with two taps; the app for the computer can also copy it. With the app the text also appears [where the cursor is on your computer](../client/README.md#from-the-box); if "Enter" is your very last word, the key is pressed there after it |
 | **Meeting** | the button [records a meeting](#meetings), the talk key still asks | **Recordings** |
 
 Swiping left and right changes the switch as well. It stays that way when the display goes dark and the box falls asleep. After 10 minutes without a word it is back at *Ask*, so that the key never does something unexpected hours later; the left key

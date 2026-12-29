@@ -2,7 +2,7 @@
 const TEXTS = {
   en: {
     readyHint: "Hold the key to talk\nor press it shortly", listening: "Listening", latched: "Press shortly to send", held: "Release to send",
-    dictating: "Dictation", dictatingTo: "Dictation for %", goesHere: "Here", goesNot: "% missing", latchedWrite: "Press shortly to insert", heldWrite: "Release to insert", writing: "Writing …",
+    dictating: "Dictation", dictatingTo: "Dictation for %", goesHere: "Here", goesNot: "% missing", staysInList: "The text stays with your dictations", latchedWrite: "Press shortly to insert", heldWrite: "Release to insert", writing: "Writing …",
     sending: "Sending …", thinking: "Thinking …", thinkingHint: "Press: ask something else", speakingHint: "Press to interrupt",
     doneHint: "Press the key for the next question", newHint: "The next question starts a new conversation",
     again: "Try again", error: "That did not work",
@@ -54,7 +54,7 @@ const TEXTS = {
   },
   de: {
     readyHint: "Taste halten zum Sprechen\noder kurz drücken", listening: "Ich höre zu", latched: "Kurz drücken zum Senden", held: "Loslassen zum Senden",
-    dictating: "Diktat", dictatingTo: "Diktat für %", goesHere: "Hier", goesNot: "% fehlt", latchedWrite: "Kurz drücken zum Einfügen", heldWrite: "Loslassen zum Einfügen", writing: "Schreibe …",
+    dictating: "Diktat", dictatingTo: "Diktat für %", goesHere: "Hier", goesNot: "% fehlt", staysInList: "Der Text bleibt bei den Diktaten", latchedWrite: "Kurz drücken zum Einfügen", heldWrite: "Loslassen zum Einfügen", writing: "Schreibe …",
     sending: "Sende …", thinking: "Denke nach …", thinkingHint: "Drücken: noch etwas fragen", speakingHint: "Drücken unterbricht",
     doneHint: "Taste für die nächste Frage", newHint: "Die nächste Frage beginnt ein neues Gespräch",
     again: "Noch einmal senden", error: "Das hat nicht geklappt",

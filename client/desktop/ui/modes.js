@@ -3,8 +3,8 @@
 // Each has its list of what was before.
 
 const MODES = {ask: {icon: "mic", list: talks}, dictation: {icon: "pen", list: dictated}, meeting: {icon: "people", list: recordings}, kids: {icon: "smile", list: talks}};
-const TABS = ["ask", "dictation", "meeting"], KINDS = ["ask", "kids"];   // the first one has several: another way to ask belongs there
-let mode = "ask", choosing = false;
+const TABS = ["ask", "dictation", "meeting"], KINDS = ["ask", "kids"];
+let mode = "ask", choosing = false, drawn = "";
 
 /// In dictation both keys dictate, whatever the window shows, and in the kids mode everybody is a child, until it is closed.
 function set_mode(to) {
@@ -18,15 +18,29 @@ function set_mode(to) {
   look_for_others();
 }
 
+/// What is behind the chosen one of the switch, a second click on it opens that: the ways to ask, or the computers a dictation can go to.
+function choices() {
+  if (KINDS.includes(mode)) return KINDS.map(name => ({look: name, icon: MODES[name].icon, name: L.modes[name], on: name === mode, pick: () => set_mode(name)}));
+  if (mode !== "dictation" || !(view.to || others?.length)) return [];
+  const all = ["", ...(others || [])];
+  if (view.to && !all.includes(view.to)) all.push(view.to);
+  return all.map(to => ({look: mode, icon: to ? "keyboard" : "pen", name: !to ? L.goesHere : missing(to) ? L.goesNot.replace("%", to) : to, on: to === (view.to || ""),
+    pick: () => { invoke("dictate_to", {name: to}); show(view); }}));
+}
+
 function draw_modes() {
+  const all = choices(), now = JSON.stringify([mode, all]);
+  if (now === drawn) return;   // a button that is replaced while it is pressed is not clicked
+  drawn = now;
   $("modes").replaceChildren(...TABS.map(tab => {
-    const several = tab === "ask", here = several ? KINDS.includes(mode) : tab === mode, name = several && here ? mode : tab;
-    return el("button", {ariaChecked: here, onclick: () => { if (several && here) choose_kind(!choosing); else set_mode(tab); }}, L.modes[name], several && here && symbol("more"));
+    const here = tab === "ask" ? KINDS.includes(mode) : tab === mode;
+    return el("button", {ariaChecked: here, onclick: () => { if (here && all.length) choose_kind(!choosing); else set_mode(tab); }}, L.modes[here ? mode : tab], here && all.length && symbol("more"));
   }));
-  $("kinds").replaceChildren(...KINDS.map(name => el("button", {className: name, ariaChecked: name === mode, onclick: () => { choosing = false; set_mode(name); }},
-    el("span", {}, symbol(MODES[name].icon)), L.modes[name])));
+  $("kinds").className = $("kinds").classList.contains("on") ? `on ${mode}` : mode;
+  $("kinds").replaceChildren(...all.map(c => el("button", {className: c.look, ariaChecked: c.on, onclick: () => { choosing = false; c.pick(); }},
+    el("span", {}, symbol(c.icon)), el("b", {textContent: c.name}))));
+  if (!all.length) choosing = false;
   icon("ball", MODES[mode].icon);
-  $("list").textContent = L.lists[mode];
   $("list").onclick = () => open_page(MODES[mode].list);
 }
 
@@ -40,7 +54,8 @@ function in_frame(v) {
   if (mode === "meeting") return meeting_hint();
   if (mode === "ask") return L.readyHint;
   if (mode === "kids") return L.kidsNote;
-  return ["copied", "absent"].includes(v.error) ? wrong(v).replace("\n", ". ") : v.state === "done" && v.answer.length ? v.answer.join(" ") : L.dictateNote;
+  if (["copied", "absent"].includes(v.error)) return wrong(v).replace("\n", ". ");
+  return missing(v.to) ? `${L.goesNot.replace("%", v.to)}. ${L.staysInList}` : last_text(v) ? "" : L.dictateNote;
 }
 
 // ---------------------------------------------------------------- where a dictation goes: here, or to another computer, as on the box
@@ -56,19 +71,18 @@ async function look_for_others(afresh) {
   show(view);
 }
 
-const several = v => mode === "dictation" && !!(v.to || others?.length);
+const missing = to => !!to && !!others && !others.includes(to);
 
-function draw_goes(v) {
-  const missing = !!v.to && !!others && !others.includes(v.to);
-  $("list").classList.toggle("two", several(v));
-  $("goes").classList.toggle("bad", missing);
-  $("goes").lastChild.textContent = !v.to ? L.goesHere : missing ? L.goesNot.replace("%", v.to) : v.to;
-}
+/// What was just dictated stands on the button for the list, unless there is something else to say about it.
+const last_text = v => mode === "dictation" && v.state === "done" && !v.error && !missing(v.to) ? v.answer.join(" ") : "";
 
-/// The next one, and after the last one here again.
-function next_computer() {
-  const all = ["", ...(others || [])];
-  invoke("dictate_to", {name: all[(all.indexOf(view.to) + 1) % all.length]});
+/// The name of the other computer is on the big button, and below that is only one thing: the list, or the last text, which leads there, too.
+function draw_dictation(v) {
+  const text = last_text(v), list = $("list"), says = text || L.lists[mode];
+  $("ball").querySelector("b").textContent = mode === "dictation" && $("talk").classList.contains("frame") ? v.to || "" : "";
+  if (list.textContent !== says) list.replaceChildren(el("span", {textContent: says}), symbol("more"));
+  list.classList.toggle("last", !!text);
+  list.ariaLabel = text ? `${L.lists[mode]}: ${text}` : says;
 }
 
 // ---------------------------------------------------------------- conversations
@@ -138,7 +152,6 @@ function do_it(what) {
 function start_modes() {
   draw_modes();
   $("rec").onclick = () => set_mode("meeting");
-  $("goes").onclick = next_computer;
   setInterval(look_for_others, 3000);
   listen("do", e => do_it(e.payload));
   listen("hidden", () => { choosing = false; if (mode === "dictation" || mode === "kids") set_mode("ask"); });   // nobody would know what the keys do

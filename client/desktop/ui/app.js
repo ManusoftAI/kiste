@@ -8,7 +8,7 @@ let view = {state: "ready", answer: []}, shown = "";
 // ---------------------------------------------------------------- the four looks of the box: button, listen, think, text
 
 const LOOKS = {
-  button: ["quota", "where", "open", "mute", "modes", "kinds", "ball", "list", "goes", "state", "hint"],
+  button: ["quota", "where", "open", "mute", "modes", "kinds", "ball", "list", "state", "hint"],
   listen: ["wave", "state", "hint"],
   think: ["mute", "think", "text", "state", "hint"],
   text: ["text", "hint", "bar"],
@@ -45,6 +45,7 @@ function show(v) {
   const over = v.about && v.state === "ready" && view.about && view.state !== "ready";   // nothing said, or thrown away
   view = v;
   if (over) return leave();
+  draw_modes();
   const now = look_of(v), [state, hint] = words(v), frame = now === "button" && v.state !== "error", busy = frame && mode === "meeting" && meet.phase !== "idle";
   $("talk").dataset.look = now;
   $("talk").className = now !== "button" ? "" : frame ? `frame ${mode} ${busy ? meet.phase : ""}` : `error ${mode === "meeting" ? "" : mode}`;
@@ -54,16 +55,16 @@ function show(v) {
     if (["time", "loud", "hold"].includes(id)) return busy && (id === "time" || meet.phase === "recording");
     if (id === "modes") return now === "button" && !v.about && v.error !== "setup";   // also with an error, or there would be no way out
     if (id === "kinds") return choosing && on("modes");
-    if (["list", "goes"].includes(id) && !frame) return false;
-    if (id === "goes") return several(v);
+    if (id === "list" && !frame) return false;
     if (busy && ["list", "quota", "where", "open"].includes(id)) return false;
     if (id === "leave") return (v.state === "done" && !frame) || (!!v.about && now === "button");
     if (id === "rec") return meet.phase !== "idle" && !busy && now !== "text" && !on("leave");
     return LOOKS[now].includes(id) && !(id === "where" && v.unsent) && !(v.about && ["quota", "where"].includes(id));
   };
   for (const e of $("talk").children) e.classList.toggle("on", on(e.id));
-  draw_goes(v);
+  draw_dictation(v);
   $("state").textContent = state;
+  $("hint").classList.toggle("warn", frame && mode === "dictation" && !v.error && missing(v.to));
   $("hint").classList.toggle("bad", frame && !!(mode === "meeting" ? meet.error && meet.phase === "idle" : v.error));
   $("hint").textContent = v.new && now !== "listen" && !(frame && mode !== "ask") ? L.newHint : hint;
   for (const id of ["mute", "mute2"]) {

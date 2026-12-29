@@ -176,25 +176,38 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
   await p.evaluate(v => tell(v), {...base, state: "listening", dictation: true, latched: true, seconds: 5, level: .6}); await fits("8listening");
   await p.evaluate(v => tell(v), {...base, state: "writing"}); await fits("8writing");
   await p.evaluate(v => tell(v), {...base, state: "done", answer: ["Der Zaun soll im März neu gestrichen werden, und zwar in Dunkelgrün, bevor die Gäste kommen, also spätestens bis Ostern."]}); await fits("8done");
-  assert(await p.isVisible("#list") && (await hint()).startsWith("Der Zaun"), "in its frame, with the list below");
-  await p.evaluate(v => tell(v), {...base, state: "done", answer: ["Text."], error: "copied"}); await fits("8copied-only");
+  const below = () => p.textContent("#list span"), name = () => p.textContent("#ball b"), lists = await p.evaluate(() => L.lists.dictation);
+  assert((await below()).startsWith("Der Zaun") && !await hint(), "the text is the button for the list");
+  await p.click("#list"); await p.waitForSelector(".text"); await p.click("#back"); await p.waitForSelector("#settings", {state: "hidden"});
+  await p.evaluate(v => tell(v), {...base, state: "done", answer: ["Text."], error: "copied"}); await fits("8copied-only"); assert.equal(await below(), lists); assert(await hint());
   await p.evaluate(v => tell(v), {...base, state: "error", error: "unreachable"}); await fits("8error");
   await p.evaluate(v => tell(v), base);
 
-  // Another computer is there: the button beside the list chooses it, as on the box
-  assert(!await p.isVisible("#goes"), "nobody else is there");
-  const goes = to => p.evaluate(v => tell(v), {...base, to}), beside = () => p.textContent("#goes span"), here = lang === "de" ? "Hier" : "Here", look = () => p.evaluate(() => look_for_others());
-  await p.evaluate(() => { computers = ["Büro", "Windows"]; }); await look(); await p.waitForSelector("#goes"); await calls();
-  assert.equal(await beside(), here); await fits("8goes-here");
-  for (const [to, next] of [["", "Büro"], ["Büro", "Windows"], ["Windows", ""], ["Gone", ""]]) {
-    await goes(to); await p.click("#goes"); assert.deepEqual(await calls(), [`dictate_to {"name":"${next}"}`], `after ${to}`);
+  // Another computer is there: a second click on the switch chooses it, as on the box, and its name is on the big button
+  const goes = to => p.evaluate(v => tell(v), {...base, to}), look = () => p.evaluate(() => look_for_others()), here = lang === "de" ? "Hier" : "Here";
+  const offered = () => p.evaluate(() => [...document.querySelectorAll("#kinds button")].map(b => (b.ariaChecked === "true" ? "*" : "") + b.textContent));
+  await calls(); await to(1); assert(await p.isHidden("#kinds") && !await p.locator("#modes svg").count(), "nobody else is there"); assert.deepEqual(await calls(), []);
+  await p.evaluate(() => { computers = ["Büro", "Windows"]; }); await look(); await p.waitForSelector("#modes [aria-checked=true] svg");
+  assert.equal(await name(), "", "here: nothing to say"); await fits("8goes-here");
+  await to(1); await p.waitForSelector("#kinds.on"); assert.deepEqual(await offered(), ["*" + here, "Büro", "Windows"]); await fits("8goes-choose");
+  await p.evaluate(v => tell(v), {...base, level: .3}); assert(await p.isVisible("#kinds"), "news of the engine do not close it");
+  await p.keyboard.press("Escape"); await p.waitForSelector("#kinds:not(.on)", {state: "attached"}); assert.deepEqual(await calls(), []);
+  for (const [from, i, chosen] of [["", 2, "Windows"], ["Windows", 1, "Büro"], ["Büro", 0, ""]]) {
+    await goes(from); await to(1); await p.click(`#kinds button >> nth=${i}`);
+    assert(await p.isHidden("#kinds")); assert.deepEqual(await calls(), [`dictate_to {"name":"${chosen}"}`], `after ${from}`);
   }
-  assert(await p.locator("#goes.bad").count() && (await beside()).includes("Gone"), "it is missing"); await fits("8goes-missing");
+  await goes("Gone"); assert.equal(await name(), "Gone"); assert(await p.locator("#hint.warn").count() && (await hint()).includes("Gone"), "it is missing"); await fits("8goes-missing");
+  await to(1); assert.equal((await offered()).length, 4); assert.match((await offered())[3], /^\*.*Gone/); await fits("8goes-missing-choose"); await p.keyboard.press("Escape");
+  await p.evaluate(v => tell(v), {...base, to: "Gone", state: "done", answer: ["Text."]}); assert.equal(await below(), lists, "that it is missing matters more");
   await p.evaluate(() => { computers = null; }); await look(); await goes("Windows");
-  assert(!await p.locator("#goes.bad").count(), "the server does not answer: nobody knows");
-  await p.evaluate(() => { computers = ["Windows"]; }); await look(); await fits("8goes-windows");
+  assert(!await p.locator("#hint.warn").count(), "the server does not answer: nobody knows");
+  await p.evaluate(() => { computers = ["Windows", ..."ABCDEFGH"].map(n => n.length > 1 ? n : `Computer-${n}-0123456789`); }); await look(); await to(1); await fits("8goes-many"); await p.keyboard.press("Escape");
+  await goes("Computer-A-0123456789"); await fits("8goes-long");
+  await p.evaluate(() => { computers = ["Windows"]; }); await look(); await goes("Windows"); assert.equal(await name(), "Windows"); await fits("8goes-windows");
+  await p.evaluate(v => tell(v), {...base, to: "Windows", state: "done", answer: ["Text."]}); await fits("8goes-done");
   await p.evaluate(v => tell(v), {...base, to: "Windows", state: "done", answer: ["Text."], error: "absent", detail: "Windows"}); await fits("8goes-absent");
   assert((await hint()).includes("Windows") && !(await hint()).includes("%"));
+  await goes("Windows"); await to(0); assert.equal(await name(), "", "only a dictation goes there"); await to(1); await calls();
   await goes("Windows"); await p.click("#list"); await p.waitForSelector(".text"); await calls();
   for (const [i, told, color] of [[1, "inserted", "good"], [3, "notInserted", "bad"]]) {
     await p.click(`.text:nth-child(${i}) button >> nth=1`); await p.waitForFunction(t => document.querySelector(`.text:nth-child(${t[0]}) .${t[2]}`)?.textContent === `${L[t[1]]}: Windows`, [i, told, color]);

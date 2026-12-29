@@ -54,9 +54,11 @@ static App *s_voice, *s_usage, *s_settings;
 static lv_obj_t *s_first;                            // the start page without the header
 static lv_obj_t *s_talk, *s_ball, *s_symbol, *s_word;   // the button to talk: a card with a symbol and a word, or a round one
 static lv_obj_t *s_hint;                             // two lines below its word: what waits, with which server, or what it does
-static lv_obj_t *s_list;                             // word on the button for the list
-static lv_obj_t *s_goes;                             // beside it if a computer is there: which one a dictation goes to
-static lv_area_t s_row;                              // where the two are: alone, the list is as wide as the design wants it
+static lv_obj_t *s_list;                             // word on the button for the list, or what was just dictated
+static lv_obj_t *s_go;                               // and then the arrow beside it
+static lv_area_t s_row, s_text_row;                  // where the button is with the word, and with a text
+static char s_text[160];                             // the text on it, "" = the word
+static bool s_text_new;
 static App *s_meeting, *s_lists;                     // may be missing
 static void (*s_meeting_wish)(bool record), (*s_lists_wish)(ui_look_t look);
 static bool s_meets;                                 // the switch is on "meeting". Everything else is known to the voice engine
@@ -457,37 +459,63 @@ static const char *word_of(ui_look_t look)
     }
 }
 
-// One button for the list, or two side by side
-static void show_goes(const ct_target_t &t)
+// Below the large button is only one thing: the button for the list, or what was just dictated, which leads there, too
+static void show_text(const char *text)
 {
-    if (!s_goes) return;
-    lv_obj_t *list = lv_obj_get_parent(s_list), *goes = lv_obj_get_parent(s_goes);
-    const bool two = (t.several || t.name[0]) && !lv_obj_has_flag(list, LV_OBJ_FLAG_HIDDEN);
-    if (two) {
-        char name[32], word[40];
-        if (t.several && !t.chosen) snprintf(name, sizeof(name), t.name[0] ? "Auto: %s" : "Auto", t.name);
-        else snprintf(name, sizeof(name), t.there ? "%s" : tr("%s missing"), t.name);
-        snprintf(word, sizeof(word), LV_SYMBOL_RIGHT " %s", name);
-        if (t.several) lv_obj_remove_state(goes, LV_STATE_DISABLED);
-        else lv_obj_add_state(goes, LV_STATE_DISABLED);   // nothing to choose: only a word
-        if (strcmp(lv_label_get_text(s_goes), word) != 0) lv_label_set_text(s_goes, word);
-        lv_obj_set_style_text_color(s_goes, lv_color_hex(t.chosen && !t.there ? UI_WARN : UI_FG), 0);
+    if (!s_list || (strcmp(s_text, text) == 0 && !s_text_new)) return;
+    s_text_new = false;
+    strlcpy(s_text, text, sizeof(s_text));
+    lv_obj_t *b = lv_obj_get_parent(s_list);
+    const lv_area_t &r = text[0] ? s_text_row : s_row;
+    const int w = lv_area_get_width(&r), h = lv_area_get_height(&r);
+    const lv_font_t *font = ui_font(text[0] && h < 64 ? 16 : 20);
+    lv_obj_set_pos(b, r.x1, r.y1);
+    lv_obj_set_size(b, w, h);
+    lv_obj_set_style_text_font(s_list, font, 0);
+    if (text[0]) {
+        lv_obj_set_size(s_list, w - 20 - 44, 2 * lv_font_get_line_height(font));
+        lv_label_set_long_mode(s_list, LV_LABEL_LONG_DOT);
+        lv_label_set_text(s_list, s_text);
+        lv_obj_align(s_list, LV_ALIGN_LEFT_MID, 20, 0);
+        lv_obj_remove_flag(s_go, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_align(s_go, LV_ALIGN_RIGHT_MID, -16, 0);
+    } else {
+        lv_obj_set_size(s_list, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+        lv_label_set_text(s_list, s_look == UI_DICTATION ? tr("Dictations") : s_look == UI_MEETING ? tr("Recordings") : tr("Conversations"));
+        lv_obj_center(s_list);
+        lv_obj_add_flag(s_go, LV_OBJ_FLAG_HIDDEN);
     }
-    if (two != lv_obj_has_flag(goes, LV_OBJ_FLAG_HIDDEN)) return;   // as it is already
-    // The large button is above it, so both are as wide as that one
-    const int x = 24, w = s_row.x1 == x ? lv_area_get_width(&s_row) : 432, first = (w - 12) * 2 / 5;
-    lv_obj_set_pos(list, two ? x : s_row.x1, s_row.y1);
-    lv_obj_set_width(list, two ? first : lv_area_get_width(&s_row));
-    lv_obj_set_pos(goes, x + first + 12, s_row.y1);
-    lv_obj_set_width(goes, w - first - 12);
-    if (two) lv_obj_remove_flag(goes, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(goes, LV_OBJ_FLAG_HIDDEN);
 }
 
-static void goes_cb(lv_event_t *)
+// "Auto" is the computer used last, then come those that are there, and a chosen one that is not
+static char s_goals[MODES_ROWS][40];
+static ct_target_t s_offered;
+
+static void goal_cb(int i)
 {
-    ct_next();
+    if (i <= s_offered.n) ct_choose(i ? s_offered.names[i - 1] : "");
     update_hint();
+}
+
+static void show_goals(const ct_target_t &t)
+{
+    static_assert(MODES_ROWS >= CT_NAMES + 2);
+    const char *names[MODES_ROWS];
+    int n = 0, at = 0;
+    s_offered = t;
+    if (t.several) {
+        strcpy(s_goals[n++], "Auto");
+        for (int i = 0; i < t.n; i++) {
+            if (t.chosen && strcmp(t.name, t.names[i]) == 0) at = n;
+            strcpy(s_goals[n++], t.names[i]);
+        }
+        if (t.chosen && !t.there) {
+            at = n;
+            snprintf(s_goals[n++], sizeof(s_goals[0]), tr("%s missing"), t.name);
+        }
+    }
+    for (int i = 0; i < n; i++) names[i] = s_goals[i];
+    modes_goals(names, n, at, goal_cb);
 }
 
 static void update_hint(void)
@@ -496,15 +524,35 @@ static void update_hint(void)
     const char *does = s_look == UI_DICTATION ? tr("Whatever you say becomes text,\nalso with the key")
                        : s_look == UI_MEETING ? tr("Records until you stop it,\nalso without Wi-Fi")
                        : s_look == UI_KIDS ? tr("Answers everybody like a child") : tr("Hold the key to talk\nor press it shortly");
-    char line[192];
+    char line[192], missing[64] = "", text[sizeof(s_text)] = "";
     ct_target_t target = {};
-    if (s_look == UI_DICTATION) ct_target(&target);
-    show_goes(target);
-    const bool news = s_wait[0] || s_with[0];
-    if (news) snprintf(line, sizeof(line), "%s%s%s", s_wait, s_wait[0] && s_with[0] ? "\n" : "", s_with);
-    else snprintf(line, sizeof(line), "%s", does);
+    if (s_look == UI_DICTATION) {
+        ct_target(&target);
+        if (target.chosen && !target.there) snprintf(missing, sizeof(missing), tr("%s missing"), target.name);
+        else if (!s_wait[0]) ve_dictated(text, sizeof(text));
+    }
+    show_goals(target);
+    show_text(text);
+    if (s_ball) {
+        ui_ball_word(s_ball, target.name);
+        if (s_wait[0] || (s_with[0] && !missing[0])) snprintf(line, sizeof(line), "%s%s%s", s_wait, s_wait[0] && s_with[0] ? "\n" : "", s_with);
+        else if (missing[0]) snprintf(line, sizeof(line), "%s\n%s", missing, tr("The text stays with your dictations"));
+        else snprintf(line, sizeof(line), "%s", does);
+        if (text[0]) lv_obj_add_flag(s_hint, LV_OBJ_FLAG_HIDDEN);   // the text needs its place
+        else lv_obj_remove_flag(s_hint, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_style_text_color(s_hint, lv_color_hex(s_wait[0] || missing[0] ? UI_WARN : UI_DIM), 0);
+    } else {
+        char goes[72] = "";   // here it stands in the button, above the news
+        if (target.name[0]) snprintf(goes, sizeof(goes), LV_SYMBOL_RIGHT " %s", missing[0] ? missing : target.name);
+        const char *parts[] = {goes, s_wait, s_with};
+        line[0] = 0;
+        for (const char *p : parts) {
+            if (p[0] && line[0]) strlcat(line, "\n", sizeof(line));
+            strlcat(line, p, sizeof(line));
+        }
+        if (!line[0]) snprintf(line, sizeof(line), "%s", does);
+    }
     if (strcmp(lv_label_get_text(s_hint), line) != 0) lv_label_set_text(s_hint, line);
-    if (s_ball) lv_obj_set_style_text_color(s_hint, lv_color_hex(s_wait[0] ? UI_WARN : UI_DIM), 0);
 }
 
 static void show_look(void)
@@ -519,7 +567,7 @@ static void show_look(void)
         lv_label_set_text(s_word, word_of(s_look));
     }
     if (s_list) {
-        lv_label_set_text(s_list, s_look == UI_DICTATION ? tr("Dictations") : s_look == UI_MEETING ? tr("Recordings") : tr("Conversations"));
+        s_text_new = true;
         if (s_meets ? s_meeting : s_lists) lv_obj_remove_flag(lv_obj_get_parent(s_list), LV_OBJ_FLAG_HIDDEN);
         else lv_obj_add_flag(lv_obj_get_parent(s_list), LV_OBJ_FLAG_HIDDEN);
     }
@@ -721,21 +769,19 @@ static lv_obj_t *word_button(int x, int y, int w, int h, lv_event_cb_t cb)
     return l;
 }
 
-static void list_button(int x, int y, int w, int h)
+// text_h: how high it may be with a text on it
+static void list_button(int x, int y, int w, int h, int text_w, int text_h)
 {
     s_row = {x, y, x + w - 1, y + h - 1};
+    s_text_row = {24, y, 24 + text_w - 1, y + text_h - 1};
     s_list = word_button(x, y, w, h, list_cb);
-    s_goes = word_button(x, y, w, h, goes_cb);
-    lv_obj_set_style_bg_opa(lv_obj_get_parent(s_goes), LV_OPA_TRANSP, LV_STATE_DISABLED);
-    lv_obj_set_style_outline_width(lv_obj_get_parent(s_goes), 0, LV_STATE_DISABLED);
-    lv_obj_set_style_border_width(lv_obj_get_parent(s_goes), 0, LV_STATE_DISABLED);
-    lv_obj_add_flag(lv_obj_get_parent(s_goes), LV_OBJ_FLAG_HIDDEN);
+    s_go = label(lv_obj_get_parent(s_list), ui_font(16), UI_DIM, LV_SYMBOL_RIGHT);
 }
 
 static void page_tiles(void)   // the button and the list, beside them the symbols, below the quota
 {
     talk_card(124, 312, 96, 28, 16);
-    list_button(24, 230, 312, 52);
+    list_button(24, 230, 312, 52, 312, 52);
     if (tiles_first()) {
         s_server_icon = symbol_button(348, 124, 108, 74, tiles_first()->symbol, 2, nullptr, true);
         symbol_button(348, 208, 108, 74, SYM_GEAR, 3, s_settings, true);
@@ -751,7 +797,7 @@ static void page_clock(void)   // large clock, the button to talk, symbols
     s_big = label(s_first, ui_font(88), UI_FG, "--:--");
     lv_obj_align(s_big, LV_ALIGN_TOP_MID, 0, 10);
     talk_card(190, 432, 96, 48, 40);
-    list_button(120, 294, 240, 52);
+    list_button(120, 294, 240, 52, 432, 60);
     symbol_row(366, 94, true);
     modes_create(s_first, 130, 190, s_meeting, pick);
 }
@@ -766,7 +812,7 @@ static void page_ball(void)   // one large round button, small symbols below
     lv_label_set_long_mode(s_hint, LV_LABEL_LONG_DOT);
     lv_obj_set_style_text_align(s_hint, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_align(s_hint, LV_ALIGN_TOP_MID, 0, 358);   // between the list and the symbols, so that a finger does not get the wrong one
-    list_button(120, 304, 240, 48);
+    list_button(120, 304, 240, 48, 432, 76);
     symbol_row(396, 72, false);
     modes_create(s_first, 62, 128, s_meeting, pick);
 }
@@ -775,7 +821,7 @@ static void draw(void)
 {
     s_theme = ui_theme();
     s_fresh = true;
-    s_mini = s_server_icon = s_big = s_talk = s_ball = s_symbol = s_word = s_hint = s_list = s_goes = nullptr;
+    s_mini = s_server_icon = s_big = s_talk = s_ball = s_symbol = s_word = s_hint = s_list = s_go = nullptr;
     // In Brookesia's system layer (above status bar and gesture bar)
     s_root = lv_obj_create(s_layer);
     lv_obj_remove_style_all(s_root);

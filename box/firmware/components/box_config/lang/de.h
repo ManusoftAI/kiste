@@ -250,6 +250,7 @@
 {"Conversations", "Gespräche"},
 {"Dictations", "Diktate"},
 {"%s missing", "%s fehlt"},
+{"The text stays with your dictations", "Der Text bleibt bei den Diktaten"},
 {"Whatever you say becomes text,\nalso with the key", "Alles Gesagte wird Text,\nauch mit der Taste"},
 {"Answers everybody like a child", "Antwortet jedem wie einem Kind"},
 {"Writing it down …", "Wird aufgeschrieben …"},

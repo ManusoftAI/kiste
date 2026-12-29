@@ -55,6 +55,7 @@ static void start(const char *body)
 }
 #define BOTH "\"names\": [\"Mac\", \"Windows\"]"
 #define AUTO "{\"name\": \"Mac\", " BOTH ", \"chosen\": false, \"there\": true}"
+static void choose_mac(void) { ct_choose("Mac"); }
 static void shown_often(void) { for (int i = 0; i < 5; i++) now(); }
 
 int main(void)
@@ -69,16 +70,15 @@ int main(void)
     // An older server knows only the name, and with one computer there is nothing to choose
     start("{\"name\": \"Mac\"}");
     CHECK(shows("Mac", false, true, false));
-    ct_next();
+    ct_choose("Mac");
     CHECK(shows("Mac", false, true, false) && !s_wished);
     start("{\"name\": \"\", \"names\": [], \"chosen\": false, \"there\": false}");
     CHECK(shows("", false, false, false));
 
-    // Tapped: shown at once, told to the server even while somebody already talks
+    // Chosen: shown at once, told to the server even while somebody already talks
     start(AUTO);
-    ct_next();
-    CHECK(shows("Mac", true, true, true));
-    ct_next();
+    CHECK(now().n == 2 && !strcmp(now().names[1], "Windows"));
+    ct_choose("Windows");
     CHECK(shows("Windows", true, true, true));
     s_busy = true;
     s_body = "{\"name\": \"Windows\", " BOTH ", \"chosen\": true, \"there\": true}";
@@ -88,14 +88,16 @@ int main(void)
     round_();
     CHECK(s_requests == before);   // now the network belongs to the voice
     s_busy = false;
-    ct_next();
+    ct_choose("Gone");
+    CHECK(shows("Windows", true, true, true) && !s_wished);   // it went while the choice was open
+    ct_choose("");
     CHECK(shows("", false, false, true));   // the one used last: which one that is, the server says
     s_body = AUTO;
     round_();
     CHECK(!strcmp(s_asked, "http://s/api/box/cursor?device=box&to=") && shows("Mac", false, true, true));
 
-    // Tapped while an answer is on its way: that one is old
-    s_meanwhile = ct_next;
+    // Chosen while an answer is on its way: that one is old
+    s_meanwhile = choose_mac;
     round_();
     CHECK(shows("Mac", true, true, true) && s_wished);
     s_body = "{\"name\": \"Mac\", " BOTH ", \"chosen\": true, \"there\": true}";
@@ -103,21 +105,21 @@ int main(void)
     CHECK(!strcmp(s_asked, "http://s/api/box/cursor?device=box&to=Mac") && !s_wished);
 
     // Not told: never show a choice that the server does not know
-    ct_next();
+    ct_choose("Windows");
     s_status = 0;
     round_();
     CHECK(shows("", false, false, false) && !s_wished);
 
-    // The chosen one is gone: not a name for the voice app, and a tap leads back
+    // The chosen one is gone: not a name for the voice app, and there is a way back
     start("{\"name\": \"Windows\", \"names\": [\"Mac\"], \"chosen\": true, \"there\": false}");
     char name[24];
     CHECK(shows("Windows", true, false, true) && !ct_name(name, sizeof(name)) && !name[0]);
-    ct_next();
+    ct_choose("");
     CHECK(shows("", false, false, true));
 
-    // Another server: neither its name nor the tap counts there
+    // Another server: neither its name nor the choice counts there
     start(AUTO);
-    ct_next();
+    ct_choose("Mac");
     s_cfg_server = 2;
     CHECK(shows("", false, false, false) && !s_wished);
     round_();
@@ -126,7 +128,7 @@ int main(void)
     start("{\"name\": \"Mac\", \"names\": [\"M");   // cut off
     CHECK(shows("", false, false, false));
     start("{\"name\": \"A\", \"names\": [\"A\", \"B\", \"C\", \"D\", \"E\", \"F\", \"G\", 7, \"0123456789012345678901234567890\"]}");
-    CHECK(s_seen.n == NAMES);
+    CHECK(s_seen.n == CT_NAMES);
     puts(s_fail ? "cursor: FAILED" : "cursor: ok");
     return s_fail != 0;
 }

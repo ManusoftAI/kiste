@@ -1,15 +1,23 @@
 #include "modes_view.h"
 
+#include <stdio.h>
+#include <string.h>
+
 #include "box_lang.h"
 
 #define TABS 3
 #define TAB_H 42
-#define ROW 54
+#define ROW 60
 #define ABOVE 20   // a finger is wider than the switch, and in the header there is nothing to tap
 
-static lv_obj_t *s_tab[TABS], *s_word[TABS], *s_more, *s_choice, *s_kind[2];
+static lv_obj_t *s_tab[TABS], *s_word[TABS], *s_more, *s_choice, *s_card;
+static struct { lv_obj_t *row, *dot, *symbol, *name; } s_row[MODES_ROWS];
+static char s_says[MODES_ROWS][40];   // as in the rows, whose labels shorten it
+static int s_rows, s_high;            // s_high: room for the choice
 static ui_look_t s_now;
 static void (*s_pick)(ui_look_t look);
+static struct { char name[MODES_ROWS][40]; int n, at; void (*pick)(int i); } s_goals;
+static const ui_look_t KINDS[] = {UI_ASK, UI_KIDS};
 
 static const char *name_of(ui_look_t look)
 {
@@ -33,14 +41,14 @@ bool modes_choosing(void) { return s_choice && !lv_obj_has_flag(s_choice, LV_OBJ
 
 void modes_choose(bool open)
 {
-    if (open) lv_obj_remove_flag(s_choice, LV_OBJ_FLAG_HIDDEN);
+    if (open && s_rows > 1) lv_obj_remove_flag(s_choice, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_add_flag(s_choice, LV_OBJ_FLAG_HIDDEN);
 }
 
 static void tab_cb(lv_event_t *e)
 {
     const ui_look_t look = (ui_look_t)(intptr_t)lv_event_get_user_data(e);
-    if (look == UI_ASK && asks(s_now)) modes_choose(true);
+    if (s_rows > 1 && (look == UI_ASK ? asks(s_now) : look == s_now)) modes_choose(true);
     else s_pick(look);
 }
 
@@ -52,10 +60,12 @@ static void zone_cb(lv_event_t *e)
     else lv_obj_remove_state(tab, LV_STATE_PRESSED);
 }
 
-static void kind_cb(lv_event_t *e)
+static void row_cb(lv_event_t *e)
 {
+    const int i = (int)(intptr_t)lv_event_get_user_data(e);
     modes_choose(false);
-    s_pick((ui_look_t)(intptr_t)lv_event_get_user_data(e));
+    if (asks(s_now)) s_pick(KINDS[i]);
+    else if (i < s_goals.n) s_goals.pick(i);
 }
 
 static void away_cb(lv_event_t *e) { modes_choose(false); }
@@ -108,60 +118,107 @@ void modes_create(lv_obj_t *parent, int y, int bottom, bool meeting, void (*pick
         lv_obj_add_event_cb(zone, zone_cb, LV_EVENT_RELEASED, s_tab[i]);
         lv_obj_add_event_cb(zone, zone_cb, LV_EVENT_PRESS_LOST, s_tab[i]);
     }
-    s_more = lv_label_create(s_tab[0]);
+    s_more = lv_label_create(bar);
     lv_obj_set_style_text_font(s_more, ui_font(16), 0);
     lv_obj_set_style_text_color(s_more, lv_color_hex(UI_DIM), 0);
     lv_label_set_text(s_more, LV_SYMBOL_DOWN);
 
-    // The ways to ask, over everything else: a tap beside it closes it again
+    // What is behind the chosen one, over everything else: a tap beside it closes it again
     s_choice = lv_obj_create(parent);
     lv_obj_remove_style_all(s_choice);
     lv_obj_set_size(s_choice, 480, 480);
     lv_obj_remove_flag(s_choice, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_event_cb(s_choice, away_cb, LV_EVENT_CLICKED, NULL);
-    lv_obj_t *card = lv_obj_create(s_choice);
-    lv_obj_set_pos(card, 24, y + TAB_H + 12);
-    lv_obj_set_size(card, 236, 2 * ROW + 12);
-    ui_card(card, 24);
+    s_card = lv_obj_create(s_choice);
+    lv_obj_set_y(s_card, y + TAB_H + 12);
+    s_high = 480 - 8 - (y + TAB_H + 12);
+    ui_card(s_card, 24);
     if (!ui_theme()->border) {   // it lies on other cards
-        lv_obj_set_style_outline_width(card, 1, 0);
-        lv_obj_set_style_outline_color(card, lv_color_hex(UI_OFF), 0);
+        lv_obj_set_style_outline_width(s_card, 1, 0);
+        lv_obj_set_style_outline_color(s_card, lv_color_hex(UI_OFF), 0);
     }
-    static const ui_look_t kinds[] = {UI_ASK, UI_KIDS};
-    for (int i = 0; i < 2; i++) {
-        s_kind[i] = box(card, 6, 6 + i * ROW, 224, ROW, kind_cb, kinds[i]);
-        lv_obj_set_style_radius(s_kind[i], ui_radius(18), 0);
-        lv_obj_t *dot = lv_obj_create(s_kind[i]);
+    for (int i = 0; i < MODES_ROWS; i++) {
+        lv_obj_t *row = s_row[i].row = box(s_card, 6, 6, 0, ROW, row_cb, (ui_look_t)i);
+        lv_obj_set_style_radius(row, ui_radius(18), 0);
+        lv_obj_t *dot = s_row[i].dot = lv_obj_create(row);
         lv_obj_remove_style_all(dot);
-        lv_obj_set_size(dot, 38, 38);
         lv_obj_remove_flag(dot, (lv_obj_flag_t)(LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE));
         lv_obj_set_style_radius(dot, ui_radius(LV_RADIUS_CIRCLE), 0);
-        lv_obj_set_style_bg_color(dot, lv_color_hex(ui_look_color(kinds[i])), 0);
         lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
-        lv_obj_align(dot, LV_ALIGN_LEFT_MID, 8, 0);
-        lv_obj_t *l = text(dot, ui_look_symbol(kinds[i]));
-        lv_obj_set_style_text_color(l, lv_color_hex(UI_INK), 0);
-        lv_obj_center(l);
-        l = text(s_kind[i], name_of(kinds[i]));
-        lv_obj_set_style_text_color(l, lv_color_hex(UI_FG), 0);
-        lv_obj_align(l, LV_ALIGN_LEFT_MID, 60, 0);
+        s_row[i].symbol = text(dot, "");
+        lv_obj_set_style_text_color(s_row[i].symbol, lv_color_hex(UI_INK), 0);
+        s_row[i].name = text(row, "");
+        lv_label_set_long_mode(s_row[i].name, LV_LABEL_LONG_DOT);
+        lv_obj_set_style_text_color(s_row[i].name, lv_color_hex(UI_FG), 0);
+        s_says[i][0] = 0;
     }
+    s_goals.n = 0;   // of the design before
     modes_choose(false);
     modes_set(UI_ASK);
 }
 
+// The rows and the arrow, for the chosen one of the switch
+static void behind(void)
+{
+    const bool ask = asks(s_now), goals = s_now == UI_DICTATION && s_goals.n > 1;
+    s_rows = ask ? 2 : goals ? s_goals.n : 0;
+    if (!s_rows) modes_choose(false);
+    const int w = ask ? 236 : 276, at = ask ? s_now == UI_KIDS : s_goals.at;
+    const int h = s_rows * ROW + 12 > s_high ? (s_high - 12) / s_rows : ROW, dot = LV_MIN(38, h - 6);
+    const int tab = 24 + 3 + (ask ? 0 : lv_obj_get_style_width(s_tab[1], 0) * 3 / 2) - (ask ? 3 : w / 2);
+    lv_obj_set_x(s_card, LV_CLAMP(24, tab, 456 - w));
+    lv_obj_set_size(s_card, w, s_rows * h + 12);
+    for (int i = 0; i < MODES_ROWS; i++) {
+        if (i >= s_rows) {
+            lv_obj_add_flag(s_row[i].row, LV_OBJ_FLAG_HIDDEN);
+            continue;
+        }
+        const char *name = ask ? name_of(KINDS[i]) : s_goals.name[i];
+        lv_obj_remove_flag(s_row[i].row, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_pos(s_row[i].row, 6, 6 + i * h);
+        lv_obj_set_size(s_row[i].row, w - 12, h);
+        lv_obj_set_style_bg_opa(s_row[i].row, i == at ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+        lv_obj_set_size(s_row[i].dot, dot, dot);
+        lv_obj_align(s_row[i].dot, LV_ALIGN_LEFT_MID, 8, 0);
+        lv_obj_set_style_bg_color(s_row[i].dot, lv_color_hex(ui_look_color(ask ? KINDS[i] : UI_DICTATION)), 0);
+        lv_label_set_text_static(s_row[i].symbol, ask ? ui_look_symbol(KINDS[i]) : i ? LV_SYMBOL_KEYBOARD : ui_look_symbol(UI_DICTATION));
+        lv_obj_center(s_row[i].symbol);
+        lv_obj_set_size(s_row[i].name, w - 12 - 60 - 8, lv_font_get_line_height(ui_font(20)));
+        lv_obj_align(s_row[i].name, LV_ALIGN_LEFT_MID, 60, 0);
+        if (strcmp(s_says[i], name) != 0) {
+            snprintf(s_says[i], sizeof(s_says[i]), "%s", name);
+            lv_label_set_text(s_row[i].name, s_says[i]);
+        }
+    }
+    const int on = ask ? 0 : 1;
+    for (int i = 0; i < TABS && s_tab[i]; i++) lv_obj_align(s_word[i], LV_ALIGN_CENTER, s_rows && i == on ? -11 : 0, 0);
+    if (s_rows) lv_obj_remove_flag(s_more, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(s_more, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_align_to(s_more, s_word[on], LV_ALIGN_OUT_RIGHT_MID, 8, 1);
+}
+
+void modes_goals(const char *const *names, int n, int at, void (*pick)(int i))
+{
+    n = LV_MIN(n, MODES_ROWS);
+    bool same = n == s_goals.n && at == s_goals.at;
+    for (int i = 0; i < n && same; i++) same = strcmp(s_goals.name[i], names[i]) == 0;
+    s_goals.pick = pick;
+    if (same) return;
+    s_goals.n = n;
+    s_goals.at = at;
+    for (int i = 0; i < n; i++) snprintf(s_goals.name[i], sizeof(s_goals.name[i]), "%s", names[i]);
+    behind();
+}
+
 void modes_set(ui_look_t now)
 {
+    if ((now == UI_DICTATION) != (s_now == UI_DICTATION)) modes_choose(false);
     s_now = now;
     for (int i = 0; i < TABS && s_tab[i]; i++) {
         const bool on = i == 0 ? asks(now) : i == (int)now;
         lv_obj_set_style_bg_opa(s_tab[i], on ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
         lv_obj_set_style_text_color(s_word[i], lv_color_hex(on ? UI_FG : UI_DIM), 0);
         lv_label_set_text(s_word[i], name_of(i == 0 && now == UI_KIDS ? UI_KIDS : (ui_look_t)i));
-        lv_obj_align(s_word[i], LV_ALIGN_CENTER, i == 0 && on ? -11 : 0, 0);
     }
-    if (asks(now)) lv_obj_remove_flag(s_more, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(s_more, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_align_to(s_more, s_word[0], LV_ALIGN_OUT_RIGHT_MID, 8, 1);
-    for (int i = 0; i < 2; i++) lv_obj_set_style_bg_opa(s_kind[i], (i == 1) == (now == UI_KIDS) ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+    behind();
 }

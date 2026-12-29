@@ -297,7 +297,8 @@ typedef struct {
     lv_image_dsc_t img;
     int size;
     ui_look_t look;
-    lv_obj_t *symbol, *stop;
+    lv_obj_t *symbol, *stop, *word;
+    char says[32];   // not from the label: that one shortens it
     uint16_t px[];
 } ball_t;
 
@@ -366,6 +367,14 @@ lv_obj_t *ui_ball_create(lv_obj_t *parent, int size)
     b->symbol = lv_label_create(o);
     lv_obj_set_style_text_font(b->symbol, ui_font(40), 0);
     lv_obj_set_style_text_color(b->symbol, lv_color_hex(t->ink), 0);
+    b->word = lv_label_create(o);
+    lv_obj_set_style_text_font(b->word, ui_font(20), 0);
+    lv_obj_set_style_text_color(b->word, lv_color_hex(t->ink), 0);
+    lv_obj_set_style_text_align(b->word, LV_TEXT_ALIGN_CENTER, 0);
+    lv_label_set_long_mode(b->word, LV_LABEL_LONG_DOT);
+    lv_label_set_text(b->word, "");
+    lv_obj_set_size(b->word, size * 5 / 6, lv_font_get_line_height(ui_font(20)));
+    lv_obj_align(b->word, LV_ALIGN_CENTER, 0, 30);
     b->stop = plain(o, 52, 52);
     lv_obj_set_style_bg_color(b->stop, lv_color_hex(0xFFFFFF), 0);
     lv_obj_set_style_bg_opa(b->stop, LV_OPA_COVER, 0);
@@ -375,13 +384,24 @@ lv_obj_t *ui_ball_create(lv_obj_t *parent, int size)
     return o;
 }
 
+static void ball_place(ball_t *b) { lv_obj_align(b->symbol, LV_ALIGN_CENTER, 0, b->says[0] ? -14 : 0); }
+
+void ui_ball_word(lv_obj_t *ball, const char *word)
+{
+    ball_t *b = lv_obj_get_user_data(ball);
+    if (strcmp(b->says, word) == 0) return;
+    strlcpy(b->says, word, sizeof(b->says));
+    lv_label_set_text(b->word, b->says);
+    ball_place(b);
+}
+
 void ui_ball_look(lv_obj_t *ball, ui_look_t look)
 {
     ball_t *b = lv_obj_get_user_data(ball);
     if (b->look == look) return;
     b->look = look;
     lv_label_set_text(b->symbol, ui_look_symbol(look));
-    lv_obj_center(b->symbol);
+    ball_place(b);
     if (look == UI_REC) lv_obj_remove_flag(b->stop, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_add_flag(b->stop, LV_OBJ_FLAG_HIDDEN);
     if (!ui_theme()->round) {

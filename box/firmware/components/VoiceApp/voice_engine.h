@@ -101,6 +101,7 @@ void ve_read_late(void);          // read out the shown answer to a saved questi
 // Take a finished answer off the display (it goes off: nobody should read it there later). A shown answer
 // to a saved question that was not read out yet stays.
 void ve_forget_shown(void);
+bool ve_dictated(char *out, size_t n);   // the text that was just dictated, in one line, as long as it may be shown
 // For deep sleep: true while an answer, saved recordings or answers to them are open (at most 5 min)
 bool ve_hold_awake(void);
 

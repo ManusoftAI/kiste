@@ -2095,6 +2095,15 @@ STORY(dictation)   // the text is shown, nothing is read out, and it is no quest
     CHECK(s_st.state == VE_DONE && shown("Text 1") && s_st.mode == VE_DICTATE, "state %d: %s", s_st.state, s_st.answer);
     CHECK(S->inserts == 1 && !s_st.inserted, "%d for a computer, inserted %d", S->inserts, s_st.inserted);
     HEARD("pling plong ");
+    // For the button on the start screen: one line, no half letters, and gone as soon as it may not be shown any more
+    char text[32];
+    CHECK(ve_dictated(text, sizeof(text)) && strstr(text, "Text 1"), "%s", text);
+    strcpy(s_st.answer, "Gr\xC3\xBC\xC3\x9F" "e\nan");
+    CHECK(ve_dictated(text, sizeof(text)) && !strcmp(text, "Gr\xC3\xBC\xC3\x9F" "e an"), "%s", text);
+    CHECK(ve_dictated(text, 4) && !strcmp(text, "Gr"), "%s", text);
+    CHECK(ve_dictated(text, 5) && !strcmp(text, "Gr\xC3\xBC"), "%s", text);
+    ve_forget_shown();
+    CHECK(!ve_dictated(text, sizeof(text)) && !text[0], "%s", text);
 }
 static void check_inserted(void) { CHECK(s_st.state == VE_DONE && s_st.inserted, "state %d, inserted %d", s_st.state, s_st.inserted); }
 static void no_computer(void) { S->computer = false; }

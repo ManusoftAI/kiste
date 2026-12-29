@@ -307,6 +307,22 @@ void ve_get_status(ve_status_t *out)
     xSemaphoreGive(s_lock);
 }
 
+bool ve_dictated(char *out, size_t n)
+{
+    size_t len = 0;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    if (s_st.state == VE_DONE && s_st.mode == VE_DICTATE && !s_st.late) {
+        for (const char *c = s_st.answer; *c && len < n - 1; c++) out[len++] = *c == '\n' ? ' ' : *c;
+        if ((s_st.answer[len] & 0xC0) == 0x80) {   // not half a letter
+            while (len && (out[len - 1] & 0xC0) == 0x80) len--;
+            if (len) len--;
+        }
+    }
+    xSemaphoreGive(s_lock);
+    out[len] = 0;
+    return len > 0;
+}
+
 bool ve_get_muted(void) { return s_st.muted; }
 ve_state_t ve_get_state(void) { return s_st.state; }
 int ve_held(void) { return s_st.held; }

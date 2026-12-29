@@ -44,6 +44,7 @@ void ui_wave_look(lv_obj_t *wave, ui_look_t look);           // its colours; ask
 // The large round button, with the symbol of what it does. The object is a bit larger than size, for the ring around it: align it by its centre
 lv_obj_t *ui_ball_create(lv_obj_t *parent, int size);
 void ui_ball_look(lv_obj_t *ball, ui_look_t look);
+void ui_ball_word(lv_obj_t *ball, const char *word);         // small, below its symbol. "" = none
 void ui_accent(lv_obj_t *obj);                               // colour of the button to talk, also while pressed
 void ui_accent_look(lv_obj_t *obj, ui_look_t look);
 uint32_t ui_look_color(ui_look_t look);                      // one colour for it, for something small

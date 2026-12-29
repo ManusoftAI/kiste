@@ -87,10 +87,19 @@ bool ve_about(char *title, size_t) { *title = 0; return false; }
 void ve_stay_back(void) {}
 static const char *target = "";
 bool ct_name(char *out, size_t n) { snprintf(out, n, "%s", target); return *out; }
-static int nexts, computers = 1;
+static int computers = 1;
 static bool chosen, away;
-void ct_target(ct_target_t *t) { *t = {}; ct_name(t->name, sizeof t->name); t->chosen = chosen; t->there = *target && !away; t->several = computers > 1; }
-void ct_next(void) { nexts++; chosen = true; target = "Windows"; }
+static const char *told;   // the last choice
+void ct_target(ct_target_t *t)
+{
+    static const char *const names[] = {"Mac", "Windows", "Office", "Laptop", "Computer-in-the-shed", "Linux"};
+    *t = {};
+    ct_name(t->name, sizeof t->name);
+    t->chosen = chosen; t->there = *target && !away; t->several = computers > 1;
+    for (int i = 0; i < computers && *target; i++) if (!away || strcmp(names[i], target)) strcpy(t->names[t->n++], names[i]);
+}
+void ct_choose(const char *name) { static char s[24]; snprintf(s, sizeof s, "%s", name); told = s; chosen = *s; target = chosen ? s : "Mac"; }
+bool ve_dictated(char *out, size_t n) { snprintf(out, n, "%s", mode == VE_DICTATE && now_st.state == VE_DONE ? now_st.answer : ""); return *out; }
 bool ve_command_waiting(void) { return false; }
 int cfg_tune(int) { return 20; }
 }
@@ -174,24 +183,37 @@ static bool touches(systems::phone::Phone &phone, apps::VoiceApp *voice)
     run_for(1200);
     tap(240, 330);
     is("the list of the dictations", listed == UI_DICTATION);
-    computers = 2; target = "Mac"; listed = -1;
-    run_for(1200);
-    tap(330, 299);
-    is("several computers: the button beside the list chooses one", nexts == 1 && listed == -1 && !started);
     phone.manager.active = nullptr;
-    run_for(300);
-    tap(110, 356);
-    is("and the list is still there", listed == UI_DICTATION && nexts == 1);
-    phone.manager.active = nullptr;
-    computers = 1; target = ""; chosen = false; listed = -1;
+    computers = 1; target = "Mac"; started = 0;
     run_for(1200);
-    tap(330, 330);
-    is("nobody there: the list has the row for itself", listed == UI_DICTATION && nexts == 1);
-    phone.manager.active = nullptr;
-    target = "Mac"; listed = -1; started = 0;
+    tap(240, 86);
+    is("only one computer: nothing to choose", !modes_choosing() && !told);
+    computers = 2;
     run_for(1200);
-    tap(330, 330);
-    is("only one: its name is no button", listed == -1 && nexts == 1 && !started);
+    tap(240, 86);
+    is("several: a tap on the switch opens them", modes_choosing() && !told);
+    tap(240, 260);   // Auto, Mac, Windows
+    is("and one is chosen", !modes_choosing() && told && !strcmp(told, "Windows") && !started && mode == VE_DICTATE);
+    tap(240, 86);
+    away = true;
+    run_for(1200);
+    is("it stays open when one goes away", modes_choosing());
+    tap(240, 150);
+    is("and back to the one used last", !modes_choosing() && !strcmp(told, "") && !started);
+    away = false; told = nullptr;
+    tap(240, 86);
+    computers = 1;
+    run_for(1200);
+    is("nothing to choose any more: it closes", !modes_choosing());
+    tap(240, 86);
+    tap(240, 86);
+    is("nor does it open", !modes_choosing() && !told);
+    now_st = {}; now_st.state = VE_DONE; now_st.mode = VE_DICTATE; listed = -1;
+    strcpy(now_st.answer, "The fence gets a new colour in March, a dark green one, before the guests come");
+    run_for(1200);
+    tap(60, 366);
+    is("what was just dictated leads to the list", listed == UI_DICTATION && !started);
+    now_st = {}; chosen = false; told = nullptr;
     target = "";
     phone.manager.active = nullptr;
     run_for(300);
@@ -363,12 +385,25 @@ static int stills(systems::phone::Phone &phone, apps::VoiceApp *voice, int n, ch
                     target = "Mac";
                     run_for(1500);
                     ok &= still(t->id, "1goes");
-                    computers = 2;
+                    computers = 2; target = "Windows"; chosen = true;
                     run_for(1500);
-                    ok &= still(t->id, "1several");
-                    target = "Windows"; chosen = away = true;
+                    modes_choose(true);
+                    ok &= still(t->id, "1choose");
+                    modes_choose(false);
+                    now_st.state = VE_DONE;
+                    snprintf(now_st.answer, sizeof now_st.answer, "%s", de ? "Der Zaun soll im M\xC3\xA4rz neu gestrichen werden, und zwar in Dunkelgr\xC3\xBCn, bevor die G\xC3\xA4ste kommen, also sp\xC3\xA4testens bis Ostern."
+                        : "The fence gets a new colour in March, a dark green one, before the guests come, so by Easter at the latest, if the weather plays along.");
+                    run_for(1500);
+                    ok &= still(t->id, "1text");
+                    now_st = {};
+                    away = true;
                     run_for(1500);
                     ok &= still(t->id, "1away");
+                    computers = 6; target = "Computer-in-the-shed-2";
+                    run_for(1500);
+                    modes_choose(true);
+                    ok &= still(t->id, "1many");
+                    modes_choose(false);
                     target = ""; chosen = away = false; computers = 1;
                     run_for(1500);
                 }

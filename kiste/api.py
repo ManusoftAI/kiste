@@ -67,6 +67,11 @@ def box_format(path: Path, format: str) -> Optional[FileResponse]:
     return FileResponse(mp3, media_type="audio/mpeg", filename=mp3.name)
 
 
+def computer(name: str) -> str:
+    """As the apps call themselves, see kiste/cursors.py."""
+    return re.sub(r"[^\w-]", "", name)[:20].lower()
+
+
 def create_app(server: Server) -> FastAPI:
     jobs, pipeline, voices, box = server.jobs, server.pipeline, server.voices, server.box
 
@@ -184,6 +189,7 @@ def create_app(server: Server) -> FastAPI:
         servers: Optional[str] = Form(default=None),
         does: Optional[str] = Form(default=None),
         inserts: Optional[str] = Form(default=None),
+        to: Optional[str] = Form(default=None),
         wait: float = Query(default=25),
         new_q: Optional[str] = Query(default=None, alias="new"),
     ):
@@ -220,6 +226,8 @@ def create_app(server: Server) -> FastAPI:
                 job["does"] = names
         if inserts in ("1", "literal"):   # "Dictate ..." becomes text, the client puts it where the cursor stands
             job["inserts"] = inserts
+            if to := computer(to or ""):   # unless another one is named
+                job["to"] = to
         if about:   # a conversation of its own, started in an app
             job["about"] = about
         if audio:
@@ -260,21 +268,21 @@ def create_app(server: Server) -> FastAPI:
 
     @app.post("/api/dictate", dependencies=protected)
     async def dictate(request: Request, literal: str = Query(default=""), id: str = Query(default=""), device: str = Query(default=""),
-                      insert: str = Query(default="")) -> dict:
+                      insert: str = Query(default=""), to: str = Query(default="")) -> dict:
         """The body is a recording, the answer its text, corrected by the brain. No job, and the recording is not kept.
-        `insert=1`: this device has no cursor, the text goes to the computer that was used last, if the owner is speaking."""
+        `insert=1`: the text does not belong to this device but to the computer that was used last, or to `to`, if the owner is speaking."""
         device = re.sub(r"[^\w-]", "", device)[:40]
         ctype = request.headers.get("content-type", "").split(";")[0].strip().lower()
         with tempfile.TemporaryDirectory(prefix="kiste-") as folder:
             recording = Path(folder) / f"input{AUDIO_EXT.get(ctype, '.wav')}"
             await store(recording, request.stream(), "empty body")
             out = await anyio.to_thread.run_sync(server.dictation.write, recording, yes(literal), limiter=waiting)
-            fits = bool(yes(insert) and out["text"] and server.cursors.ready(device)
+            fits = bool(yes(insert) and out["text"] and server.cursors.ready(device, computer(to))
                         and await anyio.to_thread.run_sync(voices.is_owner, recording, limiter=waiting))
         if out["text"]:
             out["id"] = server.texts.add(out["text"], id, device)
         if yes(insert):
-            out["inserted"] = await anyio.to_thread.run_sync(server.cursors.insert, out["id"], out["text"], device, out["enter"], limiter=waiting) if fits else ""
+            out["inserted"] = await anyio.to_thread.run_sync(server.cursors.insert, out["id"], out["text"], device, out["enter"], computer(to), limiter=waiting) if fits else ""
         return out
 
     @app.get("/api/cursor", dependencies=protected)
@@ -307,12 +315,12 @@ def create_app(server: Server) -> FastAPI:
         return one
 
     @app.post("/api/dictations/{key}/insert", dependencies=protected)
-    async def insert_dictation(key: str, device: str = Query(default="")) -> dict:
-        """One from before, now where the cursor stands on the computer that was used last. Every call is a new wish, so none is to be repeated."""
+    async def insert_dictation(key: str, device: str = Query(default=""), to: str = Query(default="")) -> dict:
+        """One from before, now where the cursor stands on the computer that was used last, or on `to`. Every call is a new wish, so none is to be repeated."""
         if not (text := server.texts.get(key)):
             raise HTTPException(404)
         return {"inserted": await anyio.to_thread.run_sync(server.cursors.insert, f"{key}-{uuid.uuid4().hex[:8]}", text,
-                                                           re.sub(r"[^\w-]", "", device)[:40], limiter=waiting)}
+                                                           re.sub(r"[^\w-]", "", device)[:40], False, computer(to), limiter=waiting)}
 
     @app.delete("/api/dictations/{key}", dependencies=protected)
     def forget_dictation(key: str) -> dict:
@@ -471,7 +479,7 @@ def create_app(server: Server) -> FastAPI:
     @app.post("/api/box/cursor", dependencies=protected)
     def choose_cursor(device: str = "", to: str = "") -> dict:
         """All dictations of this box go to that computer from now on. Empty: to the one used last."""
-        server.cursors.choose(re.sub(r"[^\w-]", "", device)[:40], re.sub(r"[^\w-]", "", to)[:20].lower())
+        server.cursors.choose(re.sub(r"[^\w-]", "", device)[:40], computer(to))
         return box_cursor(device)
 
     @app.post("/api/box/arrived", dependencies=protected)

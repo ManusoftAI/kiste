@@ -8,7 +8,7 @@ let view = {state: "ready", answer: []}, shown = "";
 // ---------------------------------------------------------------- the four looks of the box: button, listen, think, text
 
 const LOOKS = {
-  button: ["quota", "where", "open", "mute", "modes", "kinds", "ball", "list", "state", "hint"],
+  button: ["quota", "where", "open", "mute", "modes", "kinds", "ball", "list", "goes", "state", "hint"],
   listen: ["wave", "state", "hint"],
   think: ["mute", "think", "text", "state", "hint"],
   text: ["text", "hint", "bar"],
@@ -22,17 +22,19 @@ function look_of(v) {
   return "button";
 }
 
+const wrong = v => (L.errors[v.error] || L.error).replace("%", v.detail);
+
 function words(v) {
   switch (v.state) {
-  case "listening": return [`${v.dictation ? L.dictating : L.listening}\n${Math.floor(v.seconds / 60)}:${String(v.seconds % 60).padStart(2, "0")}`, v.latched ? (v.dictation ? L.latchedWrite : L.latched) : v.seconds ? (v.dictation ? L.heldWrite : L.held) : ""];
+  case "listening": return [`${!v.dictation ? L.listening : v.to ? L.dictatingTo.replace("%", v.to) : L.dictating}\n${Math.floor(v.seconds / 60)}:${String(v.seconds % 60).padStart(2, "0")}`, v.latched ? (v.dictation ? L.latchedWrite : L.latched) : v.seconds ? (v.dictation ? L.heldWrite : L.held) : ""];
   case "sending": return [L.sending, ""];
   case "writing": return [L.writing, ""];
   case "thinking": return [L.thinking, L.thinkingHint];
   case "speaking": return ["", L.speakingHint];
   case "done": if (look_of(v) === "button") break;
-    return ["", v.error ? L.errors[v.error].replace("\n", ". ") : L.doneHint];
+    return ["", v.error ? wrong(v).replace("\n", ". ") : L.doneHint];
   case "error": {
-    const [head, ...rest] = (L.errors[v.error] || L.error).split("\n");
+    const [head, ...rest] = wrong(v).split("\n");
     return [head, [...rest, v.detail && v.error === "refused" ? v.detail : ""].filter(Boolean).join("\n")];
   }
   }
@@ -52,13 +54,15 @@ function show(v) {
     if (["time", "loud", "hold"].includes(id)) return busy && (id === "time" || meet.phase === "recording");
     if (id === "modes") return now === "button" && !v.about && v.error !== "setup";   // also with an error, or there would be no way out
     if (id === "kinds") return choosing && on("modes");
-    if (id === "list" && !frame) return false;
+    if (["list", "goes"].includes(id) && !frame) return false;
+    if (id === "goes") return several(v);
     if (busy && ["list", "quota", "where", "open"].includes(id)) return false;
     if (id === "leave") return (v.state === "done" && !frame) || (!!v.about && now === "button");
     if (id === "rec") return meet.phase !== "idle" && !busy && now !== "text" && !on("leave");
     return LOOKS[now].includes(id) && !(id === "where" && v.unsent) && !(v.about && ["quota", "where"].includes(id));
   };
   for (const e of $("talk").children) e.classList.toggle("on", on(e.id));
+  draw_goes(v);
   $("state").textContent = state;
   $("hint").classList.toggle("bad", frame && !!(mode === "meeting" ? meet.error && meet.phase === "idle" : v.error));
   $("hint").textContent = v.new && now !== "listen" && !(frame && mode !== "ask") ? L.newHint : hint;
@@ -110,7 +114,7 @@ function place(now) {
   const frame = $("talk").classList.contains("frame"), low = $("talk").matches(".recording, .saving");
   const y = {button: 300, listen: 56, think: 392, text: 316}[now];
   state.style.top = y + "px";
-  hint.style.top = (frame ? low ? 376 : 292 : now === "listen" ? 390 : now === "text" ? 368 - high : y + state.offsetHeight + (now === "button" ? 3 : 6)) + "px";
+  hint.style.top = (frame ? low ? 376 : 352 : now === "listen" ? 390 : now === "text" ? 368 - high : y + state.offsetHeight + (now === "button" ? 3 : 6)) + "px";
   const question = $("question").style;
   question.textAlign = now === "think" ? "center" : "";
   question.color = now === "think" ? "var(--fg)" : "";
@@ -345,6 +349,7 @@ const called = s => s.name || (local(s.url) ? L.here : L.places[s.place] || L.pl
 async function load() {
   [servers, active] = await invoke("servers");
   icon("where", servers[active]?.place || "other");
+  look_for_others(true);
   invoke("called", {names: servers.map(called)});
   show(view);
   usage = null;
@@ -471,7 +476,15 @@ function keys() {
   const row = (which, symbol, i) => item(L[which], {icon: square(symbol, i), detail: line("detail", nice(p[which])), onclick: () => go(key, which)});
   draw(L.keys, () => go(home), row("shortcut", "mic", 0), row("dictate", "pen", 1),
     flip(L.correct, p.correct, async on => { await invoke("correct", {on}); return p.correct = on; }),
-    p.from_box !== null && flip(L.fromBox, p.from_box, async on => p.from_box = await invoke("from_box", {on})), p.from_box !== null && line("note", L.fromBoxHint));
+    p.from_box !== null && flip(L.fromBox, p.from_box, async on => p.from_box = await invoke("from_box", {on})), p.from_box !== null && line("note", L.fromBoxHint),
+    ...(p.from_box !== null ? [line("label", L.called), name_field(), line("note", L.calledHint)] : []));
+}
+
+function name_field() {
+  const large = s => s.charAt(0).toUpperCase() + s.slice(1), field = el("input", {maxLength: 20, spellcheck: false, autocomplete: "off", value: large(p.called), placeholder: large(p.kind)});
+  field.onchange = async () => { p.called = await invoke("call_it", {name: field.value}); field.value = large(p.called); };
+  field.onkeydown = e => { if (e.key === "Enter") field.blur(); };
+  return field;
 }
 
 function key(which, error) {

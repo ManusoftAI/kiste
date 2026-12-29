@@ -75,16 +75,24 @@ As on the box: "Connect me to the Mac", "Start a meeting", "Show my meetings", "
 each has three buttons: copy it, insert it where the cursor is, delete it. While it is switched to **Dictate**, everything you say is a dictation, with both keys and without saying "Dictate". It goes where the cursor is,
 also after a click on the button: then into the program you were in before. And into the list in any case. Switching back or closing the window ends that.
 
+#### On another computer
+
+If the app runs on a second computer with the same server, and **Insert from elsewhere** is on there, a button beside **Dictations** says where your text goes: *Here*, and with every click the next
+computer. That counts for everything you dictate in this app, also with the key while the window is closed, and for inserting an older text. After 30 minutes without a dictation it is *Here* again. If the chosen computer is
+missing, the text stays with the dictations and appears nowhere else. For one text only, say it: "Dictate to Windows: Dear Anna, …".
+
+That is also the way if you control one computer from the other, over remote desktop or in a browser: choose the one with the cursor.
+
 #### From the box
 
-Settings, *Keys*, **Insert from the box**: then what you dictate to the box appears here, where the cursor is, also with the window closed. Switch the box to **Dictate**, or begin with "Dictate": "Dictate Dear Anna, …".
+Settings, *Keys*, **Insert from elsewhere**: then what you dictate to the box, or on another computer for this one, appears here, where the cursor is, also with the window closed. Switch the box to **Dictate**, or begin with "Dictate": "Dictate Dear Anna, …".
 While the box is switched to **Dictate** it shows the computer the text goes to, and afterwards whether it was inserted; otherwise the text is with the dictations. The app has to be running, both have to use the same server, and it is off until you switch it on. On a Mac and on Windows.
 
 - Only your voice does that, as long as the server [checks voices](../docs/server.md#whose-voice).
 - Nothing is written while the screen is locked, the cursor is in a field for a password, or nobody has touched the computer for 30 minutes, and never what the box recorded without a network and sent later.
 - With several computers it is the one you used last. The box shows it beside **Dictations**. As soon as two computers wait this is a button: *Auto* is the one used last, then comes each
   of them. A chosen one gets every text, also after 30 minutes without a touch; if it is not there, the text stays with the dictations and never goes to another. After 30 minutes without a dictation it is *Auto* again.
-- For one text only, say it: "Dictate to Windows: Dear Anna, …", also to the app on another computer. It works with "Mac", "Windows" and "Linux", two Macs cannot be told apart yet.
+- For one text only, say it: "Dictate to Windows: Dear Anna, …", also to the app on another computer. If you have two Macs, give one of them a name in its settings, *Keys*, one word that can be said: "Dictate to Office: …".
 - If you control one computer from another, over remote desktop or in a browser, both count as used: choose the one with the cursor.
 
 ### Meetings

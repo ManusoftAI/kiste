@@ -11,7 +11,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 /// The server takes ten minutes.
 const MAX_RECORDING: Duration = Duration::from_secs(590);
@@ -19,6 +19,8 @@ const MAX_RECORDING: Duration = Duration::from_secs(590);
 const MIN_SECONDS: f32 = 0.25;
 const SEND_TRIES: u32 = 6;
 const FETCH_TRIES: u32 = 30;
+/// As long as on the box, see CHOSEN_S in kiste/cursors.py: then nobody remembers the choice either.
+const CHOSEN: Duration = Duration::from_secs(30 * 60);
 /// Somebody waits for the text in front of another program.
 const DICTATE_TRIES: u32 = 3;
 
@@ -31,6 +33,8 @@ pub enum Command {
     Dictates(bool),
     /// From now on every question is answered in the kids mode, whoever speaks.
     Kids(bool),
+    /// What is dictated from now on goes to this computer, empty: here. Forgotten after a while without a dictation.
+    DictateTo(String),
     /// The same for the key that dictates.
     DictateDown,
     DictateUp,
@@ -79,6 +83,8 @@ pub struct View {
     pub state: State,
     /// The recording becomes text for another program.
     pub dictation: bool,
+    /// The computer that gets it, empty: this one.
+    pub to: String,
     /// The key was only pressed shortly, the next press sends.
     pub latched: bool,
     pub paused: bool,
@@ -95,7 +101,8 @@ pub struct View {
     /// How far it is read out: 2.5 is the middle of the third part. As many as there are parts: nothing is being read.
     pub read: f32,
     /// "microphone", "silent", "speaker", "unreachable", "token", "refused", "setup", "access" (may not write into other programs), "system" (cannot),
-    /// "old" (this server cannot take dictation), "copied" (the text is in the clipboard and in `answer`)
+    /// "old" (this server cannot take dictation), "copied" (the text is in the clipboard and in `answer`),
+    /// "absent" (the computer in `detail` did not take it, it is with the dictations)
     pub error: String,
     /// What the server says about it.
     pub detail: String,
@@ -158,6 +165,8 @@ struct Page {
     literal: bool,
     /// Where it belongs. None: it comes too late to be inserted.
     program: Option<i64>,
+    /// Another computer, then the server passes it on.
+    to: String,
     dead: Arc<AtomicBool>,
 }
 
@@ -169,6 +178,7 @@ enum ToWrite {
 
 struct Written {
     text: String,
+    to: String,
     inserted: bool,
 }
 
@@ -207,6 +217,8 @@ impl Engine {
             dictating: false,
             by: false,
             dictates: false,
+            chosen: None,
+            to: String::new(),
             kids: false,
             acts: None,
             servers: String::new(),
@@ -256,6 +268,10 @@ struct Desk {
     by: bool,
     /// Everything is a dictation.
     dictates: bool,
+    /// The computer that gets them, and when that was last of use.
+    chosen: Option<(String, SystemTime)>,
+    /// The one that was chosen when the recording began: that was on the display.
+    to: String,
     kids: bool,
     acts: Option<(&'static str, Doer)>,
     servers: String,
@@ -302,6 +318,7 @@ impl Desk {
             Command::DictateDown => self.down(true),
             Command::DictateUp => self.up(true),
             Command::Dictates(on) => self.dictates = on,
+            Command::DictateTo(name) => self.chosen = Some((name, SystemTime::now())).filter(|(name, _)| !name.is_empty()),
             Command::Kids(on) => self.kids = on,
             Command::Literal(on) => self.literal = on,
             Command::Text(text) => {
@@ -372,7 +389,7 @@ impl Desk {
                     if self.connected() {
                         self.clear_error();
                         let wav = self.unwritten.take().expect("it was there");
-                        self.dictate(ToWrite::Wav(wav), None); // the cursor may be anywhere by now
+                        self.dictate(ToWrite::Wav(wav), None, String::new()); // the cursor may be anywhere by now
                     }
                 } else if self.connected()
                     && let Some(mut talk) = self.unsent.take()
@@ -385,6 +402,7 @@ impl Desk {
             }
             Command::Server(client) => {
                 self.client = client;
+                self.chosen = None; // others wait there
                 self.view.about.clear();
                 self.talks.clear();
                 self.writing.clear();
@@ -401,6 +419,7 @@ impl Desk {
         match self.key.down(self.now(), self.recording.is_some()) {
             Act::Start => {
                 (self.by, self.dictating) = (by, by || self.dictates);
+                self.to = self.chosen();
                 self.listen();
             }
             Act::Send => self.send_recording(), // whichever key it was: the first one decided what becomes of it
@@ -412,6 +431,12 @@ impl Desk {
         if by == self.by && self.key.up(self.now()) == Act::Send && self.recording.is_some() {
             self.send_recording();
         }
+    }
+
+    fn chosen(&mut self) -> String {
+        // By the clock of the wall: the other one stands still while the computer sleeps
+        self.chosen.take_if(|(_, at)| at.elapsed().is_ok_and(|gone| gone >= CHOSEN));
+        self.chosen.as_ref().map(|(name, _)| name.clone()).unwrap_or_default()
     }
 
     fn now(&self) -> u64 {
@@ -457,6 +482,7 @@ impl Desk {
             return;
         }
         if self.dictating
+            && self.to.is_empty()
             && !self.dictates // then there is a list where it can be read
             && let Err(what) = self.cursor.here()
         {
@@ -497,8 +523,9 @@ impl Desk {
         let (cut, wav) = (self.cut.take(), clip.at_rate(16000).to_wav());
         if self.dictating {
             self.go_on(cut);
-            let program = self.cursor.here().ok();
-            self.dictate(ToWrite::Wav(wav), program);
+            let to = self.to.clone();
+            let program = if to.is_empty() { self.cursor.here().ok() } else { None };
+            self.dictate(ToWrite::Wav(wav), program, to);
         } else {
             self.ask(Question::Wav(wav), String::new(), cut);
         }
@@ -506,13 +533,16 @@ impl Desk {
 
     // ------------------------------------------------------------------ dictation
 
-    fn dictate(&mut self, what: ToWrite, program: Option<i64>) {
+    fn dictate(&mut self, what: ToWrite, program: Option<i64>, to: String) {
         let Some(client) = self.client.clone() else { return };
+        if let Some((_, at)) = self.chosen.as_mut().filter(|(name, _)| *name == to) {
+            *at = SystemTime::now();
+        }
         self.count += 1;
         self.view.question.clear();
         self.view.answer.clear(); // or it would look like the text of this one
         let wanted = Wanted::default();
-        let _ = self.pages.send(Page { number: self.count, client, what, literal: self.literal, program, dead: wanted.0.clone() });
+        let _ = self.pages.send(Page { number: self.count, client, what, literal: self.literal, program, to, dead: wanted.0.clone() });
         self.writing.push_back((self.count, wanted));
     }
 
@@ -527,6 +557,13 @@ impl Desk {
             Ok(w) => {
                 self.view.question.clear();
                 self.view.answer = vec![w.text];
+                if !w.to.is_empty() {
+                    if !w.inserted {
+                        self.sound.tone(Tone::Dull);
+                        self.error("absent", &w.to);
+                    }
+                    return;
+                }
                 if !w.inserted && !self.dictates {
                     self.sound.tone(Tone::Dull);
                 }
@@ -561,8 +598,9 @@ impl Desk {
         let id = uuid::Uuid::new_v4().to_string();
         let about = Some(self.view.about.clone()).filter(|a| !a.is_empty());
         let program = if matches!(question, Question::Wav(_)) { self.cursor.front() } else { None };
-        let inserts = if program.is_none() || self.kids { "" } else if self.literal { "literal" } else { "1" };
-        let ask = Ask { id: id.clone(), question, inserts, kids: self.kids, new: std::mem::take(&mut self.view.new), about, cut: cut.as_ref().map(|c| (c.id.clone(), c.heard)), does: self.acts.as_ref().filter(|_| !self.kids).map_or("", |a| a.0), servers: self.servers.clone() };
+        let to = if matches!(question, Question::Wav(_)) { self.to.clone() } else { String::new() };
+        let inserts = if (program.is_none() && to.is_empty()) || self.kids { "" } else if self.literal { "literal" } else { "1" };
+        let ask = Ask { id: id.clone(), question, inserts, to, kids: self.kids, new: std::mem::take(&mut self.view.new), about, cut: cut.as_ref().map(|c| (c.id.clone(), c.heard)), does: self.acts.as_ref().filter(|_| !self.kids).map_or("", |a| a.0), servers: self.servers.clone() };
         self.start(Talk { id, question: text, cut, program, ..Talk::default() }, Some(ask), 0);
     }
 
@@ -592,7 +630,7 @@ impl Desk {
             let Some(at) = self.talks.iter().position(|t| t.id == id && !t.wanted.0.load(Relaxed)) else { return };
             let talk = self.talks.remove(at).expect("it was there");
             self.go_on(talk.cut);
-            return self.dictate(ToWrite::Text(said), talk.program);
+            return self.dictate(ToWrite::Text(said), talk.program, String::new());
         }
         let Some(talk) = self.talks.iter_mut().find(|t| t.id == id && !t.wanted.0.load(Relaxed)) else { return };
         match news {
@@ -663,7 +701,9 @@ impl Desk {
     }
 
     fn draw(&mut self) {
+        let to = if self.recording.is_some() { self.to.clone() } else { self.chosen() };
         let v = &mut self.view;
+        v.to = to;
         v.unsent = self.unsent.is_some() || self.unwritten.is_some();
         v.dictation = self.dictating && self.recording.is_some();
         v.latched = self.key == Key::Latched;
@@ -687,7 +727,7 @@ impl Desk {
             Some(talk) if !talk.sent && talk.given == 0 => State::Sending,
             Some(_) => State::Thinking,
             None if !self.writing.is_empty() => State::Writing,
-            None if !v.error.is_empty() && v.error != "copied" => State::Error,
+            None if !v.error.is_empty() && !matches!(v.error.as_str(), "copied" | "absent") => State::Error,
             None if !v.answer.is_empty() => State::Done,
             None => State::Ready,
         };
@@ -706,13 +746,16 @@ fn write(pages: Receiver<Page>, cursor: Arc<dyn Cursor>, tx: Sender<Input>) {
             ToWrite::Text(said) => Ok(said),
             ToWrite::Wav(wav) => {
                 let id = uuid::Uuid::new_v4().to_string();
-                retry(&page.client, &page.dead, DICTATE_TRIES, || page.client.dictate(&wav, page.literal, &id)).map_err(|e| (e, wav))
+                retry(&page.client, &page.dead, DICTATE_TRIES, || page.client.dictate(&wav, page.literal, &id, &page.to)).map_err(|e| (e, wav))
             }
         };
         if page.dead.load(Relaxed) {
             continue;
         }
-        let result = result.map(|Dictated { text, enter }| Written { inserted: !text.is_empty() && cursor.write(&text, enter, page.program), text });
+        let result = result.map(|Dictated { text, enter, inserted }| {
+            let fine = if page.to.is_empty() { !text.is_empty() && cursor.write(&text, enter, page.program) } else { !inserted.is_empty() };
+            Written { inserted: fine, text, to: page.to }
+        });
         if tx.send(Input::Written(page.number, result)).is_err() {
             return;
         }
@@ -792,7 +835,7 @@ impl Work {
                 after = next.part.max(after + 1);
             }
             if let Some(text) = next.dictated.filter(|t| !t.is_empty()) {
-                self.tell(News::Dictated(Dictated { text, enter: next.enter }));
+                self.tell(News::Dictated(Dictated { text, enter: next.enter, inserted: String::new() }));
                 return Ok((false, None));
             }
             if next.more != "yes" {

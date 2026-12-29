@@ -28,11 +28,6 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-fn client(link: &Link) -> Client {
-    let name = if cfg!(target_os = "macos") { "mac" } else { std::env::consts::OS };
-    Client::new(link.clone(), "desktop", name)
-}
-
 /// What the settings show. Never a token.
 #[derive(Serialize)]
 struct Page {
@@ -41,6 +36,9 @@ struct Page {
     correct: bool,
     /// None: this system cannot do it.
     from_box: Option<bool>,
+    /// Empty: it is called what it is, `kind`.
+    called: String,
+    kind: &'static str,
     autostart: bool,
     on_top: bool,
     microphones: Vec<(String, String)>,
@@ -80,6 +78,41 @@ fn kids(on: bool, app: State<App>) {
 #[tauri::command]
 fn dictates(on: bool, app: State<App>) {
     app.engine.send(Command::Dictates(on));
+}
+
+/// What is dictated from now on goes to this computer, empty: here.
+#[tauri::command]
+fn dictate_to(name: String, app: State<App>) {
+    app.engine.send(Command::DictateTo(name));
+}
+
+/// The others that wait for a text, None: nobody knows.
+#[tauri::command(async)]
+fn computers(app: State<App>) -> Option<Vec<String>> {
+    let at = lock(&app.settings).active;
+    client_at(at, &app)?.computers().ok()
+}
+
+/// One from before, on another computer.
+#[tauri::command(async)]
+fn insert_there(id: &str, to: String, app: State<App>) -> bool {
+    let at = lock(&app.settings).active;
+    let fine = client_at(at, &app).is_some_and(|c| c.insert(id, &to).unwrap_or(false));
+    if fine {
+        app.engine.send(Command::DictateTo(to)); // it is still of use
+    }
+    fine
+}
+
+/// What this computer is called on the others. Returns what has become of it.
+#[tauri::command(async)]
+fn call_it(name: &str, app: State<App>) -> String {
+    let mut settings = lock(&app.settings);
+    if settings.call(name) {
+        settings.save();
+        app.engine.send(Command::Server(settings.server().map(|s| settings.client(&s.link))));
+    }
+    settings.called.clone()
 }
 
 /// None: this server does not know them, or does not answer.
@@ -180,6 +213,8 @@ fn page(handle: AppHandle, app: State<App>) -> Page {
         dictate: settings.dictate.clone(),
         correct: !settings.literal,
         from_box: cfg!(any(target_os = "macos", windows)).then_some(settings.from_box),
+        called: settings.called.clone(),
+        kind: settings::KIND,
         autostart: handle.autolaunch().is_enabled().unwrap_or(false),
         on_top: settings.on_top,
         microphones,
@@ -213,7 +248,8 @@ fn set_server(at: Option<usize>, name: &str, place: &str, text: &str, app: State
         Some(link) if text.trim().is_empty() => link,
         _ => {
             let link = Link::parse(text).ok_or("link")?;
-            client(&link).check().map_err(|e| match e {
+            let new = lock(&app.settings).client(&link);
+            new.check().map_err(|e| match e {
                 Failure::Refused(401, _) => "token",
                 Failure::Refused(..) => "refused",
                 Failure::Unreachable(_) => "unreachable",
@@ -227,7 +263,7 @@ fn set_server(at: Option<usize>, name: &str, place: &str, text: &str, app: State
     settings.save();
     let now = settings.server().map(|s| s.link.clone());
     if now != before {
-        app.engine.send(Command::Server(now.as_ref().map(client)));
+        app.engine.send(Command::Server(now.as_ref().map(|link| settings.client(link))));
     }
     Ok(())
 }
@@ -238,7 +274,7 @@ fn use_server(at: usize, app: State<App>) {
     if at != settings.active && at < settings.servers.len() {
         settings.active = at;
         settings.save();
-        app.engine.send(Command::Server(settings.server().map(|s| client(&s.link))));
+        app.engine.send(Command::Server(settings.server().map(|s| settings.client(&s.link))));
     }
 }
 
@@ -317,7 +353,7 @@ fn connect_later(handle: AppHandle) {
             }
             let now = settings.server().map(|s| s.link.clone());
             if now != before {
-                app.engine.send(Command::Server(now.map(|link| client(&link))));
+                app.engine.send(Command::Server(now.map(|link| settings.client(&link))));
             }
             drop(settings);
             let _ = handle.emit("connected", ());
@@ -344,12 +380,13 @@ fn remove_server(at: usize, app: State<App>) {
     settings.remove(at);
     settings.save();
     if used {
-        app.engine.send(Command::Server(settings.server().map(|s| client(&s.link))));
+        app.engine.send(Command::Server(settings.server().map(|s| settings.client(&s.link))));
     }
 }
 
 fn client_at(at: usize, app: &App) -> Option<Client> {
-    lock(&app.settings).servers.get(at).map(|s| client(&s.link))
+    let settings = lock(&app.settings);
+    settings.servers.get(at).map(|s| settings.client(&s.link))
 }
 
 #[tauri::command(async)]
@@ -474,12 +511,12 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let devices = Arc::new(Mutex::new(settings.devices.clone()));
     let view: Arc<Mutex<View>> = Arc::default();
     let (seen, window) = (view.clone(), handle.clone());
-    let engine = Engine::start(Box::new(Computer::new(devices.clone())), Arc::new(Paste), settings.server().map(|s| client(&s.link)), move |v| {
+    let engine = Engine::start(Box::new(Computer::new(devices.clone())), Arc::new(Paste), settings.server().map(|s| settings.client(&s.link)), move |v| {
         let before = std::mem::replace(&mut *lock(&seen), v.clone()).error;
         let _ = window.emit("view", v);
         // Whoever dictates looks at another program and would not learn what has become of the text
         if before != v.error
-            && matches!(v.error.as_str(), "copied" | "access" | "old")
+            && matches!(v.error.as_str(), "copied" | "absent" | "access" | "old")
             && let Some(window) = window.get_webview_window("main")
         {
             let _ = window.show();
@@ -514,13 +551,17 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         let app = writes.state::<App>();
         let settings = lock(&app.settings);
         let server = settings.server().filter(|_| settings.from_box)?;
-        paste::untouched().map(|idle| (client(&server.link), idle))
+        paste::untouched().map(|idle| (settings.client(&server.link), idle))
     });
     let (servers, seen, news) = (handle.clone(), handle.clone(), handle.clone());
     app.manage(Meetings::start(
         app.path().app_data_dir()?.join("meetings"),
         Box::new(Table::new(devices)),
-        Box::new(move |url| lock(&servers.state::<App>().settings).servers.iter().find(|s| s.link.url == url).map(|s| client(&s.link))),
+        Box::new(move |url| {
+            let app = servers.state::<App>();
+            let settings = lock(&app.settings);
+            settings.servers.iter().find(|s| s.link.url == url).map(|s| settings.client(&s.link))
+        }),
         move |v| drop(seen.emit("meeting", v)),
         move |m| drop(news.emit("news", m)),
     ));
@@ -545,7 +586,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
-            install, frame, drag, act, about, dictates, kids, insert, called, dictations, forget_dictation, conversations, conversation, go_on, typing, copy, meeting, record, meetings, view, page, servers, set_server, use_server, remove_server, reachable, server_version, usage, on_top, choose, autostart, shortcut, correct, from_box, menu
+            install, frame, drag, act, about, dictates, dictate_to, computers, insert_there, call_it, kids, insert, called, dictations, forget_dictation, conversations, conversation, go_on, typing, copy, meeting, record, meetings, view, page, servers, set_server, use_server, remove_server, reachable, server_version, usage, on_top, choose, autostart, shortcut, correct, from_box, menu
         ])
         .setup(setup)
         .on_window_event(|window, event| {

@@ -4,7 +4,8 @@ The app on that computer keeps a call open. If there is a text it only learns th
 that wakes up an hour later must not write into whatever is open then. If nobody takes it, the text is with the dictations as always.
 
 Of several computers it is the one used last, unless the owner has chosen one: for this text by saying so, or on the box for all of
-them. A chosen one that is not there is never replaced by another.
+them. A chosen one that is not there is never replaced by another. An app keeps its choice itself and names the computer with every
+text, because without one it writes here.
 """
 from __future__ import annotations
 

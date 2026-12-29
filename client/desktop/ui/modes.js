@@ -15,6 +15,7 @@ function set_mode(to) {
   act("home");   // the last text or answer does not wait in the next one
   draw_modes();
   show(view);
+  look_for_others();
 }
 
 function draw_modes() {
@@ -39,7 +40,35 @@ function in_frame(v) {
   if (mode === "meeting") return meeting_hint();
   if (mode === "ask") return L.readyHint;
   if (mode === "kids") return L.kidsNote;
-  return v.error === "copied" ? L.errors.copied.replace("\n", ". ") : v.state === "done" && v.answer.length ? v.answer.join(" ") : L.dictateNote;
+  return ["copied", "absent"].includes(v.error) ? wrong(v).replace("\n", ". ") : v.state === "done" && v.answer.length ? v.answer.join(" ") : L.dictateNote;
+}
+
+// ---------------------------------------------------------------- where a dictation goes: here, or to another computer, as on the box
+
+let others = null;   // the computers that wait for a text, null: nobody knows yet
+
+async function look_for_others(afresh) {
+  if (afresh) others = null;
+  if (mode !== "dictation" || document.hidden) return;
+  const news = await invoke("computers");
+  if (JSON.stringify(news) === JSON.stringify(others)) return;
+  others = news;
+  show(view);
+}
+
+const several = v => mode === "dictation" && !!(v.to || others?.length);
+
+function draw_goes(v) {
+  const missing = !!v.to && !!others && !others.includes(v.to);
+  $("list").classList.toggle("two", several(v));
+  $("goes").classList.toggle("bad", missing);
+  $("goes").lastChild.textContent = !v.to ? L.goesHere : missing ? L.goesNot.replace("%", v.to) : v.to;
+}
+
+/// The next one, and after the last one here again.
+function next_computer() {
+  const all = ["", ...(others || [])];
+  invoke("dictate_to", {name: all[(all.indexOf(view.to) + 1) % all.length]});
 }
 
 // ---------------------------------------------------------------- conversations
@@ -109,6 +138,8 @@ function do_it(what) {
 function start_modes() {
   draw_modes();
   $("rec").onclick = () => set_mode("meeting");
+  $("goes").onclick = next_computer;
+  setInterval(look_for_others, 3000);
   listen("do", e => do_it(e.payload));
   listen("hidden", () => { choosing = false; if (mode === "dictation" || mode === "kids") set_mode("ask"); });   // nobody would know what the keys do
   // A click leaves the keyboard with the other program. Only who writes here needs it

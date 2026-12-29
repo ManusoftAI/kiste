@@ -76,9 +76,16 @@ svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 #hold svg { width: 196px; height: 196px; }
 #hold .fill { stroke: var(--red); stroke-dashoffset: 1; }
 #hold.held .fill { stroke-dashoffset: 0; transition: stroke-dashoffset 2s linear; }
-#list { left: 120px; top: 344px; width: 240px; height: 42px; border-radius: 21px; background: var(--card); font-size: 18px; }
-#list:active { background: var(--pressed); }
-.frame #hint { font-size: 18px; line-height: 24px; max-height: 48px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+/* As in StartScreen.cpp: close below the big button, with room to the symbols */
+#list, #goes { top: 302px; height: 46px; border-radius: 23px; background: var(--card); font-size: 18px; }
+#list { left: 120px; width: 240px; }
+#list.two { left: 24px; width: 168px; }
+#goes { left: 204px; width: 252px; padding: 0 12px; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+#goes.on { display: flex; }
+#goes svg { width: 20px; height: 16px; transform: rotate(-90deg); }
+#goes.bad { color: var(--warn); }
+#list:active, #goes:active { background: var(--pressed); }
+.frame #hint { font-size: 18px; line-height: 22px; max-height: 44px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .frame #hint.bad { color: var(--bad); }
 #wave { left: 70px; top: 187px; width: 340px; height: 150px; }
 #think { left: 0; right: 0; top: 318px; display: flex; justify-content: center; gap: 20px; align-items: center; height: 32px; }
@@ -196,7 +203,7 @@ svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 #side { font-size: 16px; color: var(--dim); padding-right: 24px; }
 #page .good { color: var(--ok); } #page .bad { color: var(--bad); }
 /* What a design has besides its colours, `shape` in designs.js */
-.tile, .item, .do, .text, .big, #page input, #page .talk, #page .places button, #list, #modes, #bar, #again { box-shadow: inset 0 0 0 var(--border) var(--line); }
+.tile, .item, .do, .text, .big, #page input, #page .talk, #page .places button, #list, #goes, #modes, #bar, #again { box-shadow: inset 0 0 0 var(--border) var(--line); }
 .spot { width: 48px; height: 48px; border-radius: 14px; box-shadow: 0 0 0 1px var(--off); display: grid; place-items: center; flex: none; }
 .spot i { width: 26px; height: 26px; border-radius: 50%; }
 [data-shape~=square] :is(button, span, i, input, .text, .tile, .big, #modes, #kinds, #bar, #loud) { border-radius: 0 !important; }

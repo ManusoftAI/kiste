@@ -3,6 +3,7 @@ adds while the brain works goes past the queue, to the brain that is at it, see 
 from __future__ import annotations
 
 import logging
+import re
 import queue
 import threading
 import time
@@ -583,6 +584,7 @@ class Pipeline:
             return True
         self.jobs.drop_recording(job["id"])
         said, to = self._addressed(text, said)
+        to = to or job.get("to") or ""   # chosen in the app, but what is said comes first
         if not said:
             self._fixed(job["id"], self.lang.DICTATE_EMPTY, timings)
             return True
@@ -608,7 +610,10 @@ class Pipeline:
     def _addressed(self, text: str, said: str) -> tuple[str, str]:
         """"Dictate to Windows: Dear Anna": the text and the computer. "Dictate: On Windows this works" is only text: then the
         name follows a pause, and there is none after it."""
-        m = p.match(said) if (p := getattr(self.lang, "DICTATE_TO", None)) else None
+        if p := getattr(self.lang, "DICTATE_TO", None):   # it knows what the apps call themselves, here are those with a name of their own
+            if own := [re.escape(n) for n in sorted(self.cursors.names(), key=len, reverse=True) if n not in ("mac", "windows", "linux")]:
+                p = re.compile(p.pattern.replace("(?P<to>", f"(?P<to>{'|'.join(own)}|"), p.flags)
+        m = p.match(said) if p else None
         pause = not text[:len(text) - len(said)].rstrip(" ")[-1:].isalnum()
         if not m or (pause and not m[0].rstrip(" ")[-1:] in ":,.;!–-"):
             return said, ""

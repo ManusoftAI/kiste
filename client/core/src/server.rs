@@ -16,6 +16,8 @@ pub struct Ask {
     pub about: Option<String>,
     /// If it begins with "Dictate", its text can be inserted: "1", or "literal" for one that is not corrected. Empty: it cannot.
     pub inserts: &'static str,
+    /// And the computer it then goes to, empty: this one.
+    pub to: String,
     /// Answered like a child, whoever speaks. A path of its own: an older server must refuse it instead of answering as always.
     pub kids: bool,
     /// An answer the user talked into: its id, and how many parts were heard completely.
@@ -79,6 +81,9 @@ pub struct Dictated {
     /// "Enter" was said after it: the key is pressed when the text is there.
     #[serde(default)]
     pub enter: bool,
+    /// The other computer that has it now. Empty: it was not asked for, or did not take it.
+    #[serde(default)]
+    pub inserted: String,
 }
 
 #[derive(Clone)]
@@ -87,12 +92,14 @@ pub struct Client {
     pub(crate) link: Link,
     source: String,
     device: String,
+    /// What it is called where one can choose the computer for a dictation.
+    name: String,
     /// Between two tries.
     pub(crate) pause: Duration,
 }
 
 impl Client {
-    /// source: what kind of device it is, the voice is learned for each. device: its own name.
+    /// source: what kind of device it is, the voice is learned for each. device: its own name, that of its meetings stays the same.
     pub fn new(link: Link, source: &str, device: &str) -> Client {
         let agent = ureq::Agent::config_builder()
             .timeout_connect(Some(Duration::from_secs(5)))
@@ -101,7 +108,12 @@ impl Client {
             .proxy(None) // the server is at home, not on the other side of a company proxy
             .build()
             .new_agent();
-        Client { agent, link, source: source.into(), device: device.into(), pause: Duration::from_secs(1) }
+        Client { agent, link, source: source.into(), device: device.into(), name: device.into(), pause: Duration::from_secs(1) }
+    }
+
+    /// If there are two of the same kind, their user gives them names.
+    pub fn named(self, name: &str) -> Client {
+        Client { name: name.into(), ..self }
     }
 
     /// For tests: do not wait long before trying again.
@@ -147,12 +159,13 @@ impl Client {
         };
         field("id", "", ask.id.as_bytes());
         field("source", "", self.source.as_bytes());
-        field("device", "", self.device.as_bytes());
+        field("device", "", self.name.as_bytes());
         if let Some(about) = &ask.about {
             field("about", "", about.as_bytes());
         }
         if !ask.inserts.is_empty() {
             field("inserts", "", ask.inserts.as_bytes());
+            field("to", "", ask.to.as_bytes());
         }
         if !ask.does.is_empty() {
             field("can", "", b"4");
@@ -206,11 +219,12 @@ impl Client {
     }
 
     /// Turns a recording into text. The server keeps nothing of it, so it may be sent again.
-    /// The same `id` again is the same dictation.
-    pub fn dictate(&self, wav: &[u8], literal: bool, id: &str) -> Result<Dictated, Failure> {
+    /// The same `id` again is the same dictation. `to`: the computer it is inserted on, empty: that is up to us.
+    pub fn dictate(&self, wav: &[u8], literal: bool, id: &str, to: &str) -> Result<Dictated, Failure> {
+        let there = if to.is_empty() { String::new() } else { format!("&insert=1&to={}", in_url(to)) };
         let answer = self
             .agent
-            .post(format!("{}/api/dictate?id={id}&device={}{}", self.link.url, self.device, if literal { "&literal=1" } else { "" }))
+            .post(format!("{}/api/dictate?id={id}&device={}{}{there}", self.link.url, in_url(&self.name), if literal { "&literal=1" } else { "" }))
             .config()
             .timeout_global(Some(Duration::from_secs(300))) // ten minutes of speech take it more than one
             .build()
@@ -231,7 +245,7 @@ impl Client {
         struct Wanted {
             id: String,
         }
-        let said = self.get(&format!("/api/cursor?device={}&idle={idle}&wait={wait}", self.device), wait as u64 + 15)?;
+        let said = self.get(&format!("/api/cursor?device={}&idle={idle}&wait={wait}", in_url(&self.name)), wait as u64 + 15)?;
         let id = serde_json::from_slice::<Wanted>(&said).map_err(|e| Failure::Refused(200, e.to_string()))?.id;
         Ok(Some(id).filter(|id| !id.is_empty()))
     }
@@ -244,6 +258,27 @@ impl Client {
 
     pub fn written(&self, id: &str, fine: bool) -> Result<(), Failure> {
         self.post(&format!("/api/cursor/{id}/done?ok={}", u8::from(fine)), 3).map(|_| ())
+    }
+
+    /// The other computers that wait for a text now.
+    pub fn computers(&self) -> Result<Vec<String>, Failure> {
+        #[derive(Deserialize)]
+        struct There {
+            #[serde(default)]
+            names: Vec<String>, // an older server knows only one
+        }
+        let said = self.get(&format!("/api/box/cursor?device={}", in_url(&self.name)), 8)?;
+        serde_json::from_slice::<There>(&said).map(|t| t.names).map_err(|e| Failure::Refused(200, e.to_string()))
+    }
+
+    /// One from before, now where the cursor stands on another computer. Every call writes it again.
+    pub fn insert(&self, id: &str, to: &str) -> Result<bool, Failure> {
+        #[derive(Deserialize)]
+        struct Said {
+            inserted: String,
+        }
+        let said = self.post(&format!("/api/dictations/{id}/insert?device={}&to={}", in_url(&self.name), in_url(to)), 15)?;
+        serde_json::from_slice::<Said>(&said).map(|s| !s.inserted.is_empty()).map_err(|e| Failure::Refused(200, e.to_string()))
     }
 
     /// What was dictated in the last days, by all devices, as the server says it, see docs/protocol.md.
@@ -312,6 +347,10 @@ impl Client {
                 .call(),
         )
     }
+}
+
+fn in_url(name: &str) -> String {
+    name.bytes().map(|b| if b.is_ascii_alphanumeric() || b == b'-' { char::from(b).to_string() } else { format!("%{b:02X}") }).collect()
 }
 
 fn read(answer: Result<ureq::http::Response<ureq::Body>, ureq::Error>) -> Result<Vec<u8>, Failure> {

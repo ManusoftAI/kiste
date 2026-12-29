@@ -2,7 +2,7 @@
 import {chromium} from "playwright";
 import {strict as assert} from "node:assert";
 const SHOT = process.env.SHOT, b = await chromium.launch();
-const base = {state: "ready", dictation: false, latched: false, paused: false, muted: false, new: false, about: "", seconds: 0, level: 0, question: "", answer: [], read: 0, error: "", detail: "", unsent: false};
+const base = {state: "ready", dictation: false, latched: false, paused: false, muted: false, new: false, about: "", seconds: 0, level: 0, question: "", answer: [], read: 0, error: "", detail: "", unsent: false, to: ""};
 const q = "Habe ich das Gartenhaus je fertig gebaut?", a = "In deiner Notiz vom März steht: dieses Wochenende, ganz sicher.";
 const LOOKS = {
   ready: {}, listen: {state: "listening", latched: true, seconds: 3, level: .6}, think: {state: "thinking", question: q},
@@ -10,6 +10,7 @@ const LOOKS = {
   done: {state: "done", question: q, answer: [a, a, a, a, a]}, silent: {state: "error", error: "silent"}, unsent: {state: "error", error: "unreachable", unsent: true},
   setup: {state: "error", error: "setup"}, muted: {muted: true, new: true}, sending: {state: "sending"},
   dictate: {state: "listening", dictation: true, latched: true, seconds: 3, level: .6}, writing: {state: "writing"}, copied: {state: "done", answer: [a], error: "copied"},
+  absent: {state: "done", answer: [a], error: "absent", detail: "Windows"}, dictate_to: {state: "listening", dictation: true, to: "Windows", latched: true, seconds: 3},
   access: {state: "error", error: "access"}, system: {state: "error", error: "system"}, old: {state: "error", error: "old", unsent: true},
 };
 
@@ -19,17 +20,18 @@ function pretend(base) {   // runs in the page: what main.rs does
   const heard = {};
   const servers = [{name: "", place: "home", url: "http://10.0.0.5:10041"}, {name: "", place: "work", url: "http://127.0.0.1:10041"}];
   let active = 0;
-  const p = {shortcut: "Control+Alt+KeyK", dictate: "Control+Alt+KeyD", correct: true, from_box: false, autostart: false, on_top: false, version: "0.3.0", devices: {microphone: "a", speaker: null},
+  const p = {shortcut: "Control+Alt+KeyK", dictate: "Control+Alt+KeyD", correct: true, from_box: false, called: "", kind: "mac", autostart: false, on_top: false, version: "0.3.0", devices: {microphone: "a", speaker: null},
     microphones: [["a", "MacBook Pro-Mikrofon"], ["b", "AirPods Pro"]], speakers: [["c", "AirPods Pro"]]};
   const now = Math.floor(Date.now() / 1000), m = (id, state, more) => ({id, state, t: 1798200000 - 90000 * id.length, s: 754, days: 6, title: "", done: false, ...more});
   window.meetings = {online: true, meetings: [m("a", "here", {days: -1}), m("bb", "writing"), m("ccc", "names", {title: "Budget 2027 und die neue Werkstatt", s: 4210, days: 2}), m("dddd", "ready", {title: "Küche"}), m("eeeee", "silent"), m("ffffff", "failed")]};
   const meet = {phase: "idle", seconds: 0, level: 0, error: "", waiting: 0, sending: false};
   window.kept = {days: 7, dictations: [{id: "n", t: now - 60, text: "Hallo Anna, ich komme später."}, {id: "m", t: now - 90000, text: "Der Zaun soll im März neu gestrichen werden, und zwar in Dunkelgrün. ".repeat(5)}, {id: "o", t: now - 200000, text: "Milch"}]};
   window.talks_there = true;
+  window.computers = [];
   const does = {
     conversations: ({kids}) => kids ? {conversations: [{id: "k", t: now - 60, n: 2, title: "Warum ist der Himmel blau?", summary: "", on: true}]} : window.talks_there ? {conversations: [{id: "a", t: now - 300, n: 3, title: "Äh, sag mal", summary: "Schneefall morgen in den Bergen, Schneeketten sind ab 800 Metern Pflicht", on: true}, {id: "b", t: now - 90000, n: 1, title: q0, summary: "", on: false}]} : null,
     conversation: ({id}) => ({id, t: now, turns: [{t: now, question: q0, answer: "In deiner Notiz vom März steht: dieses Wochenende, ganz sicher."}, {t: now, question: "Und im April?", answer: "Da steht dasselbe noch einmal. ".repeat(9)}]}), go_on: () => true,
-    dictations: () => structuredClone(window.kept), copy: () => true, insert: ({text}) => text !== "Milch", forget_dictation: ({id}) => { window.kept.dictations = window.kept.dictations.filter(d => d.id !== id); return true; },
+    dictations: () => structuredClone(window.kept), copy: () => true, insert: ({text}) => text !== "Milch", computers: () => window.computers && [...window.computers], insert_there: ({id}) => id === "n", call_it: ({name}) => name.toLowerCase().replace(" ", ""), forget_dictation: ({id}) => { window.kept.dictations = window.kept.dictations.filter(d => d.id !== id); return true; },
     meeting: () => meet, meetings: () => structuredClone(window.meetings), record: ({on}) => window.meet(on ? {phase: "recording", seconds: 3725, level: .4} : {phase: "idle", seconds: 3725, sending: true}),
     view: () => base, page: () => structuredClone(p), servers: () => [structuredClone(servers), active], reachable: ({at}) => at !== 1, server_version: () => "0.3.0 (1a2b3c4, 2026-12-28)",
     usage: () => { const t = Math.floor(Date.now() / 1000); return {name: "Claude", updated: t - 130, age_s: 130, error: null, limits: structuredClone(window.limits || [
@@ -66,7 +68,7 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
       .map(e => e.textContent)), [], `${lang} ${name}: too long`);
     await shot(name);
   };
-  const calls = async () => (await p.evaluate(() => calls.splice(0).filter(([n]) => n !== "meetings" && !["dictations", "conversations", "conversation", "drag"].includes(n)))).map(([n, x]) => n + (x ? " " + JSON.stringify(x) : ""));
+  const calls = async () => (await p.evaluate(() => calls.splice(0).filter(([n]) => n !== "meetings" && !["dictations", "conversations", "conversation", "computers", "drag"].includes(n)))).map(([n, x]) => n + (x ? " " + JSON.stringify(x) : ""));
   const title = () => p.textContent("#title"), tile = i => p.click(`.tile >> nth=${i}`), row = i => p.click(`.item >> nth=${i}`);
 
   assert.deepEqual(await p.evaluate(() => { const keys = o => Object.entries(o).flatMap(([k, v]) => typeof v === "object" ? keys(v).map(x => k + "." + x) : k).sort(); return keys(TEXTS.de).filter(k => !keys(TEXTS.en).includes(k)).concat(keys(TEXTS.en).filter(k => !keys(TEXTS.de).includes(k))); }), []);
@@ -178,6 +180,29 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
   await p.evaluate(v => tell(v), {...base, state: "done", answer: ["Text."], error: "copied"}); await fits("8copied-only");
   await p.evaluate(v => tell(v), {...base, state: "error", error: "unreachable"}); await fits("8error");
   await p.evaluate(v => tell(v), base);
+
+  // Another computer is there: the button beside the list chooses it, as on the box
+  assert(!await p.isVisible("#goes"), "nobody else is there");
+  const goes = to => p.evaluate(v => tell(v), {...base, to}), beside = () => p.textContent("#goes span"), here = lang === "de" ? "Hier" : "Here", look = () => p.evaluate(() => look_for_others());
+  await p.evaluate(() => { computers = ["Büro", "Windows"]; }); await look(); await p.waitForSelector("#goes"); await calls();
+  assert.equal(await beside(), here); await fits("8goes-here");
+  for (const [to, next] of [["", "Büro"], ["Büro", "Windows"], ["Windows", ""], ["Gone", ""]]) {
+    await goes(to); await p.click("#goes"); assert.deepEqual(await calls(), [`dictate_to {"name":"${next}"}`], `after ${to}`);
+  }
+  assert(await p.locator("#goes.bad").count() && (await beside()).includes("Gone"), "it is missing"); await fits("8goes-missing");
+  await p.evaluate(() => { computers = null; }); await look(); await goes("Windows");
+  assert(!await p.locator("#goes.bad").count(), "the server does not answer: nobody knows");
+  await p.evaluate(() => { computers = ["Windows"]; }); await look(); await fits("8goes-windows");
+  await p.evaluate(v => tell(v), {...base, to: "Windows", state: "done", answer: ["Text."], error: "absent", detail: "Windows"}); await fits("8goes-absent");
+  assert((await hint()).includes("Windows") && !(await hint()).includes("%"));
+  await goes("Windows"); await p.click("#list"); await p.waitForSelector(".text"); await calls();
+  for (const [i, told, color] of [[1, "inserted", "good"], [3, "notInserted", "bad"]]) {
+    await p.click(`.text:nth-child(${i}) button >> nth=1`); await p.waitForFunction(t => document.querySelector(`.text:nth-child(${t[0]}) .${t[2]}`)?.textContent === `${L[t[1]]}: Windows`, [i, told, color]);
+  }
+  assert.deepEqual(await calls(), ['insert_there {"id":"n","to":"Windows"}', 'insert_there {"id":"o","to":"Windows"}'], "one from before goes there, too");
+  await fits("8goes-list"); await p.click("#back"); await p.waitForSelector("#settings", {state: "hidden"});
+  await p.evaluate(() => { computers = []; }); await goes(""); await look(); await calls();
+
   await p.click("#list"); await p.waitForSelector(".text"); await fits("8list");
   await p.evaluate(v => tell(v), {...base, state: "writing"});
   await p.evaluate(() => { window.kept.dictations.unshift({id: "new", t: Date.now() / 1000, text: "Ganz neu."}); });
@@ -250,6 +275,8 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
   assert((await calls()).includes('correct {"on":false}'));
   await row(3); await p.waitForSelector('.item:nth-of-type(4)[aria-checked=true]'); await fits("5from_box");
   assert((await calls()).includes('from_box {"on":true}'));
+  await p.fill("#page input", "Büro 2"); await p.keyboard.press("Enter"); await p.waitForFunction(() => document.querySelector("#page input").value === "Büro2"); await fits("5name");
+  assert((await calls()).includes('call_it {"name":"Büro 2"}'));
   await row(0); await fits("5talk"); await p.click("#back"); await row(1); await fits("5dictate");
   for (const [keys, sent] of [["Control+Shift+KeyX", true], ["KeyJ", false], ["Control+Shift+KeyJ", true]]) {
     if (!await p.isVisible(".wait")) await p.click(".do");

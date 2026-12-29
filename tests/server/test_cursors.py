@@ -251,6 +251,26 @@ def test_said_to_an_app_for_another_computer(w):
     assert w.ask(source="desktop", inserts="1", device="mac")["answer"] == de.DICTATE_ABSENT.format(name="Windows")
 
 
+def test_chosen_in_an_app(api, w):
+    """The app on the Mac names the computer each time. The one used last, or a choice on a box, does not count for it."""
+    w.heard = "Hallo Anna."
+    office, windows = Computer(w.server.cursors, "büro", idle=1), Computer(w.server.cursors, "windows", idle=4000)
+    assert dictated(api, insert="1", device="mac", to="Windows")["inserted"] == "windows" and windows.got == ["Hallo Anna."]
+    assert api.post(f"/api/dictations/{KEY}/insert", params={"device": "mac", "to": "Büro"}).json() == {"inserted": "büro"} and office.got == ["Hallo Anna."]
+    time.sleep(cursors.BETWEEN_S + 0.05)
+    office = Computer(w.server.cursors, "büro")
+    assert api.post(f"/api/dictations/{KEY}/insert", params={"device": "mac", "to": "Windows"}).json() == {"inserted": ""} and not office.got
+
+
+@pytest.mark.parametrize("said,to", [("Diktiere hallo Anna.", "windows"), ("Diktiere auf dem Mac: hallo Anna.", ""), ("Diktiere im Büro: hallo Anna.", "büro")])
+def test_chosen_in_an_app_and_said_like_a_question(w, said, to):
+    w.server.dictation.quick, w.heard = None, said
+    both = [Computer(w.server.cursors, "büro"), Computer(w.server.cursors, "windows")]
+    job = w.ask(source="desktop", inserts="1", device="mac", to="windows")
+    assert {c.device: c.got for c in both} == {c.device: ["Hallo Anna."] if c.device == to else [] for c in both}
+    assert bool(job.get("dictated")) == (not to), "what is said comes first"
+
+
 def test_a_computer_and_no_text(w):
     w.heard = "Diktiere auf Windows."
     assert w.ask(source="box", can=4)["answer"] == de.DICTATE_EMPTY

@@ -1,5 +1,5 @@
 //! A file only the user can read: the token is in it.
-use kiste_core::{Devices, Link};
+use kiste_core::{Client, Devices, Link};
 use serde::{Deserialize, Serialize};
 use std::io::Write;
 use std::path::PathBuf;
@@ -31,6 +31,8 @@ pub struct Settings {
     pub literal: bool,
     /// What is dictated to the box appears where the cursor stands here.
     pub from_box: bool,
+    /// What this computer is called on the others. Empty: what it is.
+    pub called: String,
     pub muted: bool,
     #[serde(skip)]
     file: PathBuf,
@@ -52,13 +54,28 @@ impl Default for Settings {
             dictate: DICTATE.into(),
             literal: false,
             from_box: false,
+            called: String::new(),
             muted: false,
             file: PathBuf::new(),
         }
     }
 }
 
+/// What this computer is, and what it is called as long as nobody says otherwise.
+pub const KIND: &str = if cfg!(target_os = "macos") { "mac" } else { std::env::consts::OS };
+
 impl Settings {
+    pub fn client(&self, link: &Link) -> Client {
+        Client::new(link.clone(), "desktop", KIND).named(if self.called.is_empty() { KIND } else { &self.called })
+    }
+
+    /// One word that can also be said, as the server takes it. False: it is the same as before.
+    pub fn call(&mut self, name: &str) -> bool {
+        let name = name.chars().filter(|c| c.is_alphanumeric() || *c == '-').flat_map(char::to_lowercase).take(20).collect::<String>();
+        let name = if name == KIND { String::new() } else { name };
+        std::mem::replace(&mut self.called, name.clone()) != name
+    }
+
     pub fn load(file: PathBuf) -> Settings {
         let read = std::fs::read(&file).ok().and_then(|text| serde_json::from_slice::<Settings>(&text).ok());
         let mut settings = Settings { file, ..read.unwrap_or_default() };
@@ -138,6 +155,13 @@ mod tests {
 
     fn server(host: &str) -> Server {
         Server { name: host.into(), place: "home".into(), link: Link::parse(&format!("http://{host}#t")).unwrap() }
+    }
+
+    #[test]
+    fn one_word_that_can_be_said() {
+        let mut s = Settings::default();
+        assert!(s.call(" Büro 2 \"&?") && s.called == "büro2" && !s.call("büro2"));
+        assert!(s.call(KIND) && s.called.is_empty() && !s.call(""));
     }
 
     #[test]

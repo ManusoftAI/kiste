@@ -39,6 +39,9 @@ struct Kiste {
     jobs: HashMap<String, Job>,
     asked: Vec<HashMap<String, String>>,
     fetched: Vec<usize>,
+    /// The other computer that takes what is dictated for it.
+    there: &'static str,
+    sent_to: Vec<String>,
     /// What the next dictations become: text or an error.
     texts: VecDeque<Result<&'static str, u16>>,
     dictated: Vec<String>,
@@ -107,13 +110,23 @@ fn answer(path: &str, body: &[u8], kiste: &Shared<Kiste>) -> (u16, Vec<u8>) {
         let mut k = kiste.lock().unwrap();
         k.dictated.push(if path.contains("&literal=1") { "literal" } else { "corrected" }.into());
         assert!(path.contains("?id=") && path.contains("&device="));
+        let to = path.split_once("&insert=1&to=").map_or("", |(_, to)| to);
+        k.sent_to.push(to.into());
+        let inserted = if !to.is_empty() && to == k.there { to } else { "" }.to_string();
         let next = k.texts.pop_front().unwrap_or(Err(404));
         drop(k);
         sleep(ms(50));
         return match next {
-            Ok(text) => (200, serde_json::json!({"text": text.trim_end_matches('⏎'), "heard": "", "corrected": true, "enter": text.ends_with('⏎')}).to_string().into_bytes()),
+            Ok(text) => (200, serde_json::json!({"text": text.trim_end_matches('⏎'), "heard": "", "corrected": true, "enter": text.ends_with('⏎'), "inserted": inserted}).to_string().into_bytes()),
             Err(code) => (code, br#"{"error":"no"}"#.to_vec()),
         };
+    }
+    if path.starts_with("/api/box/cursor?") {
+        assert!(path.ends_with("?device=b%C3%BCro"));
+        return (200, r#"{"name":"Mac","names":["Mac","Windows"],"chosen":false,"there":true}"#.into());
+    }
+    if path.starts_with("/api/dictations/") {
+        return (200, if path.ends_with("/one/insert?device=b%C3%BCro&to=Windows") { r#"{"inserted":"windows"}"# } else { r#"{"inserted":""}"# }.into());
     }
     if path.starts_with("/api/cursor?") {
         assert!(path.contains("device=test&idle=7&wait="));
@@ -765,6 +778,77 @@ fn enter_is_pressed_after_the_text() {
     assert_eq!((t.state(State::Done).answer, t.written()), (vec!["Dear Anna,".to_string()], vec!["Dear Anna,⏎".to_string()]));
 
     assert_eq!(from_the_box(&[("a", Some("Hello.⏎")), ("b", Some("Bye."))], Ok(1), || true).0, ["Hello.⏎", "Bye."]); // an older server does not say `enter`
+}
+
+#[test]
+fn dictated_for_another_computer() {
+    let t = dictation(&[Ok("Dear Anna,⏎"), Ok("Hello."), Ok("For here.")]);
+    t.kiste.lock().unwrap().there = "Windows";
+    t.desktop.lock().unwrap().program = Err("access"); // here nothing has to be allowed for that
+    t.engine.send(Command::DictateTo("Windows".into()));
+    t.dictate();
+    let v = t.state(State::Done);
+    assert_eq!((v.to.as_str(), v.error.as_str(), v.answer), ("Windows", "", vec!["Dear Anna,".to_string()]));
+    t.kiste.lock().unwrap().there = "";
+    t.dictate();
+    let v = t.until("not there", |v| v.error == "absent");
+    assert_eq!((v.state, v.detail.as_str(), v.answer), (State::Done, "Windows", vec!["Hello.".to_string()]), "it can still be read");
+    let desktop = t.desktop.lock().unwrap();
+    assert!(desktop.text.is_empty() && desktop.copied.is_empty(), "never here");
+    drop(desktop);
+    t.desktop.lock().unwrap().program = Ok(1);
+    t.engine.send(Command::DictateTo(String::new()));
+    t.dictate();
+    t.until("written", |v| v.answer == ["For here."] && v.to.is_empty());
+    assert_eq!(t.written(), ["For here."]);
+    assert_eq!(t.kiste.lock().unwrap().sent_to, ["Windows", "Windows", ""]);
+}
+
+#[test]
+fn the_computer_on_the_display_when_it_began() {
+    let t = dictation(&[Ok("Hello.")]);
+    t.engine.send(Command::DictateTo("Windows".into()));
+    t.engine.send(Command::DictateDown);
+    t.engine.send(Command::DictateUp);
+    t.state(State::Listening);
+    t.engine.send(Command::DictateTo(String::new()));
+    sleep(ms(80));
+    assert_eq!(t.view().to, "Windows");
+    t.engine.send(Command::DictateDown);
+    t.until("sent", |v| v.state == State::Done && v.to.is_empty());
+    assert_eq!(t.kiste.lock().unwrap().sent_to, ["Windows"]);
+}
+
+#[test]
+fn another_server_has_other_computers() {
+    let t = dictation(&[]);
+    t.engine.send(Command::DictateTo("Windows".into()));
+    t.until("chosen", |v| v.to == "Windows");
+    t.engine.send(Command::Server(None));
+    t.until("here again", |v| v.to.is_empty());
+}
+
+#[test]
+fn a_question_that_may_be_a_dictation_for_another_computer() {
+    let t = table(30, &[parts(1), parts(1), parts(1)]);
+    t.desktop.lock().unwrap().program = Err("system");
+    t.engine.send(Command::DictateTo("Windows".into()));
+    t.talk();
+    t.state(State::Done);
+    t.engine.send(Command::Kids(true));
+    t.talk();
+    t.until("the second one", |v| v.state == State::Done && v.answer == ["text 2.1"]);
+    let k = t.kiste.lock().unwrap();
+    assert!(k.asked[0]["inserts"] == "1" && k.asked[0]["to"] == "Windows");
+    assert!(!k.asked[1].contains_key("to"), "no child writes there");
+}
+
+#[test]
+fn the_other_computers_and_a_name_of_its_own() {
+    let (_kiste, link) = serve(&[]);
+    let client = Client::new(link, "desktop", "test").named("büro");
+    assert_eq!(client.computers().unwrap(), ["Mac", "Windows"]);
+    assert!(client.insert("one", "Windows").unwrap() && !client.insert("two", "Windows").unwrap());
 }
 
 #[test]

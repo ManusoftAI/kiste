@@ -16,8 +16,10 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import zipfile
 from pathlib import Path
+from urllib.parse import urlparse
 
 from . import registry, service, version
 from .agent_setup import about_folder, run
@@ -215,6 +217,31 @@ def get_pocket() -> None:
     tmp.replace(target)
 
 
+def load_pocket(now: Settings) -> bool:
+    """Its model comes with the first sentence, so let it speak one. Otherwise the small voice answers the first question, and without
+    the autostart the download would end together with setup. If that fails nobody has to stop: the small voice is there."""
+    cmd = service.programs(now)["pocket-tts"]
+    if listening(now):
+        return True
+    voice = ["--voice", v] if (v := now.str("pocket.voice")) else []
+    with tempfile.TemporaryDirectory() as d, busy("The natural voice, up to 1.5 GB"):
+        done = subprocess.run([cmd[0], "generate", *cmd[cmd.index("--language"):], *voice, "--text", "Hello.", "--output-path", f"{d}/hello.wav"],
+                              cwd=ROOT, env={**os.environ, **service.environment(now)}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    if done.returncode:
+        why = done.stdout.decode(errors="replace").strip().splitlines()[-1:] or [f"error {done.returncode}"]
+        print(f"The natural voice does not work yet, so the small one speaks: {why[0][:200]}\nTry again with:  kiste setup")
+    return not done.returncode
+
+
+def listening(now: Settings) -> bool:
+    url = urlparse(now.str("pocket.url", "http://127.0.0.1:10042"))
+    try:
+        socket.create_connection((url.hostname, url.port or 80), 1).close()
+        return True
+    except OSError:
+        return False
+
+
 def get_piper(voice: str) -> None:
     """Always needed: it speaks when Pocket fails."""
     folder = ROOT / "models/piper"
@@ -232,7 +259,8 @@ def get_piper(voice: str) -> None:
 def get_ears(name: str) -> None:
     # A process of its own, otherwise the model would be in memory twice when the server starts
     run(sys.executable, "-c", "import os, sys; from kiste import registry; from kiste.settings import Settings\n"
-        "it = registry.load('stt', sys.argv[1], Settings(os.environ)).instance; hasattr(it, 'load') and it.load()", name, cwd=ROOT)
+        "it = registry.load('stt', sys.argv[1], Settings(os.environ)).instance; hasattr(it, 'load') and it.load()", name, cwd=ROOT,
+        env={**os.environ, "HF_HUB_DISABLE_SYMLINKS_WARNING": "1", "HF_HUB_VERBOSITY": "error"})   # advice for developers
 
 
 def put_command() -> str:
@@ -314,6 +342,7 @@ def set_up(ask: Ask, o) -> None:
     say("Voice")
     if now.str("tts") == "pocket":
         get_pocket()
+    natural = now.str("tts") == "pocket" and load_pocket(now)
     get_piper(PIPER[answers["language"]])
     say("Speech recognition")
     get_ears(now.str("stt"))
@@ -331,6 +360,9 @@ def set_up(ask: Ask, o) -> None:
     try:
         with busy("Waiting for the server"):
             healthy = client.wait_healthy(120)
+            until = time.monotonic() + 60
+            while healthy and natural and not listening(now) and time.monotonic() < until:   # it takes longer than the server
+                time.sleep(0.5)
         if not healthy:
             raise Stop("The server does not answer. What is wrong: kiste doctor")
         if not client.accepted():

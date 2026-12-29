@@ -112,7 +112,7 @@ def place(tmp_path, monkeypatch):
     for module in (setup, agent_setup):
         monkeypatch.setattr(module, "run", lambda *cmd, **_: pytest.fail(f"a test must not run {cmd}"))
     monkeypatch.setattr(setup, "memory_gb", lambda: here.memory)
-    for name in ("get_pocket", "get_piper", "get_ears"):
+    for name in ("get_pocket", "load_pocket", "get_piper", "get_ears"):
         monkeypatch.setattr(setup, name, lambda *a, name=name: here.loaded.append((name, *a)))
     monkeypatch.setattr(setup.Client, "wait_healthy", lambda *_: True)
     monkeypatch.setattr(setup.Client, "healthy", lambda *_: True)
@@ -143,6 +143,19 @@ def test_setup_without_questions(place, capsys):
     assert (place.root / ".env").stat().st_mode & 0o777 == 0o600
     shown = subprocess.run(["sh", str(place.home / ".local/bin/kiste")], capture_output=True, text=True).stderr
     assert ".venv/bin/python" in shown and "cd" not in shown   # it found the folder, there just is no python in it
+
+
+def test_natural_voice_is_loaded_before_the_first_answer(tmp_path, monkeypatch, capsys):
+    """The model came while the first question was answered, by the small voice, and without the autostart setup then threw it away."""
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config/kiste.toml").write_text('tts = "pocket"\nlanguage = "de"\n[pocket]\nvoice = "azelma"\nurl = "http://127.0.0.1:9"\n')
+    now = Settings({}, tmp_path)
+    ran = []
+    for code, said in ((0, b""), (1, b"INFO: loading\nno network\n")):
+        monkeypatch.setattr(setup.subprocess, "run", lambda cmd, code=code, said=said, **_: ran.append(cmd) or subprocess.CompletedProcess(cmd, code, said))
+        assert setup.load_pocket(now) is (code == 0)
+    assert ran[0][1:4] == ["generate", "--language", "german_24l"] and ran[0][ran[0].index("--voice") + 1] == "azelma"
+    assert "no network" in capsys.readouterr().out
 
 
 def test_second_run_keeps_everything(place, monkeypatch):

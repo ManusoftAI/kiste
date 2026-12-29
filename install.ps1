@@ -68,7 +68,7 @@ function Install-Kiste {
     powershell -NoProfile -ExecutionPolicy Bypass -File data\uv-install.ps1
     Need 'uv'
   }
-  Say 'Python and packages'
+  Say 'Python and packages, this can take a few minutes'
   uv sync -q --frozen --no-dev --python 3.12
   Need 'Python and packages'
 

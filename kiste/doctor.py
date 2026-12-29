@@ -63,7 +63,7 @@ def look_at_voice(s: Settings) -> str:
         try:
             socket.create_connection((url.hostname, url.port or 80), 3).close()
         except OSError:
-            raise Wrong("Pocket TTS does not run, so the small voice speaks: kiste setup") from None
+            raise Wrong("Pocket TTS does not answer, so the small voice speaks. After a start it needs a minute. If it stays like this: kiste setup") from None
     if s.str("speaker.check", "off") == "on":
         import speaker
         if not speaker.PROFILE.exists():

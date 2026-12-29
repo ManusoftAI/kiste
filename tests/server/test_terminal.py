@@ -1,4 +1,5 @@
 """How the commands look and ask, in a real (pseudo) terminal."""
+import json
 import os
 import pty
 import re
@@ -91,6 +92,28 @@ def test_plain_text_where_it_has_to_be(capsys):
         assert "\x1b" not in play(code, **env) and "Answer" in play(code, **env)
     piped = subprocess.run([sys.executable, "-c", "from kiste.terminal import *\n" + code], capture_output=True, text=True, cwd=ROOT).stdout
     assert piped == "\n== Part\nok x\nWait\nAnswer\n"
+
+
+def test_the_same_questions_in_a_window():
+    code = """def fits(x):
+    if x == "bad": raise Stop("no such folder")
+    return x.upper(), "Really?" if x == "odd" else ""
+a = Window()
+say("Part")
+with busy("Wait"): pass
+print("details")
+print("GOT", a.choice("Who? The first is fine", [(None, "A"), ("b", "B", "about b")], "b"), a.on("Sure?"), a.text("Where?", "home", fits), a.secret("Key"))
+a.on("Nobody there?")"""
+    answers = '0\nfalse\n"bad"\n"odd"\nfalse\n""\n"s"\n'
+    r = subprocess.run([sys.executable, "-c", "from kiste.terminal import *\n" + code], input=answers, capture_output=True, text=True, cwd=ROOT,
+                       env={**os.environ, "KISTE_WINDOW": "1"})
+    told = [json.loads(x[1:]) for x in r.stdout.split("\n") if x[:1] == terminal.SIGN]
+    assert told[:3] == [{"say": "Part"}, {"busy": "Wait"}, {"busy": ""}]
+    assert told[3] == {"ask": "choice", "question": "Who?", "more": "The first is fine", "at": 1,
+                       "options": [{"label": "A", "more": ""}, {"label": "B", "more": "about b"}]}
+    assert [(q["ask"], q.get("wrong")) for q in told[4:]] == [
+        ("on", None), ("text", None), ("text", "no such folder"), ("on", None), ("text", None), ("secret", None), ("on", None)]
+    assert "GOT None False HOME s" in r.stdout and "details" in r.stdout and "EOFError" in r.stderr
 
 
 def test_the_box_has_straight_edges():

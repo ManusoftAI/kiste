@@ -2,11 +2,13 @@
 
 The look comes from the box: the orange dot of its logo, the bar of its start screen, its display with the answer. In a pipe,
 in a log, with NO_COLOR or without UTF-8 it is plain text, and the answers are numbers.
+With KISTE_WINDOW=1 a program with a window shows the same, see `tell`.
 """
 from __future__ import annotations
 
 import getpass
 import glob
+import json
 import os
 import select
 import shutil
@@ -29,6 +31,21 @@ WAVE = "▁▂▄▆█▆▄▂"
 
 class Stop(Exception):
     """Cannot go on, the text says why."""
+
+
+# ------------------------------------------------------------------ in a window
+
+SIGN = "\x1e"
+
+
+def windowed() -> bool:
+    return os.environ.get("KISTE_WINDOW") == "1"
+
+
+def tell(**what) -> None:
+    """One line for the window: SIGN and JSON. `say`: the next part begins. `busy`: what it waits for, "" = over. `ask`: a question, see Window.
+    `answer`: what the Kiste says. `wrong`: why it ends. `done`: it is set up. Every line without the sign is only for whoever wants the details."""
+    print(SIGN + json.dumps(what, ensure_ascii=False), flush=True)
 
 
 # ------------------------------------------------------------------ look
@@ -65,6 +82,8 @@ def mark(ok: bool) -> str:
 
 def say(text: str) -> None:
     """The next part begins."""
+    if windowed():
+        return tell(say=text)
     line = f"  {paint('──', 'dim')} {paint(text, 'bold')} {paint('─' * max(2, width() - len(text) - 8), 'dim')}"
     print(f"\n{line if fancy() else f'== {text}'}", flush=True)
 
@@ -97,6 +116,13 @@ def moving(frame, up: int = 0):
 @contextmanager
 def busy(text: str):
     """Shows that it is still alive, for everything that says nothing itself."""
+    if windowed():
+        tell(busy=text)
+        try:
+            yield
+        finally:
+            tell(busy="")
+        return
     if not fancy():
         print(text, flush=True)
         yield
@@ -112,6 +138,10 @@ def busy(text: str):
 @contextmanager
 def talking(question: str, answer: str):
     """The box with both on its display. While the block runs it moves like when it talks."""
+    if windowed():
+        tell(answer=answer, question=question)
+        yield
+        return
     if not fancy():
         print(answer, flush=True)
         yield
@@ -300,3 +330,44 @@ class Ask:
             print("\x1b[?25h", end="", flush=True)
         print(f"\x1b[{count}A\x1b[J    > {options[at][1]}", flush=True)
         return options[at][0]
+
+
+class Window(Ask):
+    """The same questions for a window. It answers each with one line of JSON: a text, the number of the option, or true and false.
+    `wrong` says what does not work about the answer before."""
+
+    def __init__(self) -> None:
+        super().__init__(False)
+        self.wrong = ""
+
+    def _ask(self, kind: str, question: str, **more):
+        first, sign, rest = question.partition("? ")
+        wrong, self.wrong = self.wrong, ""
+        tell(ask=kind, question=first + sign.strip(), more=rest, **more, **({"wrong": wrong} if wrong else {}))
+        if not (line := sys.stdin.readline()):
+            raise EOFError
+        return json.loads(line)
+
+    def text(self, question: str, default: str = "", check=None, given: str | None = None, folder: bool = False) -> str:
+        return self._right(lambda _: str(self._ask("text", question, default=default, folder=folder)).strip() or default, default, self._told(check), given)
+
+    def secret(self, question: str, check=None) -> str:
+        return self._right(lambda _: str(self._ask("secret", question)).strip(), "", self._told(check), None)
+
+    def _told(self, check):
+        def told(answer: str):
+            try:
+                return check(answer) if check else (answer, "")
+            except Stop as e:
+                self.wrong = str(e)
+                raise
+        return told
+
+    def choice(self, question: str, options: list[tuple], default):
+        at = next((i for i, o in enumerate(options) if o[0] == default), 0)
+        shown = [{"label": label, "more": more[0] if more else ""} for _, label, *more in options]
+        got = self._ask("choice", question, options=shown, at=at)
+        return options[got if isinstance(got, int) and 0 <= got < len(options) else at][0]
+
+    def on(self, question: str, default: bool = True) -> bool:
+        return self._ask("on", question, default=default) is True

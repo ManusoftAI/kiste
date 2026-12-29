@@ -76,6 +76,23 @@ def test_installer_leaves_other_folders_alone(fresh):
     assert r.returncode == 1 and "something else" in r.stderr and not calls
 
 
+@pytest.mark.parametrize("update, code, says", [("echo KISTE_WINDOW > kiste/terminal.py", 0, ""), ("exit 1", 1, "In a terminal: kiste update")])
+def test_an_older_kiste_is_updated_before_it_asks_in_a_window(fresh, update, code, says):
+    here = fresh.home / "kiste"
+    for d in ("kiste", ".venv/bin"):
+        (here / d).mkdir(parents=True)
+    for f in ("server.py", "terminal.py"):
+        (here / "kiste" / f).touch()
+    python = here / ".venv/bin/python"
+    python.write_text(f'#!/bin/sh\n[ "$*" = "-m kiste update" ] || exit 9\n{update}\n')
+    python.chmod(0o755)
+    r, calls = fresh(SCRIPT, KISTE_WINDOW="1")
+    assert r.returncode == code and says in r.stderr and [c.split()[0] for c in calls] == ["uv"] * (not code)
+    if not code:   # the next time there is nothing to update
+        python.write_text("#!/bin/sh\nexit 9\n")
+        assert fresh(SCRIPT, KISTE_WINDOW="1")[0].returncode == 0
+
+
 def test_package_has_what_the_readme_links_to():
     """install/pack.sh once left out half of the guides."""
     packed = re.search(r"FILES=\(([^)]*)\)", (ROOT / "install/pack.sh").read_text())[1].split()

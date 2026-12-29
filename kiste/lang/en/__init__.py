@@ -21,6 +21,9 @@ UNKNOWN_VOICE = "I do not know your voice."
 # "Dictate Dear Anna, ...": what follows is text for another program. Not "Dictate me the recipe", nor "Dictation does not work"
 DICTATE = re.compile(r"\W*(?:(?:hey|hello|okay|ok)\W+)?(?:kiste\W+)?(?:please\W+)?(?:dictate\b(?!\W+(?:me|us|to\s+(?:me|us))\b)|take\s+(?:a\s+)?dictation\b"
                      r"|dictation\b(?!\W+(?:is|was|of|for|does|doesn|works|app|mode|start|stop|end)\b))\W*", re.I)
+# "... see you tomorrow. Enter": the key is pressed when the text is there. Only the very last word, and not in "confirm with Enter"
+ENTER = re.compile(r"(?P<about>\b(?:on|with|by|to|the|a|an|no|or|without|in|please|press\w*|hit\w*|push\w*|type|click\w*|tap\w*)[ -]+)?"
+                   r"(?<![\w-])(?:enter|return)\W*$", re.I)
 DICTATE_INSERTED = "It is inserted."
 DICTATE_KEPT = "It is with your dictations."
 DICTATE_EMPTY = "Say the text right after \"dictate\"."

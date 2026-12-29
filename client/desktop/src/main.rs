@@ -128,7 +128,7 @@ fn typing(on: bool, window: WebviewWindow) {
 #[tauri::command(async)]
 fn insert(text: &str) -> bool {
     match Paste.here() {
-        Ok(program) => Paste.write(text, Some(program)),
+        Ok(program) => Paste.write(text, false, Some(program)),
         Err(_) => {
             Paste.copy(text);
             false

@@ -111,7 +111,7 @@ fn answer(path: &str, body: &[u8], kiste: &Shared<Kiste>) -> (u16, Vec<u8>) {
         drop(k);
         sleep(ms(50));
         return match next {
-            Ok(text) => (200, serde_json::json!({"text": text, "heard": "", "corrected": true}).to_string().into_bytes()),
+            Ok(text) => (200, serde_json::json!({"text": text.trim_end_matches('⏎'), "heard": "", "corrected": true, "enter": text.ends_with('⏎')}).to_string().into_bytes()),
             Err(code) => (code, br#"{"error":"no"}"#.to_vec()),
         };
     }
@@ -135,6 +135,7 @@ fn answer(path: &str, body: &[u8], kiste: &Shared<Kiste>) -> (u16, Vec<u8>) {
             return (200, b"{}".to_vec());
         }
         return match k.taken.take() {
+            Some(text) if text.ends_with('⏎') => (200, serde_json::json!({"text": text.trim_end_matches('⏎'), "enter": true}).to_string().into_bytes()),
             Some(text) => (200, serde_json::json!({"text": text}).to_string().into_bytes()),
             None => (410, br#"{"error":"too late"}"#.to_vec()),
         };
@@ -182,7 +183,8 @@ fn answer(path: &str, body: &[u8], kiste: &Shared<Kiste>) -> (u16, Vec<u8>) {
                     "empty": if script.empty { "yes" } else { "" }
                 });
                 if more == "no" && !script.dictated.is_empty() {
-                    json["dictated"] = script.dictated.into();
+                    json["dictated"] = script.dictated.trim_end_matches('⏎').into();
+                    json["enter"] = script.dictated.ends_with('⏎').into();
                 }
                 if more == "no" && !script.wants.is_empty() {
                     json["do"] = script.wants.into();
@@ -291,10 +293,10 @@ impl Cursor for Pen {
     fn here(&self) -> Result<i64, &'static str> {
         self.0.lock().unwrap().program
     }
-    fn write(&self, text: &str, program: Option<i64>) -> bool {
+    fn write(&self, text: &str, enter: bool, program: Option<i64>) -> bool {
         let mut desktop = self.0.lock().unwrap();
         let fine = program.is_some() && desktop.program.ok() == program;
-        if fine { desktop.text.push(text.into()) } else { desktop.copied.push(text.into()) }
+        if fine { desktop.text.push(format!("{text}{}", if enter { "⏎" } else { "" })) } else { desktop.copied.push(text.into()) }
         fine
     }
 }
@@ -408,6 +410,26 @@ fn typed_and_a_new_conversation() {
     let v = t.state(State::Done);
     assert!(!v.new && v.question == "What time is it?");
     assert_eq!((t.asked(0)["text"].as_str(), t.asked(0)["new"].as_str()), ("What time is it?", "1"));
+}
+
+#[test]
+fn the_window_knows_what_is_read_out() {
+    let t = table(120, &[parts(3)]);
+    t.talk();
+    for part in 0..3 {
+        let v = t.until("being read", |v| v.state == State::Speaking && v.read as usize == part);
+        assert!(v.answer.len() > part);
+    }
+    t.state(State::Done);
+}
+
+#[test]
+fn muted_nothing_is_read_out() {
+    let t = table(120, &[parts(3)]);
+    t.engine.send(Command::Mute(true));
+    t.talk();
+    let v = t.state(State::Done);
+    assert!(v.answer.len() == 3 && !t.views.lock().unwrap().iter().any(|v| (v.read as usize) < v.answer.len()));
 }
 
 #[test]
@@ -727,6 +749,22 @@ fn talking_about_a_meeting() {
     let k = t.kiste.lock().unwrap();
     assert_eq!(k.asked[0]["about"], "meetings:abc");
     assert!(!k.asked[1].contains_key("about"));
+}
+
+/// The ⏎ stands for `enter` in the answer of the server, and for the key in the program.
+#[test]
+fn enter_is_pressed_after_the_text() {
+    let t = dictation(&[Ok("On my way.⏎"), Ok("And a note.")]);
+    t.dictate();
+    t.dictate();
+    t.until("both", |v| v.state == State::Done && v.answer == ["And a note."]);
+    assert_eq!(t.written(), ["On my way.⏎", "And a note."]);
+
+    let t = table(30, &[Script { dictated: "Dear Anna,⏎", ..Script::default() }]);
+    t.talk();
+    assert_eq!((t.state(State::Done).answer, t.written()), (vec!["Dear Anna,".to_string()], vec!["Dear Anna,⏎".to_string()]));
+
+    assert_eq!(from_the_box(&[("a", Some("Hello.⏎")), ("b", Some("Bye."))], Ok(1), || true).0, ["Hello.⏎", "Bye."]); // an older server does not say `enter`
 }
 
 #[test]

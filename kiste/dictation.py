@@ -100,6 +100,13 @@ class Nothing(Exception):
     """There is no text to correct."""
 
 
+def without_enter(said: str, last: Optional[re.Pattern]) -> tuple[str, bool]:
+    """Whether "Enter" was said at the end, and what is to be written then. In doubt it is a word: in a chat the key sends the message."""
+    m = last.search(said) if last else None
+    text = said[:m.start()].rstrip(" ,;:-–\n") if m and not m["about"] else ""
+    return (text, True) if text else (said, False)
+
+
 def seconds_for(text: str) -> float:
     return SECONDS + len(text.split()) / WORDS_A_SECOND
 
@@ -109,9 +116,10 @@ def only_corrected(heard: str, text: str) -> bool:
 
 
 class Dictation:
-    def __init__(self, hear: Callable[[Path], str], quick: Optional[Callable[..., Iterator]], words: Callable[[], tuple] = tuple):
-        """`quick`: see Brain in contracts.py. None = there is nobody to correct it."""
-        self.hear, self.quick, self.words = hear, quick, words
+    def __init__(self, hear: Callable[[Path], str], quick: Optional[Callable[..., Iterator]], words: Callable[[], tuple] = tuple,
+                 enter: Optional[re.Pattern] = None):
+        """`quick`: see Brain in contracts.py. None = there is nobody to correct it. `enter`: ENTER of the language."""
+        self.hear, self.quick, self.words, self.enter = hear, quick, words, enter
 
     def write(self, recording: Path, literal: bool = False) -> dict:
         heard: Future = Future()
@@ -126,14 +134,15 @@ class Dictation:
         except BaseException as e:
             heard.set_exception(e)
             if isinstance(e, Nothing):
-                return {"text": "", "heard": "", "corrected": False}
+                return {"text": "", "heard": "", "corrected": False, "enter": False}
             raise
-        known = time.monotonic()
+        known, all_of_it = time.monotonic(), said
+        said, enter = without_enter(said, self.enter)   # before the brain sees it: it would make a sentence of it
         heard.set_result(said)
         text = self._best(said, better, seconds_for(said)) if self.quick and not literal else ""
         log.info("dictation: %d words, heard in %.1f s, %s in %.1f s", len(said.split()), known - began,
                  "corrected" if text else "left as heard", time.monotonic() - known)
-        return {"text": text or said, "heard": said, "corrected": bool(text)}
+        return {"text": text or said, "heard": all_of_it, "corrected": bool(text), "enter": enter}
 
     def correct(self, said: str) -> str:
         """The same for words that have already been heard."""

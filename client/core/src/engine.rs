@@ -3,7 +3,7 @@
 //! answers are played in their order. A dictation is no question: its text goes into the program the user is in.
 use crate::cursor::Cursor;
 use crate::key::{Act, Key};
-use crate::server::{Ask, Client, Failure, Question};
+use crate::server::{Ask, Client, Dictated, Failure, Question};
 use crate::sound::{Clip, Sound, Tone};
 use serde::Serialize;
 use std::collections::VecDeque;
@@ -92,6 +92,8 @@ pub struct View {
     pub level: f32,
     pub question: String,
     pub answer: Vec<String>,
+    /// How far it is read out: 2.5 is the middle of the third part. As many as there are parts: nothing is being read.
+    pub read: f32,
     /// "microphone", "silent", "speaker", "unreachable", "token", "refused", "setup", "access" (may not write into other programs), "system" (cannot),
     /// "old" (this server cannot take dictation), "copied" (the text is in the clipboard and in `answer`)
     pub error: String,
@@ -118,7 +120,7 @@ enum News {
     Question(String),
     Part { text: String, clip: Clip, empty: bool },
     End { empty: bool, wants: Option<String> },
-    Dictated(String),
+    Dictated(Dictated),
     Failed(Failure, Option<Ask>),
 }
 
@@ -130,6 +132,7 @@ struct Talk {
     question: String,
     texts: Vec<String>,
     clips: VecDeque<Clip>,
+    seconds: Vec<f32>,
     /// How many parts went to the speaker.
     given: usize,
     /// How many were heard before it was cut short.
@@ -161,7 +164,7 @@ struct Page {
 enum ToWrite {
     Wav(Vec<u8>),
     /// The server has already done its part.
-    Text(String),
+    Text(Dictated),
 }
 
 struct Written {
@@ -214,6 +217,7 @@ impl Engine {
             count: 0,
             cut: None,
             talks: VecDeque::new(),
+            reading: (0, 0.0, Instant::now()),
             unsent: None,
             view: View::default(),
             shown: None,
@@ -242,6 +246,8 @@ struct Desk {
     began: Instant,
     /// When the command was given that is being carried out.
     at: Instant,
+    /// The part that is read out, how much of it in seconds, and when that was looked at.
+    reading: (usize, f32, Instant),
     key: Key,
     recording: Option<Instant>,
     /// What the recording is for, or the last one was.
@@ -572,6 +578,7 @@ impl Desk {
     fn go_on(&mut self, cut: Option<Box<Talk>>) {
         let Some(mut talk) = cut else { return };
         talk.texts.truncate(talk.heard);
+        talk.seconds.truncate(talk.heard);
         talk.clips.clear();
         talk.given = talk.heard;
         (talk.end, talk.failed) = (false, None);
@@ -581,11 +588,11 @@ impl Desk {
     }
 
     fn news(&mut self, id: &str, news: News) {
-        if let News::Dictated(text) = news {
+        if let News::Dictated(said) = news {
             let Some(at) = self.talks.iter().position(|t| t.id == id && !t.wanted.0.load(Relaxed)) else { return };
             let talk = self.talks.remove(at).expect("it was there");
             self.go_on(talk.cut);
-            return self.dictate(ToWrite::Text(text), talk.program);
+            return self.dictate(ToWrite::Text(said), talk.program);
         }
         let Some(talk) = self.talks.iter_mut().find(|t| t.id == id && !t.wanted.0.load(Relaxed)) else { return };
         match news {
@@ -595,6 +602,7 @@ impl Desk {
             News::Part { text, clip, empty } => {
                 talk.empty |= empty;
                 talk.texts.push(text);
+                talk.seconds.push(clip.seconds());
                 talk.clips.push_back(clip);
             }
             News::End { empty, wants } => {
@@ -665,6 +673,13 @@ impl Desk {
         if let Some(talk) = self.talks.front() {
             v.question.clone_from(&talk.question);
             v.answer.clone_from(&talk.texts);
+            let part = talk.given.saturating_sub(self.sound.waiting());
+            let (before, seconds, looked) = self.reading;
+            let seconds = if part != before { 0.0 } else if v.paused { seconds } else { seconds + looked.elapsed().as_secs_f32() };
+            self.reading = (part, seconds, Instant::now());
+            // In steps: every change is drawn
+            let share = talk.seconds.get(part).filter(|_| speaking).map_or(0.0, |all| (seconds / all.max(0.1) * 20.0).floor().min(19.0) / 20.0);
+            v.read = part as f32 + share;
         }
         v.state = match self.talks.front() {
             _ if self.recording.is_some() => State::Listening,
@@ -688,16 +703,16 @@ impl Desk {
 fn write(pages: Receiver<Page>, cursor: Arc<dyn Cursor>, tx: Sender<Input>) {
     for page in pages {
         let result = match page.what {
-            ToWrite::Text(text) => Ok(text),
+            ToWrite::Text(said) => Ok(said),
             ToWrite::Wav(wav) => {
                 let id = uuid::Uuid::new_v4().to_string();
-                retry(&page.client, &page.dead, DICTATE_TRIES, || page.client.dictate(&wav, page.literal, &id)).map(|d| d.text).map_err(|e| (e, wav))
+                retry(&page.client, &page.dead, DICTATE_TRIES, || page.client.dictate(&wav, page.literal, &id)).map_err(|e| (e, wav))
             }
         };
         if page.dead.load(Relaxed) {
             continue;
         }
-        let result = result.map(|text| Written { inserted: !text.is_empty() && cursor.write(&text, page.program), text });
+        let result = result.map(|Dictated { text, enter }| Written { inserted: !text.is_empty() && cursor.write(&text, enter, page.program), text });
         if tx.send(Input::Written(page.number, result)).is_err() {
             return;
         }
@@ -777,7 +792,7 @@ impl Work {
                 after = next.part.max(after + 1);
             }
             if let Some(text) = next.dictated.filter(|t| !t.is_empty()) {
-                self.tell(News::Dictated(text));
+                self.tell(News::Dictated(Dictated { text, enter: next.enter }));
                 return Ok((false, None));
             }
             if next.more != "yes" {

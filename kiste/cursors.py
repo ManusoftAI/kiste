@@ -31,6 +31,7 @@ class Seat:
 class Offer:
     text: str
     device: str
+    enter: bool = False   # press the key after it
     taken: bool = False
     written: bool | None = None
 
@@ -54,7 +55,7 @@ class Cursors:
             self._left[device] = time.monotonic()
             return seat.key
 
-    def take(self, key: str) -> str | None:
+    def take(self, key: str) -> Offer | None:
         """None: too late, or somebody else has it."""
         with self._changed:
             offer = self._offers.get(key)
@@ -62,7 +63,7 @@ class Cursors:
                 return None
             offer.taken = True
             self._changed.notify_all()
-            return offer.text
+            return offer
 
     def written(self, key: str, fine: bool) -> None:
         with self._changed:
@@ -82,7 +83,7 @@ class Cursors:
             left = [(at, device) for device, at in self._left.items() if device != sender and time.monotonic() - at < BETWEEN_S]
             return max(left)[1] if left else ""
 
-    def insert(self, key: str, text: str, sender: str = "") -> str:
+    def insert(self, key: str, text: str, sender: str = "", enter: bool = False) -> str:
         """The name of the computer that has it now, empty if there was none."""
         with self._changed:
             if key in self._done:
@@ -94,7 +95,7 @@ class Cursors:
                 self._changed.wait_for(lambda: self._best(sender) is not None, BETWEEN_S)
             if (seat := self._best(sender)) is None:
                 return ""
-            offer = self._offers[key] = Offer(text, seat.device)
+            offer = self._offers[key] = Offer(text, seat.device, enter)
             seat.key = key
             self._changed.notify_all()
             try:

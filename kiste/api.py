@@ -273,7 +273,7 @@ def create_app(server: Server) -> FastAPI:
         if out["text"]:
             out["id"] = server.texts.add(out["text"], id, device)
         if yes(insert):
-            out["inserted"] = await anyio.to_thread.run_sync(server.cursors.insert, out["id"], out["text"], device, limiter=waiting) if fits else ""
+            out["inserted"] = await anyio.to_thread.run_sync(server.cursors.insert, out["id"], out["text"], device, out["enter"], limiter=waiting) if fits else ""
         return out
 
     @app.get("/api/cursor", dependencies=protected)
@@ -284,9 +284,9 @@ def create_app(server: Server) -> FastAPI:
 
     @app.post("/api/cursor/{key}", dependencies=protected)
     def take_text(key: str) -> dict:
-        if (text := server.cursors.take(key)) is None:
+        if (offer := server.cursors.take(key)) is None:
             raise HTTPException(410, "too late")
-        return {"text": text}
+        return {"text": offer.text, "enter": offer.enter}
 
     @app.post("/api/cursor/{key}/done", dependencies=protected)
     def text_written(key: str, ok: str = Query(default="1")) -> dict:
@@ -403,7 +403,7 @@ def create_app(server: Server) -> FastAPI:
         if job.get("empty"):
             out["empty"] = "yes"
         if job.get("dictated") and done:
-            out["dictated"] = server.texts.get(job_id)
+            out["dictated"], out["enter"] = server.texts.get(job_id), bool(job.get("enter"))
         if job.get("do") and done and age_s(job) < DO_FRESH_S:
             out["do"] = job["do"]
         if len(parts) > after:

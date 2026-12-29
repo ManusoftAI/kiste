@@ -36,8 +36,9 @@ Both return the job as soon as it is finished or `wait` is over (at most 55 s, d
 stored and the voice is checked.
 
 **`POST /api/dictate`** turns speech into text for another program and asks nobody. The body is the audio with its `Content-Type`, the
-answer `{"text": "…", "heard": "…", "corrected": true}`: `text` is what to insert, `heard` what the speech recognition understood, `corrected` false if both
-are the same because there was no correction. `text` is empty if nobody spoke. With `literal=1` nothing is corrected. The call returns when the text is ready. The recording
+answer `{"text": "…", "heard": "…", "corrected": true, "enter": false}`: `text` is what to insert, `heard` what the speech recognition understood, `corrected` false if both
+are the same because there was no correction. `text` is empty if nobody spoke. `enter` is true if "Enter" was the last word: it is not in `text`, press the
+key after the text, but only if that was really inserted. With `literal=1` nothing is corrected. The call returns when the text is ready. The recording
 is not stored, the text for some days. After a broken connection just send it again, with the same UUID as `id` it stays one. `device` is a name for this device. Older servers answer 404. See [dictation](server.md#dictation).
 
 With `insert=1` the device has no cursor of its own, like the box, and the text goes to a computer that waits for it. `inserted` in the answer is the name of that computer,
@@ -46,7 +47,7 @@ or empty: there was none, or another voice was speaking. Leave `insert` out for 
 **`GET /api/box/cursor?device=<name>`** answers `{"name": "Mac"}`: that computer would get the text now. Empty if there is none. For the display, before somebody speaks.
 
 **`GET /api/cursor?device=<name>&idle=<seconds>&wait=<seconds>`** is that computer: it waits up to `wait` seconds (at most 55) for such a text and answers `{"id": "…"}`, empty if there was none, then
-it asks again. `idle` says how long nobody has touched it: the one used last gets the text, and none that was not used for 30 minutes. **`POST /api/cursor/{key}`** fetches the text, `{"text": "…"}`,
+it asks again. `idle` says how long nobody has touched it: the one used last gets the text, and none that was not used for 30 minutes. **`POST /api/cursor/{key}`** fetches the text, `{"text": "…", "enter": false}`,
 within 3 seconds and only once, otherwise 410: a computer that was asleep must not write it later. **`POST /api/cursor/{key}/done?ok=<0 or 1>`** says whether it is written.
 
 **`GET /api/dictations?limit=<n>&chars=<n>`** returns what was dictated in the last days, by all devices, newest first:
@@ -111,7 +112,7 @@ repeat:
 `text` is what is said in this part. With `more` = "yes" and `ready` = "no" the time was simply over: ask again. Fetch the next part
 while one is playing, then there are no gaps. Errors come as one part, so this loop is all you need. `empty` = "yes" is only there if nothing was said in
 the recording (`text` says so): the box then goes on with the answer that was interrupted by it, after the last part that was heard.
-`dictated` is only there if you have sent `inserts`: the text to insert. It comes at the end, without any part. The recording is already deleted, and the job forgets the words (`transcript` is empty): they are only in
+`dictated` is only there if you have sent `inserts`: the text to insert, and `enter` as with `/api/dictate`. It comes at the end, without any part. The recording is already deleted, and the job forgets the words (`transcript` is empty): they are only in
 `/api/dictations`, under the id of the job.
 
 `do` in the last message is something the device itself does after reading out: `meeting.start`, `open.meetings`, `open.settings`,

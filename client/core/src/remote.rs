@@ -30,8 +30,8 @@ pub fn listen(cursor: Arc<dyn Cursor>, ready: impl Fn() -> Option<(Client, u64)>
 fn write(cursor: &dyn Cursor, client: &Client, id: &str) {
     let Some(program) = cursor.front() else { return };
     // Refused: this computer was asleep and is too late
-    let Ok(text) = client.take(id) else { return };
-    let fine = cursor.write(&text, Some(program));
+    let Ok(said) = client.take(id) else { return };
+    let fine = cursor.write(&said.text, said.enter, Some(program));
     if let Err(e) = client.written(id, fine) {
         eprintln!("from another device: the server does not know whether it is written: {e:?}");
     }

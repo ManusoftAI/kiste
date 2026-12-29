@@ -2,7 +2,7 @@
 import {chromium} from "playwright";
 import {strict as assert} from "node:assert";
 const SHOT = process.env.SHOT, b = await chromium.launch();
-const base = {state: "ready", dictation: false, latched: false, paused: false, muted: false, new: false, about: "", seconds: 0, level: 0, question: "", answer: [], error: "", detail: "", unsent: false};
+const base = {state: "ready", dictation: false, latched: false, paused: false, muted: false, new: false, about: "", seconds: 0, level: 0, question: "", answer: [], read: 0, error: "", detail: "", unsent: false};
 const q = "Habe ich das Gartenhaus je fertig gebaut?", a = "In deiner Notiz vom März steht: dieses Wochenende, ganz sicher.";
 const LOOKS = {
   ready: {}, listen: {state: "listening", latched: true, seconds: 3, level: .6}, think: {state: "thinking", question: q},
@@ -88,6 +88,20 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
     await p.click(state === "done" ? "#leave" : "#pause"); await p.keyboard.press("Escape");
     assert.deepEqual(await calls(), [what, state === "done" ? "home" : "stop"].map(what => `act {"what":"${what}"}`));
   }
+  await p.evaluate(v => tell(v), base);
+
+  // The text goes along with the voice, not ahead of it, but whoever scrolls is left alone
+  const long = {...base, state: "speaking", question: q, answer: Array(8).fill([a, a, a].join(" "))};
+  const reading = async (n, share = 0) => { await p.evaluate(v => tell(v), {...long, read: n + share}); await p.waitForTimeout(700);
+    return p.evaluate(([n, share]) => { const t = document.getElementById("text"), e = document.getElementById("answer").children[n]; return [t.scrollTop, (e.offsetTop + e.offsetHeight * share - t.scrollTop) / t.clientHeight]; }, [n, share]); };
+  assert.equal((await reading(0))[0], 0, "from the beginning");
+  for (const [n, share] of [[1, 0], [1, .9], [2, .5], [4, .3], [7, .95]]) { const [, at] = await reading(n, share); assert(at >= 0 && at < 1, `${lang}: part ${n} ${share} is read at ${at}`); }
+  await shot("0long");
+  await p.mouse.move(240, 200); await p.mouse.wheel(0, -900); await p.waitForTimeout(300);
+  const mine = (await reading(7, .95))[0]; assert.equal(await p.evaluate(() => document.getElementById("text").scrollTop), mine); assert(mine < 500, "scrolled back by hand, and it stays there");
+  await p.evaluate(v => tell(v), {...long, state: "done", read: 8}); assert.equal(await p.evaluate(() => document.getElementById("text").scrollTop), mine);
+  await p.evaluate(v => tell(v), {...long, state: "speaking", question: "Neu?", answer: ["Kurz.", ...long.answer], muted: true, read: 9}); await p.waitForTimeout(300);
+  assert.equal(await p.evaluate(() => document.getElementById("text").scrollTop), 0, "muted, it is read from the beginning");
   await p.evaluate(v => tell(v), base);
 
   // The quota: a small ring, behind it both, a click asks the vendor again

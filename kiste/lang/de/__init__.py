@@ -21,6 +21,9 @@ UNKNOWN_VOICE = "Deine Stimme kenne ich nicht."
 # "Diktiere Liebe Anna, ...": what follows is text for another program. Not "Diktiere mir das Rezept", nor "Diktat geht nicht"
 DICTATE = re.compile(r"\W*(?:(?:hey|hallo|okay|ok)\W+)?(?:kiste\W+)?(?:bitte\W+)?(?:diktiere?\b(?!\W+(?:mir|uns)\b)|diktieren(?=\s*[:,.])"
                      r"|diktat\b(?!\W+(?:ist|war|von|für|geht|klappt|funktioniert|app|starten|beenden|ende)\b))\W*", re.I)
+# "… bis morgen. Enter": the key is pressed when the text is there. Only the very last word, and not in "Bestätige mit Enter"
+ENTER = re.compile(r"(?P<about>\b(?:auf|mit|per|durch|die|der|das|ein|eine|kein|ohne|drück\w*|tipp\w*|klick\w*|press|hit|the)[ -]+)?"
+                   r"(?<![\w-])(?:enter|return|eingabetaste)\W*$", re.I)
 DICTATE_INSERTED = "Ist eingefügt."
 DICTATE_KEPT = "Steht bei deinen Diktaten."
 DICTATE_EMPTY = "Sag den Text gleich hinter „Diktiere“."

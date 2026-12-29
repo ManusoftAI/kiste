@@ -76,11 +76,12 @@ function show(v) {
   const box = $("answer"), text = JSON.stringify([v.question, v.answer]);
   if (text !== shown) {
     const goes_on = v.answer.length && box.children.length <= v.answer.length && [...box.children].every((p, i) => p.textContent === v.answer[i]);
-    if (!goes_on) box.replaceChildren();
+    if (!goes_on) { box.replaceChildren(); by_hand = 0; $("text").scrollTop = 0; }
     for (const part of v.answer.slice(box.children.length)) box.append(Object.assign(document.createElement("p"), {textContent: part}));
     shown = text;
   }
   place(now);
+  if (now === "text") follow(v);
   dictation_show();
   $("time").textContent = busy ? length(meet.seconds) : "";
   $("loud").firstChild.style.width = meet.level * 100 + "%";
@@ -89,6 +90,20 @@ function show(v) {
 function icon(id, name) {
   $(id).querySelector("use").setAttribute("href", "#i-" + name);
 }
+
+let by_hand = 0, goal = 0;   // when somebody scrolled the answer themselves
+
+// The text goes along with the voice, a line at a time. Whoever scrolls or marks something is left alone, until they are back at that place
+function follow(v) {
+  const text = $("text"), part = $("answer").children[Math.floor(v.read)];
+  if (v.state !== "speaking" || !part) return;
+  const line = 31, y = part.offsetTop + part.offsetHeight * (v.read % 1);
+  goal = Math.max(0, Math.min(Math.floor((y - text.clientHeight * .4) / line) * line, text.scrollHeight - text.clientHeight));
+  if (by_hand && Date.now() - by_hand > 1500 && Math.abs(text.scrollTop - goal) < 2 * line) by_hand = 0;
+  if (!by_hand && Math.abs(text.scrollTop - goal) > 1) text.scrollTo({top: goal, behavior: "smooth"});
+}
+
+for (const what of ["wheel", "pointerdown", "touchmove"]) $("text").addEventListener(what, () => { by_hand = Date.now(); }, {passive: true});
 
 function place(now) {
   const state = $("state"), hint = $("hint"), text = $("text"), high = hint.textContent ? hint.offsetHeight : 0;
@@ -104,11 +119,9 @@ function place(now) {
     text.style.height = "auto";
     text.style.top = 150 - Math.min(text.offsetHeight, 200) / 2 + "px";
   } else {
-    const down = text.scrollHeight - text.scrollTop - text.clientHeight < 60;
     text.style.maxHeight = "";
     text.style.top = TOP + "px";
     text.style.height = 368 - high - 8 - TOP + "px";
-    if (down) text.scrollTop = text.scrollHeight;
   }
 }
 

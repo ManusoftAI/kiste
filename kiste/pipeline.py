@@ -17,6 +17,7 @@ from .commands import BOX, able, command, other_server
 from .do import Wishes
 from .contracts import BrainError, Done, FollowUps, Say, Turn
 from .conversation import Interruptions
+from .dictation import without_enter
 from .jobs import Jobs, is_done
 from .lesson import Lesson
 from .profiles import Profile
@@ -580,16 +581,17 @@ class Pipeline:
             self._fixed(job["id"], self.lang.DICTATE_EMPTY, timings)
             return True
         self.jobs.drop_recording(job["id"])
+        said, enter = without_enter(said, getattr(self.lang, "ENTER", None))
         said, t = said[0].upper() + said[1:], time.monotonic()
         if job.get("inserts") != "literal":
             said = self.correct(said)
         timings["correct"] = round(time.monotonic() - t, 1)
         self.texts.add(said, job["id"], job.get("device") or job.get("source") or "")
         if job.get("inserts"):
-            self.jobs.update(job["id"], status="done", transcript="", answer="", dictated=True, timings=timings)
+            self.jobs.update(job["id"], status="done", transcript="", answer="", dictated=True, enter=enter, timings=timings)
             return True
         # The box has no cursor. What was recorded an hour ago is not written into what is open now
-        there = not self.late(job) and self.insert(job["id"], said, job.get("device") or "")
+        there = not self.late(job) and self.insert(job["id"], said, job.get("device") or "", enter)
         self.jobs.update(job["id"], transcript="")
         self._fixed(job["id"], self.lang.DICTATE_INSERTED if there else self.lang.DICTATE_KEPT, timings)
         return True

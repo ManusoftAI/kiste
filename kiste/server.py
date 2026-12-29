@@ -53,7 +53,7 @@ class Server:
         self.arrivals = Arrivals(self.jobs, self.voice, self.lang, s.data / "late-times.json", self.pipeline.late)
         self.pipeline.took = self.arrivals.learn
         self.dictation = Dictation(self.pipeline.hear, self._quick() if s.on("dictation.correct", True) else None,
-                                   WordList(s.config / "words.txt"))
+                                   WordList(s.config / "words.txt"), getattr(self.lang, "ENTER", None))
         self.texts = Texts(s.data / "dictations", s.float("dictation.keep_days", KEEP_DAYS))
         self.cursors = Cursors()
         self.pipeline.correct, self.pipeline.texts, self.pipeline.insert = self.dictation.correct, self.texts, self.cursors.insert

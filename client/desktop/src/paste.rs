@@ -24,7 +24,7 @@ impl kiste_core::Cursor for Nowhere {
     fn here(&self) -> Result<i64, &'static str> {
         Err("system")
     }
-    fn write(&self, _: &str, _: Option<i64>) -> bool {
+    fn write(&self, _: &str, _: bool, _: Option<i64>) -> bool {
         false
     }
 }
@@ -58,6 +58,7 @@ mod mac {
 
     /// The program the user was in before this one. A click on our window brings us to the front, but nobody dictates into the Kiste.
     static BEFORE: AtomicI64 = AtomicI64::new(-1);
+    const RETURN: u16 = 36;
     static HANDLE: OnceLock<tauri::AppHandle> = OnceLock::new();
 
     fn us() -> i64 {
@@ -172,7 +173,7 @@ mod mac {
             true
         }
 
-        fn write(&self, text: &str, program: Option<i64>) -> bool {
+        fn write(&self, text: &str, enter: bool, program: Option<i64>) -> bool {
             let _one = WRITING.lock().unwrap_or_else(|e| e.into_inner());
             autoreleasepool(|_| {
                 let there = program.is_some_and(|p| p != us() && bring(p));
@@ -181,7 +182,11 @@ mod mac {
                     crate::panel::surely_give_them_back(handle);
                 }
                 let fine = there && !secret && CGPreflightPostEventAccess();
-                if fine { insert(text) } else { copy(text) }
+                let written = if fine { insert(text, enter) } else { copy(text) };
+                if written && enter && program == Some(in_front()) {
+                    press(RETURN, CGEventFlags::empty());
+                }
+                written
             })
         }
     }
@@ -201,17 +206,17 @@ mod mac {
         false
     }
 
-    fn insert(text: &str) -> bool {
+    fn insert(text: &str, last: bool) -> bool {
         let board = NSPasteboard::generalPasteboard();
         let before = content(&board);
         // It is only passing through: not for the other devices of the user, nor for programs that remember the clipboard (nspasteboard.org)
         board.prepareForNewContentsWithOptions(NSPasteboardContentsOptions::CurrentHostOnly);
-        let space = if text.ends_with('\n') { "" } else { " " }; // or the next dictation would stick to this one
+        let space = if last || text.ends_with('\n') { "" } else { " " }; // or the next dictation would stick to this one
         board.setString_forType(&NSString::from_str(&format!("{text}{space}")), string_type());
         board.setData_forType(Some(&NSData::new()), &NSString::from_str("org.nspasteboard.TransientType"));
         let ours = board.changeCount();
         sleep(Duration::from_millis(50));
-        if !press_paste() {
+        if !press(V, CGEventFlags::MaskCommand) {
             return copy(text);
         }
         sleep(FETCHED);
@@ -239,12 +244,12 @@ mod mac {
         items.into_iter().map(copy).collect()
     }
 
-    fn press_paste() -> bool {
+    fn press(key: u16, flags: CGEventFlags) -> bool {
         // A source and flags of its own: the user may still hold the keys for the dictation
         let source = CGEventSource::new(CGEventSourceStateID::Private);
-        let [Some(down), Some(up)] = [true, false].map(|down| CGEvent::new_keyboard_event(source.as_deref(), V, down)) else { return false };
+        let [Some(down), Some(up)] = [true, false].map(|down| CGEvent::new_keyboard_event(source.as_deref(), key, down)) else { return false };
         for event in [down, up] {
-            CGEvent::set_flags(Some(&event), CGEventFlags::MaskCommand);
+            CGEvent::set_flags(Some(&event), flags);
             CGEvent::post(CGEventTapLocation::HIDEventTap, Some(&event));
             sleep(Duration::from_millis(10));
         }

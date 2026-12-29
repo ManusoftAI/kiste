@@ -34,7 +34,8 @@ Your own designs from the memory card of the box do not count here yet.
 
 It also works with the key for questions, if you begin with "Dictate": "Dictate Dear Anna, …". That takes a server of the same age.
 
-Dictation never presses Enter. If you have changed to another program meanwhile, or the cursor is in a field for a password, nothing is inserted: the text is
+Say **"Enter"** as the very last word ("… see you tomorrow. Enter"), and the key is pressed after the text, to send a message in a chat. Without it dictation never
+presses Enter, nor if the text could not be inserted, and "confirm with Enter" stays text. If you have changed to another program meanwhile, or the cursor is in a field for a password, nothing is inserted: the text is
 in the clipboard and in the window. Otherwise the clipboard is afterwards what it was before. The server never keeps the recording, and the text for 7 days.
 
 ### One screen for everything

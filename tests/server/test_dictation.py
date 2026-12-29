@@ -58,7 +58,7 @@ def test_corrected(dictate, w):
     (w.server.settings.config).mkdir(exist_ok=True)
     (w.server.settings.config / "words.txt").write_text("Kiste\nRulantica\n")
     out = dictate(quick)
-    assert out.pop("id") and out == {"text": RIGHT, "heard": HEARD, "corrected": True}
+    assert out.pop("id") and out == {"text": RIGHT, "heard": HEARD, "corrected": True, "enter": False}
     text, seconds = quick.texts[0]
     assert HEARD in text and 3 < seconds < 4 and "Kiste, Rulantica" in quick.instructions
     assert not w.calls and not list(w.jobs.folder.iterdir()), "no question, no job, no recording"
@@ -93,7 +93,7 @@ def test_literally(dictate):
 
 def test_nothing_said(dictate, w):
     w.heard, quick = " ", Quick(RIGHT)
-    assert dictate(quick) == {"text": "", "heard": "", "corrected": False}
+    assert dictate(quick) == {"text": "", "heard": "", "corrected": False, "enter": False}
     assert quick.ended.wait(2) and not quick.texts, "the brain that was started already is not needed"
     assert dictate(body=b"") == 400
 
@@ -193,6 +193,29 @@ def test_said_like_a_question_literally_or_without_text(w):
     w.heard = "Diktiere."
     job = w.ask(source="desktop", inserts="1")
     assert "dictated" not in job and job["answer"] == de.DICTATE_EMPTY
+
+
+@pytest.mark.parametrize("lang,yes,no", [
+    (de, ["Bis morgen. Enter.", "Bis morgen, Enter", "Bis morgen Return", "Bis morgen. Eingabetaste!", "Komm doch mit. Enter."],
+     ["Bestätige mit Enter.", "Drück auf Enter.", "Drücke Enter", "Enter ist eine Taste.", "Das Center", "Der Re-Enter", "Enter.", "Bis morgen."]),
+    (en, ["See you tomorrow. Enter.", "See you, return"], ["Confirm with Enter.", "Then press enter", "Many happy returns", "Point of no return.", "Return."])],
+    ids=["de", "en"])
+def test_enter_only_as_the_very_last_word(lang, yes, no):
+    assert not [t for t in yes if not dictation.without_enter(t, lang.ENTER)[1]]
+    assert not [t for t in no if dictation.without_enter(t, lang.ENTER) != (t, False)]
+
+
+def test_the_brain_does_not_see_the_enter(dictate, w):
+    w.heard, quick = "Bis morgen, Enter.", Quick("Bis morgen.")
+    out = dictate(quick)
+    assert (out["text"], out["heard"], out["enter"]) == ("Bis morgen.", "Bis morgen, Enter.", True) and "Enter" not in quick.texts[0][0]
+
+
+def test_enter_after_a_text_said_like_a_question(w):
+    api = TestClient(create_app(w.server), headers={"Authorization": "Bearer t"})
+    w.heard = "Diktiere ich brauche Milch. Enter."
+    out = api.get(f"/api/jobs/{w.ask(source='desktop', inserts='literal')['id']}/next").json()
+    assert (out["dictated"], out["enter"]) == ("Ich brauche Milch.", True)
 
 
 def test_a_child_cannot_dictate(w):

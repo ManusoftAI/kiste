@@ -12,7 +12,8 @@ pub trait Cursor: Send + Sync {
         false
     }
     /// Puts the text where the cursor stands, if the user is still in this program, or in this one here. False: it is only in the clipboard.
-    fn write(&self, text: &str, program: Option<i64>) -> bool;
+    /// `enter`: the key is pressed after it. In a chat that sends the message, so only if the text is there and the program still the same.
+    fn write(&self, text: &str, enter: bool, program: Option<i64>) -> bool;
 }
 
 /// For programs that only talk.
@@ -20,7 +21,7 @@ impl Cursor for () {
     fn here(&self) -> Result<i64, &'static str> {
         Err("system")
     }
-    fn write(&self, _: &str, _: Option<i64>) -> bool {
+    fn write(&self, _: &str, _: bool, _: Option<i64>) -> bool {
         false
     }
 }

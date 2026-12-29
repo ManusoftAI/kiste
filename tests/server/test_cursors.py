@@ -18,7 +18,7 @@ class Computer(threading.Thread):
 
     def __init__(self, seats: Cursors, device="mac", idle=1.0, takes=True, writes=True):
         super().__init__(daemon=True)
-        self.seats, self.device, self.idle, self.takes, self.writes, self.got = seats, device, idle, takes, writes, []
+        self.seats, self.device, self.idle, self.takes, self.writes, self.got, self.enter = seats, device, idle, takes, writes, [], []
         self.start()
         end = time.monotonic() + 2
         while not any(s.device == device for s in seats._seats) and time.monotonic() < end:
@@ -27,7 +27,9 @@ class Computer(threading.Thread):
     def run(self):
         key = self.seats.wait(self.device, self.idle, 3)
         if key and self.takes:
-            self.got.append(self.seats.take(key))
+            offer = self.seats.take(key)
+            self.got.append(offer.text)
+            self.enter.append(offer.enter)
             self.seats.written(key, self.writes)
 
 
@@ -63,7 +65,7 @@ def test_only_one_can_take_it():
     t = threading.Thread(target=lambda: got.append(seats.insert(KEY, "Hallo.", "box")))
     t.start()
     time.sleep(0.05)
-    assert [seats.take(KEY), seats.take(KEY)] == ["Hallo.", None]
+    assert seats.take(KEY).text == "Hallo." and seats.take(KEY) is None
     seats.written(KEY, True)
     t.join()
     assert got == ["mac"]
@@ -124,12 +126,24 @@ def test_one_from_before_again(api, w):
     assert w.server.texts.get(KEY) and api.post("/api/dictations/gone/insert").status_code == 404
 
 
+@pytest.mark.parametrize("said,text,enter", [("Hallo Anna, bis morgen. Enter.", "Hallo Anna, bis morgen.", True), ("Hallo Anna.", "Hallo Anna.", False)])
+def test_enter_is_pressed_on_the_computer(api, w, said, text, enter):
+    w.heard = said
+    mac = Computer(w.server.cursors)
+    out = dictated(api, insert="1")
+    assert (out["text"], out["enter"], mac.got, mac.enter) == (text, enter, [text], [enter])
+    mac = Computer(w.server.cursors)
+    api.post(f"/api/dictations/{KEY}/insert")
+    assert mac.got == [text] and mac.enter == [False], "whoever looks for an old one again does not want to send it"
+
+
 def test_the_calls_of_the_app(api, w):
     w.heard, got = "Hallo.", {}
 
     def app():
+        nonlocal got
         key = got["key"] = api.get("/api/cursor", params={"device": "mac", "idle": 2, "wait": 3}).json()["id"]
-        got["text"] = api.post(f"/api/cursor/{key}").json()["text"]
+        got |= api.post(f"/api/cursor/{key}").json()
         got["again"] = api.post(f"/api/cursor/{key}").status_code
         api.post(f"/api/cursor/{key}/done", params={"ok": "1"})
     t = threading.Thread(target=app)
@@ -139,7 +153,7 @@ def test_the_calls_of_the_app(api, w):
     assert api.get("/api/box/cursor", params={"device": "box1"}).json() == {"name": "Mac"}
     assert dictated(api, insert="1")["inserted"] == "mac"
     t.join()
-    assert got == {"key": KEY, "text": "Hallo.", "again": 410}
+    assert got == {"key": KEY, "text": "Hallo.", "enter": False, "again": 410}
     assert api.get("/api/cursor", params={"wait": 0}).json() == {"id": ""}
 
 

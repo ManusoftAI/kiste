@@ -49,6 +49,8 @@ pub struct Next {
     pub transcript: Option<String>,
     /// It was no question, this belongs where the cursor stands.
     pub dictated: Option<String>,
+    /// "Enter" was said after it.
+    pub enter: bool,
     /// To be done after the answer, as in `open.meetings server.2`.
     #[serde(rename = "do")]
     pub wants: Option<String>,
@@ -74,6 +76,9 @@ pub struct Meeting {
 #[derive(Debug, Deserialize)]
 pub struct Dictated {
     pub text: String,
+    /// "Enter" was said after it: the key is pressed when the text is there.
+    #[serde(default)]
+    pub enter: bool,
 }
 
 #[derive(Clone)]
@@ -232,9 +237,9 @@ impl Client {
     }
 
     /// The text, if it is not too late.
-    pub fn take(&self, id: &str) -> Result<String, Failure> {
+    pub fn take(&self, id: &str) -> Result<Dictated, Failure> {
         let said = self.post(&format!("/api/cursor/{id}"), 3)?;
-        serde_json::from_slice::<Dictated>(&said).map(|d| d.text).map_err(|e| Failure::Refused(200, e.to_string()))
+        serde_json::from_slice(&said).map_err(|e| Failure::Refused(200, e.to_string()))
     }
 
     pub fn written(&self, id: &str, fine: bool) -> Result<(), Failure> {

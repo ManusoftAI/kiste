@@ -378,7 +378,8 @@ def test_refused_token_ends_with_an_explanation(place, monkeypatch, capsys):
     monkeypatch.setattr(setup.Client, "accepted", lambda *_: False)
     monkeypatch.setattr(setup, "who_listens", lambda port: "Python (4711)")
     assert setup.main(["--yes", "--no-autostart"]) == 1
-    assert "Python (4711)" in capsys.readouterr().err
+    said = capsys.readouterr().err
+    assert "Python (4711)" in said and "{" not in said
 
 
 def test_token_in_the_shell_does_not_win(place, monkeypatch):

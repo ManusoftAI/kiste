@@ -368,7 +368,7 @@ def set_up(ask: Ask, o) -> None:
         if not client.accepted():
             port = now.int("port", 10041)
             raise Stop(f"Another Kiste server with another token is running on port {port}: {who_listens(port) or 'unknown program'}.\n"
-                       "Stop it ({'taskkill /F /PID' if WINDOWS else 'kill'} and the number in brackets), then run "
+                       f"Stop it ({'taskkill /F /PID' if WINDOWS else 'kill'} and the number in brackets), then run "
                        f"{'kiste setup' if WINDOWS else './install.sh'} again. Your answers are saved")
         if not o.no_test:
             question = {"de": "Was ist die Hauptstadt von Frankreich?"}.get(answers["language"], "What is the capital of France?")

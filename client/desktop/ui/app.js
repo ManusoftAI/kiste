@@ -538,7 +538,6 @@ addEventListener("pointermove", e => {
   if (!grip) return;
   if (!e.buttons) { grip = null; return; }   // let go where nobody told us
   if (!grip.moves && Math.hypot(e.clientX - grip.x, e.clientY - grip.y) < 6) return;   // a click with an unsteady hand
-  if (grip.moves && !mac) return;            // Windows moves it by itself from the first time on
   grip.moves = true;
   invoke("drag", {begins: false});
 });

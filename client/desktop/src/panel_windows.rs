@@ -1,19 +1,21 @@
 //! Windows: a window that is never activated by a click. Whoever comes through the taskbar or the symbol beside the clock activates it all the same.
 //! And one without the frame of the system: the page draws its two buttons, so that the rest can be where it is on a Mac.
 use crate::paste::{before, in_front, ours};
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering::Relaxed};
-use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
+use windows::Win32::Foundation::{HWND, POINT, RECT};
 use windows::Win32::Graphics::Dwm::{DWMWA_BORDER_COLOR, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute};
-use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GWL_EXSTYLE, GetWindowLongPtrW, HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, WM_MOVING, WS_EX_APPWINDOW,
-    WS_EX_NOACTIVATE,
+    GWL_EXSTYLE, GetCursorPos, GetWindowLongPtrW, GetWindowRect, HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos,
+    WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
 };
 
 /// It lives as long as the app: closing only hides it.
 static WINDOW: AtomicIsize = AtomicIsize::new(0);
 /// The keys are only borrowed from another program, for a field in our window.
 static BORROWED: AtomicBool = AtomicBool::new(false);
+/// Where in the window the mouse has taken hold of it.
+static GRIP: Mutex<(i32, i32)> = Mutex::new((0, 0));
 
 fn window() -> Option<HWND> {
     Some(WINDOW.load(Relaxed)).filter(|id| *id != 0).map(|id| HWND(id as *mut _))
@@ -34,7 +36,6 @@ pub fn leaves_the_cursor(window: &tauri::WebviewWindow) {
     WINDOW.store(window.0 as isize, Relaxed);
     refuse_clicks(true);
     unsafe {
-        let _ = SetWindowSubclass(window, Some(moves_at_once), 1, 0);
         let (round, grey) = (DWMWCP_ROUND, 0x0033_3333_u32); // a thin line, or it is lost in front of something black
         // Since Windows 11. Before that, and in a virtual machine, the corners are square, and that is all
         let _ = DwmSetWindowAttribute(window, DWMWA_WINDOW_CORNER_PREFERENCE, (&raw const round).cast(), 4);
@@ -42,21 +43,25 @@ pub fn leaves_the_cursor(window: &tauri::WebviewWindow) {
     }
 }
 
-/// Windows does the rest until the mouse is let go.
-pub fn drag(window: &tauri::WebviewWindow, begins: bool) {
-    if !begins {
-        let _ = window.start_dragging();
+/// By hand: if the window library asks the system to do it, a short click is enough, and it waits for the end of a move that never
+/// began. From then on the window stayed where it was until the app was started again.
+pub fn drag(_: &tauri::WebviewWindow, begins: bool) {
+    let mut mouse = POINT::default();
+    if let (Some(window), Ok(())) = (window(), unsafe { GetCursorPos(&mut mouse) }) {
+        moved(window, mouse, begins);
     }
 }
 
-/// While it is dragged, Windows shows a window that is not active only at its new place when the mouse is let go.
-unsafe extern "system" fn moves_at_once(window: HWND, message: u32, w: WPARAM, l: LPARAM, _: usize, _: usize) -> LRESULT {
-    unsafe {
-        if message == WM_MOVING {
-            let to = *(l.0 as *const RECT);
-            let _ = SetWindowPos(window, None, to.left, to.top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER);
-        }
-        DefSubclassProc(window, message, w, l)
+fn moved(window: HWND, mouse: POINT, begins: bool) {
+    let mut at = RECT::default();
+    if unsafe { GetWindowRect(window, &mut at) }.is_err() {
+        return;
+    }
+    let mut grip = GRIP.lock().unwrap_or_else(|e| e.into_inner());
+    if begins {
+        *grip = (mouse.x - at.left, mouse.y - at.top);
+    } else {
+        let _ = unsafe { SetWindowPos(window, None, mouse.x - grip.0, mouse.y - grip.1, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER) };
     }
 }
 
@@ -80,6 +85,33 @@ pub fn give_them_back() {
         unsafe {
             let _ = SetForegroundWindow(HWND(id as *mut _));
             let _ = SetWindowPos(window, Some(HWND_TOP), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); // or it would now be behind the other one
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, WS_POPUP};
+    use windows::core::w;
+
+    #[test]
+    fn it_follows_the_mouse_also_after_a_click_that_moved_nothing() {
+        unsafe {
+            let window = CreateWindowExW(WS_EX_NOACTIVATE, w!("STATIC"), None, WS_POPUP, 100, 100, 240, 240, None, None, None, None).unwrap();
+            let place = || {
+                let mut at = RECT::default();
+                GetWindowRect(window, &mut at).unwrap();
+                (at.left, at.top, at.right - at.left)
+            };
+            let mouse = |x, y| POINT { x, y };
+            moved(window, mouse(150, 110), true); // let go at once
+            moved(window, mouse(160, 120), true); // and taken again
+            moved(window, mouse(200, 90), false);
+            assert_eq!(place(), (140, 70, 240));
+            moved(window, mouse(-300, 500), false); // onto another screen
+            assert_eq!(place(), (-360, 480, 240));
+            DestroyWindow(window).unwrap();
         }
     }
 }

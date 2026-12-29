@@ -313,7 +313,7 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
   assert(await f.evaluate(() => $("title").getBoundingClientRect().right <= $("frame").getBoundingClientRect().left && $("title").scrollWidth <= $("title").clientWidth), "the title has room");
   const dragged = () => f.evaluate(() => calls.filter(c => c[0] === "drag").length);
   await f.mouse.move(200, 25); await f.mouse.down(); await f.mouse.move(260, 60, {steps: 5}); await f.mouse.up();
-  assert.equal(await dragged(), 2, "Windows moves it by itself, once it is told to; also in the settings");
+  assert.equal(await dragged(), 6, "also in the settings");
   await f.click("#shut");
   assert.deepEqual(await f.evaluate(() => calls.filter(c => c[0] === "frame").map(c => c[1])), ["minimise", "close"]);
   await f.click("#back");

@@ -48,7 +48,9 @@ static const char *TAG = "box_power";
 
 #define AXP_ADDR          0x34
 #define AXP_STATUS1       0x00         // Bit 5: VBUS (USB) is there
+#define AXP_IRQ_EN0       0x40         // three registers each: what may pull the IRQ line, what has happened
 #define AXP_IRQ_EN1       0x41
+#define AXP_IRQ_ST0       0x48
 #define AXP_IRQ_ST1       0x49         // bit 3: PWR pressed shortly
 #define AXP_PKEY_SHORT    (1u << 3)
 #define AXP_ICC           0x62         // charging current, bits 4:0: 4 = 100 mA ... 8 = 200 mA, above that in steps of 100 mA
@@ -61,13 +63,18 @@ static const char *TAG = "box_power";
 #define ES8311_ADDR       0x18         // codec of the speaker
 #define ES7210_ADDR       0x40         // converter of the microphones
 #define IMU_ADDR          0x6B         // QMI8658
+#define TOUCH_ADDR        0x5A         // CST9217
 
 // Pins held during deep sleep (average over a night: without amplifier/touch ~20-25 mA, with them ~12 mA)
 #define PA_GPIO           GPIO_NUM_46  // amplifier, board default: on (high, pull-up)
-#define TOUCH_RST_GPIO    GPIO_NUM_40  // CST9217: does not scan while in reset
-#define LCD_RST_GPIO      GPIO_NUM_39  // CO5300: keep reset inactive (high), otherwise the input floats
+#define TOUCH_RST_GPIO    GPIO_NUM_40  // CST9217: high, or it would wake up. Low if it did not take the command to sleep: then at least it does not scan
+#define LCD_RST_GPIO      GPIO_NUM_39  // CO5300: high, a pulse wakes it from deep standby
+#define LCD_CS_GPIO       GPIO_NUM_12  // high: nobody talks to it, whatever the other lines do
 // I2S outputs to the codecs (MCLK, BCLK, WS, DOUT): hold low instead of floating
 static const gpio_num_t I2S_OUT_GPIOS[] = {GPIO_NUM_42, GPIO_NUM_9, GPIO_NUM_45, GPIO_NUM_8};
+// The same for the clock and the four data lines of the display
+static const gpio_num_t LCD_BUS_GPIOS[] = {GPIO_NUM_38, GPIO_NUM_4, GPIO_NUM_5, GPIO_NUM_6, GPIO_NUM_7};
+#define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
 static SemaphoreHandle_t s_lock;       // one change of state at a time
 static _Atomic int s_screen = BOX_SCREEN_ON;
@@ -300,7 +307,7 @@ typedef struct {
 } reg_val_t;
 
 // Writes registers of a chip on the shared I2C bus; errors are only reported.
-static void chip_write(const char *name, uint8_t addr, const reg_val_t *seq, size_t n)
+static esp_err_t chip_write(const char *name, uint8_t addr, const reg_val_t *seq, size_t n)
 {
     i2c_master_bus_handle_t bus = bsp_i2c_get_handle();
     const i2c_device_config_t cfg = {
@@ -326,6 +333,7 @@ static void chip_write(const char *name, uint8_t addr, const reg_val_t *seq, siz
         i2c_master_bus_rm_device(dev);
     }
     ESP_LOGI(TAG, "%s to sleep: %s", name, esp_err_to_name(err));
+    return err;
 }
 
 // Switch the codecs off completely. On closing, the driver leaves reference and bias of the ES8311 on
@@ -353,6 +361,30 @@ static void imu_sleep(void)
     chip_write("IMU", IMU_ADDR, seq, sizeof(seq) / sizeof(seq[0]));
 }
 
+static bool s_touch_sleeps;
+
+// The touch chip only listens for sure after a reset. From its sleep only the next one wakes it, the driver does that at the start.
+static void touch_sleep(void)
+{
+    static const reg_val_t command[] = {{0xD1, 0x01}}, sleep[] = {{0xD1, 0x05}};
+    gpio_set_level(TOUCH_RST_GPIO, 0);
+    vTaskDelay(pdMS_TO_TICKS(10));
+    gpio_set_level(TOUCH_RST_GPIO, 1);
+    vTaskDelay(pdMS_TO_TICKS(50));
+    if (chip_write("touch, command mode,", TOUCH_ADDR, command, 1) != ESP_OK) return;
+    vTaskDelay(pdMS_TO_TICKS(10));
+    s_touch_sleeps = chip_write("touch", TOUCH_ADDR, sleep, 1) == ESP_OK;
+}
+
+// Its IRQ line has a pull-up and goes nowhere: a message that nobody fetches would draw 0.3 mA all night. axp_init allows the PWR key again.
+static void axp_quiet(void)
+{
+    for (int i = 0; i < 3; i++) {
+        axp_write(AXP_IRQ_EN0 + i, 0);
+        axp_write(AXP_IRQ_ST0 + i, 0xff);
+    }
+}
+
 static void hold_pin(gpio_num_t pin, int level)
 {
     gpio_reset_pin(pin);                          // detach from I2S or the like (switches the pull-up on)
@@ -368,12 +400,12 @@ static void sleep_pins(void)
     gpio_set_level(PA_GPIO, 0);                    // amplifier off
     gpio_set_pull_mode(PA_GPIO, GPIO_FLOATING);
     gpio_hold_en(PA_GPIO);
-    hold_pin(TOUCH_RST_GPIO, 0);                   // touch in reset
+    hold_pin(TOUCH_RST_GPIO, s_touch_sleeps);
     gpio_set_level(LCD_RST_GPIO, 1);
     gpio_hold_en(LCD_RST_GPIO);
-    for (size_t i = 0; i < sizeof(I2S_OUT_GPIOS) / sizeof(I2S_OUT_GPIOS[0]); i++) {
-        hold_pin(I2S_OUT_GPIOS[i], 0);
-    }
+    for (size_t i = 0; i < COUNT(I2S_OUT_GPIOS); i++) hold_pin(I2S_OUT_GPIOS[i], 0);
+    hold_pin(LCD_CS_GPIO, 1);                      // first, then the lines it listens to
+    for (size_t i = 0; i < COUNT(LCD_BUS_GPIOS); i++) hold_pin(LCD_BUS_GPIOS[i], 0);
     gpio_deep_sleep_hold_en();
 }
 
@@ -414,9 +446,12 @@ static void deep_sleep(void)
     if (esp_lv_adapter_lock(1000) == ESP_OK && s_io) {
         // CO5300 over QSPI: command in the middle byte (like brightness 0x51)
         esp_lcd_panel_io_tx_param(s_io, 0x02001000, NULL, 0);   // Sleep In
+        vTaskDelay(pdMS_TO_TICKS(150));
+        // Deep standby: 3 instead of 135 uA, and nothing in the module is asked for its voltages any more. The picture is gone then,
+        // only the reset pin wakes it: both happens at every start anyway
+        esp_lcd_panel_io_tx_param(s_io, 0x02004F00, (const uint8_t[]){1}, 1);
         esp_lv_adapter_unlock();
     }
-    vTaskDelay(pdMS_TO_TICKS(150));
     axp_write(AXP_SLEEP_STEP, SLEEP_STEP_DISPLAY);
     esp_wifi_disconnect();
     esp_wifi_stop();
@@ -426,6 +461,7 @@ static void deep_sleep(void)
     bsp_extra_codec_dev_stop();                    // stop I2S, mute the codecs
     codecs_sleep();
     axp_write(AXP_SLEEP_STEP, SLEEP_STEP_CODEC);
+    touch_sleep();                                 // before its reset pin is held
     sleep_pins();                                  // before the steps that may hang (I2C, card)
     axp_write(AXP_SLEEP_STEP, SLEEP_STEP_PINS);
     // ALDO1 (ES7210, analog part of the ES8311) stays on: without power the ES7210 would draw more through its
@@ -434,12 +470,13 @@ static void deep_sleep(void)
     axp_write(AXP_SLEEP_STEP, SLEEP_STEP_IMU);
     box_sdlog_flush();                             // last log lines to the card
     axp_write(AXP_SLEEP_STEP, SLEEP_STEP_LOG);
-    // Lock the card but leave it mounted: after unmounting (SD host removed) many cards go on drawing
+    // Lock the card and deselect it, but leave it mounted: after unmounting (SD host removed) many cards go on drawing
     // ~10 mA, after a normal access without clock only a fraction of it. All files are closed.
     const esp_err_t sd = storage_service_prepare_sleep(1500);
     ESP_LOGI(TAG, "microSD at rest: %s", esp_err_to_name(sd));
     axp_write(AXP_SLEEP_STEP, SLEEP_STEP_SDCARD);
     sleep_stats_save();
+    axp_quiet();
 
     vTaskDelay(pdMS_TO_TICKS(50));   // let the log get out
     axp_write(AXP_SLEEP_STEP, SLEEP_STEP_SLEEP);
@@ -616,9 +653,9 @@ void box_power_release_sleep_holds(void)
     gpio_hold_dis(PA_GPIO);
     gpio_hold_dis(TOUCH_RST_GPIO);
     gpio_hold_dis(LCD_RST_GPIO);
-    for (size_t i = 0; i < sizeof(I2S_OUT_GPIOS) / sizeof(I2S_OUT_GPIOS[0]); i++) {
-        gpio_hold_dis(I2S_OUT_GPIOS[i]);
-    }
+    for (size_t i = 0; i < COUNT(I2S_OUT_GPIOS); i++) gpio_hold_dis(I2S_OUT_GPIOS[i]);
+    gpio_hold_dis(LCD_CS_GPIO);
+    for (size_t i = 0; i < COUNT(LCD_BUS_GPIOS); i++) gpio_hold_dis(LCD_BUS_GPIOS[i]);
     gpio_deep_sleep_hold_dis();
     // Only the side key counts as "woken by key" (start dark + record); BOOT starts normally
     s_woke_by_key = (esp_sleep_get_wakeup_causes() & BIT(ESP_SLEEP_WAKEUP_EXT1)) != 0 &&

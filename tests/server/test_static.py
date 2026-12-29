@@ -481,3 +481,11 @@ def test_the_window_on_windows_has_no_white_frame():
     """For a shadow the library keeps a few pixels free around the page. Windows only makes them transparent if the size of the window can be changed."""
     window = json.loads((ROOT / "client/desktop/tauri.windows.conf.json").read_text(encoding="utf-8"))["app"]["windows"][0]
     assert not window["decorations"] and (window["resizable"] or not window["shadow"])
+
+
+def test_what_is_held_in_deep_sleep_is_released_at_the_start():
+    """A pin that stays held is dead after waking up: no picture, no sound, no touch, until the battery is empty."""
+    code = (ROOT / "box/firmware/components/box_power/box_power.c").read_text(encoding="utf-8")
+    held, released = (set(re.findall(r"[A-Z0-9]+_(?:[A-Z]+_)?GPIOS?\b", re.search(rf"\n(?:static )?void {name}\(void\)\n{{(.*?)\n}}", code, re.S)[1]))
+                      for name in ("sleep_pins", "box_power_release_sleep_holds"))
+    assert len(held) == 6 and held <= released, held - released

@@ -21,6 +21,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "sd_protocol_defs.h"
 #include "sdmmc_cmd.h"
 
 #define STORAGE_BENCHMARK_PATH_FORMAT STORAGE_SERVICE_MOUNT_POINT "/.waveshare-sd-benchmark-%08lx.tmp"
@@ -391,6 +392,17 @@ esp_err_t storage_service_safe_eject(void)
     return result;
 }
 
+/** Sends the card from "transfer" to "stand-by", where it waits for nothing. The next start sets it up from the beginning. */
+static void deselect_card(void)
+{
+    if (!s_volume_mounted || bsp_sdcard == NULL) {
+        return;
+    }
+    sdmmc_command_t cmd = {.opcode = MMC_SELECT_CARD, .arg = 0, .flags = SCF_CMD_AC | SCF_RSP_R0, .timeout_ms = 100};
+    const esp_err_t err = bsp_sdcard->host.do_transaction(bsp_sdcard->host.slot, &cmd);
+    ESP_LOGI(TAG, "card deselected: %s", esp_err_to_name(err));
+}
+
 esp_err_t storage_service_prepare_sleep(uint32_t timeout_ms)
 {
     esp_err_t result = ensure_initialized();
@@ -404,6 +416,9 @@ esp_err_t storage_service_prepare_sleep(uint32_t timeout_ms)
         s_safe_ejected = true;   // no new leases from here on
         result = s_active_leases != 0 ? ESP_ERR_INVALID_STATE
                  : s_volume_mounted && bsp_sdcard != NULL ? sdmmc_get_status(bsp_sdcard) : ESP_OK;
+        if (result == ESP_OK) {
+            deselect_card();
+        }
         xSemaphoreGive(s_mutex);
         if (result == ESP_OK || esp_timer_get_time() >= until) {
             return result;

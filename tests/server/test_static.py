@@ -489,3 +489,15 @@ def test_what_is_held_in_deep_sleep_is_released_at_the_start():
     held, released = (set(re.findall(r"[A-Z0-9]+_(?:[A-Z]+_)?GPIOS?\b", re.search(rf"\n(?:static )?void {name}\(void\)\n{{(.*?)\n}}", code, re.S)[1]))
                       for name in ("sleep_pins", "box_power_release_sleep_holds"))
     assert len(held) == 6 and held <= released, held - released
+
+
+def test_a_silent_touch_chip_does_not_keep_the_display_dark():
+    """The board software looks for the touch chip before it resets it. Sent to sleep it did not answer, and the start gave up."""
+    firmware = ROOT / "box/firmware"
+    power, board, main = ((firmware / f).read_text(encoding="utf-8") for f in (
+        "components/box_power/box_power.c", "components/esp32_s3_touch_amoled_2_16/src/bsp_compat.c", "main/main.cpp"))
+    start = re.search(r"\nvoid box_power_release_sleep_holds\(void\)\n{(.*?)\n}", power, re.S)[1]
+    assert re.search(r"set_level\(TOUCH_RST_GPIO, 0\).*hold_dis\(TOUCH_RST_GPIO\).*vTaskDelay.*set_level\(TOUCH_RST_GPIO, 1\)", start, re.S)
+    assert main.index("box_power_release_sleep_holds()") < main.index("VoiceApp::earlyStart()") < main.index("display = start_brookesia_display()")
+    assert "esp_board_device_init(ESP_BOARD_DEVICE_NAME_LCD_TOUCH)" in board
+    assert "return nullptr" not in re.search(r"if \(bsp_touch_get_handle\(&touch\) != ESP_OK\) {(.*?)}", main, re.S)[1]

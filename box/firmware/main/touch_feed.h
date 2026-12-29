@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-lv_indev_t *touch_feed_register(lv_display_t *display, esp_lcd_touch_handle_t touch);   // NULL = failed
+lv_indev_t *touch_feed_register(lv_display_t *display, esp_lcd_touch_handle_t touch);   // NULL = failed. Without a chip (touch NULL) nothing is ever pressed
 
 #ifdef __cplusplus
 }

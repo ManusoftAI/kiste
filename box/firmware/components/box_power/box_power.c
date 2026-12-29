@@ -363,7 +363,8 @@ static void imu_sleep(void)
 
 static bool s_touch_sleeps;
 
-// The touch chip only listens for sure after a reset. From its sleep only the next one wakes it, the driver does that at the start.
+// The touch chip only listens for sure after a reset. From its sleep only the next one wakes it:
+// box_power_release_sleep_holds.
 static void touch_sleep(void)
 {
     static const reg_val_t command[] = {{0xD1, 0x01}}, sleep[] = {{0xD1, 0x05}};
@@ -651,7 +652,13 @@ void box_power_release_sleep_holds(void)
 {
     // After deep sleep the pins still hold the sleep state: release them before display/audio start
     gpio_hold_dis(PA_GPIO);
+    // The touch chip may still sleep, also after a restart. The board software looks for it before it resets it, and
+    // without an answer there was no picture either
+    gpio_set_level(TOUCH_RST_GPIO, 0);
+    gpio_set_direction(TOUCH_RST_GPIO, GPIO_MODE_OUTPUT);
     gpio_hold_dis(TOUCH_RST_GPIO);
+    vTaskDelay(pdMS_TO_TICKS(10));
+    gpio_set_level(TOUCH_RST_GPIO, 1);
     gpio_hold_dis(LCD_RST_GPIO);
     for (size_t i = 0; i < COUNT(I2S_OUT_GPIOS); i++) gpio_hold_dis(I2S_OUT_GPIOS[i]);
     gpio_hold_dis(LCD_CS_GPIO);

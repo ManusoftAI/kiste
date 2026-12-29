@@ -98,6 +98,18 @@ static void read_cb(lv_indev_t *indev, lv_indev_data_t *data)
 
 lv_indev_t *touch_feed_register(lv_display_t *display, esp_lcd_touch_handle_t touch)
 {
+    if (!touch) {   // the surface wants something to point with: it never presses
+        ESP_LOGE(TAG, "no touch chip, only the keys work");
+        if (esp_lv_adapter_lock(-1) != ESP_OK) return NULL;
+        lv_indev_t *none = lv_indev_create();
+        if (none) {
+            lv_indev_set_type(none, LV_INDEV_TYPE_POINTER);
+            lv_indev_set_display(none, display);
+            lv_indev_set_read_cb(none, read_cb);
+        }
+        esp_lv_adapter_unlock();
+        return none;
+    }
     s_touch = touch;
     // Only I2C, no flash access: the stack can live in PSRAM
     if (xTaskCreatePinnedToCoreWithCaps(touch_task, "touch", 4096, NULL, 6, &s_task, tskNO_AFFINITY, MALLOC_CAP_SPIRAM) != pdPASS) return NULL;

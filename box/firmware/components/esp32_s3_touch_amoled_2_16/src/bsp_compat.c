@@ -1,5 +1,7 @@
 #include <stdbool.h>
 
+#include "driver/gpio.h"
+#include "esp_board_device.h"
 #include "esp_board_manager.h"
 #include "esp_board_manager_defs.h"
 #include "esp_check.h"
@@ -8,6 +10,8 @@
 #include "esp_lcd_panel_io.h"
 #include "esp_lv_adapter.h"
 #include "esp_spiffs.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "dev_display_lcd.h"
 #include "dev_fs_fat.h"
 #include "dev_lcd_touch.h"
@@ -90,9 +94,21 @@ esp_err_t bsp_touch_get_handle(esp_lcd_touch_handle_t *ret_touch)
 {
     ESP_RETURN_ON_FALSE(ret_touch, ESP_ERR_INVALID_ARG, TAG, "Invalid touch output");
     ESP_RETURN_ON_ERROR(ensure_manager(), TAG, "Initialize board failed");
-    ESP_RETURN_ON_ERROR(esp_board_manager_get_device_handle(
-                            ESP_BOARD_DEVICE_NAME_LCD_TOUCH, (void **)&s_touch),
-                        TAG, "Touch handle unavailable");
+    if (esp_board_manager_get_device_handle(ESP_BOARD_DEVICE_NAME_LCD_TOUCH, (void **)&s_touch) != ESP_OK) {
+        // Kiste: it did not answer at the start. Once more, after a reset and with more time
+        const gpio_num_t reset = GPIO_NUM_40;
+        gpio_set_direction(reset, GPIO_MODE_OUTPUT);
+        gpio_set_level(reset, 0);
+        vTaskDelay(pdMS_TO_TICKS(20));
+        gpio_set_level(reset, 1);
+        vTaskDelay(pdMS_TO_TICKS(200));
+        const esp_err_t again = esp_board_device_init(ESP_BOARD_DEVICE_NAME_LCD_TOUCH);
+        ESP_LOGW(TAG, "touch chip did not answer, second try: %s", esp_err_to_name(again));
+        ESP_RETURN_ON_ERROR(again, TAG, "Touch unavailable");
+        ESP_RETURN_ON_ERROR(esp_board_manager_get_device_handle(
+                                ESP_BOARD_DEVICE_NAME_LCD_TOUCH, (void **)&s_touch),
+                            TAG, "Touch handle unavailable");
+    }
     /* The CST9217 reports coordinates inclusively up to its configured 480.
      * ESP LCD mirrors with `max - value`, so the nominal top edge otherwise
      * becomes 480 after mirror_y. Keep the existing swap/mirror orientation,

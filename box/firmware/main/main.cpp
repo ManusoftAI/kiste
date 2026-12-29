@@ -465,7 +465,7 @@ lv_display_t *start_brookesia_display()
 
     esp_lcd_touch_handle_t touch = nullptr;
     if (bsp_touch_get_handle(&touch) != ESP_OK) {
-        return nullptr;
+        touch = nullptr;   // Kiste: a picture, both keys and the next update are worth more than no start at all
     }
     if (touch_feed_register(display, touch) == nullptr) {
         return nullptr;

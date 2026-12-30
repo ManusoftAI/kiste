@@ -7,7 +7,7 @@ const q = "Habe ich das Gartenhaus je fertig gebaut?", a = "In deiner Notiz vom 
 const LOOKS = {
   ready: {}, listen: {state: "listening", latched: true, seconds: 3, level: .6}, think: {state: "thinking", question: q},
   speak: {state: "speaking", question: q, answer: [a, "In denen vom April, Mai und Juni auch."], level: .5},
-  done: {state: "done", question: q, answer: [a, a, a, a, a]}, silent: {state: "error", error: "silent"}, unsent: {state: "error", error: "unreachable", unsent: true},
+  more: {state: "thinking", question: q, answer: [a]}, done: {state: "done", question: q, answer: [a, a, a, a, a]}, silent: {state: "error", error: "silent"}, unsent: {state: "error", error: "unreachable", unsent: true},
   setup: {state: "error", error: "setup"}, muted: {muted: true, new: true}, sending: {state: "sending"},
   dictate: {state: "listening", dictation: true, latched: true, seconds: 3, level: .6}, writing: {state: "writing"}, copied: {state: "done", answer: [a], error: "copied"},
   absent: {state: "done", answer: [a], error: "absent", detail: "Windows"}, dictate_to: {state: "listening", dictation: true, to: "Windows", latched: true, seconds: 3},
@@ -30,7 +30,7 @@ function pretend(base) {   // runs in the page: what main.rs does
   window.computers = [];
   const does = {
     conversations: ({kids}) => kids ? {conversations: [{id: "k", t: now - 60, n: 2, title: "Warum ist der Himmel blau?", summary: "", on: true}]} : window.talks_there ? {conversations: [{id: "a", t: now - 300, n: 3, title: "Äh, sag mal", summary: "Schneefall morgen in den Bergen, Schneeketten sind ab 800 Metern Pflicht", on: true}, {id: "b", t: now - 90000, n: 1, title: q0, summary: "", on: false}]} : null,
-    conversation: ({id}) => ({id, t: now, turns: [{t: now, question: q0, answer: "In deiner Notiz vom März steht: dieses Wochenende, ganz sicher."}, {t: now, question: "Und im April?", answer: "Da steht dasselbe noch einmal. ".repeat(9)}]}), go_on: () => true,
+    conversation: ({id}) => ({id, t: now, turns: [{t: now, question: q0, answer: "In deiner Notiz vom März steht: dieses Wochenende, ganz sicher. ".repeat(12), job: "j1"}, {t: now, question: "Und im April?", answer: "Da steht dasselbe noch einmal. ".repeat(9)}]}), go_on: () => true,
     dictations: () => structuredClone(window.kept), copy: () => true, insert: ({text}) => text !== "Milch", computers: () => window.computers && [...window.computers], insert_there: ({id}) => id === "n", call_it: ({name}) => name.toLowerCase().replace(" ", ""), forget_dictation: ({id}) => { window.kept.dictations = window.kept.dictations.filter(d => d.id !== id); return true; },
     meeting: () => meet, meetings: () => structuredClone(window.meetings), record: ({on}) => window.meet(on ? {phase: "recording", seconds: 3725, level: .4} : {phase: "idle", seconds: 3725, sending: true}),
     view: () => base, page: () => structuredClone(p), servers: () => [structuredClone(servers), active], reachable: ({at}) => at !== 1, server_version: () => "0.3.0 (1a2b3c4, 2026-12-28)",
@@ -96,6 +96,9 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
   await p.mouse.click(240, 300);
   await p.keyboard.down("Space"); await p.keyboard.up("Space"); await p.keyboard.press("Escape");
   assert.deepEqual(await calls(), ["down", "up", "down", "up", "down", "up", "stop"].map(what => `act {"what":"${what}"}`));
+  // It speaks, more is to come, it is over: three things to tell apart, also when a part is there already
+  const middle = async v => { await p.evaluate(v => tell(v), {...base, question: q, answer: [a], ...v}); return p.evaluate(() => [...document.querySelectorAll("#middle > *")].filter(e => getComputedStyle(e).display !== "none").map(e => e.localName).join()); };
+  assert.deepEqual([await middle({state: "speaking"}), await middle({state: "thinking"}), await middle({state: "sending"}), await middle({state: "done"})], ["canvas", "span", "span", "svg"]);
   // Back from an answer, by the arrow or Escape. While it is read out there is a pause instead
   for (const [state, what] of [["speaking", "pause"], ["done", "home"]]) {
     await p.evaluate(v => tell(v), {...base, state, answer: ["Yes."]});
@@ -250,6 +253,13 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
 
   // Older conversations: read one, go on with it
   await p.click("#list"); await p.waitForSelector(".item"); await fits("9list"); await row(1); await p.waitForSelector(".turn"); await fits("9one"); await calls();
+  // Its answers can be heard again, as far as they are still there, and then one is back at the same place
+  assert.equal(await p.locator(".turn button").count(), 1); await p.evaluate(() => { $("page").scrollTop = 0; }); await fits("9again"); await p.evaluate(() => { $("page").scrollTop = 40; document.querySelector(".turn button").click(); }); await p.waitForSelector("#settings", {state: "hidden"}); assert.deepEqual(await calls(), ['read_again {"job":"j1"}']);
+  await p.evaluate(v => tell(v), {...base, state: "speaking", question: q, answer: [a]}); await p.evaluate(v => tell(v), {...base, state: "done", question: q, answer: [a]});
+  await p.click("#leave"); await p.waitForSelector(".turn"); assert.deepEqual(await calls(), ['act {"what":"home"}']); assert.equal(await p.evaluate(() => $("page").scrollTop), 40);
+  await p.evaluate(v => tell(v), base); await p.click(".turn button"); await p.evaluate(v => tell(v), {...base, state: "listening"}); await p.evaluate(v => tell(v), {...base, state: "done", question: "Neu?", answer: [a]});
+  await p.click("#leave"); assert(await p.isHidden("#settings"), "asked something else since"); await p.evaluate(v => tell(v), base);
+  await p.click("#list"); await p.waitForSelector(".item"); await row(1); await p.waitForSelector(".turn"); await calls();
   await p.click(".on-with"); await p.waitForSelector("#settings", {state: "hidden"});
   assert.deepEqual(await calls(), ['go_on {"id":"b","kids":false}', 'act {"what":"down"}', 'act {"what":"up"}']);
   await p.evaluate(() => { window.talks_there = false; }); await p.click("#list"); await p.waitForFunction(t => document.querySelector("#page").textContent.includes(t), await p.evaluate(() => L.oldServer)); await fits("9old");
@@ -289,7 +299,7 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
 
   await tile(1); await fits("4mic"); await row(2);
   assert((await calls()).includes('choose {"devices":{"microphone":"b","speaker":null}}'));
-  await p.click("#back"); await tile(2); await fits("4speaker"); await p.click("#back");
+  await p.click("#back"); await tile(2); await p.click(".switch"); await p.waitForSelector("[aria-checked=true] .switch"); assert((await calls()).includes('chime {"on":true}')); await fits("4speaker"); await p.click("#back");
 
   await tile(3); await fits("5keys"); await row(2); await p.waitForSelector('[aria-checked=false]');
   assert((await calls()).includes('correct {"on":false}'));

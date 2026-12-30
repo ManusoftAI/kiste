@@ -38,6 +38,9 @@ int main(void)
     assert(hp_turns("{\"turns\": [{\"question\": \"1\", \"answer\": \"a\"}, {\"question\": \"2\", \"answer\": \"b\"}, {\"question\": \"3\"}]}", s_turns, 2) == 2);
     assert(!strcmp(s_turns[0].question, "2") && !strcmp(s_turns[0].answer, "b") && !strcmp(s_turns[1].question, "3") && !s_turns[1].answer[0]);
     assert(hp_turns("{}", s_turns, 2) == -1);
+    // Which of them can be heard again. An older server does not say, and it becomes part of an address, too
+    assert(hp_turns("{\"turns\": [{\"question\": \"1\", \"job\": \"0f-1\"}, {\"question\": \"2\", \"job\": \"../x\"}, {\"question\": \"3\", \"job\": \"\"}, {\"question\": \"4\"}]}", s_turns, 4) == 4);
+    assert(!strcmp(s_turns[0].job, "0f-1") && !s_turns[1].job[0] && !s_turns[2].job[0] && !s_turns[3].job[0]);
     puts("history: ok");
     return 0;
 }

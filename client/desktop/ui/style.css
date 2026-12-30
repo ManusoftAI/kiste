@@ -114,10 +114,18 @@ svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 #bar { left: 28px; top: 376px; width: 424px; height: 80px; border-radius: 40px; background: var(--card); }
 #bar button { position: absolute; top: 0; height: 80px; width: 100px; display: grid; place-items: center; border-radius: 40px; }
 #bar button:active { background: var(--pressed); }
+#bar #middle.over:active { background: none; filter: brightness(.8); }
 #pause { left: 0; } #mute2 { right: 0; }
 #bar #middle { left: 100px; width: 224px; }
 #small { width: 200px; height: 50px; }
-#middle svg { color: var(--accent); }
+/* Three things to tell apart: it speaks (the wave), more is to come (dots), it is over and your turn (the colour of the big button) */
+#middle > * { display: none; }
+#middle.speaks canvas, #middle.over svg { display: block; }
+#middle.works span { display: flex; gap: 14px; align-items: center; }
+#middle i { width: 14px; height: 14px; border-radius: 50%; background: var(--p0); animation: think 1.2s infinite ease-in-out; }
+#middle i:nth-child(2) { background: var(--p1); animation-delay: .2s; }
+#middle i:nth-child(3) { background: var(--p2); animation-delay: .4s; }
+#middle.over svg { width: 200px; height: 56px; padding: 15px 0; border-radius: 28px; background: var(--g, var(--g-ask)); color: var(--ink); }
 #again { left: 140px; top: 398px; width: 200px; height: 44px; border-radius: 22px; background: var(--card); }
 
 /* Settings.cpp, SettingsUI.hpp and server_view.c. The box has a key to go back, here it is at the top */
@@ -195,6 +203,11 @@ svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 /* One conversation from before */
 .turn { padding: 0 6px 8px; -webkit-user-select: text; user-select: text; overflow-wrap: anywhere; white-space: pre-line; }
 .turn .asked { color: var(--dim); font-size: 18px; line-height: 24px; }
+.turn > div { display: flex; gap: 10px; }
+.turn .asked { flex: 1; min-width: 0; }
+#page .turn button { flex: none; width: 44px; height: 44px; margin-top: -4px; border-radius: 22px; background: var(--card); color: var(--accent); display: grid; place-items: center; }
+#page .turn button:active { background: var(--pressed); }
+.turn svg { width: 25px; height: 20px; }
 .turn .answered { font-size: 20px; line-height: 27px; margin-top: 4px; }
 #page .on-with { position: sticky; bottom: 0; height: 58px; border-radius: 29px; background: var(--card); text-align: center; display: flex; justify-content: center; align-items: center; gap: 12px; box-shadow: 0 0 0 10px var(--bg); }
 #page .on-with:active { background: var(--pressed); }

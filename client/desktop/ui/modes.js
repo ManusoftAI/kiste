@@ -12,6 +12,7 @@ function set_mode(to) {
   for (const [name, command] of [["dictation", "dictates"], ["kids", "kids"]]) if (mode === name || to === name) invoke(command, {on: to === name});
   mode = to;
   choosing = false;
+  read_from = null;
   act("home");   // the last text or answer does not wait in the next one
   draw_modes();
   show(view);
@@ -88,7 +89,7 @@ function draw_dictation(v) {
 
 // ---------------------------------------------------------------- conversations
 
-let all_talks = null, one_talk = null;
+let all_talks = null, one_talk = null, read_from = null;   // read_from: the conversation whose answer is being read out again, and how far it was scrolled
 
 function talks() {
   const now = page = () => talks();
@@ -116,18 +117,25 @@ function talks() {
   look();
 }
 
-function talk(c) {
+function talk(c, at) {
   const now = page = () => talk(c), kids = mode === "kids";
   one_talk = null;
-  const show = () => draw(when(c), () => go(talks), ...(one_talk?.turns || []).map(t => el("div", {className: "turn"}, line("asked", t.question), line("answered", t.answer))),
+  const show = () => draw(when(c), () => go(talks), ...(one_talk?.turns || []).map(t => el("div", {className: "turn"}, el("div", {}, line("asked", t.question), t.job && el("button", {ariaLabel: L.readAgain, title: L.readAgain, onclick: () => read_again(c, t.job)}, symbol("play"))), line("answered", t.answer))),
     one_talk?.turns ? el("button", {className: "on-with", onclick: () => go_on(c)}, symbol("mic"), L.goOn) : line("note middle", one_talk ? L.oldServer : L.moment));
   show();
   invoke("conversation", {id: c.id, kids}).then(news => {
     if (page !== now) return;
     one_talk = news || {turns: null};
     show();
-    $("page").scrollTop = $("page").scrollHeight;   // the newest is what one goes on with
+    $("page").scrollTop = at ?? $("page").scrollHeight;   // the newest is what one goes on with
   });
+}
+
+/// Word for word as it was, nobody is asked for it. The arrow of the answer leads back to the conversation.
+function read_again(c, job) {
+  read_from = [c, $("page").scrollTop];
+  close();
+  invoke("read_again", {job});
 }
 
 /// The next question belongs to it, and it listens at once, as with a meeting.

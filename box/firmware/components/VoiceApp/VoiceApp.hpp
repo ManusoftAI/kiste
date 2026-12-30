@@ -24,6 +24,8 @@ public:
     // Opens the app for a conversation of its own about something, see ve_talk_about, and records the first question
     // at once. It ends when the app is left: the left key then leads back to the app that opened it
     static void openAbout(const char *about, const char *title);
+    // Opens the app and reads an earlier answer out again, see ve_read_again. The left key leads back as well
+    static void openAgain(const char *job, bool kids);
     // Before something else is opened by voice: the question was asked in the dark, and the voice app would open on top
     // of it as soon as the display goes on
     static void stayBack(void);
@@ -66,8 +68,9 @@ private:
     uint32_t _shown_hash = 0;   // checksum of the shown answer (saves 4 KB of internal RAM)
     lv_obj_t *_wave = nullptr;    // while listening
     lv_obj_t *_think = nullptr;
-    lv_obj_t *_bar = nullptr;     // below the answer: pause, wave or microphone, sound
+    lv_obj_t *_bar = nullptr;     // below the answer: pause, what goes on, sound
     lv_obj_t *_bar_wave = nullptr;
+    lv_obj_t *_bar_more = nullptr;
     lv_obj_t *_bar_mic = nullptr;
     lv_obj_t *_mute_label = nullptr;
     lv_obj_t *_corner = nullptr;  // sound, when there is no bar
@@ -80,7 +83,8 @@ private:
     lv_timer_t *_timer = nullptr;
     uint32_t _seen_seq = UINT32_MAX;
 
-    int _from = -1;             // ID of the app that opened this one with openAbout()
+    int _from = -1;             // ID of the app that opened this one with openAbout() or openAgain()
+    void comeBackHere(void);
     static void leftKey(void *);
     bool _finger = false;       // recording as long as the finger from the start screen is down
     key_logic_t _key = {};      // side key (own task) and circle (LVGL): only under s_key_lock

@@ -17,6 +17,8 @@ pub enum Tone {
     Over,
     /// That did not work.
     Dull,
+    /// The answer has been read out.
+    Finished,
     /// Something is ready that took its time.
     Gong,
 }
@@ -97,10 +99,13 @@ impl Tone {
         if self == Tone::Gong {
             return gong(rate);
         }
+        if self == Tone::Finished {
+            return finished(rate);
+        }
         let (f1, f2, seconds, decay, loud) = match self {
             Tone::Listening => (1318.5, 1760.0, 0.18, 18.0, 0.28),
             Tone::Over => (784.0, 523.3, 0.26, 12.0, 0.28),
-            Tone::Dull | Tone::Gong => (196.0, 196.0, 0.09, 40.0, 0.39),
+            Tone::Dull | Tone::Gong | Tone::Finished => (196.0, 196.0, 0.09, 40.0, 0.39),
         };
         let half = seconds * 0.4;
         let samples = (0..(rate as f32 * seconds) as usize)
@@ -112,6 +117,16 @@ impl Tone {
             .collect();
         Clip { rate, samples }
     }
+}
+
+/// Three notes downwards, see tell_finished() in voice_engine.c.
+fn finished(rate: u32) -> Clip {
+    let each = rate as usize * 12 / 100;
+    let sample = |i: usize| {
+        let (f, u) = ([784.0, 659.3, 523.3][i / each], (i % each) as f32 / rate as f32);
+        0.24 * (2.0 * PI * f * u).sin() * (-u * 14.0).exp() * (u / 0.002).min(1.0)
+    };
+    Clip { rate, samples: (0..each * 3).map(sample).collect() }
 }
 
 /// See play_gong() in voice_engine.c.
@@ -169,7 +184,7 @@ mod tests {
 
     #[test]
     fn tones_are_short_and_not_too_loud() {
-        for tone in [Tone::Listening, Tone::Over, Tone::Dull, Tone::Gong] {
+        for tone in [Tone::Listening, Tone::Over, Tone::Dull, Tone::Gong, Tone::Finished] {
             let clip = tone.clip(48000);
             assert!(clip.seconds() < 0.71 && clip.samples.iter().all(|s| s.abs() < 0.6) && clip.samples[0] == 0.0);
         }

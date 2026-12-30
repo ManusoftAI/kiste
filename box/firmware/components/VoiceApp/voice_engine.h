@@ -35,6 +35,7 @@ typedef struct {
     bool muted;
     bool paused;            // reading out is on hold (pause key)
     bool replay;            // answer caught up later (the box was gone when it came)
+    bool again;             // an answer from an earlier conversation is read out once more
     bool late;              // the shown answer belongs to a saved question: a tap reads it out
     bool hidden;            // with late: arrived muted and in the dark, only show the text after a tap
     int held;               // finished answers waiting for the owner because a stranger's voice asked last
@@ -98,6 +99,9 @@ bool ve_get_paused(void);
 void ve_set_foreground_cb(void (*cb)(void));
 void ve_gong(void);               // something of an app is ready. Not while muted, and only after a conversation that is running
 void ve_read_late(void);          // read out the shown answer to a saved question now
+// Reads an answer from an earlier conversation out again, that of this job. Nobody is asked for it, and it belongs to no question.
+// Ends what is being read out right now; what is still awaited comes afterwards
+void ve_read_again(const char *id, bool kids);
 // Take a finished answer off the display (it goes off: nobody should read it there later). A shown answer
 // to a saved question that was not read out yet stays.
 void ve_forget_shown(void);

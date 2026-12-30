@@ -30,6 +30,7 @@ typedef struct {   // survives a simulated restart (shared memory)
     int log_reads;                    // how often the log was read for sending
     int lose_replies;                 // this many answers to uploads get lost
     int screen;                       // box_screen_t
+    int done_sound;                   // [box] done_sound
     bool alone;                       // the alarm woke the box, nobody is there
     char who[12];                     // the server sorts the next recording like this
     int parts;                        // parts of the answer to the next recording

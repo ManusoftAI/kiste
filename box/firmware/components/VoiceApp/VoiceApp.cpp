@@ -178,8 +178,15 @@ bool VoiceApp::run(void)
     _pause = key(_bar, 0, 0, 100, BAR_H, pauseCb, this, &_pause_label);
     _bar_wave = ui_wave_create(_bar, 200, 50, false, true);
     lv_obj_center(_bar_wave);
-    _bar_mic = label(_bar, ui_font(28), UI_ACCENT, ui_look_symbol(UI_ASK));
+    _bar_more = ui_more_create(_bar);
+    lv_obj_center(_bar_more);
+    _bar_mic = lv_obj_create(_bar);   // looks like the large button: it is over, your turn. The key below it takes the touch
+    lv_obj_remove_style_all(_bar_mic);
+    lv_obj_remove_flag(_bar_mic, (lv_obj_flag_t)(LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE));
+    lv_obj_set_size(_bar_mic, 200, 56);
+    lv_obj_set_style_radius(_bar_mic, ui_theme()->round ? 28 : 0, LV_PART_MAIN);
     lv_obj_center(_bar_mic);
+    lv_obj_center(label(_bar_mic, ui_font(28), UI_INK, ""));
     lv_obj_t *mute = key(_bar, 324, 0, 100, BAR_H, muteCb, this, &_mute_label);
     (void)mute;
     _corner = key(screen, 390, 6, 84, 72, muteCb, this, &_corner_label);   // the same without the bar
@@ -222,7 +229,7 @@ bool VoiceApp::close(void)
     }
     _from = -1;
     drop_recording();   // an answer goes on to its end in the background
-    _circle = _icon = _wave = _think = _state = _hint = _box = _transcript = _answer_box = _bar = _bar_wave = _bar_mic = nullptr;
+    _circle = _icon = _wave = _think = _state = _hint = _box = _transcript = _answer_box = _bar = _bar_wave = _bar_more = _bar_mic = nullptr;
     _mute_label = _corner = _corner_label = _pause = _pause_label = _place = nullptr;
     for (auto &p : _paras) {
         p = nullptr;
@@ -395,7 +402,7 @@ void VoiceApp::refresh(bool force)
         if (st.wait_net && st.queued > 0) hint = tr("The recording is saved");
         break;
     case VE_THINKING:
-        snprintf(state, sizeof(state), st.replay ? tr("Getting the answer …") : ui_theme()->think == UI_THINK_NET ? tr("Neurons firing …") : tr("Thinking …"));
+        snprintf(state, sizeof(state), st.replay || st.again ? tr("Getting the answer …") : ui_theme()->think == UI_THINK_NET ? tr("Neurons firing …") : tr("Thinking …"));
         hint = st.replay ? tr("Missed answer") : "";
         if (mode == VE_DICTATE) {
             snprintf(state, sizeof(state), tr("Writing it down …"));
@@ -484,13 +491,16 @@ void VoiceApp::refresh(bool force)
         ui_ball_look(_icon, look);
         ui_wave_look(_wave, look);
         ui_wave_look(_bar_wave, look);
-        lv_obj_set_style_text_color(_bar_mic, lv_color_hex(look == UI_ASK ? UI_ACCENT : ui_look_color(look)), LV_PART_MAIN);
-        lv_label_set_text(_bar_mic, ui_look_symbol(look));
+        ui_accent_look(_bar_mic, look);
+        lv_label_set_text(lv_obj_get_child(_bar_mic, 0), ui_look_symbol(look));
     }
     setView(view, st.late && st.hidden);
     show(_pause, st.state == VE_SPEAKING || st.state == VE_THINKING);
+    // Three things to tell apart, or one waits for more that does not come: it speaks, more is to come, it is over
+    const bool more = st.state == VE_SENDING || st.state == VE_THINKING;
     show(_bar_wave, st.state == VE_SPEAKING);
-    show(_bar_mic, st.state != VE_SPEAKING);
+    show(_bar_more, more);
+    show(_bar_mic, st.state != VE_SPEAKING && !more);
     updatePause(st.paused);
     updateMute();   // may be changed from outside, too
 
@@ -696,12 +706,26 @@ void VoiceApp::startButton()
     ESP_LOGI("key", "both keys ready");
 }
 
+void VoiceApp::comeBackHere(void)
+{
+    auto *ctx = getSystemContext();
+    auto *app = ctx ? ctx->getManager().getActiveApp() : nullptr;
+    if (app && app != this) _from = app->getId();
+}
+
+void VoiceApp::openAgain(const char *job, bool kids)
+{
+    if (!_instance) return;
+    _instance->comeBackHere();
+    ve_talk_about(nullptr, nullptr);
+    ve_read_again(job, kids);
+    _instance->openSelf();
+}
+
 void VoiceApp::openAbout(const char *about, const char *title)
 {
     if (!_instance) return;
-    auto *ctx = _instance->getSystemContext();
-    auto *app = ctx ? ctx->getManager().getActiveApp() : nullptr;
-    if (app && app != _instance) _instance->_from = app->getId();
+    _instance->comeBackHere();
     ve_talk_about(about, title);
     _instance->keyDown();   // like a short press of the key: it records until the next tap or press
     _instance->keyUp();

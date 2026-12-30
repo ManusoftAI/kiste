@@ -42,6 +42,10 @@ pub enum Command {
     Literal(bool),
     /// The answer has been read: back to the start.
     Home,
+    /// Reads an earlier answer out again, the one of this job.
+    Read(String),
+    /// A sound says that the answer is over.
+    Chime(bool),
     Text(String),
     /// Throws the recording away, or ends the answer.
     Stop,
@@ -152,6 +156,8 @@ struct Talk {
     wants: Option<String>,
     failed: Option<Failure>,
     unsent: Option<Ask>,
+    /// An answer from before: it does nothing a second time, and the model need not know that it was cut short.
+    again: bool,
     /// Where the user was, in case it turns out to be a dictation.
     program: Option<i64>,
     wanted: Wanted,
@@ -223,6 +229,7 @@ impl Engine {
             acts: None,
             servers: String::new(),
             literal: false,
+            chime: false,
             pages,
             writing: VecDeque::new(),
             unwritten: None,
@@ -276,6 +283,7 @@ struct Desk {
     acts: Option<(&'static str, Doer)>,
     servers: String,
     literal: bool,
+    chime: bool,
     /// To the thread that turns them into text, one after the other, so that they keep their order.
     pages: Sender<Page>,
     writing: VecDeque<(u64, Wanted)>,
@@ -348,6 +356,15 @@ impl Desk {
                     self.clear_error();
                 }
             }
+            Command::Read(id) => {
+                if self.recording.is_none() && self.connected() {
+                    self.cut_short();
+                    self.clear_error();
+                    self.start(Talk { id, again: true, ..Talk::default() }, None, 0);
+                    self.talks.rotate_right(1); // before one that is still awaited
+                }
+            }
+            Command::Chime(on) => self.chime = on,
             Command::Pause => {
                 if self.view.paused || self.sound.waiting() > 0 {
                     self.view.paused = !self.view.paused;
@@ -600,7 +617,7 @@ impl Desk {
         let program = if matches!(question, Question::Wav(_)) { self.cursor.front() } else { None };
         let to = if matches!(question, Question::Wav(_)) { self.to.clone() } else { String::new() };
         let inserts = if (program.is_none() && to.is_empty()) || self.kids { "" } else if self.literal { "literal" } else { "1" };
-        let ask = Ask { id: id.clone(), question, inserts, to, kids: self.kids, new: std::mem::take(&mut self.view.new), about, cut: cut.as_ref().map(|c| (c.id.clone(), c.heard)), does: self.acts.as_ref().filter(|_| !self.kids).map_or("", |a| a.0), servers: self.servers.clone() };
+        let ask = Ask { id: id.clone(), question, inserts, to, kids: self.kids, new: std::mem::take(&mut self.view.new), about, cut: cut.as_ref().filter(|c| !c.again).map(|c| (c.id.clone(), c.heard)), does: self.acts.as_ref().filter(|_| !self.kids).map_or("", |a| a.0), servers: self.servers.clone() };
         self.start(Talk { id, question: text, cut, program, ..Talk::default() }, Some(ask), 0);
     }
 
@@ -684,10 +701,13 @@ impl Desk {
                 return;
             }
             let mut talk = self.talks.pop_front().expect("it was there");
+            if self.chime && !self.view.muted && talk.given > 0 && talk.failed.is_none() && self.talks.is_empty() {
+                self.sound.tone(Tone::Finished);
+            }
             self.view.paused = false;
             self.view.question = std::mem::take(&mut talk.question);
             self.view.answer = std::mem::take(&mut talk.texts);
-            if let (Some(wants), Some((_, act))) = (&talk.wants, &self.acts) {
+            if let (Some(wants), Some((_, act)), false) = (&talk.wants, &self.acts, talk.again) {
                 wants.split_whitespace().for_each(act);
             }
             if let Some(failure) = talk.failed.clone() {

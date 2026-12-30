@@ -47,6 +47,10 @@ off. Then the box stays dark and tells you everything by sound. Asleep, it wakes
 Wait for the rising *pling*, then talk. The answer is read out sentence by sentence while the agent is still working, and stands on the display. A long one
 scrolls along with the voice; if you scroll yourself, it stays where you are.
 
+**Is there more to come?** The bar below the answer says so. A wave: it speaks. Three moving dots: the agent is still at work, wait for more. A filled button with the microphone: that was
+all, your turn. While the display is off, three falling notes say the same. If you want to hear them with the display on, too, set `done_sound = 1` under [`[box]`](server.md#settings-of-the-box); in the app for the computer
+it is a switch under Settings → Speaker.
+
 - **Add or correct something** at any time, also while it thinks or reads: "only the children's rooms", "stop, not today". With Claude Code it reaches the agent while
   it is still working. You hear "Got it, I pass it on", and the agent takes it into account as soon as the step it is at is done. Other agents answer it when they are
   finished with the question before.
@@ -87,7 +91,7 @@ else, for example ["Set up a second brain for me"](second-brain.md).
 | *plong*, falling | recording finished |
 | a short *tock* | too short, or dropped |
 | gong | an answer comes, after a while in the dark, or [a meeting](#meetings) is written down |
-| three falling notes | in the dark: that was all of the answer |
+| three falling notes | that was all of the answer. In the dark, or [always](#talk) |
 | three rising notes | the box has started |
 | four notes | an update is being loaded; four rising ones: it is installed |
 
@@ -106,7 +110,7 @@ the apps and the settings. Press the left key to go back. [The app for the compu
 
 | Switch | The button and the talk key | The list |
 |---|---|---|
-| **Ask** | asks your agent | **Conversations:** what each was about. Tap one to read it, *Go on with it* continues it at once, also one you started on another device |
+| **Ask** | asks your agent | **Conversations:** what each was about. Tap one to read it, *Go on with it* continues it at once, also one you started on another device. The arrow beside a question reads its answer out again, see [below](#hear-an-answer-again) |
 | **Ask**, tapped again: **Kids** | [kids mode](server.md#kids-mode), whoever speaks: patient answers, no access to your files. Needs a model for it on the server | the conversations of the children |
 | **Dictate** | whatever you say becomes text, corrected, and is not answered | **Dictations** of the last 7 days from all your devices. Open one to insert it once more where the cursor is on your computer, or to delete it with two taps; the app for the computer can also copy it. With the app the text also appears [where the cursor is on your computer](../client/README.md#from-the-box), and with several computers a second tap on **Dictate** chooses which one, and the big button shows its name; if "Enter" is your very last word, the key is pressed there after it |
 | **Meeting** | the button [records a meeting](#meetings), the talk key still asks | **Recordings** |
@@ -126,6 +130,12 @@ After 20 seconds of rest the display shows a dark idle picture, also after an an
 minute it goes off and the box sleeps deeply. On the cable it takes twice as long. All three times can be changed under `[box]` in
 `config/kiste.toml` on the computer, see [server.md](server.md#settings-of-the-box). While an answer is open it stays awake for up to 5 more minutes (up to 15 for many recordings from the way), but not without Wi-Fi. When the display goes off, the text of the last conversation is
 gone from it, so that nobody else reads it.
+
+### Hear an answer again
+
+Open a conversation and tap the arrow beside the question. You hear the answer word for word as it was then: nobody is asked for it, so it costs no quota, and what it did then, like starting a meeting, it does
+not do again. The left key leads back to the conversation. With the sound off it is only shown. Your next question belongs to the conversation that is going on, not to the old one; for that there is *Go on with it*.
+Without an arrow the sound of that answer is no longer there.
 
 ## Without a connection
 

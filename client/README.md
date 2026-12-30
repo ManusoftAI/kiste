@@ -59,8 +59,11 @@ in the clipboard and in the window. Otherwise the clipboard is afterwards what i
 
 The switch at the top says what becomes of your words: **Ask** gets an answer, **Dictate** makes text of them, **Meeting** records a conversation. Two fingers to the side change it as well.
 That is for the big button in the window: the two keys always do the same, one asks, the other dictates.
-A click on **Ask** while it is chosen shows the other way to ask: **Kids**, the [kids mode](../docs/server.md#kids-mode), whoever speaks. The button below leads to what was before: conversations, dictations, recordings, and what was asked in the kids mode. An older conversation shows what it was about; it can be read again, and
+A click on **Ask** while it is chosen shows the other way to ask: **Kids**, the [kids mode](../docs/server.md#kids-mode), whoever speaks. The button below leads to what was before: conversations, dictations, recordings, and what was asked in the kids mode. An older conversation shows what it was about; it can be read again, the arrow beside a question [reads its answer out once more](../docs/using.md#hear-an-answer-again), and
 **Go on with it** makes the next question belong to it, on the box too. Dictation and the kids mode end when the window is closed. The four squares at the bottom lead to the apps, so far to the choice of the server.
+
+The bar below an answer says whether [more is to come](../docs/using.md#talk): a wave while it speaks, three moving dots while the agent is still at work, and the microphone on a filled button when it is your turn.
+**Sound at the end**, under Settings → Speaker, adds three notes to that.
 
 Move the window by its upper edge or by any free place in it. A click into the window leaves the cursor in the program you are writing in. The window takes the keyboard only for the fields in the settings, or if you open the Kiste itself
 through its symbol. To copy a part of an answer, select it and click it with the right button.

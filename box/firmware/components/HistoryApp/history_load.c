@@ -102,7 +102,10 @@ static void load_page(const want_t *w)
     info.state = state_of(status, info.n, true);
     if (info.n < 0) info.n = 0;
     xSemaphoreTake(s_lock, portMAX_DELAY);
-    if (still(w)) {
+    // Looked at once more: what is shown only changes if there is something else, and stays if nobody answers
+    const bool same = memcmp(&info, &s->page_info, sizeof(info)) == 0 && (w->kind == HL_TEXTS ? strcmp(s->text, s->next_text) == 0
+                      : memcmp(s->turns, s->next_turns, sizeof(s->turns[0]) * (size_t)info.n) == 0);
+    if (still(w) && !same && !(info.state == HL_OFFLINE && s->page_info.state == HL_READY)) {
         memcpy(s->turns, s->next_turns, sizeof(s->turns));
         memcpy(s->text, s->next_text, sizeof(s->text));
         s->page_info = info;
@@ -188,6 +191,7 @@ static void want(bool on, const hl_kind_t *kind, const char *id, wish_t wish)
 
 void hl_list(hl_kind_t kind) { want(true, &kind, "", DO_NOTHING); }
 void hl_open(const char *id) { want(true, NULL, id ? id : "", DO_NOTHING); }
+void hl_look(void) { want(true, NULL, NULL, DO_NOTHING); }
 void hl_stop(void) { want(false, NULL, NULL, DO_NOTHING); }
 void hl_go_on(void) { want(true, NULL, NULL, DO_GO_ON); }
 void hl_delete(void) { want(true, NULL, NULL, DO_DELETE); }

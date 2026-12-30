@@ -29,6 +29,8 @@ pub struct Settings {
     pub dictate: String,
     /// Dictated text stays as it was heard.
     pub literal: bool,
+    /// A sound at the end of an answer.
+    pub chime: bool,
     /// What is dictated to the box appears where the cursor stands here.
     pub from_box: bool,
     /// What this computer is called on the others. Empty: what it is.
@@ -53,6 +55,7 @@ impl Default for Settings {
             shortcut: TALK.into(),
             dictate: DICTATE.into(),
             literal: false,
+            chime: false,
             from_box: false,
             called: String::new(),
             muted: false,

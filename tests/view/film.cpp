@@ -78,6 +78,7 @@ int ve_play_level(void) { return now_st.level; }
 void ve_toggle_pause(void) {}
 void ve_set_foreground_cb(void (*)(void)) {}
 void ve_read_late(void) {}
+void ve_read_again(const char *, bool) {}
 void ve_forget_shown(void) {}
 bool ve_hold_awake(void) { return false; }
 static ve_mode_t mode;
@@ -454,6 +455,7 @@ static int stills(systems::phone::Phone &phone, apps::VoiceApp *voice, int n, ch
         look("3listen", VE_RECORDING, "", "");
         look("4think", VE_THINKING, q, "");
         look("5speak", VE_SPEAKING, q, a);
+        look("5more", VE_THINKING, q, a);
         now_st.level = 0; now_st.held = 2; now_st.bat_low = true;
         std::string lines;
         for (int k = 0; k < 6; k++) lines += std::string(a) + "\n";

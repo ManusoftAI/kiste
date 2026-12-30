@@ -73,6 +73,14 @@ static void tapped(void)
     }
 }
 
+// Word for word as it was, nobody is asked for it. The left key leads back here
+static void read_out(int i)
+{
+    if (s_busy || i >= s_info.n || !s_m->turns[i].job[0]) return;
+    ve_set_mode(s_look == UI_KIDS ? VE_KIDS : VE_ASK);
+    VoiceApp::openAgain(s_m->turns[i].job, s_look == UI_KIDS);
+}
+
 static void insert(void)
 {
     if (s_busy) return;
@@ -159,9 +167,9 @@ static void refresh(lv_timer_t *timer)
         behind = false;
         begin();
     }
-    if (behind) {   // it has just been talked about
+    if (behind) {   // it may just have been talked about. If not, the page stays where it was
         behind = false;
-        if (s_page) hl_open(s_one.id);
+        if (s_page) hl_look();
     }
     if (private_now()) {
         if (!locked) {
@@ -208,7 +216,7 @@ static void refresh(lv_timer_t *timer)
         s_have = v;
         if (s_info.state != HL_READY) history_page_note(problem());
         else if (s_look == UI_DICTATION) history_page_text(s_m->text);
-        else history_page_turns(s_m->turns, s_info.n);
+        else history_page_turns(s_m->turns, s_info.n, read_out);
         return;
     }
     const unsigned v = hl_items(s_have, &s_info, s_m->items);

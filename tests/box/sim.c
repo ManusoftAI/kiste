@@ -194,6 +194,7 @@ bool box_wg_connected(void) { return S->tunnel_up; }
 const char *cfg_lang(void) { return "en"; }
 int cfg_tune(int which)
 {
+    if (which == TUNE_done_sound) return S->done_sound;
 #define X(name, def, min, max) def,
     static const int DEF[] = {BOX_TUNES(X)};
 #undef X

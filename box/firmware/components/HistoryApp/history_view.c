@@ -6,11 +6,13 @@
 
 static lv_obj_t *s_list, *s_box, *s_button, *s_word, *s_second, *s_says;
 static ui_look_t s_look;
-static void (*s_open)(int row), (*s_tapped)(void), (*s_tapped2)(void);
+static void (*s_open)(int row), (*s_tapped)(void), (*s_tapped2)(void), (*s_read)(int turn);
 
 static void row_cb(lv_event_t *e) { s_open((int)(intptr_t)lv_event_get_user_data(e)); }
 static void button_cb(lv_event_t *e) { s_tapped(); }
 static void second_cb(lv_event_t *e) { s_tapped2(); }
+
+static void read_cb(lv_event_t *e) { s_read((int)(intptr_t)lv_event_get_user_data(e)); }
 
 static lv_obj_t *text(lv_obj_t *parent, int size, uint32_t color, const char *s)
 {
@@ -139,19 +141,45 @@ void history_page_create(lv_obj_t *screen, const char *when, ui_look_t look, con
     history_page_button(button, false);
 }
 
-static void paragraph(uint32_t color, const char *s)
+static lv_obj_t *paragraph(lv_obj_t *parent, uint32_t color, const char *s)
 {
-    lv_obj_t *l = text(s_box, 20, color, s);
+    lv_obj_t *l = text(parent, 20, color, s);
     lv_obj_set_width(l, lv_pct(100));
     lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+    return l;
 }
 
-void history_page_turns(const hp_turn_t *turns, int n)
+#define PLAY 52
+
+static void question(const hp_turn_t *t, int i)
 {
+    if (!t->job[0]) {
+        paragraph(s_box, UI_DIM, t->question);
+        return;
+    }
+    lv_obj_t *row = lv_obj_create(s_box);
+    lv_obj_remove_style_all(row);
+    lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(row, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_style_min_height(row, PLAY, 0);
+    lv_obj_set_width(paragraph(row, UI_DIM, t->question), 428 - PLAY - 12);
+    lv_obj_t *b = lv_obj_create(row);
+    ui_card(b, PLAY / 2);
+    lv_obj_set_size(b, PLAY, PLAY);
+    lv_obj_align(b, LV_ALIGN_TOP_RIGHT, 0, 0);
+    lv_obj_set_ext_click_area(b, 8);
+    lv_obj_set_style_bg_color(b, lv_color_hex(UI_PRESSED), LV_STATE_PRESSED);
+    lv_obj_add_event_cb(b, read_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+    lv_obj_center(text(b, 20, s_look == UI_KIDS ? ui_look_color(UI_KIDS) : UI_ACCENT, LV_SYMBOL_PLAY));
+}
+
+void history_page_turns(const hp_turn_t *turns, int n, void (*read)(int turn))
+{
+    s_read = read;
     lv_obj_clean(s_box);
     for (int i = 0; i < n; i++) {
-        paragraph(UI_DIM, turns[i].question);
-        paragraph(UI_FG, turns[i].answer);
+        question(&turns[i], i);
+        paragraph(s_box, UI_FG, turns[i].answer);
         lv_obj_t *gap = lv_obj_create(s_box);
         lv_obj_remove_style_all(gap);
         lv_obj_set_size(gap, 1, 6);
@@ -164,7 +192,7 @@ void history_page_turns(const hp_turn_t *turns, int n)
 void history_page_text(const char *t)
 {
     lv_obj_clean(s_box);
-    paragraph(UI_FG, t);
+    paragraph(s_box, UI_FG, t);
     buttons(true);
 }
 

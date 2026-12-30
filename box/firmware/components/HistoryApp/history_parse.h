@@ -22,6 +22,7 @@ typedef struct {
 
 typedef struct {
     char question[HP_TEXT], answer[HP_TEXT];
+    char job[40];          // the answer can be heard again there, "" = it cannot
 } hp_turn_t;
 
 int hp_talks(const char *json, hp_item_t *out, int max);               // -1 = that is no list

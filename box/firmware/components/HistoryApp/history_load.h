@@ -19,6 +19,7 @@ typedef struct {
 bool hl_start(void);
 void hl_list(hl_kind_t kind);                  // show this list, asked for again every few seconds until hl_stop()
 void hl_open(const char *id);                  // show this one of it, NULL = the list again
+void hl_look(void);                            // has anything been added to the one that is open? hl_page() only has a new version if so
 void hl_stop(void);
 void hl_go_on(void);                           // the next question belongs to the one that is open
 void hl_delete(void);                          // the dictation that is open

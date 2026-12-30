@@ -566,6 +566,60 @@ fn a_microphone_that_stays_silent() {
 }
 
 #[test]
+fn an_answer_from_before_is_read_out_again() {
+    let t = table(200, &[Script { wants: "open.meetings", ..parts(3) }, parts(1), Script { think: 700, ..parts(1) }]);
+    let done: Shared<usize> = Arc::default();
+    let count = done.clone();
+    t.engine.send(Command::Acts("open.meetings", Box::new(move |_| *count.lock().unwrap() += 1)));
+    t.talk();
+    t.state(State::Done);
+    let first = t.asked(0)["id"].clone();
+    t.engine.send(Command::Home);
+    t.state(State::Ready);
+    t.engine.send(Command::Read(first.clone()));
+    t.state(State::Speaking);
+    let v = t.state(State::Done);
+    assert_eq!((v.question.as_str(), v.answer.len()), ("question 1", 3));
+    assert_eq!(t.heard(), [101, 102, 103, 101, 102, 103]);
+    assert_eq!((*done.lock().unwrap(), t.kiste.lock().unwrap().asked.len()), (1, 1), "it does nothing a second time, and nobody is asked");
+    // A question into it is a question like any other: the model has not been interrupted
+    t.engine.send(Command::Read(first.clone()));
+    t.state(State::Speaking);
+    t.talk();
+    t.until("the new one", |v| v.state == State::Done && v.question == "question 2");
+    assert!(!t.asked(1).contains_key("interrupted"));
+    // While the model thinks there is time for it
+    t.talk();
+    t.state(State::Thinking);
+    t.engine.send(Command::Read(first));
+    t.until("the old one", |v| v.state == State::Speaking && v.question == "question 1");
+    t.until("the awaited one", |v| v.state == State::Done && v.question == "question 3");
+}
+
+#[test]
+fn a_sound_at_the_end_if_wanted() {
+    let t = table(60, &[parts(2), parts(2), parts(2), parts(2)]);
+    let chimes = || t.ears.lock().unwrap().tones.iter().filter(|x| **x == Tone::Finished).count();
+    t.talk();
+    t.state(State::Done);
+    assert_eq!(chimes(), 0);
+    t.engine.send(Command::Chime(true));
+    t.talk();
+    t.state(State::Speaking);
+    assert_eq!(chimes(), 0, "not between two parts");
+    t.state(State::Done);
+    assert_eq!(chimes(), 1);
+    t.talk();
+    t.state(State::Speaking);
+    t.engine.send(Command::Stop);
+    t.state(State::Done);
+    t.engine.send(Command::Mute(true));
+    t.talk();
+    t.until("muted", |v| v.state == State::Done && v.question == "question 4");
+    assert_eq!(chimes(), 1, "neither stopped nor muted");
+}
+
+#[test]
 fn stop_and_pause() {
     let t = table(200, &[parts(3), parts(1)]);
     t.talk();

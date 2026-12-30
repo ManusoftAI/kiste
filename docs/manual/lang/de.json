@@ -6,7 +6,7 @@
   "steps": [
     ["Drücken", "Rechte Taste kurz drücken oder den runden Knopf antippen. Geht auch, wenn das Display dunkel ist oder die Kiste schläft."],
     ["Sprechen", "Auf das „Pling“ warten und reden, wie dir der Schnabel gewachsen ist. Noch einmal drücken, fertig."],
-    ["Zuhören", "Die Antwort kommt Satz für Satz und steht auf dem Display. Noch eine Frage oder etwas vergessen? Einfach wieder drücken, auch mittendrin."]
+    ["Zuhören", "Die Antwort kommt Satz für Satz und steht auf dem Display. Leuchtet das Mikrofon, bist du dran. Etwas vergessen? Einfach wieder drücken, auch mittendrin."]
   ],
   "banner": "Das war die ganze Anleitung. Auf den nächsten Seiten steht nur noch, was du alles sagen kannst.",
   "hold": "Lieber wie ein Funkgerät? Taste halten, sprechen, loslassen. Oben wählst du: Frage, Diktat oder Meeting. Noch ein Tipp auf „Diktat“: für welchen Computer. „Enter“ am Ende schickt es ab.",
@@ -34,7 +34,7 @@
       ["„Schick mir das Protokoll per Mail.“", "Wenn deine KI an deine Mail darf."]
     ]]
   ],
-  "say_note": "<b>Was du noch mit der Hand machst:</b> WLAN und Server einrichten und eine Meeting-Aufnahme beenden.<br><b>Gut zu wissen:</b> Notizen, Dateien und Internet brauchen Claude Code oder Codex als KI. Andere Modelle können sich nur mit dir unterhalten.",
+  "say_note": "<b>Was du noch mit der Hand machst:</b> WLAN und Server einrichten, eine Meeting-Aufnahme beenden und alte Antworten noch einmal anhören: unter „Gespräche“ mit dem Pfeil neben der Frage.<br><b>Gut zu wissen:</b> Notizen, Dateien und Internet brauchen Claude Code oder Codex als KI. Andere Modelle können sich nur mit dir unterhalten.",
   "meeting_title": "Meetings: hinlegen, starten, reden",
   "meeting_intro": "Die Kiste nimmt auf, dein Rechner schreibt mit: wer was gesagt hat, dazu Titel und Protokoll.",
   "meeting_steps": [

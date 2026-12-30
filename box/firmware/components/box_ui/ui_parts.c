@@ -287,6 +287,26 @@ lv_obj_t *ui_think_create(lv_obj_t *parent)
     return o;
 }
 
+static void more_draw(lv_event_t *e)
+{
+    const motion_t *m = lv_event_get_user_data(e);
+    const ui_theme_t *t = ui_theme();
+    lv_area_t o;
+    lv_obj_get_coords(lv_event_get_target_obj(e), &o);
+    const int cx = (o.x1 + o.x2) / 2, cy = (o.y1 + o.y2) / 2;
+    for (int i = 0; i < 3; i++) {
+        const int r = 7 + (int)(4 * LV_MAX(0, sinf(m->frame * 0.35f - i * 1.1f)));
+        fill(lv_event_get_layer(e), cx + (i - 1) * 32 - r, cy - r, 2 * r, 2 * r, t->palette[i], LV_OPA_COVER, t->round ? LV_RADIUS_CIRCLE : 0);
+    }
+}
+
+lv_obj_t *ui_more_create(lv_obj_t *parent)
+{
+    lv_obj_t *o = plain(parent, 120, 40);
+    motion(o, 80, think_tick, more_draw);
+    return o;
+}
+
 // ------------------------------------------------------------------ The large button, the logo, symbols
 
 #define RING 16   // around the round button

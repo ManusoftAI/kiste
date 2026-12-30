@@ -34,6 +34,7 @@ struct Page {
     shortcut: String,
     dictate: String,
     correct: bool,
+    chime: bool,
     /// None: this system cannot do it.
     from_box: Option<bool>,
     /// Empty: it is called what it is, `kind`.
@@ -150,6 +151,12 @@ fn go_on(id: &str, kids: bool, app: State<App>) -> bool {
     client_at(at, &app).is_some_and(|c| c.go_on(id, kids).is_ok())
 }
 
+/// Reads an answer out again, the one of this job.
+#[tauri::command]
+fn read_again(job: String, app: State<App>) {
+    app.engine.send(Command::Read(job));
+}
+
 /// Whether a field for text needs the keyboard, see panel.rs.
 #[tauri::command]
 fn typing(on: bool, window: WebviewWindow) {
@@ -214,6 +221,7 @@ fn page(handle: AppHandle, app: State<App>) -> Page {
         shortcut: settings.shortcut.clone(),
         dictate: settings.dictate.clone(),
         correct: !settings.literal,
+        chime: settings.chime,
         from_box: cfg!(any(target_os = "macos", windows)).then_some(settings.from_box),
         called: settings.called.clone(),
         kind: settings::KIND,
@@ -463,6 +471,15 @@ fn bind(handle: &AppHandle, keys: &str, dictating: bool) -> Result<(), tauri_plu
     })
 }
 
+/// A sound says when an answer is over.
+#[tauri::command]
+fn chime(on: bool, app: State<App>) {
+    let mut settings = lock(&app.settings);
+    settings.chime = on;
+    settings.save();
+    app.engine.send(Command::Chime(on));
+}
+
 #[tauri::command]
 fn correct(on: bool, app: State<App>) {
     let mut settings = lock(&app.settings);
@@ -536,6 +553,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     ));
     engine.send(Command::Mute(settings.muted));
     engine.send(Command::Literal(settings.literal));
+    engine.send(Command::Chime(settings.chime));
     for (keys, dictating) in [(&settings.shortcut, false), (&settings.dictate, true)] {
         if let Err(e) = bind(&handle, keys, dictating) {
             eprintln!("shortcut {keys}: {e}");
@@ -588,7 +606,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
-            install, frame, drag, act, about, dictates, dictate_to, computers, insert_there, call_it, kids, insert, called, dictations, forget_dictation, conversations, conversation, go_on, typing, copy, meeting, record, meetings, view, page, servers, set_server, use_server, remove_server, reachable, server_version, usage, on_top, choose, autostart, shortcut, correct, from_box, menu
+            install, frame, drag, act, about, dictates, dictate_to, computers, insert_there, call_it, kids, insert, called, dictations, forget_dictation, conversations, conversation, go_on, read_again, typing, copy, meeting, record, meetings, view, page, servers, set_server, use_server, remove_server, reachable, server_version, usage, on_top, choose, autostart, shortcut, correct, chime, from_box, menu
         ])
         .setup(setup)
         .on_window_event(|window, event| {

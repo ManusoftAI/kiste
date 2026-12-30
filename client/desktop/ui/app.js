@@ -45,6 +45,7 @@ function show(v) {
   const over = v.about && v.state === "ready" && view.about && view.state !== "ready";   // nothing said, or thrown away
   view = v;
   if (over) return leave();
+  if (v.state === "listening") read_from = null;   // something new, that does not belong there
   draw_modes();
   const now = look_of(v), [state, hint] = words(v), frame = now === "button" && v.state !== "error", busy = frame && mode === "meeting" && meet.phase !== "idle";
   $("talk").dataset.look = now;
@@ -74,8 +75,7 @@ function show(v) {
   $("pause").classList.toggle("muted", v.paused);
   icon("pause", v.paused ? "play" : "pause");
   $("pause").style.visibility = v.state === "speaking" ? "" : "hidden";
-  $("small").style.display = v.state === "speaking" ? "" : "none";
-  $("middle").querySelector("svg").style.display = v.state === "speaking" ? "none" : "";
+  $("middle").className = `${v.state === "speaking" ? "speaks" : ["sending", "thinking"].includes(v.state) ? "works" : "over"} ${mode === "kids" ? "kids" : ""}`;
   // Only what is new: a selection in the text must survive
   if ($("question").textContent !== v.question) $("question").textContent = v.question;
   const box = $("answer"), text = JSON.stringify([v.question, v.answer]);
@@ -221,8 +221,10 @@ addEventListener("keyup", e => {
 $("mute").onclick = $("mute2").onclick = () => act("mute");
 $("pause").onclick = () => act("pause");
 function home_again() {
-  if (view.about) leave();
-  else act("home");
+  if (view.about) return leave();
+  act("home");
+  if (read_from) open_page(talk, ...read_from);
+  read_from = null;
 }
 
 $("again").onclick = () => act("again");
@@ -479,7 +481,7 @@ function sounds(which) {
     p.devices[which] = id || null;
     invoke("choose", {devices: p.devices});
     sounds(which);
-  }})));
+  }})), which === "speaker" && flip(L.chime, p.chime, async on => { await invoke("chime", {on}); return p.chime = on; }), which === "speaker" && line("note", L.chimeHint));
 }
 
 function keys() {

@@ -57,6 +57,7 @@ static const char *TAG = "voice";
 #define EV_CHECK BIT3                    // look for missed answers
 #define EV_JINGLE BIT4                   // play a system sound (start/update), see ve_play_jingle
 #define EV_GONG (1 << 9)                 // something of an app is ready, see ve_gong
+#define EV_AGAIN (1 << 10)               // read an earlier answer out again, see ve_read_again
 #define EV_READ BIT5                     // read out the answer to a saved question (tapped)
 
 #define BAT_LOW_PCT cfg_tune(TUNE_battery_warning)   // warn from here on (like the red symbol on the start screen)
@@ -570,10 +571,10 @@ static bool play_jingle(int kind)
 }
 
 // Read out in the dark: G-E-C downwards (start sound backwards) = that was all. As long as it is missing, more is to come.
-// With a bright display it says "done" there.
+// With a bright display one sees it, there only for those who want it ([box] done_sound).
 static void tell_finished(void)
 {
-    if (s_st.muted || box_power_screen() != BOX_SCREEN_OFF || interrupted()) return;
+    if (s_st.muted || (box_power_screen() != BOX_SCREEN_OFF && !cfg_tune(TUNE_done_sound)) || interrupted()) return;
     static const float notes[] = {784.0f, 659.3f, 523.3f};
     VE_TRACE("done");
     play_notes(notes, 3, 0.12f, 14.0f);
@@ -1714,6 +1715,8 @@ bool ve_take_command(char *out, size_t n)
     return wanted;
 }
 
+static bool s_again;   // the answer is one from before: it does nothing a second time
+
 static fa_result_t fetch_answer(const char *job_id, int start_after, bool *server_error, int *heard,
                                 bool *while_speaking)
 {
@@ -1851,7 +1854,7 @@ static fa_result_t fetch_answer(const char *job_id, int start_after, bool *serve
         }
         if (!has_more) {   // done, no more parts
             *server_error = failed;
-            if (todo[0] && !failed) command_set(todo);
+            if (todo[0] && !failed && !s_again) command_set(todo);
             res = FA_DONE;
             break;
         }
@@ -1994,7 +1997,7 @@ static void reset_text(void)
     s_st.answer[0] = 0;
     s_st.error[0] = 0;
     s_st.paused = false;
-    s_st.replay = false;
+    s_st.replay = s_st.again = false;
     s_st.mode = VE_ASK;
     xSemaphoreGive(s_lock);
 }
@@ -2322,6 +2325,55 @@ static void read_late(void)
         tell_finished();
         st_set(VE_DONE);
     }
+}
+
+static char s_again_id[40];   // under s_lock
+static bool s_again_kids;
+
+// An answer from an earlier conversation, as it was spoken then. It is not the answer to anything now: cut short, it is over, and
+// the model does not hear of it.
+static void read_again(void)
+{
+    char id[40];
+    reset_text();
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    strlcpy(id, s_again_id, sizeof(id));
+    s_again_id[0] = 0;
+    s_st.late = s_st.hidden = false;   // one that is shown comes back at the next look
+    s_st.again = true;
+    s_st.mode = s_again_kids ? VE_KIDS : VE_ASK;
+    xSemaphoreGive(s_lock);
+    s_late_id[0] = 0;
+    if (!id[0]) return;
+    st_set(VE_THINKING);
+    wifi_ps(WIFI_PS_NONE);
+    bool srv_err, speaking;
+    int heard;
+    s_again = true;
+    const fa_result_t r = fetch_answer(id, 0, &srv_err, &heard, &speaking);
+    s_again = false;
+    audio_close();
+    ps_idle();
+    if (s_pending_n) xEventGroupSetBits(s_ev, EV_CHECK);   // one that was still awaited comes now
+    if (r == FA_GONE) st_error(tr("The answer no longer exists"));
+    else if (r == FA_FAILED || r == FA_BROKEN) st_error(tr("The answer cannot be loaded right now"));
+    else if (r == FA_INTERRUPTED) st_set(VE_IDLE);
+    else {
+        tell_finished();
+        st_set(VE_DONE);
+    }
+}
+
+void ve_read_again(const char *id, bool kids)
+{
+    if (!s_ev || s_aside || ve_recording()) return;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    strlcpy(s_again_id, id, sizeof(s_again_id));
+    s_again_kids = kids;
+    // What is being read out ends, what is awaited comes afterwards. A recording on its way is not disturbed
+    const bool now = s_st.state == VE_SPEAKING || (s_st.state == VE_THINKING && s_st.mode != VE_DICTATE);
+    xSemaphoreGive(s_lock);
+    xEventGroupSetBits(s_ev, now ? EV_AGAIN | EV_CANCEL : EV_AGAIN);
 }
 
 void ve_forget_shown(void)
@@ -2756,7 +2808,7 @@ static void answer_pending(const char *job)
         tell_finished();
     }
     if (s_foreign && s_late_n) xEventGroupSetBits(s_ev, EV_CHECK);   // show soon that something is waiting for the owner
-    if (xEventGroupGetBits(s_ev) & EV_START) return;   // pressed again: record again at once
+    if (xEventGroupGetBits(s_ev) & (EV_START | EV_AGAIN)) return;   // pressed again: record again at once
     xEventGroupClearBits(s_ev, EV_CANCEL);
     if (r == FA_DONE && broken) {
         st_error(tr("The answer cannot be loaded right now"));
@@ -2791,7 +2843,7 @@ static void dictated(void)
     strlcpy(s_st.answer, s_text, sizeof(s_st.answer));
     s_st.inserted = s_inserted;
     xSemaphoreGive(s_lock);
-    tell_finished();
+    if (box_power_screen() == BOX_SCREEN_OFF) tell_finished();   // otherwise nothing was read out that could be over
     st_set(VE_DONE);
 }
 
@@ -2896,6 +2948,7 @@ static void enter_server(int from)
     ESP_LOGI(TAG, "server %d instead of %d: %s", to, from, cfg_server()->name);
     s_pending_n = 0;
     s_cut[0] = s_late_id[0] = s_back.id[0] = 0;
+    xEventGroupClearBits(s_ev, EV_AGAIN);   // it does not know that answer
     s_resend_live = s_fg_pending = false;
     last_load();
     late_load();
@@ -2992,7 +3045,7 @@ static void engine_task(void *arg)
         const int32_t left = (int32_t)(next_check - xTaskGetTickCount());   // safe against overflow
         TickType_t until = left > 0 ? (TickType_t)left : 0;
         if (s_fg_pending && until > pdMS_TO_TICKS(500)) until = pdMS_TO_TICKS(500);
-        EventBits_t got = xEventGroupWaitBits(s_ev, EV_START | EV_CHECK | EV_JINGLE | EV_GONG | EV_READ | EV_SWITCH, pdFALSE, pdFALSE,
+        EventBits_t got = xEventGroupWaitBits(s_ev, EV_START | EV_CHECK | EV_JINGLE | EV_GONG | EV_READ | EV_AGAIN | EV_SWITCH, pdFALSE, pdFALSE,
                                               until);
         // Cancel without a recording: do not leave it set, otherwise everything counts as interrupted when idle
         // and missed answers never come
@@ -3004,7 +3057,7 @@ static void engine_task(void *arg)
             continue;
         }
         if (s_aside) {
-            xEventGroupClearBits(s_ev, EV_START | EV_STOP | EV_CHECK | EV_JINGLE | EV_GONG | EV_READ);
+            xEventGroupClearBits(s_ev, EV_START | EV_STOP | EV_CHECK | EV_JINGLE | EV_GONG | EV_READ | EV_AGAIN);
             battery_check();
             next_check = xTaskGetTickCount() + pdMS_TO_TICKS(2000);
             continue;
@@ -3045,6 +3098,11 @@ static void engine_task(void *arg)
         if ((got & EV_READ) && !(got & EV_START)) {
             xEventGroupClearBits(s_ev, EV_READ);
             read_late();
+            continue;
+        }
+        if ((got & EV_AGAIN) && !(got & EV_START)) {
+            xEventGroupClearBits(s_ev, EV_AGAIN);
+            read_again();
             continue;
         }
         if (!(got & EV_START)) {
@@ -3091,7 +3149,7 @@ static void engine_task(void *arg)
             }
             if (!(xEventGroupGetBits(s_ev) & EV_START)) continue;
         }
-        const bool released = xEventGroupClearBits(s_ev, EV_START | EV_STOP | EV_CANCEL | EV_CHECK) & EV_STOP;
+        const bool released = xEventGroupClearBits(s_ev, EV_START | EV_STOP | EV_CANCEL | EV_CHECK | EV_AGAIN) & EV_STOP;
         if (released) {   // released before the microphone was running: otherwise the recording would never end
             play_tone(TONE_TOCK);
             audio_close();

@@ -40,6 +40,7 @@ lv_obj_t *ui_wave_create(lv_obj_t *parent, int w, int h, bool big, bool speaking
 void ui_wave_level(lv_obj_t *wave, int level);
 
 lv_obj_t *ui_think_create(lv_obj_t *parent);                 // 260 x 110, moves while visible
+lv_obj_t *ui_more_create(lv_obj_t *parent);                  // 120 x 40, the same small, with three dots in every design: more is to come
 void ui_wave_look(lv_obj_t *wave, ui_look_t look);           // its colours; asking has those of the design
 // The large round button, with the symbol of what it does. The object is a bit larger than size, for the ring around it: align it by its centre
 lv_obj_t *ui_ball_create(lv_obj_t *parent, int size);

@@ -21,7 +21,7 @@ _BUSY = "Failed to acquire LVGL lock"   # normal while the display draws, up to 
 # config.example/kiste.toml. The same list is in box_tune.h, a test compares them.
 SETTINGS = {
     "dim_after": (5, 3600), "dark_after": (5, 3600), "sleep_after": (20, 3600), "dim_brightness": (1, 100),
-    "battery_warning": (5, 50), "late_answers": (1, 48), "meeting_look_after": (30, 3600),
+    "battery_warning": (5, 50), "late_answers": (1, 48), "done_sound": (0, 1), "meeting_look_after": (30, 3600),
     "quiet_from": (0, 23), "quiet_until": (0, 23), "roam_below": (-90, -50), "roam_gain": (3, 30),
     "wifi_power": (2, 20),
 }

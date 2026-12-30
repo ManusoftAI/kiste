@@ -6,7 +6,7 @@
   "steps": [
     ["Press", "Press the right key shortly, or tap the round button. Also works when the display is dark or the box is asleep."],
     ["Talk", "Wait for the “pling” and talk the way you always do. Press again, done."],
-    ["Listen", "The answer comes sentence by sentence and stands on the display. Another question, or forgot something? Just press again, even in the middle."]
+    ["Listen", "The answer comes sentence by sentence and stands on the display. When the microphone lights up, it is your turn. Forgot something? Just press again, even in the middle."]
   ],
   "banner": "That was the whole manual. The next pages only show what you can say.",
   "hold": "Prefer a walkie-talkie? Hold the key, talk, let go. At the top of the display you choose what becomes of your words: a question, a dictation (with the app right into your computer) or a meeting. With several computers, tap “Dictate” again to choose one. Below it is what was before. “Enter” at the end of a dictation sends it off.",
@@ -34,7 +34,7 @@
       ["“Mail me the minutes.”", "If your AI may use your mail."]
     ]]
   ],
-  "say_note": "<b>What you still do by hand:</b> set up Wi-Fi and servers, and stop a meeting recording.<br><b>Good to know:</b> notes, files and the internet need Claude Code or Codex as the AI. Other models can only talk with you.",
+  "say_note": "<b>What you still do by hand:</b> set up Wi-Fi and servers, stop a meeting recording, and hear old answers again: under “Conversations”, with the arrow beside the question.<br><b>Good to know:</b> notes, files and the internet need Claude Code or Codex as the AI. Other models can only talk with you.",
   "meeting_title": "Meetings: put it down, start, talk",
   "meeting_intro": "The Kiste records, your computer writes it down: who said what, with a title and minutes.",
   "meeting_steps": [

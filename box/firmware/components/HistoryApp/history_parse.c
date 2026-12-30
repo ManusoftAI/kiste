@@ -28,9 +28,9 @@ static double num(const cJSON *o, const char *key)
     return cJSON_IsNumber(n) ? n->valuedouble : 0;
 }
 
-static bool usable(const char *id)   // it becomes part of an address
+static bool usable(const char *id, size_t size)   // it becomes part of an address
 {
-    return id[0] && strlen(id) < sizeof(((hp_item_t *)0)->id) &&
+    return id[0] && strlen(id) < size &&
            strspn(id, "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_.") == strlen(id);
 }
 
@@ -42,7 +42,7 @@ static int items(const cJSON *list, bool talks, hp_item_t *out, int max)
     cJSON_ArrayForEach(o, list) {
         const char *id = str(o, "id");
         if (n == max) break;
-        if (!usable(id)) continue;
+        if (!usable(id, sizeof(out->id))) continue;
         hp_item_t *it = &out[n++];
         memset(it, 0, sizeof(*it));   // compared as a whole
         strcpy(it->id, id);
@@ -83,6 +83,9 @@ int hp_turns(const char *json, hp_turn_t *out, int max)
         n = all < max ? all : max;
         for (int i = 0; i < n; i++) {
             const cJSON *t = cJSON_GetArrayItem(turns, all - n + i);
+            const char *job = str(t, "job");
+            memset(&out[i], 0, sizeof(out[i]));   // compared as a whole
+            if (usable(job, sizeof(out[i].job))) strcpy(out[i].job, job);
             copy(out[i].question, str(t, "question"), HP_TEXT);
             copy(out[i].answer, str(t, "answer"), HP_TEXT);
         }

@@ -730,6 +730,66 @@ STORY(dark_interrupted_no_done)
     sim_run(22);
     CHECK(times("pling") == 2 && !times("done"), "cancelled is not done");
 }
+DECL(bright_done_sound_if_wanted);
+STORY(bright_done_sound_if_wanted)
+{
+    S->done_sound = 1;
+    speak(10, 3);
+    sim_run(40);
+    HEARD("pling plong play:1.1 play:1.2 done ");
+}
+static void again(void) { ve_read_again(S->jobs[0].id, false); }
+static void being_read(void) { CHECK(s_st.state == VE_SPEAKING && s_st.again && !strcmp(s_st.transcript, "Question 1"), "state %d: %s", s_st.state, s_st.transcript); }
+DECL(an_old_answer_again);
+STORY(an_old_answer_again)   // as it was, and it is no answer to anything: nothing is done twice, the model hears nothing of it
+{
+    S->parts = 4;
+    strcpy(S->todo, "meeting.start");
+    speak(10, 3);
+    sim_run(40);
+    char todo[40];
+    CHECK(ve_take_command(todo, sizeof(todo)), "after the answer itself it is done");
+    sim_at(50, again);
+    sim_at(52, being_read);
+    sim_run(80);
+    HEARD("pling plong play:1.1 play:1.2 play:1.3 play:1.4 play:1.1 play:1.2 play:1.3 play:1.4 ");
+    CHECK(s_st.state == VE_DONE && shown("Part 1.1\nPart 1.2") && S->jobs_n == 1 && !ve_take_command(todo, sizeof(todo)), "state %d, %d jobs", s_st.state, S->jobs_n);
+    S->todo[0] = 0;
+    S->parts = 1;
+    sim_at(90, again);
+    speak(92.5, 3);   // into it
+    sim_run(140);
+    CHECK(S->jobs_n == 2 && !S->jobs[1].cut[0] && strstr(S->trace, "play:2.1"), "%d jobs, interrupted: %s", S->jobs_n, S->jobs[1].cut);
+    CHECK(!strstr(strstr(S->trace, "play:2.1"), "play:1."), "it does not come back after that");
+}
+DECL(an_old_answer_instead_of_another);
+STORY(an_old_answer_instead_of_another)   // tapped while one is read out, or awaited: at once, and the awaited one still comes
+{
+    speak(10, 3);
+    sim_run(30);
+    S->parts = 5;
+    speak(40, 3);
+    sim_at(47.5, again);
+    sim_run(80);
+    CHECK(!strstr(S->trace, "play:2.5") && times("play:1.2") == 2 && s_st.state == VE_DONE, "state %d", s_st.state);
+    S->parts = 2;
+    sim_at(99, slow);
+    speak(100, 3);
+    sim_at(115, again);
+    sim_run(300);
+    CHECK(times("play:1.2") == 3 && heard_all(3) && times("play:3.1") == 1, "the awaited one, once");
+    CHECK(strstr(strstr(S->trace, "play:3.1") - 20, "play:1.2 "), "after the old one");
+}
+DECL(an_old_answer_is_gone);
+STORY(an_old_answer_is_gone)
+{
+    speak(10, 3);
+    sim_run(30);
+    S->gone = true;
+    sim_at(40, again);
+    sim_run(60);
+    CHECK(s_st.state == VE_ERROR && times("play:") == 2, "state %d", s_st.state);
+}
 static void unmute(void) { ve_set_muted(false); }
 DECL(muted_dark_then_loud);
 STORY(muted_dark_then_loud)
@@ -2186,7 +2246,7 @@ int main(int argc, char **argv)
         T(released_before_the_pling), T(pressed_while_a_part_loads),
         T(released_too_early_with_a_late_answer), T(child_interrupts_fetched_answer), T(short_without_wifi), T(long_without_wifi), T(several_without_wifi_in_order),
         T(server_gone_display_calm), T(muted_and_dark_not_lost), T(muted_dark_lights_up),
-        T(muted_dark_new_question), T(muted_dark_then_loud), T(muted_bright_normal), T(dark_done_sound),
+        T(muted_dark_new_question), T(muted_dark_then_loud), T(muted_bright_normal), T(dark_done_sound), T(bright_done_sound_if_wanted), T(an_old_answer_again), T(an_old_answer_instead_of_another), T(an_old_answer_is_gone),
         T(dark_done_only_after_the_last), T(dark_interrupted_no_done), T(muted_dark_stranger), T(muted_dark_restart), T(foreign_wifi_without_tunnel),
         T(saved_over_a_restart), T(missed_answer), T(child_does_not_hear_others_answer), T(child_restart),
         T(note_answer_waiting), T(note_only_with_a_waiting_answer), T(note_restart), T(battery_warning_once),

@@ -109,6 +109,7 @@ box or phone ──recording──▶ api.py ─▶ voices.py ─▶ pipeline.py
 | recordings that wait | `box/firmware/components/VoiceApp/rec_queue.c` | `tests/box/test_queue.c` |
 | the start screen, tiles, idle picture. The switch ask, dictate, meeting, kids: `modes_view.c`; its colours and the button: `ui_look_t`, `ui_ball_create` in `box_ui` | `box/firmware/components/UsageApp/` | `KISTE_LOOKS=1 tests/view/film.sh --stills` draws and taps it |
 | older conversations and dictations on the box | `box/firmware/components/HistoryApp/` | `tests/box/test_history.c`, `tests/view/view.sh` |
+| reading an earlier answer out again: the parts of its job are still there | `job` in `conversations()`, `kiste/conversation.py`; `ve_read_again` in `voice_engine.c`, `Command::Read` in `client/core/src/engine.rs` | `tests/server/test_conversation.py`, `tests/box/test_engine.c`, `client/core/tests/stories.rs` |
 | a settings page | `box/firmware/components/Settings/ui/` | only on the box |
 | the setup page for the phone | `box/firmware/components/box_service/setup.html`, `box_config/setup_api.c` | `tests/page` |
 | texts of the box | English in the code inside `tr("…")`, others in `box/firmware/components/box_config/lang/` | `tests/server/test_static.py` |

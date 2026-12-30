@@ -29,10 +29,10 @@ function words(v) {
   case "listening": return [`${!v.dictation ? L.listening : v.to ? L.dictatingTo.replace("%", v.to) : L.dictating}\n${Math.floor(v.seconds / 60)}:${String(v.seconds % 60).padStart(2, "0")}`, v.latched ? (v.dictation ? L.latchedWrite : L.latched) : v.seconds ? (v.dictation ? L.heldWrite : L.held) : ""];
   case "sending": return [L.sending, ""];
   case "writing": return [L.writing, ""];
-  case "thinking": return [L.thinking, L.thinkingHint];
-  case "speaking": return ["", L.speakingHint];
+  case "thinking": return [L.thinking, ""];
+  case "speaking": return ["", ""];
   case "done": if (look_of(v) === "button") break;
-    return ["", v.error ? wrong(v).replace("\n", ". ") : L.doneHint];
+    return ["", v.error ? wrong(v).replace("\n", ". ") : ""];
   case "error": {
     const [head, ...rest] = wrong(v).split("\n");
     return [head, [...rest, v.detail && v.error === "refused" ? v.detail : ""].filter(Boolean).join("\n")];

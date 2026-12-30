@@ -396,7 +396,7 @@ void VoiceApp::refresh(bool force)
         break;
     case VE_THINKING:
         snprintf(state, sizeof(state), st.replay ? tr("Getting the answer …") : ui_theme()->think == UI_THINK_NET ? tr("Neurons firing …") : tr("Thinking …"));
-        hint = st.replay ? tr("Missed answer") : tr("Press: ask something else");
+        hint = st.replay ? tr("Missed answer") : "";
         if (mode == VE_DICTATE) {
             snprintf(state, sizeof(state), tr("Writing it down …"));
             hint = "";
@@ -404,16 +404,15 @@ void VoiceApp::refresh(bool force)
         break;
     case VE_SPEAKING:
         snprintf(state, sizeof(state), st.muted ? tr("Answer") : st.paused ? tr("Paused") : tr("Talking …"));
-        hint = st.replay ? tr("Missed answer") : tr("Press to interrupt");
+        hint = st.replay ? tr("Missed answer") : "";
         break;
     case VE_DONE:
         if (st.late) {
-                snprintf(state, sizeof(state), st.hidden ? tr("New answer") : tr("Answer to a saved question"));
-            hint = !st.muted ? tr("Tap to hear it") : st.hidden ? tr("Tap below to show it") : "";
+            snprintf(state, sizeof(state), st.hidden ? tr("New answer") : tr("Answer to a saved question"));
+            hint = !st.muted ? tr("Tap to hear it") : st.hidden ? tr("Tap below to show it") : "";   // nothing else shows that one can tap there
         } else {
             snprintf(state, sizeof(state), tr("Done"));
-            hint = mode != VE_DICTATE ? tr("Press the key for the next question")
-                   : st.inserted ? tr("Inserted on the computer") : tr("It is with your dictations");
+            if (mode == VE_DICTATE) hint = st.inserted ? tr("Inserted on the computer") : tr("It is with your dictations");
         }
         break;
     case VE_ERROR:
@@ -428,7 +427,6 @@ void VoiceApp::refresh(bool force)
     const int place = cfg_server_place(cfg_server_id());
     static char about[128];
     const bool topic = ve_about(about, sizeof(about) - 8);
-    if (topic && st.state == VE_DONE && !st.late) hint = tr("Press the key to go on, left key: back");
     if (!topic && mode != VE_ASK) strlcpy(about, mode == VE_KIDS ? tr("Kids") : tr("Dictate"), sizeof(about));
     if (!topic && mode == VE_DICTATE && target[0]) {
         strlcat(about, "  " LV_SYMBOL_RIGHT "  ", sizeof(about));
@@ -441,7 +439,6 @@ void VoiceApp::refresh(bool force)
         strlcat(about, where, sizeof(about));
     }
     if (strcmp(lv_label_get_text(_place), title ? about : where) != 0) lv_label_set_text(_place, title ? about : where);
-    if (topic && st.state == VE_IDLE) hint = tr("Ask about it, or say what\nshould happen with it");
     // When idle, add what is waiting (answers for the owner only as a number, never the content) and the battery
     static char hint_buf[256];
     strlcpy(hint_buf, hint, sizeof(hint_buf));

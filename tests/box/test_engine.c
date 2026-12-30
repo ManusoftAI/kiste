@@ -348,6 +348,48 @@ DECL(saved_ones_answered_together);
 STORY(saved_ones_answered_together) { together(1); sim_run(600); check_one(1); }
 DECL(answer_with_a_later_one);
 STORY(answer_with_a_later_one) { together(3); sim_run(600); check_one(3); }
+// 29.12.2026: 13 recordings from a walk. The answer was known after 200 s, but announced only when all of it had been voiced, 70 s later
+static void six_parts(void)   // the other recording is answered with it, and is done at the same moment
+{
+    sim_job_t *a = &S->jobs[0], *b = &S->jobs[1];
+    a->parts = 6;
+    b->parts = 0;
+    b->with_other = true;
+    b->delay = a->at + a->delay + 6 * S->voice_us - b->at;
+}
+static void announced_early(void)
+{
+    CHECK(times("gong") == 1 && s_st.late && shown("Answer 1"), "%s", S->trace);
+    CHECK(S->now < S->jobs[0].at + S->jobs[0].delay + 4 * S->voice_us, "too late to show anything");
+}
+static void while_it_is_voiced(void)
+{
+    S->voice_us = 10000000;
+    S->part_s = 15;
+    S->delay = 60000000;
+    sim_at(5, net_off);
+    speak(10, 2);
+    speak(40, 2);
+    sim_at(320, net_on);
+    sim_at(340, six_parts);
+}
+DECL(late_answer_while_it_is_voiced);
+STORY(late_answer_while_it_is_voiced)
+{
+    while_it_is_voiced();
+    sim_at(412, announced_early);
+    sim_at(413, tap);
+    sim_run(700);
+    CHECK(strstr(S->trace, "gong play:1.1 play:1.2 play:1.3 play:1.4 play:1.5 play:1.6 "), "%s", S->trace);
+    CHECK(times("gong") == 1 && times("play:") == 6 && s_late_n == 0 && s_st.state == VE_DONE, "%d left, state %d", s_late_n, s_st.state);
+}
+DECL(late_answer_not_tapped);
+STORY(late_answer_not_tapped)   // it stays, once, also when the rest has been voiced
+{
+    while_it_is_voiced();
+    sim_run(700);
+    CHECK(times("gong") == 1 && times("play:") == 0 && s_st.late && shown("Answer 1"), "%s", s_st.answer);
+}
 DECL(new_question_after_answered_together);
 STORY(new_question_after_answered_together)
 {
@@ -2269,7 +2311,7 @@ int main(int argc, char **argv)
         T(card_ready_after_the_recording), T(woken_and_sent_at_once), T(woken_and_the_card_is_late), T(woken_and_no_card), T(pressed_before_the_receipt), T(sent_but_never_arrived), T(sent_soon),
         T(many_have_arrived), T(many_asleep), T(many_woken), T(many_not_listed), T(old_server_says_nothing), T(a_single_one_is_not_worth_it),
         T(arrived_muted), T(arrived_muted_and_dark), T(arrived_in_the_dark), T(arrived_interrupted), T(arrived_with_a_new_question),
-        T(only_real_answers_are_counted), T(saved_ones_answered_together), T(answer_with_a_later_one), T(new_question_after_answered_together),
+        T(only_real_answers_are_counted), T(saved_ones_answered_together), T(answer_with_a_later_one), T(late_answer_while_it_is_voiced), T(late_answer_not_tapped), T(new_question_after_answered_together),
     };
     // An error in a story has to be counted. Once it was not, and every run was "ok".
     sim_reset();

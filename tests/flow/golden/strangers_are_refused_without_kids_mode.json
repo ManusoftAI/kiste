@@ -45,6 +45,7 @@
     "error": "Deine Stimme kenne ich nicht.",
     "id": "<id1>",
     "parts": 0,
+    "readable": true,
     "ready": "yes",
     "session_id": null,
     "source": "box",

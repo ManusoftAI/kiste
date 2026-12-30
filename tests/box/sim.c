@@ -287,7 +287,7 @@ static int job_no(const char *id)
 static int ready_parts(const sim_job_t *j)
 {
     int64_t t = S->now - j->at - j->delay;
-    int n = t < 0 ? 0 : 1 + (int)(t / 500000);
+    int n = t < 0 ? 0 : 1 + (int)(t / (S->voice_us ? S->voice_us : 500000));
     return n > j->parts ? j->parts : n;
 }
 static bool job_done(const sim_job_t *j) { return S->now >= j->at + j->delay && ready_parts(j) == j->parts; }   // also without parts of its own
@@ -301,12 +301,13 @@ static cJSON *job_json(int i, bool brief)
     cJSON_AddStringToObject(o, "source", j->notice ? "notice" : "box");
     if (j->who[0]) cJSON_AddStringToObject(o, "who", j->who); else cJSON_AddNullToObject(o, "who");
     cJSON_AddBoolToObject(o, "done", job_done(j));
+    if (S->voice_us) cJSON_AddBoolToObject(o, "readable", job_done(j) || ready_parts(j) >= 2);   // otherwise the server is an older one
     if (j->with_other && job_done(j)) cJSON_AddStringToObject(o, "answered_in", S->jobs[0].id);
     if (brief) return o;
     snprintf(b, sizeof(b), "Question %d", i + 1);
     add_text(o, "transcript", b);
     snprintf(b, sizeof(b), "Answer %d", i + 1);
-    if (job_done(j) && j->parts) add_text(o, "answer", b);   // no parts: answered together with another one
+    if ((job_done(j) || (S->voice_us && ready_parts(j) >= 2)) && j->parts) add_text(o, "answer", b);   // no parts: answered together with another one
     return o;
 }
 static void reply(esp_http_client_handle_t c, cJSON *o)

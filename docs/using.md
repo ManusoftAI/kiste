@@ -144,7 +144,7 @@ awake and reaches the server. Within two minutes the answer is read out as usual
 display until you tap it. The agent is told when you asked, so "in an hour" is understood correctly. Several recordings from the way get one
 answer together, which says what each was about; what could not be understood is mentioned at its end. As that takes a while, the box tells you at
 once: "25 recordings have arrived. I will get back to you in about 8 minutes." It learns from the last times how long your computer needs, and stays
-awake until the answer is there, up to 15 minutes. If it takes longer, the answer comes when you next wake the box. Answers you have missed are read
+awake until the answer is there, up to 15 minutes. The gong sounds as soon as the answer is known; the end of a long one is voiced while you listen to the beginning. If it takes longer, the answer comes when you next wake the box. Answers you have missed are read
 out after waking up if they are younger than 6 hours.
 
 **Ask something else meanwhile.** It is answered first, and on its own. The answer to the recordings from the way is still worked on, and comes after it: read out

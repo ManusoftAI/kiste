@@ -31,6 +31,12 @@ def is_done(job: dict) -> bool:
     return job.get("status") in DONE_STATES
 
 
+def is_readable(job: dict) -> bool:
+    """The whole answer is known, and there is enough of its voice to begin: the rest is made faster than it is listened to.
+    Two parts, because the first may only be "I am looking it up", said long before."""
+    return is_done(job) or (job.get("status") == "speaking" and len(job.get("parts") or []) >= 2)
+
+
 class Jobs:
     def __init__(self, folder: Path):
         self.folder = folder

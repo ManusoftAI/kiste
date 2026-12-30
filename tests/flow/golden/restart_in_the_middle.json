@@ -131,6 +131,7 @@
     "error": null,
     "id": "<id1>",
     "parts": 1,
+    "readable": true,
     "ready": "yes",
     "session_id": "<id2>",
     "source": "box",

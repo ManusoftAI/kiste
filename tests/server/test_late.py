@@ -7,8 +7,9 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 
 from kiste import pipeline
-from kiste.contracts import BrainError
+from kiste.contracts import BrainError, Say
 from kiste.lang import de, en
+from test_follow_ups import until
 
 KIDS, REJECT = {"who": "kids"}, {"who": "reject"}
 
@@ -155,8 +156,8 @@ def test_arrived_says_how_many_and_how_long(w, box):
     for n in range(24):
         late(w, f"Idee {n}")
     r = box().json()
-    assert r["recordings"] == 24 and 420 <= r["seconds"] <= 540   # measured on 2026-12-28: 485 s
-    assert r["text"] == "24 Aufnahmen sind angekommen. Ich melde mich in etwa 8 Minuten."
+    assert r["recordings"] == 24 and 340 <= r["seconds"] <= 440   # measured on 2026-12-28: known after 382 s
+    assert r["text"] == "24 Aufnahmen sind angekommen. Ich melde mich in etwa 7 Minuten."
     job = w.jobs.load(r["job"])
     assert (job["status"], job["answer"]) == ("done", r["text"]) and (w.jobs.dir(r["job"]) / job["audio"]).exists()
     assert not w.calls, "costs no question"
@@ -244,6 +245,53 @@ def test_brief_list_names_the_one_with_the_answer(w):
     jobs = {j["id"]: j for j in c.get("/api/jobs?brief=1&device=a").json()}
     assert jobs[b["id"]]["answered_in"] == a["id"] and "answered_in" not in jobs[a["id"]]
     assert not {"timings", "speaker", "session_id"} & set(jobs[a["id"]]), "small: the box reads 40 of them"
+
+
+def test_can_be_read_out_before_all_of_it_is_voiced(w, monkeypatch):
+    """What the model says while it works must not count: after it, minutes can pass until there is an answer."""
+    from fastapi.testclient import TestClient
+    from kiste.api import create_app
+    c = TestClient(create_app(w.server), headers={"Authorization": "Bearer t"})
+    thinks, voices = threading.Event(), threading.Event()
+    wav, ask = w.pipeline.voice.wav, w.owner.brain.ask
+
+    def slowly(text, path):
+        if "Viertens" in text:
+            assert voices.wait(10)
+        return wav(text, path)
+
+    def working(turn):
+        yield Say("Ich sehe in den Notizen nach.")
+        yield Say("Gleich habe ich alles.")
+        assert thinks.wait(10)
+        w.answer = ["Erstens geht das alles heute noch. Zweitens ist genug Zeit da. " + "Drittens ist auch das kein Problem. " * 6
+                    + "Viertens kommt der Rest."]
+        yield from ask(turn)
+    monkeypatch.setattr(w.pipeline.voice, "wav", slowly)
+    monkeypatch.setattr(w.owner.brain, "ask", working)
+    took = []
+    w.pipeline.took = lambda n, seconds: took.append(seconds)
+    a, b = late(w, "Einkauf planen", 40), late(w, "Zwei Rezepte", 20)
+    t = threading.Thread(target=run, args=(w, a, b))
+    began = time.monotonic()
+    t.start()
+
+    def state(i):
+        return c.get(f"/api/jobs/{i}").json()
+
+    def listed(i):
+        return {j["id"]: j for j in c.get("/api/jobs?brief=1&device=a").json()}[i]["readable"]
+    until(lambda: state(a)["parts"] == 2)
+    assert not state(a)["readable"] and not listed(a), "it is still being worked on"
+    thinks.set()
+    until(lambda: state(a)["readable"])
+    heard, now = time.monotonic() - began, state(a)
+    assert listed(a)
+    assert not now["done"] and now["answer"].endswith("Viertens kommt der Rest.") and not state(b)["readable"], "the text is complete"
+    voices.set()
+    t.join(10)
+    assert state(a)["done"] and state(a)["readable"] and state(b)["answered_in"] == a
+    assert took[0] <= heard, "learned is the time until it can be heard"
 
 
 def test_reminder_that_was_misheard():

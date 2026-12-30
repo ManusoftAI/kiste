@@ -2205,7 +2205,14 @@ static void tell_arrived(void)
 
 static char s_job_question[512], s_job_answer[4096];   // of the job asked for last, only the engine task
 
-// GET /api/jobs/<id>: done? Recognised text and answer for the display. FA_DONE = the server has said it,
+// The answer is known and can be read out; the rest of a long one is still being voiced, faster than it is read. Before, the box
+// waited for the last word of it, 70 s with 13 recordings. An older server only says when all is done.
+static bool job_readable(const cJSON *job)
+{
+    return cJSON_IsTrue(cJSON_GetObjectItem(job, "done")) || cJSON_IsTrue(cJSON_GetObjectItem(job, "readable"));
+}
+
+// GET /api/jobs/<id>: is there an answer? Recognised text and answer for the display. FA_DONE = the server has said it,
 // FA_BROKEN = it has an error with this one, FA_FAILED = not reachable
 static fa_result_t fetch_job(const char *id, bool *done, char *transcript, size_t tlen, char *answer, size_t alen)
 {
@@ -2219,7 +2226,7 @@ static fa_result_t fetch_job(const char *id, bool *done, char *transcript, size_
         cJSON *j = cJSON_Parse(buf);
         if (j) {
             res = FA_DONE;
-            *done = cJSON_IsTrue(cJSON_GetObjectItem(j, "done"));
+            *done = job_readable(j);
             const char *t = cJSON_GetStringValue(cJSON_GetObjectItem(j, "transcript"));
             const char *a = cJSON_GetStringValue(cJSON_GetObjectItem(j, "answer"));
             text_copy(transcript, t ? t : "", tlen);
@@ -2454,7 +2461,7 @@ static void check_missed(void)
         strlcpy(created[cnt], cr, 40);
         const char *who = cJSON_GetStringValue(cJSON_GetObjectItem(it, "who"));
         foreign[cnt] = who && (strcmp(who, "kids") == 0 || strcmp(who, "reject") == 0 || strcmp(who, "unclear") == 0);
-        open[cnt] = !cJSON_IsTrue(cJSON_GetObjectItem(it, "done"));
+        open[cnt] = !job_readable(it);
         done[cnt] = !open[cnt] && !cJSON_GetObjectItem(it, "answered_in");
         cnt++;
     }

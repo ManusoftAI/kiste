@@ -92,6 +92,8 @@ treating the question like one of the owner. 409: no model is set up for the kid
 - `status`: `queued` → `transcribing` → `thinking` → `speaking` → `done` or `error`. An error has a sentence for the user in `error`
   and is voiced as well.
 - `ready` is `done` as "yes" or "no", for clients that have trouble with booleans. When it is done there is `audio_url`.
+- `readable`: true when the whole `answer` is known and the first parts can be played, while the rest of it is still being voiced. That is up to two minutes before `done` with a
+  long answer, and the moment to tell somebody who is not waiting in front of the device. Older servers do not send it: then take `done`.
 - `session_id`: the conversation of the language model this belongs to, once it has answered.
 - `answered_in`: only there if the answer is in another job, the one with this id: several were answered together, or the user added something before
   anything was said. This one is `done` with an empty `answer` and no parts, there is nothing to play.

@@ -36,6 +36,7 @@ typedef struct {   // survives a simulated restart (shared memory)
     int parts;                        // parts of the answer to the next recording
     char todo[112];                   // the server wants this done after the answer
     bool say_nothing;                 // the server hears nothing in the next recording
+    int64_t voice_us;                 // so long the server needs to voice each part, 0 = half a second
     int part_s;                       // each of them this many seconds long, 0 = 1
     int64_t sound_at, worst_gap;      // last sound, longest silence between two sounds (us)
     int searches;                     // the engine asked for Wi-Fi to be looked for now

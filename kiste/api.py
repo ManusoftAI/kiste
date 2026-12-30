@@ -23,7 +23,7 @@ from . import phone
 from . import commands, version
 from .commands import DO_FRESH_S
 from .cursors import shown
-from .jobs import is_done, now_iso
+from .jobs import is_done, is_readable, now_iso
 from .server import Server
 
 MAX_UPLOAD = 50 * 1024 * 1024
@@ -46,7 +46,7 @@ def public(job: dict, request: Optional[Request] = None) -> dict:
         "session_id", "timings", "source", "speaker", "who")}
     if job.get("answered_in"):   # sent late together with others: the answer is there, this one has none
         out["answered_in"] = job["answered_in"]
-    out["done"] = is_done(job)
+    out["done"], out["readable"] = is_done(job), is_readable(job)
     # plain string so an iOS Shortcut can compare it without Boolean quirks
     out["ready"] = "yes" if out["done"] else "no"
     out["parts"] = len(job.get("parts") or [])

@@ -109,7 +109,7 @@ class Pipeline:
         # neither wait for it nor get both mixed up. Not with a brain that cannot go on with one session twice.
         can = owner.brain.capabilities
         self.late_queue: Optional["queue.Queue[str]"] = queue.Queue() if can.forks or not can.sessions else None
-        self._apart = threading.local()    # .on: this is that worker
+        self._apart = threading.local()    # .on: this is that worker, .known: when its answer was, only the voice was missing
         self._ears = threading.Lock()      # the speech recognition is used by the worker and by submit()
         self._last = time.monotonic()   # when the last question was finished
 
@@ -224,6 +224,7 @@ class Pipeline:
                 self.jobs.update(job["id"], status="error", error=self.lang.FAILED)
                 continue
             log.info("requeue %s", job["id"])
+            self.jobs.update(job["id"], status="queued")   # it starts over: what has been voiced is not to be announced
             self._put(job["id"], job)
 
     def work(self, source: Optional["queue.Queue[str]"] = None) -> None:
@@ -243,9 +244,10 @@ class Pipeline:
                 if len(ids) == 1 and not self.late(self.jobs.load(job_id)):
                     self.process(job_id)
                 else:
+                    self._apart.known = None
                     self.process_late(ids)
                     if len(ids) > 1 and not any((self.jobs.load(i) or {}).get("status") == "error" for i in ids):
-                        self.took(len(ids), time.monotonic() - started)
+                        self.took(len(ids), (self._apart.known or time.monotonic()) - started)
             except Exception:   # e.g. disk full while saving: the only worker must not die of it
                 log.exception("job %s: processing aborted", job_id)
                 for i in ids:
@@ -471,7 +473,7 @@ class Pipeline:
             self.jobs.update(job_id, status="speaking", answer=answer, timings=timings,
                              **({} if profile.foreign else {"session_id": session}),
                              **({"older": older} if (older := getattr(profile.memory, "older", "")) else {}))
-            t = time.monotonic()
+            t = self._apart.known = time.monotonic()
             done = now.answer.reader
             if not answer.strip():
                 done.say(self.lang.FINISHED)

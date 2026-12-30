@@ -1,6 +1,5 @@
 //! Windows: the clipboard and Ctrl+V, as on the Mac. A "program" is the window that was in front.
-use kiste_core::Cursor;
-use std::sync::Mutex;
+use kiste_core::{Code, Hands, Press, Seen};
 use std::sync::atomic::{AtomicIsize, Ordering::Relaxed};
 use std::thread::sleep;
 use std::time::Duration;
@@ -13,21 +12,24 @@ use windows::Win32::System::DataExchange::{
 use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock};
 use windows::Win32::System::StationsAndDesktops::{CloseDesktop, DESKTOP_ACCESS_FLAGS, DESKTOP_CONTROL_FLAGS, OpenInputDesktop};
 use windows::Win32::System::SystemInformation::GetTickCount;
-use windows::Win32::System::Threading::{OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION};
-use windows::Win32::UI::Accessibility::{CUIAutomation, HWINEVENTHOOK, IUIAutomation, SetWinEventHook};
+use windows::Win32::System::Threading::{OpenProcess, OpenProcessToken, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW};
+use windows::Win32::UI::Accessibility::{CUIAutomation, HWINEVENTHOOK, IUIAutomation, IUIAutomationElement, IUIAutomationTextPattern, SetWinEventHook, UIA_TextPatternId};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, GetLastInputInfo, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP, LASTINPUTINFO, SendInput, VIRTUAL_KEY,
-    VK_CONTROL, VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_RCONTROL, VK_RETURN, VK_RMENU, VK_RSHIFT, VK_RWIN, VK_V,
+    GetAsyncKeyState, GetLastInputInfo, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, LASTINPUTINFO, SendInput, VIRTUAL_KEY,
+    VK_BACK, VK_CONTROL, VK_DELETE, VK_DOWN, VK_END, VK_ESCAPE, VK_HOME, VK_INSERT, VK_LCONTROL, VK_LEFT, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_MENU, VK_RCONTROL, VK_RETURN,
+    VK_RIGHT, VK_RMENU, VK_RSHIFT, VK_RWIN, VK_SHIFT, VK_SPACE, VK_TAB, VK_UP,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DestroyWindow, EVENT_SYSTEM_FOREGROUND, GetClassNameW, GetForegroundWindow, GetWindowThreadProcessId, HWND_MESSAGE, IsWindow,
+    CreateWindowExW, DestroyWindow, EVENT_SYSTEM_FOREGROUND, GetClassNameW, GetForegroundWindow, GetWindowTextW, GetWindowThreadProcessId, HWND_MESSAGE, IsWindow,
     SetForegroundWindow, WINDOW_EX_STYLE, WINDOW_STYLE, WINEVENT_OUTOFCONTEXT,
 };
-use windows::core::w;
+use windows::core::{PWSTR, w};
 
 /// The program fetches the text some time after the keys. Too early, and it would get what was there before.
 const FETCHED: Duration = Duration::from_millis(500);
 const STEP: Duration = Duration::from_millis(20);
+/// So long a program has to copy what is marked.
+const COPIED: Duration = Duration::from_millis(350);
 const TEXT: u32 = 13; // CF_UNICODETEXT
 
 /// The window the user was in before this program.
@@ -116,19 +118,36 @@ fn locked() -> bool {
     }
 }
 
-/// The cursor is in a field for a password.
-fn secret() -> bool {
+/// What the system knows about the field with the cursor. None: some programs say nothing about their fields.
+fn field<T>(ask: impl Fn(IUIAutomationElement) -> windows::core::Result<T>) -> Option<T> {
     unsafe {
         let started = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
-        let field = || -> windows::core::Result<bool> {
+        let look = || -> windows::core::Result<T> {
             let automation: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)?;
-            Ok(automation.GetFocusedElement()?.CurrentIsPassword()?.as_bool())
+            ask(automation.GetFocusedElement()?)
         };
-        let secret = field().unwrap_or(false); // some programs say nothing about their fields
+        let answer = look().ok();
         if started {
             CoUninitialize();
         }
-        secret
+        answer
+    }
+}
+
+/// The cursor is in a field for a password.
+fn secret() -> bool {
+    field(|f| Ok(unsafe { f.CurrentIsPassword() }?.as_bool())).unwrap_or(false)
+}
+
+/// "slack.exe"
+fn file_of(process: u32) -> Option<String> {
+    unsafe {
+        let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, process).ok()?;
+        let (mut path, mut n) = ([0; 1024], 1024);
+        let read = QueryFullProcessImageNameW(handle, PROCESS_NAME_WIN32, PWSTR(path.as_mut_ptr()), &mut n);
+        let _ = CloseHandle(handle);
+        read.ok()?;
+        String::from_utf16_lossy(&path[..n as usize]).rsplit('\\').next().map(str::to_string)
     }
 }
 
@@ -155,19 +174,18 @@ fn takes_keys(id: isize) -> bool {
 
 /// Seconds since somebody has touched keyboard or mouse. None: nothing can be written now.
 pub fn untouched() -> Option<u64> {
-    let mut last = LASTINPUTINFO { cbSize: size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
-    if locked() || secret() || !unsafe { GetLastInputInfo(&mut last) }.as_bool() {
-        return None;
-    }
-    Some(u64::from(unsafe { GetTickCount() }.wrapping_sub(last.dwTime)) / 1000)
+    if locked() || secret() { None } else { idle().map(|s| s as u64) }
 }
 
-/// Two texts at once would get each other's clipboard.
-static WRITING: Mutex<()> = Mutex::new(());
+fn idle() -> Option<f64> {
+    let mut last = LASTINPUTINFO { cbSize: size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
+    let known = unsafe { GetLastInputInfo(&mut last) }.as_bool();
+    known.then(|| f64::from(unsafe { GetTickCount() }.wrapping_sub(last.dwTime)) / 1000.0)
+}
 
 pub struct Paste;
 
-impl Cursor for Paste {
+impl Hands for Paste {
     fn here(&self) -> Result<i64, &'static str> {
         Ok(target() as i64)
     }
@@ -176,17 +194,68 @@ impl Cursor for Paste {
         put(&[plain(text)])
     }
 
-    fn write(&self, text: &str, enter: bool, program: Option<i64>) -> bool {
-        let _one = WRITING.lock().unwrap_or_else(|e| e.into_inner());
-        let there = program.is_some_and(|id| id != 0 && !ours(id as isize) && bring(id as isize) && takes_keys(id as isize));
-        if there && !locked() && !secret() && insert(text, enter) {
-            if enter && program == Some(in_front() as i64) {
-                press_enter();
+    fn seen(&self, program: i64) -> Option<Seen> {
+        let mut title = [0; 512];
+        let n = unsafe { GetWindowTextW(window(program as isize), &mut title) }.max(0) as usize;
+        Some(Seen { name: file_of(process(program as isize)).unwrap_or_default(), title: String::from_utf16_lossy(&title[..n]) })
+    }
+
+    fn ready(&self, program: i64) -> bool {
+        let id = program as isize;
+        id != 0 && !ours(id) && bring(id) && takes_keys(id) && !locked() && !secret()
+    }
+
+    fn paste(&self, text: &str, keys: Press) -> bool {
+        insert(text, keys)
+    }
+
+    fn typed(&self, text: &str) -> bool {
+        let one = |unit: u16, up: KEYBD_EVENT_FLAGS| {
+            let (code, scan, flags) = if unit == 10 { (VK_RETURN, 0, up) } else { (VIRTUAL_KEY(0), unit, KEYEVENTF_UNICODE | up) };
+            INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: code, wScan: scan, dwFlags: flags, time: 0, dwExtraInfo: 0 } } }
+        };
+        press(&let_go(&HELD));
+        text.encode_utf16().collect::<Vec<_>>().chunks(16).all(|part| {
+            sleep(Duration::from_millis(5));
+            press(&part.iter().flat_map(|unit| [one(*unit, KEYBD_EVENT_FLAGS(0)), one(*unit, KEYEVENTF_KEYUP)]).collect::<Vec<_>>())
+        })
+    }
+
+    fn press(&self, keys: Press, times: usize) -> bool {
+        press_keys(keys, times)
+    }
+
+    fn marked(&self) -> Option<String> {
+        field(|f| unsafe {
+            let parts = f.GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId)?.GetSelection()?;
+            let mut text = String::new();
+            for i in 0..parts.Length()? {
+                text += &parts.GetElement(i)?.GetText(-1)?.to_string();
             }
-            return true;
+            Ok(text)
+        })
+    }
+
+    fn copied(&self, keys: Press) -> Option<String> {
+        let before = Board::open()?.content();
+        let count = unsafe { GetClipboardSequenceNumber() };
+        if !press_keys(keys, 1) {
+            return None;
         }
-        self.copy(text);
-        false
+        for _ in 0..COPIED.as_millis() / STEP.as_millis() {
+            sleep(STEP);
+            if unsafe { GetClipboardSequenceNumber() } != count {
+                sleep(STEP * 2); // some empty it first
+                let text = Board::open().map(|board| board.content()).and_then(|all| all.into_iter().find(|(format, _)| *format == TEXT)).map(|(_, bytes)| as_text(&bytes));
+                give_back(before);
+                return Some(text.unwrap_or_default());
+            }
+        }
+        Some(String::new())
+    }
+
+    fn untouched(&self) -> Option<f64> {
+        idle()
     }
 }
 
@@ -196,6 +265,11 @@ fn plain(text: &str) -> Content {
     // Windows ends lines with two characters, and older programs show nothing else as a new line
     let text = text.replace("\r\n", "\n").replace('\n', "\r\n");
     (TEXT, text.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect())
+}
+
+fn as_text(bytes: &[u8]) -> String {
+    let units: Vec<u16> = bytes.chunks_exact(2).map(|b| u16::from_le_bytes([b[0], b[1]])).take_while(|unit| *unit != 0).collect();
+    String::from_utf16_lossy(&units).replace("\r\n", "\n")
 }
 
 /// It is only passing through: not for the history of the clipboard, nor for the other devices of the user, nor for programs that remember it.
@@ -298,10 +372,17 @@ fn put(all: &[Content]) -> bool {
     Board::open().is_some_and(|board| board.fill(all))
 }
 
-fn insert(text: &str, last: bool) -> bool {
-    let space = if last || text.ends_with('\n') { "" } else { " " }; // or the next dictation would stick to this one
-    let ours = [&[plain(&format!("{text}{space}"))], &passing_through()[..]].concat();
-    let Some(mut before) = Board::open().and_then(|board| {
+fn give_back(mut before: Vec<Content>) {
+    if !before.is_empty() {
+        let known: Vec<u32> = before.iter().map(|(format, _)| *format).collect();
+        before.extend(passing_through().into_iter().filter(|(format, _)| !known.contains(format))); // the history has it already
+    }
+    put(&before);
+}
+
+fn insert(text: &str, keys: Press) -> bool {
+    let ours = [&[plain(text)], &passing_through()[..]].concat();
+    let Some(before) = Board::open().and_then(|board| {
         let before = board.content();
         board.fill(&ours).then_some(before)
     }) else {
@@ -309,22 +390,21 @@ fn insert(text: &str, last: bool) -> bool {
     };
     let mark = unsafe { GetClipboardSequenceNumber() };
     sleep(Duration::from_millis(50));
-    if !press_paste() {
-        return false;
+    let fine = press_keys(keys, 1);
+    if fine {
+        sleep(FETCHED);
     }
-    sleep(FETCHED);
     if unsafe { GetClipboardSequenceNumber() } == mark {
-        if !before.is_empty() {
-            let known: Vec<u32> = before.iter().map(|(format, _)| *format).collect();
-            before.extend(passing_through().into_iter().filter(|(format, _)| !known.contains(format))); // the history has it already
-        }
-        put(&before);
+        give_back(before);
     }
-    true
+    fine
 }
 
 fn key(key: VIRTUAL_KEY, up: bool) -> INPUT {
-    let flags = if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) };
+    let mut flags = if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) };
+    if matches!(key, VK_LEFT | VK_RIGHT | VK_UP | VK_DOWN | VK_HOME | VK_END | VK_INSERT | VK_DELETE | VK_LWIN | VK_RWIN | VK_RCONTROL | VK_RMENU) {
+        flags |= KEYEVENTF_EXTENDEDKEY; // otherwise these are the ones on the number pad, and Shift means something else there
+    }
     INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: key, wScan: 0, dwFlags: flags, time: 0, dwExtraInfo: 0 } } }
 }
 
@@ -341,19 +421,49 @@ fn let_go(keys: &[VIRTUAL_KEY]) -> Vec<INPUT> {
     keys.iter().filter(|k| unsafe { GetAsyncKeyState(k.0.into()) } < 0).map(|k| key(*k, true)).collect()
 }
 
-fn press_enter() -> bool {
-    let mut keys = let_go(&[VK_LCONTROL, VK_RCONTROL, VK_LSHIFT, VK_RSHIFT, VK_LMENU, VK_RMENU, VK_LWIN, VK_RWIN]);
-    keys.extend(tap(VK_RETURN));
-    press(&keys)
+const HELD: [VIRTUAL_KEY; 8] = [VK_LCONTROL, VK_RCONTROL, VK_LSHIFT, VK_RSHIFT, VK_LMENU, VK_RMENU, VK_LWIN, VK_RWIN];
+
+fn code(key: Code) -> Option<VIRTUAL_KEY> {
+    Some(match key {
+        Code::Char(c) if c.is_ascii_alphanumeric() => VIRTUAL_KEY(c.to_ascii_uppercase() as u16),
+        Code::Char(_) => return None,
+        Code::Enter => VK_RETURN,
+        Code::Backspace => VK_BACK,
+        Code::Delete => VK_DELETE,
+        Code::Insert => VK_INSERT,
+        Code::Escape => VK_ESCAPE,
+        Code::Tab => VK_TAB,
+        Code::Space => VK_SPACE,
+        Code::Left => VK_LEFT,
+        Code::Right => VK_RIGHT,
+        Code::Up => VK_UP,
+        Code::Down => VK_DOWN,
+        Code::Home => VK_HOME,
+        Code::End => VK_END,
+    })
 }
 
-fn press_paste() -> bool {
-    // The user may still hold the keys for the dictation. Ctrl goes down first: a lone Alt would open the menu of the program
-    let mut keys = vec![key(VK_CONTROL, false)];
-    keys.extend(let_go(&[VK_LMENU, VK_RMENU, VK_LSHIFT, VK_RSHIFT, VK_LWIN, VK_RWIN]));
-    keys.extend(tap(VK_V));
-    keys.push(key(VK_CONTROL, true));
-    press(&keys)
+fn press_keys(keys: Press, times: usize) -> bool {
+    let Some(main) = code(keys.key) else { return false };
+    let with: Vec<VIRTUAL_KEY> = [(keys.ctrl, VK_CONTROL), (keys.shift, VK_SHIFT), (keys.alt, VK_MENU), (keys.cmd, VK_LWIN)].into_iter().filter(|(on, _)| *on).map(|(_, key)| key).collect();
+    // The user may still hold the keys for the dictation. Ours go down first: a lone Alt would open the menu of the program
+    let mut all: Vec<INPUT> = with.iter().map(|k| key(*k, false)).collect();
+    let ours: &[VIRTUAL_KEY] = if keys.ctrl { &[VK_LCONTROL] } else { &[] };
+    all.extend(let_go(&HELD.into_iter().filter(|k| !ours.contains(k)).collect::<Vec<_>>()));
+    if keys.shift {
+        all.push(key(VK_SHIFT, false)); // letting go of the one the user holds has also let go of ours
+    }
+    all.extend((0..times).flat_map(|_| tap(main)));
+    all.extend(with.iter().rev().map(|k| key(*k, true)));
+    let fine = all.chunks(200).all(|some| {
+        let fine = press(some);
+        sleep(Duration::from_millis(5));
+        fine
+    });
+    if times > 1 {
+        sleep(STEP * 5); // until the program has followed
+    }
+    fine
 }
 
 #[cfg(test)]

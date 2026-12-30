@@ -79,6 +79,28 @@ As on the box: "Connect me to the Mac", "Start a meeting", "Show my meetings", "
 each has three buttons: copy it, insert it where the cursor is, delete it. While it is switched to **Dictate**, the big button dictates, too. The text goes where the cursor is:
 into the program you were in before the click. And into the list in any case: the text you just dictated stands below the big button, a click on it leads there. The key to talk still asks a question.
 
+#### Changing what stands there
+
+Dictate as always, with the key or the button of the box. There is no other key for it:
+
+- **Mark something and say what should become of it:** "shorter", "write that more casually", "in English", "replace it with …", "put that in quotes", or simply the new words. The result takes
+  the place of what is marked.
+- **Mark nothing, and it is about your last dictation:** "not Tuesday, Wednesday", "add at the end that I am bringing cake", "delete the last sentence", "delete that". Whether you go on
+  writing or mean the text before is decided by the model; in doubt it is new text.
+- **"Undo that"** brings back what was there before, as does **Undo** in the window below the button.
+- Nothing is replaced unseen: if the text is not there any more exactly as it was written, everything stays and the new version is in the clipboard. In a terminal the last dictation can
+  only be changed as long as nobody has touched keyboard or mouse since, so with the box.
+
+Signs and smileys can be said, too: "in single quotes 2.5", "in brackets see below", "grinning smiley".
+
+For this, what is marked goes to the model that corrects your dictations, and so does the last dictation of the past 15 minutes in the same program. `change = false` under `[dictation]` switches it off.
+
+#### Programs that need something special
+
+Dictating works in every program that can paste. If one needs other keys, another style or is a terminal, a small text file at the server says so, without any code: a
+[target](../docs/targets.md). There are some for terminals, code editors, e-mail and Slack. Your coding agent writes more of them: *"Read docs/targets.md and make dictating work in nano."* Settings, *About*, shows the program,
+the title of the window and the target of your last dictation; the title never leaves the computer.
+
 #### On another computer
 
 If the app runs on a second computer with the same server, and **Insert from elsewhere** is on there, **Dictate** gets a small arrow: a second click on it opens the choice of where your text goes,

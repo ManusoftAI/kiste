@@ -1,7 +1,7 @@
 //! From the key to the answer. One thread owns the state; every question has a thread of its own that sends it and fetches the
 //! parts of its answer. Talking into an answer cuts it short, talking while the model still thinks adds something: then both
 //! answers are played in their order. A dictation is no question: its text goes into the program the user is in.
-use crate::cursor::Cursor;
+use crate::scribe::{Outcome, Scribe};
 use crate::key::{Act, Key};
 use crate::server::{Ask, Client, Dictated, Failure, Question};
 use crate::sound::{Clip, Sound, Tone};
@@ -38,6 +38,8 @@ pub enum Command {
     /// The same for the key that dictates.
     DictateDown,
     DictateUp,
+    /// The last dictation is taken back, or what it has changed.
+    Undo,
     /// Dictated text is inserted as it was heard, without correction.
     Literal(bool),
     /// The answer has been read: back to the start.
@@ -106,12 +108,15 @@ pub struct View {
     pub read: f32,
     /// "microphone", "silent", "speaker", "unreachable", "token", "refused", "setup", "access" (may not write into other programs), "system" (cannot),
     /// "old" (this server cannot take dictation), "copied" (the text is in the clipboard and in `answer`),
+    /// "unchanged" (a text should have changed, but it does not stand there any more),
     /// "absent" (the computer in `detail` did not take it, it is with the dictations)
     pub error: String,
     /// What the server says about it.
     pub detail: String,
     /// There is a question that did not get to the server.
     pub unsent: bool,
+    /// What the last dictation has done to a text that stood there, and can be taken back: "change", "delete", "undo".
+    pub changed: String,
 }
 
 pub struct Engine {
@@ -180,12 +185,15 @@ enum ToWrite {
     Wav(Vec<u8>),
     /// The server has already done its part.
     Text(Dictated),
+    /// What was done last is taken back.
+    Undo,
 }
 
 struct Written {
     text: String,
     to: String,
-    inserted: bool,
+    outcome: Outcome,
+    change: String,
 }
 
 /// Tells the thread of a question to stop, at the latest when nobody has the question any more.
@@ -205,15 +213,15 @@ impl Drop for Wanted {
 }
 
 impl Engine {
-    pub fn start(sound: Box<dyn Sound>, cursor: Arc<dyn Cursor>, client: Option<Client>, show: impl Fn(&View) + Send + 'static) -> Engine {
+    pub fn start(sound: Box<dyn Sound>, scribe: Arc<Scribe>, client: Option<Client>, show: impl Fn(&View) + Send + 'static) -> Engine {
         let (tx, rx) = channel();
         let (pages, to_write) = channel();
-        let (written, writes) = (tx.clone(), cursor.clone());
+        let (written, writes) = (tx.clone(), scribe.clone());
         thread::spawn(move || write(to_write, writes, written));
         let desk = Desk {
             tx: tx.clone(),
             sound,
-            cursor,
+            scribe,
             client,
             show: Box::new(show),
             began: Instant::now(),
@@ -259,7 +267,7 @@ impl Drop for Engine {
 struct Desk {
     tx: Sender<Input>,
     sound: Box<dyn Sound>,
-    cursor: Arc<dyn Cursor>,
+    scribe: Arc<Scribe>,
     client: Option<Client>,
     show: Box<dyn Fn(&View) + Send>,
     began: Instant,
@@ -325,6 +333,7 @@ impl Desk {
             Command::Up => self.up(false),
             Command::DictateDown => self.down(true),
             Command::DictateUp => self.up(true),
+            Command::Undo => self.undo(),
             Command::Dictates(on) => self.dictates = on,
             Command::DictateTo(name) => self.chosen = Some((name, SystemTime::now())).filter(|(name, _)| !name.is_empty()),
             Command::Kids(on) => self.kids = on,
@@ -353,6 +362,7 @@ impl Desk {
                 if self.recording.is_none() && self.talks.is_empty() && self.writing.is_empty() {
                     self.view.question.clear();
                     self.view.answer.clear();
+                    self.view.changed.clear();
                     self.clear_error();
                 }
             }
@@ -388,6 +398,7 @@ impl Desk {
                 self.view.paused = false;
                 self.view.question.clear();
                 self.view.answer.clear();
+                self.view.changed.clear();
                 self.clear_error();
                 self.view.about = about.unwrap_or_default();
                 if !self.view.about.is_empty() {
@@ -501,7 +512,7 @@ impl Desk {
         if self.dictating
             && self.to.is_empty()
             && !self.dictates // then there is a list where it can be read
-            && let Err(what) = self.cursor.here()
+            && let Err(what) = self.scribe.hands().here()
         {
             return self.no_recording(what); // better now than after a long text
         }
@@ -541,7 +552,7 @@ impl Desk {
         if self.dictating {
             self.go_on(cut);
             let to = self.to.clone();
-            let program = if to.is_empty() { self.cursor.here().ok() } else { None };
+            let program = if to.is_empty() { self.scribe.hands().here().ok() } else { None };
             self.dictate(ToWrite::Wav(wav), program, to);
         } else {
             self.ask(Question::Wav(wav), String::new(), cut);
@@ -557,10 +568,16 @@ impl Desk {
         }
         self.count += 1;
         self.view.question.clear();
+        self.view.changed.clear();
         self.view.answer.clear(); // or it would look like the text of this one
         let wanted = Wanted::default();
         let _ = self.pages.send(Page { number: self.count, client, what, literal: self.literal, program, to, dead: wanted.0.clone() });
         self.writing.push_back((self.count, wanted));
+    }
+
+    fn undo(&mut self) {
+        let program = self.scribe.hands().front();
+        self.dictate(ToWrite::Undo, program, String::new());
     }
 
     fn written(&mut self, number: u64, result: Result<Written, (Failure, Vec<u8>)>) {
@@ -570,21 +587,30 @@ impl Desk {
             return; // stopped
         }
         match result {
-            Ok(w) if w.text.is_empty() => self.sound.tone(Tone::Dull),
+            Ok(w) if w.text.is_empty() && w.change.is_empty() => self.sound.tone(Tone::Dull),
             Ok(w) => {
+                let inserted = w.outcome == Outcome::Written;
                 self.view.question.clear();
-                self.view.answer = vec![w.text];
+                self.view.answer = Some(w.text).filter(|t| !t.is_empty()).into_iter().collect();
+                if !w.change.is_empty() && w.to.is_empty() {
+                    self.view.changed = if inserted { w.change } else { String::new() };
+                    if !inserted {
+                        self.sound.tone(Tone::Dull);
+                        self.error(if w.outcome == Outcome::Copied { "copied" } else { "unchanged" }, "");
+                    }
+                    return;
+                }
                 if !w.to.is_empty() {
-                    if !w.inserted {
+                    if !inserted {
                         self.sound.tone(Tone::Dull);
                         self.error("absent", &w.to);
                     }
                     return;
                 }
-                if !w.inserted && !self.dictates {
+                if !inserted && !self.dictates {
                     self.sound.tone(Tone::Dull);
                 }
-                if !w.inserted && (!self.dictates || self.cursor.front().is_some()) {
+                if !inserted && (!self.dictates || self.scribe.hands().front().is_some()) {
                     self.error("copied", "");
                 }
             }
@@ -614,7 +640,7 @@ impl Desk {
         self.clear_error();
         let id = uuid::Uuid::new_v4().to_string();
         let about = Some(self.view.about.clone()).filter(|a| !a.is_empty());
-        let program = if matches!(question, Question::Wav(_)) { self.cursor.front() } else { None };
+        let program = if matches!(question, Question::Wav(_)) { self.scribe.hands().front() } else { None };
         let to = if matches!(question, Question::Wav(_)) { self.to.clone() } else { String::new() };
         let inserts = if (program.is_none() && to.is_empty()) || self.kids { "" } else if self.literal { "literal" } else { "1" };
         let ask = Ask { id: id.clone(), question, inserts, to, kids: self.kids, new: std::mem::take(&mut self.view.new), about, cut: cut.as_ref().filter(|c| !c.again).map(|c| (c.id.clone(), c.heard)), does: self.acts.as_ref().filter(|_| !self.kids).map_or("", |a| a.0), servers: self.servers.clone() };
@@ -747,8 +773,8 @@ impl Desk {
             Some(talk) if !talk.sent && talk.given == 0 => State::Sending,
             Some(_) => State::Thinking,
             None if !self.writing.is_empty() => State::Writing,
-            None if !v.error.is_empty() && !matches!(v.error.as_str(), "copied" | "absent") => State::Error,
-            None if !v.answer.is_empty() => State::Done,
+            None if !v.error.is_empty() && !matches!(v.error.as_str(), "copied" | "absent" | "unchanged") => State::Error,
+            None if !v.answer.is_empty() || !v.changed.is_empty() => State::Done,
             None => State::Ready,
         };
         if self.shown.as_ref() != Some(v) {
@@ -760,21 +786,38 @@ impl Desk {
 
 // ---------------------------------------------------------------------- dictations, one after the other
 
-fn write(pages: Receiver<Page>, cursor: Arc<dyn Cursor>, tx: Sender<Input>) {
+fn write(pages: Receiver<Page>, scribe: Arc<Scribe>, tx: Sender<Input>) {
     for page in pages {
+        // What is marked is read now, and only if there is something to be done with it
+        let read = matches!(page.what, ToWrite::Wav(_)) && !page.literal;
+        let place = page.program.filter(|_| page.to.is_empty() && !matches!(page.what, ToWrite::Undo)).and_then(|p| scribe.look(&page.client, p, read));
         let result = match page.what {
+            ToWrite::Undo => {
+                let written = Written { outcome: scribe.undo(), text: String::new(), to: String::new(), change: "undo".into() };
+                if tx.send(Input::Written(page.number, Ok(written))).is_err() {
+                    return;
+                }
+                continue;
+            }
             ToWrite::Text(said) => Ok(said),
             ToWrite::Wav(wav) => {
                 let id = uuid::Uuid::new_v4().to_string();
-                retry(&page.client, &page.dead, DICTATE_TRIES, || page.client.dictate(&wav, page.literal, &id, &page.to)).map_err(|e| (e, wav))
+                let known = place.as_ref().filter(|_| read).and_then(|p| page.client.place(&p.said).ok()).unwrap_or_default();
+                retry(&page.client, &page.dead, DICTATE_TRIES, || page.client.dictate(&wav, page.literal, &id, &page.to, &known)).map_err(|e| (e, wav))
             }
         };
         if page.dead.load(Relaxed) {
             continue;
         }
-        let result = result.map(|Dictated { text, enter, inserted }| {
-            let fine = if page.to.is_empty() { !text.is_empty() && cursor.write(&text, enter, page.program) } else { !inserted.is_empty() };
-            Written { inserted: fine, text, to: page.to }
+        let result = result.map(|said| {
+            let outcome = if page.to.is_empty() {
+                scribe.write(&said, page.program, place.as_ref())
+            } else if said.inserted.is_empty() {
+                Outcome::Unchanged
+            } else {
+                Outcome::Written
+            };
+            Written { outcome, text: said.text, to: page.to, change: said.change }
         });
         if tx.send(Input::Written(page.number, result)).is_err() {
             return;
@@ -855,7 +898,7 @@ impl Work {
                 after = next.part.max(after + 1);
             }
             if let Some(text) = next.dictated.filter(|t| !t.is_empty()) {
-                self.tell(News::Dictated(Dictated { text, enter: next.enter, inserted: String::new() }));
+                self.tell(News::Dictated(Dictated { text, enter: next.enter, ..Dictated::default() }));
                 return Ok((false, None));
             }
             if next.more != "yes" {

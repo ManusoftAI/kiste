@@ -87,6 +87,9 @@ svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 #list.last { left: 48px; width: 384px; height: 78px; border-radius: 24px; padding: 0 44px 0 20px; text-align: left; }
 #list.last span { font-size: 18px; line-height: 24px; max-height: 48px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 #list.last svg { display: block; position: absolute; right: 14px; top: 31px; width: 20px; height: 16px; transform: rotate(-90deg); color: var(--dim); }
+.changed #list.last { height: 46px; }
+.changed #list.last span { -webkit-line-clamp: 1; max-height: 24px; }
+.changed #list.last svg { top: 15px; }
 #list.news { height: 62px; border-radius: 24px; }
 #list b { display: block; font-size: 16px; line-height: 20px; font-weight: 500; color: var(--warn); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Nothing to say below them: the same distance to the switch and to the symbols */
@@ -126,6 +129,7 @@ svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 #middle i:nth-child(2) { background: var(--p1); animation-delay: .2s; }
 #middle i:nth-child(3) { background: var(--p2); animation-delay: .4s; }
 #middle.over svg { width: 200px; height: 56px; padding: 15px 0; border-radius: 28px; background: var(--g, var(--g-ask)); color: var(--ink); }
+#undo { left: 110px; top: 356px; width: 260px; height: 40px; border-radius: 20px; background: none; color: var(--accent, var(--fg)); font-size: 18px; }
 #again { left: 140px; top: 398px; width: 200px; height: 44px; border-radius: 22px; background: var(--card); }
 
 /* Settings.cpp, SettingsUI.hpp and server_view.c. The box has a key to go back, here it is at the top */
@@ -177,6 +181,7 @@ svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 .big { font-size: 40px; line-height: 110px; text-align: center; background: var(--card); border-radius: 22px; }
 .big.wait { font-size: 22px; color: var(--accent); }
 /* As meeting_list_view.c, meeting_page_view.c */
+.seen { white-space: pre-line; overflow-wrap: anywhere; user-select: text; }
 .item .long { align-self: flex-start; margin-top: 14px; font-size: 16px; color: var(--dim); }
 .item:has(.long) .detail { font-size: 16px; }
 .item .detail span { color: var(--dim); }
@@ -226,7 +231,7 @@ svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 #side { font-size: 16px; color: var(--dim); padding-right: 24px; }
 #page .good { color: var(--ok); } #page .bad { color: var(--bad); }
 /* What a design has besides its colours, `shape` in designs.js */
-.tile, .item, .do, .text, .big, #page input, #page .talk, #page .places button, #list, #modes, #bar, #again { box-shadow: inset 0 0 0 var(--border) var(--line); }
+.tile, .item, .do, .text, .big, #page input, #page .talk, #page .places button, #list, #modes, #bar, #again, #undo { box-shadow: inset 0 0 0 var(--border) var(--line); }
 .spot { width: 48px; height: 48px; border-radius: 14px; box-shadow: 0 0 0 1px var(--off); display: grid; place-items: center; flex: none; }
 .spot i { width: 26px; height: 26px; border-radius: 50%; }
 [data-shape~=square] :is(button, span, i, input, .text, .tile, .big, #modes, #kinds, #bar, #loud) { border-radius: 0 !important; }

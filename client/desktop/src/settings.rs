@@ -23,6 +23,8 @@ pub struct Settings {
     #[serde(skip_serializing)]
     link: Option<Link>,
     pub on_top: bool,
+    /// Minimising hides the window like closing it does, only the symbol in the menu bar or next to the clock stays.
+    pub to_tray: bool,
     pub devices: Devices,
     pub shortcut: String,
     /// The key that dictates.
@@ -51,6 +53,7 @@ impl Default for Settings {
             active: 0,
             link: None,
             on_top: false,
+            to_tray: false,
             devices: Devices::default(),
             shortcut: TALK.into(),
             dictate: DICTATE.into(),

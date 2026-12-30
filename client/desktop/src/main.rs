@@ -5,7 +5,7 @@ mod paste;
 mod settings;
 mod terminal;
 
-use kiste_core::{Client, Command, Computer, Cursor, Devices, Engine, Failure, Link, Listing, MeetingView, Meetings, Table, View};
+use kiste_core::{Client, Command, Computer, Devices, Dictated, Engine, Hands, Outcome, Scribe, Failure, Link, Listing, MeetingView, Meetings, Table, View};
 use paste::Paste;
 use serde::Serialize;
 use settings::{Server, Settings};
@@ -19,6 +19,7 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 struct App {
     engine: Engine,
+    scribe: Arc<Scribe>,
     settings: Mutex<Settings>,
     devices: Arc<Mutex<Devices>>,
     view: Arc<Mutex<View>>,
@@ -42,6 +43,9 @@ struct Page {
     kind: &'static str,
     autostart: bool,
     on_top: bool,
+    to_tray: bool,
+    /// Program, window and target of the last dictation, for whoever writes one, see docs/targets.md. Only shown here.
+    seen: Option<(String, String, String)>,
     microphones: Vec<(String, String)>,
     speakers: Vec<(String, String)>,
     devices: Devices,
@@ -56,6 +60,7 @@ fn act(what: &str, app: State<App>) {
         "dictate_down" => Command::DictateDown,
         "dictate_up" => Command::DictateUp,
         "stop" => Command::Stop,
+        "undo" => Command::Undo,
         "home" => Command::Home,
         "gong" => Command::Gong,
         "pause" => Command::Pause,
@@ -170,14 +175,11 @@ fn typing(on: bool, window: WebviewWindow) {
 
 /// Where the cursor stands, as if it had just been dictated. False: it is only in the clipboard.
 #[tauri::command(async)]
-fn insert(text: &str) -> bool {
-    match Paste.here() {
-        Ok(program) => Paste.write(text, false, Some(program)),
-        Err(_) => {
-            Paste.copy(text);
-            false
-        }
-    }
+fn insert(text: &str, app: State<App>) -> bool {
+    let program = Paste.here().ok();
+    let client = client_at(lock(&app.settings).active, &app);
+    let place = program.zip(client).and_then(|(program, client)| app.scribe.look(&client, program, false));
+    app.scribe.write(&Dictated { text: text.into(), ..Dictated::default() }, program, place.as_ref()) == Outcome::Written
 }
 
 #[tauri::command]
@@ -227,6 +229,8 @@ fn page(handle: AppHandle, app: State<App>) -> Page {
         kind: settings::KIND,
         autostart: handle.autolaunch().is_enabled().unwrap_or(false),
         on_top: settings.on_top,
+        to_tray: settings.to_tray,
+        seen: app.scribe.seen().map(|(seen, target)| (seen.name, seen.title, target)),
         microphones,
         speakers,
         devices: settings.devices.clone(),
@@ -373,8 +377,20 @@ fn connect_later(handle: AppHandle) {
 
 /// The two buttons of the frame, which the window draws itself where the system cannot put its own over it.
 #[tauri::command]
-fn frame(what: &str, window: tauri::WebviewWindow) -> tauri::Result<()> {
-    if what == "close" { window.close() } else { window.minimize() }
+fn frame(what: &str, window: tauri::WebviewWindow, app: State<App>) -> tauri::Result<()> {
+    if what == "close" || lock(&app.settings).to_tray { window.close() } else { window.minimize() }
+}
+
+/// Minimised by the system, with its button, its keys or a click on the taskbar.
+fn minimised(window: &tauri::Window) {
+    let to_tray = window.try_state::<App>().is_some_and(|app| lock(&app.settings).to_tray);
+    if to_tray && window.is_minimized().unwrap_or(false) {
+        // Hidden first: otherwise it would come back for a moment. And not minimised any more, or it would stay in the dock
+        let _ = window.hide();
+        let _ = window.unminimize();
+        let _ = window.hide();
+        let _ = window.emit("hidden", ());
+    }
 }
 
 /// The mouse has taken hold of the window, or moves it. Not async: this has to be the main thread.
@@ -422,6 +438,13 @@ fn on_top(on: bool, window: WebviewWindow, app: State<App>) -> tauri::Result<()>
     settings.on_top = on;
     settings.save();
     Ok(())
+}
+
+#[tauri::command]
+fn to_tray(on: bool, app: State<App>) {
+    let mut settings = lock(&app.settings);
+    settings.to_tray = on;
+    settings.save();
 }
 
 #[tauri::command]
@@ -530,12 +553,13 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let devices = Arc::new(Mutex::new(settings.devices.clone()));
     let view: Arc<Mutex<View>> = Arc::default();
     let (seen, window) = (view.clone(), handle.clone());
-    let engine = Engine::start(Box::new(Computer::new(devices.clone())), Arc::new(Paste), settings.server().map(|s| settings.client(&s.link)), move |v| {
+    let scribe = Scribe::new(Arc::new(Paste));
+    let engine = Engine::start(Box::new(Computer::new(devices.clone())), scribe.clone(), settings.server().map(|s| settings.client(&s.link)), move |v| {
         let before = std::mem::replace(&mut *lock(&seen), v.clone()).error;
         let _ = window.emit("view", v);
         // Whoever dictates looks at another program and would not learn what has become of the text
         if before != v.error
-            && matches!(v.error.as_str(), "copied" | "absent" | "access" | "old")
+            && matches!(v.error.as_str(), "copied" | "unchanged" | "absent" | "access" | "old")
             && let Some(window) = window.get_webview_window("main")
         {
             let _ = window.show();
@@ -564,10 +588,11 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         window.set_zoom(0.5)?; // the 480 x 480 of the box on half as many points: its real size, and on a good screen no pixel is lost
         window.set_always_on_top(settings.on_top)?;
     }
-    app.manage(App { engine, settings: Mutex::new(settings), devices: devices.clone(), view });
+    let writer = scribe.clone();
+    app.manage(App { engine, scribe, settings: Mutex::new(settings), devices: devices.clone(), view });
     connect_later(handle.clone());
     let writes = handle.clone();
-    kiste_core::listen(Arc::new(Paste), move || {
+    kiste_core::listen(writer, move || {
         let app = writes.state::<App>();
         let settings = lock(&app.settings);
         let server = settings.server().filter(|_| settings.from_box)?;
@@ -606,7 +631,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
-            install, frame, drag, act, about, dictates, dictate_to, computers, insert_there, call_it, kids, insert, called, dictations, forget_dictation, conversations, conversation, go_on, read_again, typing, copy, meeting, record, meetings, view, page, servers, set_server, use_server, remove_server, reachable, server_version, usage, on_top, choose, autostart, shortcut, correct, chime, from_box, menu
+            install, frame, drag, act, about, dictates, dictate_to, computers, insert_there, call_it, kids, insert, called, dictations, forget_dictation, conversations, conversation, go_on, read_again, typing, copy, meeting, record, meetings, view, page, servers, set_server, use_server, remove_server, reachable, server_version, usage, on_top, to_tray, choose, autostart, shortcut, correct, chime, from_box, menu
         ])
         .setup(setup)
         .on_window_event(|window, event| {
@@ -617,6 +642,7 @@ fn main() {
                     let _ = window.hide();
                     let _ = window.emit("hidden", ());
                 }
+                WindowEvent::Resized(_) => minimised(window),
                 WindowEvent::Focused(false) => panel::has_lost_them(),
                 _ => {}
             }

@@ -20,7 +20,7 @@ function pretend(base) {   // runs in the page: what main.rs does
   const heard = {};
   const servers = [{name: "", place: "home", url: "http://10.0.0.5:10041"}, {name: "", place: "work", url: "http://127.0.0.1:10041"}];
   let active = 0;
-  const p = {shortcut: "Control+Alt+KeyK", dictate: "Control+Alt+KeyD", correct: true, from_box: false, called: "", kind: "mac", autostart: false, on_top: false, version: "0.3.0", devices: {microphone: "a", speaker: null},
+  const p = {shortcut: "Control+Alt+KeyK", dictate: "Control+Alt+KeyD", correct: true, from_box: false, called: "", kind: "mac", autostart: false, on_top: false, to_tray: false, seen: ["com.apple.Terminal", "notes — nano — 80×24", "nano"], version: "0.3.0", devices: {microphone: "a", speaker: null},
     microphones: [["a", "MacBook Pro-Mikrofon"], ["b", "AirPods Pro"]], speakers: [["c", "AirPods Pro"]]};
   const now = Math.floor(Date.now() / 1000), m = (id, state, more) => ({id, state, t: 1798200000 - 90000 * id.length, s: 754, days: 6, title: "", done: false, ...more});
   window.meetings = {online: true, meetings: [m("a", "here", {days: -1}), m("bb", "writing"), m("ccc", "names", {title: "Budget 2027 und die neue Werkstatt", s: 4210, days: 2}), m("dddd", "ready", {title: "Küche"}), m("eeeee", "silent"), m("ffffff", "failed")]};
@@ -185,6 +185,10 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
   const below = () => p.textContent("#list span"), name = () => p.textContent("#ball b"), lists = await p.evaluate(() => L.lists.dictation);
   assert((await below()).startsWith("Der Zaun") && !await hint(), "the text is the button for the list");
   await p.click("#list"); await p.waitForSelector(".text"); await p.click("#back"); await p.waitForSelector("#settings", {state: "hidden"});
+  await p.evaluate(v => tell(v), {...base, state: "done", answer: ["Der Zaun ist neu und schon gestrichen."], changed: "change"}); await p.waitForSelector("#undo.on"); await fits("8changed"); assert(!await hint());
+  await p.click("#undo"); assert((await calls()).includes('act {"what":"undo"}'));
+  await p.evaluate(v => tell(v), {...base, state: "done", answer: [], changed: "delete"}); await fits("8deleted"); assert.equal(await below(), lists);
+  await p.evaluate(v => tell(v), {...base, state: "done", answer: ["Text."], error: "unchanged"}); await fits("8unchanged"); assert(await hint()); assert(!await p.isVisible("#undo"));
   await p.evaluate(v => tell(v), {...base, state: "done", answer: ["Text."], error: "copied"}); await fits("8copied-only"); assert.equal(await below(), lists); assert(await hint());
   await p.evaluate(v => tell(v), {...base, state: "error", error: "unreachable"}); await fits("8error");
   await p.evaluate(v => tell(v), base);
@@ -320,10 +324,11 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
 
   await tile(4); await row(0); await p.waitForSelector('[aria-checked=true]'); await fits("6window");
   assert((await calls()).includes('on_top {"on":true}'));
+  await p.click(".item:nth-of-type(2)"); assert((await calls()).includes('to_tray {"on":true}'));
   // The designs of the box: every one is readable everywhere, and the choice stays
   const names = await p.evaluate(() => DESIGNS.map(d => d.id)); assert(names.length >= 5);
   for (const [i, name] of [...names.entries()].reverse()) {
-    await row(2 + i); assert.equal(await p.evaluate(() => localStorage.design), name); await fits("8" + name + "-choice");
+    await row(3 + i); assert.equal(await p.evaluate(() => localStorage.design), name); await fits("8" + name + "-choice");
     assert.equal(await p.evaluate(() => getComputedStyle(document.body).color), await p.evaluate(() => { const e = document.createElement("i"); e.style.color = design.colors.fg; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; }));
     await p.click("#back"); await fits("8" + name + "-tiles"); await p.click("#back");
     for (const mode of ["ask", "kids", "dictation", "meeting"]) { await p.evaluate(m => set_mode(m), mode); await fits("8" + name + "-" + mode); }

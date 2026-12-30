@@ -53,7 +53,7 @@ function choose_kind(on) {
 /// What stands below the buttons: only news, not how to use them.
 function in_frame(v) {
   if (mode === "meeting") return meeting_hint();
-  return mode === "dictation" && ["copied", "absent"].includes(v.error) ? wrong(v).replace("\n", ". ") : "";
+  return mode === "dictation" && ["copied", "unchanged", "absent"].includes(v.error) ? wrong(v).replace("\n", ". ") : "";
 }
 
 /// Does the button in the window dictate? Not below the answer to a question, which the other key can ask at any time.

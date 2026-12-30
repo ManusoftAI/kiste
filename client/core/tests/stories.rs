@@ -117,6 +117,10 @@ fn answer(path: &str, body: &[u8], kiste: &Shared<Kiste>) -> (u16, Vec<u8>) {
         drop(k);
         sleep(ms(50));
         return match next {
+            Ok(text) if text.contains(':') => {
+                let (change, text) = text.split_once(':').unwrap();
+                (200, serde_json::json!({"text": text, "change": change}).to_string().into_bytes())
+            }
             Ok(text) => (200, serde_json::json!({"text": text.trim_end_matches('⏎'), "heard": "", "corrected": true, "enter": text.ends_with('⏎'), "inserted": inserted}).to_string().into_bytes()),
             Err(code) => (code, br#"{"error":"no"}"#.to_vec()),
         };
@@ -129,7 +133,7 @@ fn answer(path: &str, body: &[u8], kiste: &Shared<Kiste>) -> (u16, Vec<u8>) {
         return (200, if path.ends_with("/one/insert?device=b%C3%BCro&to=Windows") { r#"{"inserted":"windows"}"# } else { r#"{"inserted":""}"# }.into());
     }
     if path.starts_with("/api/cursor?") {
-        assert!(path.contains("device=test&idle=7&wait="));
+        assert!(path.contains("device=test&idle=7&looks=1&wait="));
         for _ in 0..20 {
             let mut k = kiste.lock().unwrap();
             if let Some((id, text)) = k.wanted.pop_front() {
@@ -302,15 +306,26 @@ struct Desktop {
 
 struct Pen(Shared<Desktop>);
 
-impl Cursor for Pen {
+impl Hands for Pen {
     fn here(&self) -> Result<i64, &'static str> {
         self.0.lock().unwrap().program
     }
-    fn write(&self, text: &str, enter: bool, program: Option<i64>) -> bool {
-        let mut desktop = self.0.lock().unwrap();
-        let fine = program.is_some() && desktop.program.ok() == program;
-        if fine { desktop.text.push(format!("{text}{}", if enter { "⏎" } else { "" })) } else { desktop.copied.push(text.into()) }
-        fine
+    fn ready(&self, program: i64) -> bool {
+        self.here() == Ok(program)
+    }
+    fn copy(&self, text: &str) -> bool {
+        self.0.lock().unwrap().copied.push(text.into());
+        true
+    }
+    fn paste(&self, text: &str, _: Press) -> bool {
+        self.0.lock().unwrap().text.push(text.trim_end().into());
+        true
+    }
+    fn press(&self, keys: Press, _: usize) -> bool {
+        if keys == Press::of(Code::Enter) {
+            self.0.lock().unwrap().text.last_mut().unwrap().push('⏎');
+        }
+        true
     }
 }
 
@@ -340,7 +355,7 @@ fn table(each: u64, scripts: &[Script]) -> Table {
     let views: Shared<Vec<View>> = Arc::default();
     let seen = views.clone();
     let client = Client::new(link, "desktop", "test").impatient();
-    let engine = Engine::start(Box::new(Pretend(ears.clone())), Arc::new(Pen(desktop.clone())), Some(client), move |v| seen.lock().unwrap().push(v.clone()));
+    let engine = Engine::start(Box::new(Pretend(ears.clone())), Scribe::new(Arc::new(Pen(desktop.clone()))), Some(client), move |v| seen.lock().unwrap().push(v.clone()));
     Table { engine, kiste, ears, desktop, views }
 }
 
@@ -700,6 +715,21 @@ fn dictated_text_goes_into_the_program() {
 }
 
 #[test]
+fn a_dictation_that_changes_something() {
+    let t = dictation(&[Ok("Hello."), Ok("change:Hello Anna."), Ok("delete:")]);
+    t.dictate();
+    t.until("written", |v| v.answer == ["Hello."] && v.changed.is_empty());
+    t.dictate(); // this program does not show what is marked, so nothing may be replaced
+    let v = t.until("copied", |v| v.error == "copied");
+    assert_eq!((v.answer, v.changed.as_str(), t.written()), (vec!["Hello Anna.".to_string()], "", vec!["Hello.".to_string()]));
+    t.dictate();
+    let v = t.until("unchanged", |v| v.error == "unchanged");
+    assert!(v.answer.is_empty() && t.written() == ["Hello."]);
+    t.engine.send(Command::Undo);
+    t.until("not taken back either", |v| v.error == "unchanged" && v.state != State::Writing);
+}
+
+#[test]
 fn dictated_as_it_was_heard() {
     let t = dictation(&[Ok("Uh, hello.")]);
     t.engine.send(Command::Literal(true));
@@ -1028,7 +1058,7 @@ fn from_the_box(wanted: &[(&'static str, Option<&'static str>)], program: Result
     kiste.lock().unwrap().wanted = wanted.to_vec().into();
     let desktop = Arc::new(Mutex::new(Desktop { program, text: vec![], copied: vec![] }));
     let client = Client::new(link, "desktop", "test").impatient();
-    listen(Arc::new(Pen(desktop.clone())), move || ready().then(|| (client.clone(), 7)));
+    listen(Scribe::new(Arc::new(Pen(desktop.clone()))), move || ready().then(|| (client.clone(), 7)));
     sleep(ms(400));
     let (text, done) = (desktop.lock().unwrap().text.clone(), kiste.lock().unwrap().done.clone());
     (text, done)

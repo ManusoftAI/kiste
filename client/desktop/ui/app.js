@@ -54,6 +54,7 @@ function show(v) {
     if (id === "drag") return true;
     if (id === "again") return v.unsent && now === "button";
     if (["time", "loud", "hold"].includes(id)) return busy && (id === "time" || meet.phase === "recording");
+    if (id === "undo") return mode === "dictation" && frame && !busy && !!v.changed && !v.error;
     if (id === "modes") return now === "button" && !v.about && v.error !== "setup";   // also with an error, or there would be no way out
     if (id === "kinds") return choosing && on("modes");
     if (id === "list" && !frame) return false;
@@ -67,7 +68,9 @@ function show(v) {
   $("state").textContent = state;
   $("hint").classList.toggle("bad", frame && !!(mode === "meeting" ? meet.error && meet.phase === "idle" : v.error));
   $("hint").textContent = v.new && now !== "listen" && !(frame && mode !== "ask") ? L.newHint : hint;
-  $("talk").classList.toggle("calm", frame && !busy && !$("hint").textContent);   // then the buttons have more room
+  $("talk").classList.toggle("changed", on("undo"));
+  $("undo").textContent = L.undo[v.changed] || "";
+  $("talk").classList.toggle("calm", frame && !busy && !$("hint").textContent && !v.changed);   // then the buttons have more room
   for (const id of ["mute", "mute2"]) {
     $(id).classList.toggle("muted", v.muted);
     icon(id, v.muted ? "mute" : "loud");
@@ -228,6 +231,7 @@ function home_again() {
 }
 
 $("again").onclick = () => act("again");
+$("undo").onclick = () => act("undo");
 addEventListener("contextmenu", e => { if (!getSelection().toString()) e.preventDefault(); });
 
 // ---------------------------------------------------------------- the quota, as UsageApp.cpp: a small ring at the start, behind it both
@@ -525,6 +529,7 @@ const flip = (name, on, set) => item(name, {on, end: el("span", {className: "swi
 
 function windows() {
   draw(L.window, () => go(home), flip(L.onTop, p.on_top, async on => { await invoke("on_top", {on}); return p.on_top = on; }),
+    flip(p.kind === "mac" ? L.toBar : L.toTray, p.to_tray, async on => { await invoke("to_tray", {on}); return p.to_tray = on; }),
     flip(L.autostart, p.autostart, async on => p.autostart = await invoke("autostart", {on})), line("label", L.design), ...design_rows(() => {
       const at = $("page").scrollTop;
       windows();
@@ -535,7 +540,8 @@ function windows() {
 function about() {
   const server = line("detail", servers[active] ? "…" : L.none);
   if (servers[active]) invoke("server_version", {at: active}).then(v => { server.textContent = v || L.unknown; });
-  draw(L.about, () => go(home), item("Kiste", {detail: line("detail", p.version)}), item(servers[active] ? called(servers[active]) : L.server, {detail: server}));
+  draw(L.about, () => go(home), item("Kiste", {detail: line("detail", p.version)}), item(servers[active] ? called(servers[active]) : L.server, {detail: server}),
+    ...(p.seen ? [line("label", L.lastDictation), line("note seen", [p.seen[0] || L.unknown, p.seen[1], p.seen[2] || L.noTarget].filter(Boolean).join("\n"))] : []));
 }
 
 $("open").onclick = () => settings();

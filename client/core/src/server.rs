@@ -1,5 +1,7 @@
 //! The HTTP interface of the server, see docs/protocol.md.
 use crate::link::Link;
+use crate::scribe::Said;
+use crate::target::Target;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
@@ -75,7 +77,7 @@ pub struct Meeting {
 }
 
 /// What was dictated. Empty: nobody spoke.
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize)]
 pub struct Dictated {
     pub text: String,
     /// "Enter" was said after it: the key is pressed when the text is there.
@@ -84,6 +86,9 @@ pub struct Dictated {
     /// The other computer that has it now. Empty: it was not asked for, or did not take it.
     #[serde(default)]
     pub inserted: String,
+    /// What happens to what stands there: empty: nothing, it is a new text. "change", "delete", "undo", or "failed": nothing may be touched.
+    #[serde(default)]
+    pub change: String,
 }
 
 #[derive(Clone)]
@@ -220,8 +225,9 @@ impl Client {
 
     /// Turns a recording into text. The server keeps nothing of it, so it may be sent again.
     /// The same `id` again is the same dictation. `to`: the computer it is inserted on, empty: that is up to us.
-    pub fn dictate(&self, wav: &[u8], literal: bool, id: &str, to: &str) -> Result<Dictated, Failure> {
+    pub fn dictate(&self, wav: &[u8], literal: bool, id: &str, to: &str, place: &str) -> Result<Dictated, Failure> {
         let there = if to.is_empty() { String::new() } else { format!("&insert=1&to={}", in_url(to)) };
+        let there = if place.is_empty() { there } else { format!("{there}&place={}", in_url(place)) };
         let answer = self
             .agent
             .post(format!("{}/api/dictate?id={id}&device={}{}{there}", self.link.url, in_url(&self.name), if literal { "&literal=1" } else { "" }))
@@ -240,14 +246,40 @@ impl Client {
 
     /// Waits up to `wait` seconds for a text from another device that belongs where the cursor stands here. Only its id: whoever
     /// wakes up later must not write it any more. `idle`: seconds since somebody has touched this computer.
-    pub fn wanted(&self, idle: u64, wait: u32) -> Result<Option<String>, Failure> {
+    /// True: it is not a text, but the question what stands here, see `looked`.
+    pub fn wanted(&self, idle: u64, wait: u32) -> Result<Option<(String, bool)>, Failure> {
         #[derive(Deserialize)]
         struct Wanted {
             id: String,
+            #[serde(default)]
+            look: bool,
         }
-        let said = self.get(&format!("/api/cursor?device={}&idle={idle}&wait={wait}", in_url(&self.name)), wait as u64 + 15)?;
-        let id = serde_json::from_slice::<Wanted>(&said).map_err(|e| Failure::Refused(200, e.to_string()))?.id;
-        Ok(Some(id).filter(|id| !id.is_empty()))
+        let said = self.get(&format!("/api/cursor?device={}&idle={idle}&looks=1&wait={wait}", in_url(&self.name)), wait as u64 + 15)?;
+        let wanted = serde_json::from_slice::<Wanted>(&said).map_err(|e| Failure::Refused(200, e.to_string()))?;
+        Ok(Some((wanted.id, wanted.look)).filter(|(id, _)| !id.is_empty()))
+    }
+
+    pub(crate) fn looked(&self, id: &str, place: &Said) -> Result<(), Failure> {
+        self.send(&format!("/api/cursor/{id}/place"), place).map(|_| ())
+    }
+
+    /// What stands where the next dictation goes. The id is for `dictate`.
+    pub(crate) fn place(&self, place: &Said) -> Result<String, Failure> {
+        #[derive(Deserialize)]
+        struct Kept {
+            id: String,
+        }
+        serde_json::from_slice::<Kept>(&self.send("/api/place", place)?).map(|k| k.id).map_err(|e| Failure::Refused(200, e.to_string()))
+    }
+
+    /// The programs that need something special. One that a newer server describes in a way we do not know is left out.
+    pub(crate) fn targets(&self, system: &str) -> Result<Vec<Target>, Failure> {
+        #[derive(Deserialize)]
+        struct All {
+            targets: Vec<serde_json::Value>,
+        }
+        let all: All = serde_json::from_slice(&self.get(&format!("/api/targets?os={system}"), 2)?).map_err(|e| Failure::Refused(200, e.to_string()))?;
+        Ok(all.targets.into_iter().filter_map(|t| serde_json::from_value(t).ok()).collect())
     }
 
     /// The text, if it is not too late.
@@ -322,6 +354,20 @@ impl Client {
     pub fn sound(&self, url: &str) -> Result<Vec<u8>, Failure> {
         let path = url.split_once("://").and_then(|(_, rest)| rest.find('/').map(|i| &rest[i..])).unwrap_or(url);
         self.get(&format!("{path}?format=wav"), 30)
+    }
+
+    fn send(&self, path: &str, what: &impl Serialize) -> Result<Vec<u8>, Failure> {
+        let body = serde_json::to_vec(what).map_err(|e| Failure::Refused(0, e.to_string()))?;
+        read(
+            self.agent
+                .post(format!("{}{path}", self.link.url))
+                .config()
+                .timeout_global(Some(Duration::from_secs(3)))
+                .build()
+                .header("Authorization", format!("Bearer {}", self.link.token))
+                .header("Content-Type", "application/json")
+                .send(&body),
+        )
     }
 
     fn post(&self, path: &str, seconds: u64) -> Result<Vec<u8>, Failure> {

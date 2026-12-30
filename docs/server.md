@@ -91,6 +91,10 @@ no job, no recording is kept, and the conversation does not know of it. The text
   With only `model`, the brain that answers corrects as well, but with that model. Thinking is switched off for it (`reasoning_effort` `none`), otherwise a local model takes
   longer than anybody waits. If it cannot be reached, the text stays as it was heard; it never goes to another model instead.
 - `correct = false` under `[dictation]` switches the correction off.
+- **What the correction uses:** with Claude Code about 950 tokens in and 25 to 50 out for a sentence of 15 words, about 1,100 in and 165 out for 110 words. Nearly all of
+  what goes in are the instructions, so one long dictation is cheaper than many short ones, and every name in `config/words.txt` adds a few tokens. It gets no tools, no files and no
+  conversation, which is why it is far less than a question. Hearing the words happens on your own computer and uses none; without the correction a dictation uses none at all.
+  Measured in December 2026 with Claude Code 2.1.358 and Opus 5.6 at low effort, which put such a sentence at $0.008. Another model counts differently.
 
 ## Meetings
 

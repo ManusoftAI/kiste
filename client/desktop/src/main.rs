@@ -4,6 +4,7 @@ mod panel;
 mod paste;
 mod settings;
 mod terminal;
+mod tray;
 
 use kiste_core::{Client, Command, Computer, Devices, Dictated, Engine, Hands, Outcome, Scribe, Failure, Link, Listing, MeetingView, Meetings, Table, View};
 use paste::Paste;
@@ -611,12 +612,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         move |m| drop(news.emit("news", m)),
     ));
 
-    #[cfg(windows)]
-    let icon = tauri::include_image!("icons/tray-windows.png");
-    #[cfg(not(windows))]
-    let icon = tauri::include_image!("icons/tray.png");
-    TrayIconBuilder::with_id("kiste")
-        .icon(icon)   // not as a template: that would take the colour from the dot
+    let symbol = TrayIconBuilder::with_id("kiste")
+        .icon(tray::white())
         .tooltip("Kiste")
         .menu(&tray_menu(&handle, "Open", "New conversation", "Quit")?)
         .on_menu_event(|handle, event| match event.id().as_ref() {
@@ -626,6 +623,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             _ => {}
         })
         .build(app)?;
+    tray::follow(&symbol);
     Ok(())
 }
 

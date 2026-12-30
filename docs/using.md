@@ -48,8 +48,8 @@ Wait for the rising *pling*, then talk. The answer is read out sentence by sente
 scrolls along with the voice; if you scroll yourself, it stays where you are.
 
 **Is there more to come?** The bar below the answer says so. A wave: it speaks. Three moving dots: the agent is still at work, wait for more. A filled button with the microphone: that was
-all, your turn. While the display is off, three falling notes say the same. If you want to hear them with the display on, too, set `done_sound = 1` under [`[box]`](server.md#settings-of-the-box); in the app for the computer
-it is a switch under Settings → Speaker.
+all, your turn. While the display is off, three falling notes say the same. If you want to hear them with the display on, too, switch on **Sound at the end** under Settings → Sound; in the app for the computer
+it is under Settings → Speaker.
 
 - **Add or correct something** at any time, also while it thinks or reads: "only the children's rooms", "stop, not today". With Claude Code it reaches the agent while
   it is still working. You hear "Got it, I pass it on", and the agent takes it into account as soon as the step it is at is done. Other agents answer it when they are
@@ -124,7 +124,7 @@ the first server.
   A swipe to the right or the left key leads back.
 - **Server**, a tile among the apps, shows which one is in use and whether it answers, and switches between up to four, for example one at home and one at work. The conversation, waiting recordings and answers
   stay with the server they belong to. Updates always come from the first one.
-- **Settings:** Wi-Fi, Server (the same list), Setup, Sound (volume), Display (brightness, [design](designs.md)), Battery, Storage, About.
+- **Settings:** Wi-Fi, Server (the same list), Setup, Sound (volume, [sound at the end](#talk)), Display (brightness, [design](designs.md)), Battery, Storage, About.
 
 After 20 seconds of rest the display shows a dark idle picture, also after an answer (muted, the text stays, so that you can read it). After a
 minute it goes off and the box sleeps deeply. On the cable it takes twice as long. All three times can be changed under `[box]` in

@@ -1,4 +1,5 @@
 #include "SoundPage.hpp"
+#include "box_config.h"
 #include "box_lang.h"
 #include "SettingsUI.hpp"
 #include "esp_log.h"
@@ -83,6 +84,14 @@ namespace esp_brookesia::apps
             lv_obj_set_style_radius(volume_slider, ui_radius(LV_RADIUS_CIRCLE), part);
         }
         lv_obj_add_event_cb(volume_slider, event_handler_cb, LV_EVENT_VALUE_CHANGED, this);
+
+        lv_obj_t *done = settings_ui::add_switch_row(list1, tr("Sound at the end"), cfg_done_sound(), style_list_btn, style_list_btn_pressed);
+        lv_obj_add_event_cb(done, [](lv_event_t *e) {
+            if (!cfg_done_sound_set(lv_obj_has_state(lv_event_get_target_obj(e), LV_STATE_CHECKED))) {
+                ESP_UTILS_LOGW("Sound at the end not saved");   // holds until the next start
+            }
+        }, LV_EVENT_VALUE_CHANGED, nullptr);
+        settings_ui::add_note(list1, tr("Three notes say when an answer has been read out. With the display off they always do."), style_list_text);
         return true;
     }
 

@@ -87,6 +87,10 @@ bool cfg_tz_set(const char *rule);                            // false if it is 
 const char *cfg_design(void);                                 // its id, "" if never chosen. It may be on a card that is not there
 bool cfg_design_set(const char *id);                          // only from the screens
 
+// ------------------------------------------------------------------ Sound at the end of an answer
+bool cfg_done_sound(void);                                    // also while the display is on; off if never chosen
+bool cfg_done_sound_set(bool on);                             // applies at once; false = not stored
+
 bool cfg_empty(void);                                         // fresh from the factory: start with the setup
 bool cfg_restart_needed(void);                                // WireGuard or the language differs from what is in use
 

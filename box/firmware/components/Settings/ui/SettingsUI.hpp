@@ -252,6 +252,36 @@ inline lv_obj_t *add_info_row(
     return row;
 }
 
+// The whole row is the switch: LV_EVENT_VALUE_CHANGED comes from the returned switch, also after a tap beside it
+inline lv_obj_t *add_switch_row(lv_obj_t *list, const char *name, bool on, lv_style_t &row_style, lv_style_t &pressed_style)
+{
+    lv_obj_t *row = lv_list_add_button(list, nullptr, name);
+    lv_obj_add_style(row, &row_style, LV_PART_MAIN);
+    lv_obj_add_style(row, &pressed_style, LV_STATE_PRESSED);
+    use_ellipsis_for_button_label(row);
+    lv_obj_t *sw = lv_switch_create(row);
+    lv_obj_set_size(sw, 64, 36);
+    lv_obj_set_ext_click_area(sw, 6);
+    lv_obj_set_style_bg_color(sw, lv_color_hex(UI_OFF), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(sw, lv_color_hex(UI_OK),
+                              static_cast<lv_style_selector_t>(LV_PART_INDICATOR) | static_cast<lv_style_selector_t>(LV_STATE_CHECKED));
+    lv_obj_set_state(sw, LV_STATE_CHECKED, on);
+    lv_obj_add_event_cb(row, [](lv_event_t *e) {
+        if (lv_event_get_target_obj(e) != lv_event_get_current_target_obj(e)) return;   // the switch itself was tapped
+        auto *s = static_cast<lv_obj_t *>(lv_event_get_user_data(e));
+        lv_obj_set_state(s, LV_STATE_CHECKED, !lv_obj_has_state(s, LV_STATE_CHECKED));
+        lv_obj_send_event(s, LV_EVENT_VALUE_CHANGED, nullptr);
+    }, LV_EVENT_CLICKED, sw);
+    return sw;
+}
+
+inline lv_obj_t *add_note(lv_obj_t *list, const char *text, lv_style_t &section_style)
+{
+    lv_obj_t *note = add_section(list, text, section_style);
+    lv_label_set_long_mode(note, LV_LABEL_LONG_MODE_WRAP);
+    return note;
+}
+
 // A design in its own colours, with a tick if it is in use
 inline lv_obj_t *add_design_row(lv_obj_t *list, const ui_theme_t *design, bool in_use, lv_style_t &row_style, lv_style_t &pressed_style)
 {

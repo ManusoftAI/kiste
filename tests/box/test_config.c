@@ -429,6 +429,21 @@ static void test_design(void)
     CHECK(!strcmp(cfg_design(), "seventies"));   // also if there is no such design: its card may come back
 }
 
+static bool tunes(const char *json);
+
+static void test_done_sound(void)
+{
+    factory();
+    CHECK(!cfg_done_sound());                               // only for those who want it
+    CHECK(cfg_done_sound_set(true) && cfg_done_sound());
+    tunes("{\"sleep_after\":30}");
+    reboot();
+    CHECK(cfg_done_sound() && !cfg_restart_needed());       // whatever the server says about other things
+    CHECK(cfg_done_sound_set(false) && !cfg_done_sound());
+    reboot();
+    CHECK(!cfg_done_sound());
+}
+
 static void test_time_zone(void)
 {
     factory();
@@ -496,6 +511,7 @@ int main(void)
     test_design();
     test_time_zone();
     test_tunes();
+    test_done_sound();
     test_usb();
     test_import();
     test_nets();

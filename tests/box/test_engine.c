@@ -775,7 +775,7 @@ STORY(dark_interrupted_no_done)
 DECL(bright_done_sound_if_wanted);
 STORY(bright_done_sound_if_wanted)
 {
-    S->done_sound = 1;
+    S->done_sound = true;
     speak(10, 3);
     sim_run(40);
     HEARD("pling plong play:1.1 play:1.2 done ");

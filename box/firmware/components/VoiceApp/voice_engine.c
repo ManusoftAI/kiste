@@ -571,10 +571,10 @@ static bool play_jingle(int kind)
 }
 
 // Read out in the dark: G-E-C downwards (start sound backwards) = that was all. As long as it is missing, more is to come.
-// With a bright display one sees it, there only for those who want it ([box] done_sound).
+// With a bright display one sees it, there only for those who want it (Settings, Sound).
 static void tell_finished(void)
 {
-    if (s_st.muted || (box_power_screen() != BOX_SCREEN_OFF && !cfg_tune(TUNE_done_sound)) || interrupted()) return;
+    if (s_st.muted || (box_power_screen() != BOX_SCREEN_OFF && !cfg_done_sound()) || interrupted()) return;
     static const float notes[] = {784.0f, 659.3f, 523.3f};
     VE_TRACE("done");
     play_notes(notes, 3, 0.12f, 14.0f);

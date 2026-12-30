@@ -110,7 +110,7 @@ box or phone ──recording──▶ api.py ─▶ voices.py ─▶ pipeline.py
 | the start screen, tiles, idle picture. The switch ask, dictate, meeting, kids: `modes_view.c`; its colours and the button: `ui_look_t`, `ui_ball_create` in `box_ui` | `box/firmware/components/UsageApp/` | `KISTE_LOOKS=1 tests/view/film.sh --stills` draws and taps it |
 | older conversations and dictations on the box | `box/firmware/components/HistoryApp/` | `tests/box/test_history.c`, `tests/view/view.sh` |
 | reading an earlier answer out again: the parts of its job are still there | `job` in `conversations()`, `kiste/conversation.py`; `ve_read_again` in `voice_engine.c`, `Command::Read` in `client/core/src/engine.rs` | `tests/server/test_conversation.py`, `tests/box/test_engine.c`, `client/core/tests/stories.rs` |
-| a settings page | `box/firmware/components/Settings/ui/` | only on the box |
+| a settings page; a value of its own goes into `box_config`, like `cfg_done_sound` | `box/firmware/components/Settings/ui/`, its rows: `SettingsUI.hpp` | the rows: `tests/view/view.sh`, the page itself only on the box |
 | the setup page for the phone | `box/firmware/components/box_service/setup.html`, `box_config/setup_api.c` | `tests/page` |
 | texts of the box | English in the code inside `tr("…")`, others in `box/firmware/components/box_config/lang/` | `tests/server/test_static.py` |
 | the short manual for users, a PDF of at most five pages: check it whenever something changes that users see, say or hear | `docs/manual/lang/<code>.json`, every language; `docs/manual/build.sh` prints it | `tests/server/test_static.py`, `docs/manual/build.sh` |
@@ -141,6 +141,8 @@ You can see the pictures: draw a screen, look at it, correct it. That is much fa
 
 - English in code, comments, logs and documents. What users see or hear exists in every language: `kiste/lang/<code>`, `box_config/lang`.
 - No names of vendors outside of adapters, `test_static.py` looks for them. A new agent is one new file. The box knows no vendor at all.
+- **The box and the app for the computer are alike** wherever it makes sense: the same apps, settings, names, order and voice commands. Something new for one
+  is planned for both. They differ only where the device demands it.
 - Nobody's personal data in the repository: own things belong in `config/`, `.env` and `extensions/`, which Git ignores.
   List your names and places in `config/private-words.txt`, then a test looks for them.
 - **Nothing in `voice_engine.c` may block the voice key.** Network only through `http_open`, `http_send`, `http_status`, `http_body`,

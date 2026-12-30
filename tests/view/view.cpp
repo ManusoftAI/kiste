@@ -47,6 +47,10 @@ int main(){
    step(0);lv_indev_read(in);for(int ms=10;ms<=120;ms+=10)step(ms);T=t0+200;lv_indev_read(in);T+=300;lv_indev_read(in);}
   if(mode&&(opened||kinds[TOUCH_LEFT]!=50))bad=1;printf("%s: 50 fast swipes -> app opened %d, left %d, taps %d\n",mode?"new":"old",opened,kinds[TOUCH_LEFT],kinds[TOUCH_TAP]);}
  opened=0;for(int n=0;n<50;n++){touch_put(&q,true,200,150,T);T+=80;touch_put(&q,false,0,0,T);T+=60;lv_indev_read(in);T+=300;}if(opened!=50)bad=1;printf("new: 50 taps -> opened %d\n",opened);
+ // --- a row with a switch: a tap counts once, beside the switch and on it
+ {static int turns;r=fresh();p=settings_ui::create_page(r);l=settings_ui::create_content_list(p);lv_obj_add_style(l,&a,0);settings_ui::add_section(l,tr("Output"),c);auto*s=settings_ui::add_switch_row(l,tr("Sound at the end"),false,b,e);lv_obj_add_event_cb(s,[](lv_event_t*){turns++;},LV_EVENT_VALUE_CHANGED,0);settings_ui::add_note(l,tr("Three notes say when an answer has been read out. With the display off they always do."),c);lv_obj_update_layout(r);
+  lv_area_t at;lv_obj_get_coords(s,&at);int y=(at.y1+at.y2)/2;auto on=[&]{return lv_obj_has_state(s,LV_STATE_CHECKED);};auto press=[&](int x){touch_put(&q,true,x,y,T);T+=80;lv_indev_read(in);touch_put(&q,false,0,0,T);T+=60;lv_indev_read(in);T+=300;lv_indev_read(in);};
+  bool good=!on();press(80);good=good&&on()&&turns==1;shot("s1.ppm",500);press((at.x1+at.x2)/2);good=good&&!on()&&turns==2;if(!good){bad=1;fprintf(stderr,"the row with a switch: %d turns, now %d  WRONG\n",turns,on());}}
  // --- meeting: a tap starts it, only holding the button for 2 s ends it
  static int starts,stops,lists; r=fresh();meeting_view_create(r,[]{starts++;},[]{stops++;},[]{lists++;});meeting_view_t m={};m.battery=82;m.note="";
  auto finger=[&](int ms,int y=264,int x=240){touch_put(&q,true,x,y,T);for(int k=0;k<ms;k+=100){T+=100;lv_indev_read(in);meeting_view_set(&m);}touch_put(&q,false,0,0,T);T+=60;lv_indev_read(in);T+=300;lv_indev_read(in);meeting_view_set(&m);};

@@ -16,7 +16,6 @@ extern "C" {
     X(dim_brightness,           10,    1,  100)  /* % */ \
     X(battery_warning,          15,    5,   50)  /* % */ \
     X(late_answers,              6,    1,   48)  /* h: older missed answers are not read out any more */ \
-    X(done_sound,                0,    0,    1)  /* 1: three notes at the end of an answer, also while the display is on. In the dark always */ \
     X(meeting_look_after,      180,   30, 3600)  /* s asleep until the first look whether a meeting is written down, plus 1/5 of its length */ \
     X(quiet_from,               22,    0,   23)  /* o'clock: no gong for a meeting from here on. The same as quiet_until = never quiet */ \
     X(quiet_until,               8,    0,   23) \

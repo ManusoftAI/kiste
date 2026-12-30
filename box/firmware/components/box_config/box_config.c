@@ -33,6 +33,7 @@ static char s_lang[8], s_lang_used[8];   // empty = never chosen
 static char s_design[24];                // empty = never chosen
 static char s_tz[48];                    // empty = no server has told yet
 static int16_t s_tune[TUNES];
+static uint8_t s_done_sound;
 static cfg_wg_t s_wg, s_wg_used;   // host empty = none
 
 static bool blob_get(const char *space, const char *key, void *out, size_t n)
@@ -157,6 +158,7 @@ static void load(void)
     strcpy(s_lang_used, s_lang);
     if (!blob_get("kiste", "tz", s_tz, sizeof(s_tz)) || s_tz[sizeof(s_tz) - 1]) memset(s_tz, 0, sizeof(s_tz));
     if (!blob_get("kiste", "design", s_design, sizeof(s_design)) || s_design[sizeof(s_design) - 1]) memset(s_design, 0, sizeof(s_design));
+    if (!blob_get("kiste", "done_sound", &s_done_sound, sizeof(s_done_sound))) s_done_sound = 0;
     load_tunes();
     s_used = &s_first;
     *s_used = s_book;
@@ -718,6 +720,23 @@ bool cfg_design_set(const char *id)
     memset(s_design, 0, sizeof(s_design));
     strlcpy(s_design, id, sizeof(s_design));
     const bool ok = blob_set("design", s_design, sizeof(s_design));
+    unlock();
+    return ok;
+}
+
+bool cfg_done_sound(void)
+{
+    lock();
+    const bool on = s_done_sound;
+    unlock();
+    return on;
+}
+
+bool cfg_done_sound_set(bool on)
+{
+    lock();
+    s_done_sound = on;
+    const bool ok = blob_set("done_sound", &s_done_sound, sizeof(s_done_sound));
     unlock();
     return ok;
 }

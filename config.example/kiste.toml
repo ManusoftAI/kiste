@@ -98,7 +98,6 @@
 # dim_brightness = 10         # percent
 # battery_warning = 15        # percent
 # late_answers = 6            # hours: a missed answer that is older is not read out any more
-# done_sound = 0              # 1: three notes say when an answer has been read out, also while the display is on. In the dark they always do
 # meeting_look_after = 180    # seconds asleep until it looks whether a meeting is written down, plus a fifth of its length
 # quiet_from = 22             # o'clock: no gong for a meeting from here on ...
 # quiet_until = 8             # ... until here. The same number twice: at any time

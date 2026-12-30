@@ -124,7 +124,8 @@ class HistoryMemory:
 
 
 def conversations(jobs: list[dict], sessions: bool, idle_min: float, kids: bool = False) -> list[dict]:
-    """What the owner asked and heard, from the oldest conversation to the newest: [{"id", "t", "turns": [{"t", "question", "answer"}]}]
+    """What the owner asked and heard, from the oldest conversation to the newest: [{"id", "t", "turns": [{"t", "question", "answer", "job"}]}]
+    `job`: the answer can be heard again there, it is still as it was spoken. Empty: it cannot.
     `sessions`: the brain names them. Otherwise one ends with a pause, as in HistoryMemory. Not in there: what was said in an app
     (about a meeting), what the server did by itself, and other people. `kids`: only what they asked in the kids mode."""
     found: dict[str, dict] = {}
@@ -147,7 +148,8 @@ def conversations(jobs: list[dict], sessions: bool, idle_min: float, kids: bool 
             key, last = current, t
         one = found.setdefault(key, {"id": key, "t": 0, "turns": []})
         one["t"] = int(t)
-        one["turns"].append({"t": int(t), "question": "\n".join([job["transcript"], *added.get(job["id"], [])]), "answer": job["answer"]})
+        one["turns"].append({"t": int(t), "question": "\n".join([job["transcript"], *added.get(job["id"], [])]), "answer": job["answer"],
+                             "job": job["id"] if job.get("parts") else ""})
     return sorted(found.values(), key=lambda c: c["t"])
 
 

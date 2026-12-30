@@ -67,7 +67,9 @@ none took it. Every call writes it again, so do not repeat one that got no answe
 `{"conversations": [{"id": "…", "t": <Unix time of the last question>, "n": 3, "title": "the first question", "summary": "what it was about", "on": true}]}`. `summary` is empty
 until the conversation has been quiet for some minutes, then show `title`. `on` is the one the next question
 belongs to. Not in there: the kids mode, and conversations about a meeting. Older servers answer 404.
-**`GET /api/conversations/{key}`** is one of them: `{"id": "…", "t": …, "turns": [{"t": …, "question": "…", "answer": "…"}]}`, oldest first.
+**`GET /api/conversations/{key}`** is one of them: `{"id": "…", "t": …, "turns": [{"t": …, "question": "…", "answer": "…", "job": "…"}]}`, oldest first.
+`job`: this answer can be heard again, word for word and without asking the model: fetch the parts of [this job](#hear-the-answer-while-it-is-being-made) from `after=0`. Ignore `do` in it, and do not
+send it as `interrupted` if it is cut short. Empty or missing: its sound is not there.
 `?last=<n>&chars=<n>` leaves only the last turns and cuts long texts, for a small display.
 **`POST /api/conversations/{key}/continue`**: the next question belongs to this one, from whatever device.
 

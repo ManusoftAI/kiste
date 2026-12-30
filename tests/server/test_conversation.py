@@ -180,7 +180,8 @@ def test_older_conversations_can_be_read_and_gone_on_with(w):
     def said(i, session, question, **more):
         w.jobs.save({"id": str(i), "created": f"2026-12-0{i}T10:00:00+00:00", "status": "done", "who": "owner", "transcript": question,
                      "answer": f"Antwort {i}", "session_id": session, **more})
-    said(1, "a", "Wie geht der Zaun?")
+    first_id = "11111111-aaaa-4bbb-8ccc-000000000001"
+    said(1, "a", "Wie geht der Zaun?", id=first_id, parts=["part1.m4a", "part2.m4a"], do="open.meetings", updated="2026-12-01T10:00:09+00:00")
     said(2, "b", "Was kostet Farbe?")
     said(3, "a", "Und danach?")
     said(4, "k", "Warum ist der Himmel blau?", who="kids")
@@ -193,6 +194,11 @@ def test_older_conversations_can_be_read_and_gone_on_with(w):
     short = api.get("/api/conversations/a", params={"last": 1, "chars": 3}).json()["turns"]   # for a small display
     assert len(short) == 1 and short[0]["t"] == turns[-1]["t"] and short[0]["answer"] == turns[-1]["answer"][:3] + "…"
     assert [(t["question"], t["answer"]) for t in turns] == [("Wie geht der Zaun?", "Antwort 1"), ("Und danach?\nUnd noch das.", "Antwort 3")]
+    assert [t["job"] for t in turns] == [first_id, ""], "only what is still there can be heard again"
+    before = w.jobs.load(first_id)
+    first = api.get(f"/api/jobs/{first_id}/next?after=0&wait=0").json()
+    assert (first["ready"], first["part"], first["more"], "do" in first) == ("yes", 1, "yes", False), "and it does nothing a second time"
+    assert w.jobs.load(first_id) == before and not w.calls, "nobody is asked for it, and it is no new answer for the box"
     assert api.post("/api/conversations/b/continue").json() == {"ok": True}
     assert w.owner.memory.session() == "b" and api.get("/api/conversations").json()["conversations"][1]["on"]
     assert api.get("/api/conversations/k").status_code == 404 == api.post("/api/conversations/nope/continue").status_code

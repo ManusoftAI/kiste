@@ -6,7 +6,7 @@ const MODES = {ask: {icon: "mic", list: talks}, dictation: {icon: "pen", list: d
 const TABS = ["ask", "dictation", "meeting"], KINDS = ["ask", "kids"];
 let mode = "ask", choosing = false, drawn = "";
 
-/// In dictation both keys dictate, whatever the window shows, and in the kids mode everybody is a child, until it is closed.
+/// Only the button in the window becomes another one, the two keys always do the same. In the kids mode everybody is a child, until it is closed.
 function set_mode(to) {
   if (to === mode) return show(view);
   for (const [name, command] of [["dictation", "dictates"], ["kids", "kids"]]) if (mode === name || to === name) invoke(command, {on: to === name});
@@ -49,14 +49,14 @@ function choose_kind(on) {
   show(view);
 }
 
-/// What stands below the button.
+/// What stands below the buttons: only news, not how to use them.
 function in_frame(v) {
   if (mode === "meeting") return meeting_hint();
-  if (mode === "ask") return L.readyHint;
-  if (mode === "kids") return L.kidsNote;
-  if (["copied", "absent"].includes(v.error)) return wrong(v).replace("\n", ". ");
-  return missing(v.to) ? `${L.goesNot.replace("%", v.to)}. ${L.staysInList}` : last_text(v) ? "" : L.dictateNote;
+  return mode === "dictation" && ["copied", "absent"].includes(v.error) ? wrong(v).replace("\n", ". ") : "";
 }
+
+/// Does the button in the window dictate? Not below the answer to a question, which the other key can ask at any time.
+const writes = v => mode === "dictation" && !v.about && look_of(v) === "button";
 
 // ---------------------------------------------------------------- where a dictation goes: here, or to another computer, as on the box
 
@@ -74,13 +74,14 @@ async function look_for_others(afresh) {
 const missing = to => !!to && !!others && !others.includes(to);
 
 /// What was just dictated stands on the button for the list, unless there is something else to say about it.
-const last_text = v => mode === "dictation" && v.state === "done" && !v.error && !missing(v.to) ? v.answer.join(" ") : "";
+const last_text = v => mode === "dictation" && v.state === "done" && !v.question && !v.error && !missing(v.to) ? v.answer.join(" ") : "";
 
 /// The name of the other computer is on the big button, and below that is only one thing: the list, or the last text, which leads there, too.
 function draw_dictation(v) {
-  const text = last_text(v), list = $("list"), says = text || L.lists[mode];
+  const text = last_text(v), list = $("list"), gone = mode === "dictation" && !v.error && missing(v.to) ? L.goesNot.replace("%", v.to) : "", says = (text || L.lists[mode]) + gone;
   $("ball").querySelector("b").textContent = mode === "dictation" && $("talk").classList.contains("frame") ? v.to || "" : "";
-  if (list.textContent !== says) list.replaceChildren(el("span", {textContent: says}), symbol("more"));
+  if (list.textContent !== says) list.replaceChildren(...[el("span", {textContent: text || L.lists[mode]}), symbol("more"), gone && el("b", {textContent: gone})].filter(Boolean));
+  list.classList.toggle("news", !!gone);
   list.classList.toggle("last", !!text);
   list.ariaLabel = text ? `${L.lists[mode]}: ${text}` : says;
 }
@@ -154,7 +155,7 @@ function start_modes() {
   $("rec").onclick = () => set_mode("meeting");
   setInterval(look_for_others, 3000);
   listen("do", e => do_it(e.payload));
-  listen("hidden", () => { choosing = false; if (mode === "dictation" || mode === "kids") set_mode("ask"); });   // nobody would know what the keys do
+  listen("hidden", () => { choosing = false; if (mode === "dictation" || mode === "kids") set_mode("ask"); });   // nobody sees the list any more, or who is answered
   // A click leaves the keyboard with the other program. Only who writes here needs it
   let has_keys = false;
   const look_at_keys = () => {

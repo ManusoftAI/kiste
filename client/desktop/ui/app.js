@@ -8,7 +8,7 @@ let view = {state: "ready", answer: []}, shown = "";
 // ---------------------------------------------------------------- the four looks of the box: button, listen, think, text
 
 const LOOKS = {
-  button: ["quota", "where", "open", "mute", "modes", "kinds", "ball", "list", "state", "hint"],
+  button: ["quota", "apps", "open", "mute", "modes", "kinds", "ball", "list", "state", "hint"],
   listen: ["wave", "state", "hint"],
   think: ["mute", "think", "text", "state", "hint"],
   text: ["text", "hint", "bar"],
@@ -18,7 +18,7 @@ function look_of(v) {
   if (v.state === "listening") return "listen";
   if (v.state === "sending" || v.state === "thinking") return v.answer.length ? "text" : "think";
   if (v.state === "writing") return "think";
-  if (v.state === "speaking" || (v.state === "done" && (mode !== "dictation" || v.about))) return "text";   // a dictation is read in its frame
+  if (v.state === "speaking" || (v.state === "done" && (mode !== "dictation" || v.question || v.about))) return "text";   // a dictation is read in its frame
   return "button";
 }
 
@@ -56,17 +56,17 @@ function show(v) {
     if (id === "modes") return now === "button" && !v.about && v.error !== "setup";   // also with an error, or there would be no way out
     if (id === "kinds") return choosing && on("modes");
     if (id === "list" && !frame) return false;
-    if (busy && ["list", "quota", "where", "open"].includes(id)) return false;
+    if (busy && ["list", "quota", "apps", "open"].includes(id)) return false;
     if (id === "leave") return (v.state === "done" && !frame) || (!!v.about && now === "button");
     if (id === "rec") return meet.phase !== "idle" && !busy && now !== "text" && !on("leave");
-    return LOOKS[now].includes(id) && !(id === "where" && v.unsent) && !(v.about && ["quota", "where"].includes(id));
+    return LOOKS[now].includes(id) && !(id === "apps" && v.unsent) && !(v.about && ["quota", "apps"].includes(id));
   };
   for (const e of $("talk").children) e.classList.toggle("on", on(e.id));
   draw_dictation(v);
   $("state").textContent = state;
-  $("hint").classList.toggle("warn", frame && mode === "dictation" && !v.error && missing(v.to));
   $("hint").classList.toggle("bad", frame && !!(mode === "meeting" ? meet.error && meet.phase === "idle" : v.error));
   $("hint").textContent = v.new && now !== "listen" && !(frame && mode !== "ask") ? L.newHint : hint;
+  $("talk").classList.toggle("calm", frame && !busy && !$("hint").textContent);   // then the buttons have more room
   for (const id of ["mute", "mute2"]) {
     $(id).classList.toggle("muted", v.muted);
     icon(id, v.muted ? "mute" : "loud");
@@ -180,17 +180,18 @@ setInterval(() => {
 // ---------------------------------------------------------------- keys
 
 const act = what => invoke("act", {what});
-let down = false;   // by the mouse or the space bar in this window
+let down = "";   // by the mouse or the space bar in this window: as which of the two keys
 
 function press() {
-  if (!down) act("down");
-  down = true;
+  if (down) return;
+  down = writes(view) ? "dictate_" : "ask";
+  act(down === "ask" ? "down" : down + "down");
 }
 
 function release() {
   const was = down;
-  down = false;
-  if (was) act("up");
+  down = "";
+  if (was) act(was === "ask" ? "up" : was + "up");
 }
 
 $("middle").addEventListener("pointerdown", press);
@@ -349,7 +350,6 @@ const called = s => s.name || (local(s.url) ? L.here : L.places[s.place] || L.pl
 
 async function load() {
   [servers, active] = await invoke("servers");
-  icon("where", servers[active]?.place || "other");
   look_for_others(true);
   invoke("called", {names: servers.map(called)});
   show(view);
@@ -358,12 +358,10 @@ async function load() {
   quota();
 }
 
-let came = null;   // where the choice of the server goes back to
+let came = null;   // where the choice of the server goes back to: settings or apps
 
-async function settings(first = home, back = home) {
-  $("settings").hidden = false;
-  came = back;
-  go(first);
+async function settings() {
+  open_page(home);
   const news = await invoke("page");   // looks for microphones, that takes a moment
   p = news;
   if (page === home) home();
@@ -386,8 +384,19 @@ function home() {
     ["window", L.window, p && (p.on_top ? L.onTopShort : L.normal), windows],
     ["info", L.about, p && "Kiste " + p.version, about],
   ];
-  draw(L.settings, close, el("div", {className: "tiles"}, ...tiles.map(([symbol, name, detail, to], i) =>
-    el("button", {className: "tile", onclick: () => { came = home; if (p || to === choose) go(to); }}, square(symbol, i), el("div", {}, line("name", name), line("detail", detail || "…"))))));
+  draw(L.settings, close, tiled(tiles));
+}
+
+/// Tiles, and behind each one a page: [symbol, name, detail, page]
+function tiled(all) {
+  const from = page;
+  return el("div", {className: "tiles"}, ...all.map(([symbol, name, detail, to], i) =>
+    el("button", {className: "tile", onclick: () => { came = from; if (p || to === choose) go(to); }}, square(symbol, i), el("div", {}, line("name", name), line("detail", detail || "…")))));
+}
+
+/// As the pages with tiles on the box. A new app brings its own.
+function apps() {
+  draw(L.apps, close, tiled([[servers[active]?.place || "other", L.server, servers[active] ? called(servers[active]) : L.none, choose]]));
 }
 
 function choose() {
@@ -406,7 +415,7 @@ function choose() {
     if (i === active) row.insertBefore(symbol("ok"), pen);
     return row;
   });
-  draw(L.server, () => came === close ? close() : go(home), ...rows, item(L.add, {icon: square("plus", servers.length), onclick: () => go(edit)}),
+  draw(L.server, () => go(came || home), ...rows, item(L.add, {icon: square("plus", servers.length), onclick: () => go(edit)}),
     !servers.some(s => local(s.url)) && item(L.install, {icon: square("home", servers.length + 1), detail: line("detail", L.here), onclick: () => go(server_first)}));
 }
 
@@ -528,7 +537,7 @@ function about() {
 }
 
 $("open").onclick = () => settings();
-$("where").onclick = () => settings(choose, close);
+$("apps").onclick = () => open_page(apps);
 $("quota").onclick = () => {
   $("settings").hidden = false;
   go(rings);

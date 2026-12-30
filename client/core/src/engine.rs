@@ -29,7 +29,7 @@ pub type Doer = Box<dyn Fn(&str) + Send>;
 pub enum Command {
     Down,
     Up,
-    /// From now on both keys dictate, until it is switched off.
+    /// The window shows the dictations: a text that could not be inserted can be read there. What a key does stays the same.
     Dictates(bool),
     /// From now on every question is answered in the kids mode, whoever speaks.
     Kids(bool),
@@ -266,7 +266,7 @@ struct Desk {
     dictating: bool,
     /// The key that began it, there are two.
     by: bool,
-    /// Everything is a dictation.
+    /// Their list is in sight.
     dictates: bool,
     /// The computer that gets them, and when that was last of use.
     chosen: Option<(String, SystemTime)>,
@@ -418,7 +418,7 @@ impl Desk {
     fn down(&mut self, by: bool) {
         match self.key.down(self.now(), self.recording.is_some()) {
             Act::Start => {
-                (self.by, self.dictating) = (by, by || self.dictates);
+                (self.by, self.dictating) = (by, by);
                 self.to = self.chosen();
                 self.listen();
             }

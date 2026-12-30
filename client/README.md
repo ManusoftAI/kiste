@@ -58,8 +58,9 @@ in the clipboard and in the window. Otherwise the clipboard is afterwards what i
 ### One screen for everything
 
 The switch at the top says what becomes of your words: **Ask** gets an answer, **Dictate** makes text of them, **Meeting** records a conversation. Two fingers to the side change it as well.
+That is for the big button in the window: the two keys always do the same, one asks, the other dictates.
 A click on **Ask** while it is chosen shows the other way to ask: **Kids**, the [kids mode](../docs/server.md#kids-mode), whoever speaks. The button below leads to what was before: conversations, dictations, recordings, and what was asked in the kids mode. An older conversation shows what it was about; it can be read again, and
-**Go on with it** makes the next question belong to it, on the box too. Dictation and the kids mode end when the window is closed.
+**Go on with it** makes the next question belong to it, on the box too. Dictation and the kids mode end when the window is closed. The four squares at the bottom lead to the apps, so far to the choice of the server.
 
 Move the window by its upper edge or by any free place in it. A click into the window leaves the cursor in the program you are writing in. The window takes the keyboard only for the fields in the settings, or if you open the Kiste itself
 through its symbol. To copy a part of an answer, select it and click it with the right button.
@@ -67,13 +68,13 @@ through its symbol. To copy a part of an answer, select it and click it with the
 ### By voice
 
 As on the box: "Connect me to the Mac", "Start a meeting", "Show my meetings", "Open the dictations", "Open the settings", "Go to the start screen", on a Mac also
-"Louder" and "Quieter", which change the volume of the computer. It happens as soon as the answer has been read out. While it is switched to **Dictate**, such a sentence is text like any other.
+"Louder" and "Quieter", which change the volume of the computer. It happens as soon as the answer has been read out. With the key to dictate, or the button while it is switched to **Dictate**, such a sentence is text like any other.
 
 ### Dictations
 
 **Dictate** on the start screen, and behind **Dictations** the texts of the last 7 days, from all your devices at this server. A click shows all of one, and
-each has three buttons: copy it, insert it where the cursor is, delete it. While it is switched to **Dictate**, everything you say is a dictation, with both keys and without saying "Dictate". It goes where the cursor is,
-also after a click on the button: then into the program you were in before. And into the list in any case: the text you just dictated stands below the big button, a click on it leads there. Switching back or closing the window ends that.
+each has three buttons: copy it, insert it where the cursor is, delete it. While it is switched to **Dictate**, the big button dictates, too. The text goes where the cursor is:
+into the program you were in before the click. And into the list in any case: the text you just dictated stands below the big button, a click on it leads there. The key to talk still asks a question.
 
 #### On another computer
 

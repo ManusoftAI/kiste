@@ -46,7 +46,7 @@ function let_go() {
 function meeting_hint() {
   const {phase, seconds, error} = meet;
   return phase === "recording" ? L.holdToStop : phase === "saving" ? L.saving : phase === "idle" && error ? L.errors[error].replace("\n", ". ")
-    : phase !== "idle" ? "" : !seconds ? L.records : meet.sending ? L.onItsWay : meet.waiting ? L.staysHere : L.isThere;
+    : phase !== "idle" ? "" : !seconds ? "" : meet.sending ? L.onItsWay : meet.waiting ? L.staysHere : L.isThere;
 }
 
 // ---------------------------------------------------------------- the list, and one of them

@@ -59,7 +59,7 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
   p.on("console", m => { if (m.type() === "error") throw Error(m.text()); });
   await p.addInitScript(pretend, base);
   await p.goto("file:///ui/index.html");
-  await p.waitForFunction(() => document.getElementById("where").classList.contains("on"));
+  await p.waitForFunction(() => document.getElementById("apps").classList.contains("on"));
   await p.evaluate(() => document.fonts.ready);
   const shot = async name => { if (SHOT) { await p.waitForTimeout(200); await p.screenshot({path: `${SHOT}/${lang}-${name}.png`}); } };
   // Nothing may be cut off at the side, whatever the language. Only the names of devices are, on the tiles
@@ -169,10 +169,13 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
   assert(await p.isVisible(".tile")); await p.click("#back"); await p.waitForSelector("#one .what"); assert.equal(await p.textContent("#one .what"), "Neu");
   await p.click("#back"); await p.waitForSelector("#settings", {state: "hidden"}); await calls();
 
-  // Dictation: everything is one, until it is something else again
+  // Dictation: the button is for that, until it is something else again
   await to(1); await p.waitForSelector(".frame.dictation"); await fits("8start");
   assert.deepEqual(await calls(), ['dictates {"on":true}', 'act {"what":"home"}']);
-  await p.click("#ball"); assert.deepEqual(await calls(), ['act {"what":"down"}', 'act {"what":"up"}']);
+  await p.click("#ball"); assert.deepEqual(await calls(), ['act {"what":"dictate_down"}', 'act {"what":"dictate_up"}']);
+  // The key to ask still asks: its answer is no dictation, and the button below it asks, too
+  await p.evaluate(v => tell(v), {...base, state: "done", question: "Wie spät ist es?", answer: ["Halb neun."]}); await p.waitForSelector("#answer.on, #text.on"); await fits("8asked");
+  assert(await p.isHidden("#list")); await p.click("#middle"); assert.deepEqual(await calls(), ['act {"what":"down"}', 'act {"what":"up"}']);
   await p.evaluate(v => tell(v), {...base, state: "listening", dictation: true, latched: true, seconds: 5, level: .6}); await fits("8listening");
   await p.evaluate(v => tell(v), {...base, state: "writing"}); await fits("8writing");
   await p.evaluate(v => tell(v), {...base, state: "done", answer: ["Der Zaun soll im März neu gestrichen werden, und zwar in Dunkelgrün, bevor die Gäste kommen, also spätestens bis Ostern."]}); await fits("8done");
@@ -196,11 +199,11 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
     await goes(from); await to(1); await p.click(`#kinds button >> nth=${i}`);
     assert(await p.isHidden("#kinds")); assert.deepEqual(await calls(), [`dictate_to {"name":"${chosen}"}`], `after ${from}`);
   }
-  await goes("Gone"); assert.equal(await name(), "Gone"); assert(await p.locator("#hint.warn").count() && (await hint()).includes("Gone"), "it is missing"); await fits("8goes-missing");
+  await goes("Gone"); assert.equal(await name(), "Gone"); assert((await p.textContent("#list.news b")).includes("Gone") && !await hint(), "it is missing"); await fits("8goes-missing");
   await to(1); assert.equal((await offered()).length, 4); assert.match((await offered())[3], /^\*.*Gone/); await fits("8goes-missing-choose"); await p.keyboard.press("Escape");
   await p.evaluate(v => tell(v), {...base, to: "Gone", state: "done", answer: ["Text."]}); assert.equal(await below(), lists, "that it is missing matters more");
   await p.evaluate(() => { computers = null; }); await look(); await goes("Windows");
-  assert(!await p.locator("#hint.warn").count(), "the server does not answer: nobody knows");
+  assert(!await p.locator("#list.news").count(), "the server does not answer: nobody knows");
   await p.evaluate(() => { computers = ["Windows", ..."ABCDEFGH"].map(n => n.length > 1 ? n : `Computer-${n}-0123456789`); }); await look(); await to(1); await fits("8goes-many"); await p.keyboard.press("Escape");
   await goes("Computer-A-0123456789"); await fits("8goes-long");
   await p.evaluate(() => { computers = ["Windows"]; }); await look(); await goes("Windows"); assert.equal(await name(), "Windows"); await fits("8goes-windows");
@@ -231,9 +234,9 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
   await p.click(".sure"); await p.waitForFunction(() => document.querySelectorAll(".text").length === 3);
   await p.evaluate(() => { window.kept = null; return read_texts(); }); await p.waitForFunction(() => !document.querySelector(".text")); await fits("8old");
   await p.evaluate(v => tell(v), base); await calls();
-  await p.click("#back"); await p.waitForSelector("#settings", {state: "hidden"}); assert.deepEqual(await calls(), [], "still everything is a dictation");
+  await p.click("#back"); await p.waitForSelector("#settings", {state: "hidden"}); assert.deepEqual(await calls(), [], "still dictation");
   await p.evaluate(() => heard_hidden()); await p.waitForSelector(".frame.ask");
-  assert((await calls()).includes('dictates {"on":false}'), "nobody would know that both keys still dictate");
+  assert((await calls()).includes('dictates {"on":false}'), "its list is out of sight");
 
   // The kids mode: whoever speaks, until it is something else again
   await to(0); await p.waitForSelector("#kinds.on"); await fits("9kinds"); await p.keyboard.press("Escape"); await p.waitForSelector("#kinds:not(.on)", {state: "attached"});
@@ -262,11 +265,15 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
   await p.evaluate(() => voice("server.2")); await p.waitForTimeout(100);
   assert((await calls()).some(c => c.startsWith('called {"names":["')));
 
-  // The symbol of the server in use leads to the choice, one click changes over
-  await p.click("#where"); await p.waitForSelector(".bad"); await fits("1servers");
+  // How to use it stands nowhere, and the buttons have the room
+  for (const i of [0, 1, 2]) { await to(i); await p.waitForSelector(".frame.calm"); assert.equal(await hint(), ""); }
+  await to(0); await calls();
+  // The apps: behind the tile of the server the choice, one click changes over, the arrow leads back
+  await p.click("#apps"); await p.waitForSelector(".tile"); await fits("1apps"); assert.equal(await p.locator(".tile").count(), 1);
+  await tile(0); await p.waitForSelector(".bad"); await p.click("#back"); await heading("Apps"); await tile(0); await p.waitForSelector(".bad"); await fits("1servers");
   await row(1); await p.waitForSelector("#settings", {state: "hidden"});
   assert((await calls()).includes('use_server {"at":1}'));
-  assert.equal(await p.getAttribute("#where use", "href"), "#i-work");
+  await p.click("#apps"); assert.equal(await p.getAttribute(".tile use", "href"), "#i-work"); await p.click("#back");
 
   await p.click("#open"); await p.waitForFunction(() => !document.querySelector("#page").textContent.includes("…")); await fits("1home");
   await tile(0); await row(2); await fits("2new");

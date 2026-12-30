@@ -27,7 +27,7 @@ svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 #quota { left: 24px; }
 #rec { left: 170px; top: 8px; width: 140px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 20px; z-index: 2; }
 #rec i { width: 14px; height: 14px; border-radius: 50%; background: var(--red); }
-#where { left: 168px; color: var(--p2); } #open { left: 312px; color: var(--p3); }
+#apps { left: 168px; color: var(--p2); } #open { left: 312px; color: var(--p3); }
 .ring { overflow: visible; fill: none; }
 .ring text { fill: var(--fg); font-size: 16px; text-anchor: middle; dominant-baseline: central; }
 #quota .ring { width: 62px; height: 62px; }
@@ -87,9 +87,16 @@ svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 #list.last { left: 48px; width: 384px; height: 78px; border-radius: 24px; padding: 0 44px 0 20px; text-align: left; }
 #list.last span { font-size: 18px; line-height: 24px; max-height: 48px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 #list.last svg { display: block; position: absolute; right: 14px; top: 31px; width: 20px; height: 16px; transform: rotate(-90deg); color: var(--dim); }
+#list.news { height: 62px; border-radius: 24px; }
+#list b { display: block; font-size: 16px; line-height: 20px; font-weight: 500; color: var(--warn); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Nothing to say below them: the same distance to the switch and to the symbols */
+.calm #ball { top: 131px; }
+.calm #list { top: 332px; }
+.calm #list.news { top: 324px; }
+.calm #list.last { top: 315px; }
 #list:active { background: var(--pressed); }
 .frame #hint { font-size: 18px; line-height: 22px; max-height: 44px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.frame #hint.bad { color: var(--bad); } .frame #hint.warn { color: var(--warn); }
+.frame #hint.bad { color: var(--bad); }
 #wave { left: 70px; top: 187px; width: 340px; height: 150px; }
 #think { left: 0; right: 0; top: 318px; display: flex; justify-content: center; gap: 20px; align-items: center; height: 32px; }
 #think i { width: 24px; height: 24px; border-radius: 50%; background: var(--p0); animation: think 1.2s infinite ease-in-out; }

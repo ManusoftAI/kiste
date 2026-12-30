@@ -52,6 +52,8 @@ fn act(what: &str, app: State<App>) {
     app.engine.send(match what {
         "down" => Command::Down,
         "up" => Command::Up,
+        "dictate_down" => Command::DictateDown,
+        "dictate_up" => Command::DictateUp,
         "stop" => Command::Stop,
         "home" => Command::Home,
         "gong" => Command::Gong,
@@ -74,7 +76,7 @@ fn kids(on: bool, app: State<App>) {
     app.engine.send(Command::Kids(on));
 }
 
-/// While it is switched to dictation, everything is one.
+/// While it is switched to dictation, the list with the texts is there.
 #[tauri::command]
 fn dictates(on: bool, app: State<App>) {
     app.engine.send(Command::Dictates(on));

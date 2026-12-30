@@ -906,19 +906,23 @@ fn the_dictation_before_is_gone_while_the_next_is_written() {
 }
 
 #[test]
-fn everything_is_a_dictation() {
+fn with_the_list_in_sight_each_key_does_what_it_always_does() {
     let t = dictation(&[Ok("One."), Ok("Two.")]);
     t.engine.send(Command::Dictates(true));
     t.desktop.lock().unwrap().program = Err("access"); // no reason to refuse: there is a list
-    t.talk();
+    t.dictate();
     let v = t.until("the first", |v| v.answer == ["One."]);
     assert!(t.kiste.lock().unwrap().asked.is_empty() && v.error.is_empty());
-    // Switched off while the key is held: it is sent when it is released, and is still a dictation
+    // The key to ask still asks
     t.engine.send(Command::Down);
+    t.until("recording a question", |v| v.state == State::Listening && !v.dictation);
+    t.engine.send(Command::Stop);
+    // Switched off while the key is held: it is sent when it is released, and is still a dictation
+    t.engine.send(Command::DictateDown);
     t.until("recording", |v| v.state == State::Listening && v.dictation);
     t.engine.send(Command::Dictates(false));
     sleep(ms(450));
-    t.engine.send(Command::Up);
+    t.engine.send(Command::DictateUp);
     t.until("the second", |v| v.answer == ["Two."]);
 }
 

@@ -609,6 +609,7 @@ extern "C" void app_main(void)
         ESP_LOGI("kiste", "Wi-Fi first: %s, %d ms, internal memory %u, largest piece %u", esp_err_to_name(wifi),
                  (int)((esp_timer_get_time() - t0) / 1000), (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+        if (wifi == ESP_OK || init_nvs() == ESP_OK) bsp_extra_codec_volume_set(cfg_level(CFG_VOLUME), nullptr);   // before the first sound
         esp_brookesia::apps::VoiceApp::earlyStart();   // side key out of deep sleep: record while the display is still starting
     }
 #endif
@@ -651,8 +652,10 @@ extern "C" void app_main(void)
     // Give the SPI display one complete frame before revealing the AMOLED.
     vTaskDelay(pdMS_TO_TICKS(50));
     // Kiste: woken from deep sleep by the side key or the alarm -> stay dark
-    const esp_err_t backlight_result =
-        box_power_starts_dark() ? bsp_display_backlight_off() : bsp_display_backlight_on();
+    // As bright as the user has set it, from the first picture on. Without NVS it says so below, but one has to see that
+    const bool settings = init_nvs() == ESP_OK;
+    const esp_err_t backlight_result = box_power_starts_dark() ? bsp_display_backlight_off()
+                                       : settings ? bsp_display_brightness_set(cfg_level(CFG_BRIGHTNESS)) : bsp_display_backlight_on();
     if (backlight_result != ESP_OK) {
         ESP_UTILS_LOGW("Turn display on failed: %s", esp_err_to_name(backlight_result));
     }
@@ -691,6 +694,7 @@ extern "C" void app_main(void)
     // Settings exposes the target-board volume control.  Keep the shell usable
     // if an audio peripheral is unavailable during early hardware bring-up.
     refresh_boot_loading(boot_loading, "Starting audio...", 42);
+    bsp_extra_codec_volume_set(cfg_level(CFG_VOLUME), nullptr);
     const esp_err_t audio_result = bsp_extra_codec_init();
     if (audio_result != ESP_OK) {
         ESP_UTILS_LOGW("Audio initialization skipped: %s", esp_err_to_name(audio_result));

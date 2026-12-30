@@ -8,6 +8,7 @@
 #include <cstring>
 
 #include "Settings.hpp"
+#include "box_config.h"
 #include "box_power.h"
 #include "bsp/esp-bsp.h"
 #include "bsp_board_extra.h"
@@ -58,11 +59,15 @@ static void look(lv_timer_t *)
     if (!ve_take_command(what, sizeof(what))) return;
     auto is = [&what](const char *name) { return strcmp(what, name) == 0; };
     ESP_LOGI("command", "%s", what);
-    if (is("volume.up")) bsp_extra_codec_volume_set(step(bsp_extra_codec_volume_get(), 20, 20), nullptr);
-    else if (is("volume.down")) bsp_extra_codec_volume_set(step(bsp_extra_codec_volume_get(), -20, 20), nullptr);
-    else if (is("brightness.up") || is("brightness.down")) {
-        box_power_wake();   // dimmed, it would start from the wrong value
-        bsp_display_brightness_set(step(bsp_display_brightness_get(), is("brightness.up") ? 20 : -20, 20));
+    if (is("volume.up") || is("volume.down")) {
+        const int volume = step(cfg_level(CFG_VOLUME), is("volume.up") ? 20 : -20, 20);
+        bsp_extra_codec_volume_set(volume, nullptr);
+        cfg_level_set(CFG_VOLUME, volume);
+    } else if (is("brightness.up") || is("brightness.down")) {
+        box_power_wake();   // dimmed, one would not see it
+        const int brightness = step(cfg_level(CFG_BRIGHTNESS), is("brightness.up") ? 20 : -20, 20);
+        bsp_display_brightness_set(brightness);
+        cfg_level_set(CFG_BRIGHTNESS, brightness);
     } else if (is("open.settings")) open(Settings::requestInstance());
     else if (is("open.setup")) {
         Settings::requestSetup();

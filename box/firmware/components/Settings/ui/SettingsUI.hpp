@@ -1,6 +1,7 @@
 #pragma once
 
 #include "lvgl.h"
+#include "box_config.h"
 #include "box_lang.h"
 #include "box_ui.h"
 
@@ -250,6 +251,60 @@ inline lv_obj_t *add_info_row(
     lv_obj_set_style_text_font(value_label, ui_font(20), LV_PART_MAIN);
     lv_obj_set_style_text_color(value_label, lv_color_hex(UI_DIM), LV_PART_MAIN);
     return row;
+}
+
+// Volume, brightness: `apply` with every movement, remembered when the finger is lifted (the flash does not like it more often)
+inline lv_obj_t *add_level(lv_obj_t *list, const char *name, int which, int least, void (*apply)(int), lv_style_t &row_style)
+{
+    lv_obj_t *panel = lv_obj_create(list);
+    lv_obj_add_style(panel, &row_style, LV_PART_MAIN);
+    lv_obj_set_size(panel, lv_pct(100), CONTROL_PANEL_HEIGHT);
+    lv_obj_set_style_pad_all(panel, 20, LV_PART_MAIN);
+    lv_obj_remove_flag(panel, static_cast<lv_obj_flag_t>(LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE));
+
+    lv_obj_t *title = lv_label_create(panel);
+    lv_label_set_text(title, name);
+    lv_obj_set_style_text_font(title, ui_font(24), LV_PART_MAIN);
+    lv_obj_set_style_text_color(title, lv_color_hex(UI_FG), LV_PART_MAIN);
+    lv_obj_align(title, LV_ALIGN_TOP_LEFT, 0, 0);
+
+    lv_obj_t *percent = lv_label_create(panel);
+    lv_label_set_text_fmt(percent, "%d%%", cfg_level(which));
+    lv_obj_set_style_text_font(percent, ui_font(20), LV_PART_MAIN);
+    lv_obj_set_style_text_color(percent, lv_color_hex(UI_ACCENT), LV_PART_MAIN);
+    lv_obj_align(percent, LV_ALIGN_TOP_RIGHT, 0, 1);
+
+    lv_obj_t *slider = lv_slider_create(panel);
+    lv_obj_set_width(slider, lv_pct(100));
+    lv_obj_set_height(slider, 16);
+    lv_obj_set_ext_click_area(slider, 16);
+    lv_obj_align(slider, LV_ALIGN_BOTTOM_MID, 0, -12);
+    lv_slider_set_range(slider, least, 100);
+    lv_slider_set_value(slider, cfg_level(which), LV_ANIM_OFF);
+    lv_obj_set_style_bg_color(slider, lv_color_hex(UI_OFF), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(slider, lv_color_hex(UI_ACCENT), LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(slider, lv_color_hex(UI_FG), LV_PART_KNOB);
+    lv_obj_set_style_pad_all(slider, 7, LV_PART_KNOB);
+    for (int part : {LV_PART_MAIN, LV_PART_INDICATOR, LV_PART_KNOB}) {
+        lv_obj_set_style_radius(slider, ui_radius(LV_RADIUS_CIRCLE), part);
+    }
+    lv_obj_add_event_cb(slider, [](lv_event_t *e) {
+        lv_obj_t *s = lv_event_get_target_obj(e);
+        const int value = lv_slider_get_value(s);
+        lv_label_set_text_fmt(lv_obj_get_sibling(s, -1), "%d%%", value);
+        lv_obj_add_flag(s, LV_OBJ_FLAG_USER_1);   // not remembered yet
+        reinterpret_cast<void (*)(int)>(lv_event_get_user_data(e))(value);
+    }, LV_EVENT_VALUE_CHANGED, reinterpret_cast<void *>(apply));
+    // DELETE: the left key closes the page while the finger is still on it
+    for (lv_event_code_t end : {LV_EVENT_RELEASED, LV_EVENT_PRESS_LOST, LV_EVENT_DELETE}) {
+        lv_obj_add_event_cb(slider, [](lv_event_t *e) {
+            lv_obj_t *s = lv_event_get_target_obj(e);
+            if (!lv_obj_has_flag(s, LV_OBJ_FLAG_USER_1)) return;
+            lv_obj_remove_flag(s, LV_OBJ_FLAG_USER_1);
+            cfg_level_set(static_cast<int>(reinterpret_cast<intptr_t>(lv_event_get_user_data(e))), lv_slider_get_value(s));
+        }, end, reinterpret_cast<void *>(static_cast<intptr_t>(which)));
+    }
+    return slider;
 }
 
 // The whole row is the switch: LV_EVENT_VALUE_CHANGED comes from the returned switch, also after a tap beside it

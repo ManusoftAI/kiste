@@ -34,6 +34,8 @@ static char s_design[24];                // empty = never chosen
 static char s_tz[48];                    // empty = no server has told yet
 static int16_t s_tune[TUNES];
 static uint8_t s_done_sound;
+static uint8_t s_level[CFG_LEVELS];
+static const struct { const char *name; uint8_t def, min; } LEVEL[CFG_LEVELS] = {{"volume", 100, 0}, {"brightness", 70, 20}};
 static cfg_wg_t s_wg, s_wg_used;   // host empty = none
 
 static bool blob_get(const char *space, const char *key, void *out, size_t n)
@@ -159,6 +161,9 @@ static void load(void)
     if (!blob_get("kiste", "tz", s_tz, sizeof(s_tz)) || s_tz[sizeof(s_tz) - 1]) memset(s_tz, 0, sizeof(s_tz));
     if (!blob_get("kiste", "design", s_design, sizeof(s_design)) || s_design[sizeof(s_design) - 1]) memset(s_design, 0, sizeof(s_design));
     if (!blob_get("kiste", "done_sound", &s_done_sound, sizeof(s_done_sound))) s_done_sound = 0;
+    for (int i = 0; i < CFG_LEVELS; i++) {
+        if (!blob_get("kiste", LEVEL[i].name, &s_level[i], 1) || s_level[i] < LEVEL[i].min || s_level[i] > 100) s_level[i] = LEVEL[i].def;
+    }
     load_tunes();
     s_used = &s_first;
     *s_used = s_book;
@@ -737,6 +742,27 @@ bool cfg_done_sound_set(bool on)
     lock();
     s_done_sound = on;
     const bool ok = blob_set("done_sound", &s_done_sound, sizeof(s_done_sound));
+    unlock();
+    return ok;
+}
+
+int cfg_level(int which)
+{
+    lock();
+    const int v = s_level[which];
+    unlock();
+    return v;
+}
+
+bool cfg_level_set(int which, int percent)
+{
+    if (percent < LEVEL[which].min || percent > 100) return false;
+    lock();
+    bool ok = true;
+    if (s_level[which] != percent) {
+        s_level[which] = (uint8_t)percent;
+        ok = blob_set(LEVEL[which].name, &s_level[which], 1);
+    }
     unlock();
     return ok;
 }

@@ -182,9 +182,9 @@ namespace esp_brookesia::apps
             }
         };
         char text[32];
-        snprintf(text, sizeof(text), "%d%%", bsp_extra_codec_volume_get());
+        snprintf(text, sizeof(text), "%d%%", cfg_level(CFG_VOLUME));
         update(sound_value, text);
-        snprintf(text, sizeof(text), tr("%d%% bright"), bsp_display_brightness_get());
+        snprintf(text, sizeof(text), tr("%d%% bright"), cfg_level(CFG_BRIGHTNESS));
         update(display_value, text);
         if (server_value) {
             update(server_value, cfg_server()->url[0] ? cfg_server()->name : tr("none set up yet"));

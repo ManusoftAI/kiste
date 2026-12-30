@@ -6,7 +6,7 @@
 #define SEED_SERVER_NAME "Seed"
 #define SEED_SERVER_URL "http://10.0.0.9:1"
 #define SEED_SERVER_TOKEN "seed-token"
-static struct { char key[24]; char data[4096]; size_t n; } s_nvs[12];
+static struct { char key[24]; char data[4096]; size_t n; } s_nvs[24];
 static char s_space[16];
 static int s_writes;
 static bool s_nvs_ok = true;
@@ -18,7 +18,7 @@ static int slot(const char *k)
 {
     char key[24];
     snprintf(key, sizeof(key), "%.10s/%.10s", s_space, k);
-    for (int i = 0; i < 12; i++) {
+    for (size_t i = 0; i < sizeof(s_nvs) / sizeof(s_nvs[0]); i++) {
         if (!s_nvs[i].key[0]) strcpy(s_nvs[i].key, key);
         if (strcmp(s_nvs[i].key, key) == 0) return i;
     }
@@ -444,6 +444,20 @@ static void test_done_sound(void)
     CHECK(!cfg_done_sound());
 }
 
+static void test_levels(void)
+{
+    factory();
+    CHECK(cfg_level(CFG_VOLUME) == 100 && cfg_level(CFG_BRIGHTNESS) == 70);
+    CHECK(cfg_level_set(CFG_VOLUME, 0) && cfg_level_set(CFG_BRIGHTNESS, 35) && cfg_level_set(CFG_BRIGHTNESS, 35));
+    CHECK(!cfg_level_set(CFG_BRIGHTNESS, 19) && !cfg_level_set(CFG_VOLUME, 101) && !cfg_level_set(CFG_VOLUME, -1));   // never a black display
+    reboot();
+    CHECK(cfg_level(CFG_VOLUME) == 0 && cfg_level(CFG_BRIGHTNESS) == 35);
+    const uint8_t broken = 5;
+    blob_set("brightness", &broken, 1);
+    reboot();
+    CHECK(cfg_level(CFG_VOLUME) == 0 && cfg_level(CFG_BRIGHTNESS) == 70);
+}
+
 static void test_time_zone(void)
 {
     factory();
@@ -512,6 +526,7 @@ int main(void)
     test_time_zone();
     test_tunes();
     test_done_sound();
+    test_levels();
     test_usb();
     test_import();
     test_nets();

@@ -22,6 +22,7 @@ LV_IMG_DECLARE(wifi_1);LV_IMG_DECLARE(wifi_4);LV_IMG_DECLARE(logo);
 using namespace esp_brookesia::apps;
 static uint8_t fb[480*480*4]; static uint32_t T=1000;
 static int bad;
+static int level=60,saved;int cfg_level(int){return level;}bool cfg_level_set(int,int v){level=v;saved++;return true;}
 static void shot(const char*n,int least=2000){for(int i=0;i<5;i++){T+=20;lv_timer_handler();}lv_refr_now(NULL);FILE*f=fopen(n,"wb");fprintf(f,"P6 480 480 255\n");for(int i=0;i<480*480;i++){fputc(fb[i*4+2],f);fputc(fb[i*4+1],f);fputc(fb[i*4],f);}fclose(f);int lit=0;for(int i=0;i<480*480;i++)lit+=fb[i*4]>20||fb[i*4+1]>20||fb[i*4+2]>20;if(lit<least){printf("%s: black\n",n);bad=1;}}
 static lv_obj_t*fresh(){lv_obj_t*s=lv_obj_create(NULL);lv_screen_load(s);ui_set_background(s);lv_obj_remove_flag(s,LV_OBJ_FLAG_SCROLLABLE);return s;}
 // --- swipe
@@ -51,6 +52,11 @@ int main(){
  {static int turns;r=fresh();p=settings_ui::create_page(r);l=settings_ui::create_content_list(p);lv_obj_add_style(l,&a,0);settings_ui::add_section(l,tr("Output"),c);auto*s=settings_ui::add_switch_row(l,tr("Sound at the end"),false,b,e);lv_obj_add_event_cb(s,[](lv_event_t*){turns++;},LV_EVENT_VALUE_CHANGED,0);settings_ui::add_note(l,tr("Three notes say when an answer has been read out. With the display off they always do."),c);lv_obj_update_layout(r);
   lv_area_t at;lv_obj_get_coords(s,&at);int y=(at.y1+at.y2)/2;auto on=[&]{return lv_obj_has_state(s,LV_STATE_CHECKED);};auto press=[&](int x){touch_put(&q,true,x,y,T);T+=80;lv_indev_read(in);touch_put(&q,false,0,0,T);T+=60;lv_indev_read(in);T+=300;lv_indev_read(in);};
   bool good=!on();press(80);good=good&&on()&&turns==1;shot("s1.ppm",500);press((at.x1+at.x2)/2);good=good&&!on()&&turns==2;if(!good){bad=1;fprintf(stderr,"the row with a switch: %d turns, now %d  WRONG\n",turns,on());}}
+ // --- volume, brightness: heard and seen with every movement, remembered once, also if the page goes away under the finger
+ {static int applied,last;r=fresh();p=settings_ui::create_page(r);l=settings_ui::create_content_list(p);lv_obj_add_style(l,&a,0);auto*s=settings_ui::add_level(l,tr("Volume"),0,0,[](int v){applied++;last=v;},b);lv_obj_update_layout(r);
+  lv_area_t at;lv_obj_get_coords(s,&at);int y=(at.y1+at.y2)/2;auto x=[&](int v){return at.x1+(at.x2-at.x1)*v/100;};auto drag=[&](int from,int to){for(int k=0;k<=10;k++){touch_put(&q,true,x(from+(to-from)*k/10),y,T);T+=30;lv_indev_read(in);}};auto lift=[&]{touch_put(&q,false,0,0,T);T+=60;lv_indev_read(in);T+=300;lv_indev_read(in);};
+  bool good=!saved;drag(60,30);good=good&&applied>3&&!saved;lift();good=good&&saved==1&&level==last&&level>25&&level<35;shot("s2.ppm",500);
+  drag(level,80);lv_obj_delete(p);good=good&&saved==2&&level==last&&level>75;lift();if(!good){bad=1;fprintf(stderr,"the slider: %d movements, %d times remembered, %d %d  WRONG\n",applied,saved,level,last);}}
  // --- meeting: a tap starts it, only holding the button for 2 s ends it
  static int starts,stops,lists; r=fresh();meeting_view_create(r,[]{starts++;},[]{stops++;},[]{lists++;});meeting_view_t m={};m.battery=82;m.note="";
  auto finger=[&](int ms,int y=264,int x=240){touch_put(&q,true,x,y,T);for(int k=0;k<ms;k+=100){T+=100;lv_indev_read(in);meeting_view_set(&m);}touch_put(&q,false,0,0,T);T+=60;lv_indev_read(in);T+=300;lv_indev_read(in);meeting_view_set(&m);};

@@ -91,6 +91,12 @@ bool cfg_design_set(const char *id);                          // only from the s
 bool cfg_done_sound(void);                                    // also while the display is on; off if never chosen
 bool cfg_done_sound_set(bool on);                             // applies at once; false = not stored
 
+// ------------------------------------------------------------------ Volume and brightness, in percent
+// What the user has set: by hand or by voice. The display itself may be darker at the moment, see box_power.c.
+enum { CFG_VOLUME, CFG_BRIGHTNESS, CFG_LEVELS };
+int cfg_level(int which);
+bool cfg_level_set(int which, int percent);                   // writes to the flash: at the end of a movement, not all the time
+
 bool cfg_empty(void);                                         // fresh from the factory: start with the setup
 bool cfg_restart_needed(void);                                // WireGuard or the language differs from what is in use
 

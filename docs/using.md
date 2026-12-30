@@ -124,7 +124,8 @@ the first server.
   A swipe to the right or the left key leads back.
 - **Server**, a tile among the apps, shows which one is in use and whether it answers, and switches between up to four, for example one at home and one at work. The conversation, waiting recordings and answers
   stay with the server they belong to. Updates always come from the first one.
-- **Settings:** Wi-Fi, Server (the same list), Setup, Sound (volume, [sound at the end](#talk)), Display (brightness, [design](designs.md)), Battery, Storage, About.
+- **Settings:** Wi-Fi, Server (the same list), Setup, Sound (volume, [sound at the end](#talk)), Display (brightness, [design](designs.md)), Battery, Storage, About. The box keeps what you set, also volume and
+  brightness that you changed by voice, when it sleeps, restarts or gets an update.
 
 After 20 seconds of rest the display shows a dark idle picture, also after an answer (muted, the text stays, so that you can read it). After a
 minute it goes off and the box sleeps deeply. On the cable it takes twice as long. All three times can be changed under `[box]` in

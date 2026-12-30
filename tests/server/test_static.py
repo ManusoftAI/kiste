@@ -260,7 +260,7 @@ def test_what_is_opened_by_voice_is_not_covered():
     show = show[:show.index("\n}")]
     assert 0 < show.index("VoiceApp::stayBack()") < show.index("box_power_wake()")
     others = commands.replace(show, "")
-    assert re.findall(r"box_power_wake\(\);(.*)", others) == ["   // dimmed, it would start from the wrong value"], "use show()"
+    assert re.findall(r"box_power_wake\(\);(.*)", others) == ["   // dimmed, one would not see it"], "use show()"
     keys = (COMP / "VoiceApp/VoiceApp.cpp").read_text()
     assert "if (s_open_pending.exchange(false)) _instance->openSelf();" in keys
     meeting = (COMP / "MeetingApp/MeetingApp.cpp").read_text()
@@ -489,6 +489,14 @@ def test_what_is_held_in_deep_sleep_is_released_at_the_start():
     held, released = (set(re.findall(r"[A-Z0-9]+_(?:[A-Z]+_)?GPIOS?\b", re.search(rf"\n(?:static )?void {name}\(void\)\n{{(.*?)\n}}", code, re.S)[1]))
                       for name in ("sleep_pins", "box_power_release_sleep_holds"))
     assert len(held) == 6 and held <= released, held - released
+
+
+def test_volume_and_brightness_are_as_they_were_from_the_first_moment():
+    """The first sound comes right after waking up, the first picture before the settings used to be read."""
+    main = (ROOT / "box/firmware/main/main.cpp").read_text(encoding="utf-8")
+    first, second = (m.start() for m in re.finditer(r"codec_volume_set\(cfg_level\(CFG_VOLUME\)", main))
+    assert first < main.index("VoiceApp::earlyStart()") < second < main.index("bsp_extra_codec_init()")
+    assert main.index("settings = init_nvs() == ESP_OK") < main.index("brightness_set(cfg_level(CFG_BRIGHTNESS))")
 
 
 def test_a_silent_touch_chip_does_not_keep_the_display_dark():

@@ -24,7 +24,7 @@ namespace esp_brookesia::apps
 
     DisplayPage::DisplayPage(bool use_status_bar, bool use_navigation_bar)
         : App("Display", nullptr, true, use_status_bar, use_navigation_bar),
-          page_root(nullptr), label(nullptr), list1(nullptr)
+          page_root(nullptr), list1(nullptr)
     {
     }
 
@@ -45,48 +45,7 @@ namespace esp_brookesia::apps
 
         settings_ui::add_section(list1, tr("Screen"), style_list_text);
 
-        lv_obj_t *slider_container = lv_obj_create(list1);
-        lv_obj_add_style(slider_container, &style_list_btn, LV_PART_MAIN);
-        lv_obj_set_size(slider_container, lv_pct(100), settings_ui::CONTROL_PANEL_HEIGHT);
-        lv_obj_set_style_pad_all(slider_container, 20, LV_PART_MAIN);
-        lv_obj_clear_flag(slider_container, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_clear_flag(slider_container, LV_OBJ_FLAG_SCROLLABLE);
-
-        lv_obj_t *title = lv_label_create(slider_container);
-        lv_label_set_text(title, tr("Brightness"));
-        lv_obj_set_style_text_font(title, ui_font(24), LV_PART_MAIN);
-        lv_obj_set_style_text_color(title, lv_color_hex(UI_FG), LV_PART_MAIN);
-        lv_obj_align(title, LV_ALIGN_TOP_LEFT, 0, 0);
-
-        int32_t value = bsp_display_brightness_get();
-        if (value < 20) {
-            value = 20;
-        } else if (value > 100) {
-            value = 100;
-        }
-
-        label = lv_label_create(slider_container);
-        lv_label_set_text_fmt(label, "%ld%%", static_cast<long>(value));
-        lv_obj_set_style_text_font(label, ui_font(20), LV_PART_MAIN);
-        lv_obj_set_style_text_color(label, lv_color_hex(UI_ACCENT), LV_PART_MAIN);
-        lv_obj_align(label, LV_ALIGN_TOP_RIGHT, 0, 1);
-
-        lv_obj_t *brightness_slider = lv_slider_create(slider_container);
-        lv_obj_set_width(brightness_slider, lv_pct(100));
-        lv_obj_set_height(brightness_slider, 16);
-        lv_obj_set_ext_click_area(brightness_slider, 16);
-        lv_obj_align(brightness_slider, LV_ALIGN_BOTTOM_MID, 0, -12);
-        lv_slider_set_range(brightness_slider, 20, 100);
-        lv_slider_set_value(brightness_slider, value, LV_ANIM_OFF);
-
-        lv_obj_set_style_bg_color(brightness_slider, lv_color_hex(UI_OFF), LV_PART_MAIN);
-        lv_obj_set_style_bg_color(brightness_slider, lv_color_hex(UI_ACCENT), LV_PART_INDICATOR);
-        lv_obj_set_style_bg_color(brightness_slider, lv_color_hex(UI_FG), LV_PART_KNOB);
-        lv_obj_set_style_pad_all(brightness_slider, 7, LV_PART_KNOB);
-        for (int part : {LV_PART_MAIN, LV_PART_INDICATOR, LV_PART_KNOB}) {
-            lv_obj_set_style_radius(brightness_slider, ui_radius(LV_RADIUS_CIRCLE), part);
-        }
-        lv_obj_add_event_cb(brightness_slider, event_handler_cb, LV_EVENT_VALUE_CHANGED, this);
+        settings_ui::add_level(list1, tr("Brightness"), CFG_BRIGHTNESS, 20, [](int value) { bsp_display_brightness_set(value); }, style_list_btn);
 
         settings_ui::add_section(list1, tr("Design"), style_list_text);
         const ui_theme_t *design;
@@ -95,21 +54,6 @@ namespace esp_brookesia::apps
             lv_obj_add_event_cb(row, design_cb, LV_EVENT_CLICKED, const_cast<ui_theme_t *>(design));
         }
         return true;
-    }
-
-    void DisplayPage::event_handler_cb(lv_event_t *e)
-    {
-        DisplayPage *instance = static_cast<DisplayPage *>(lv_event_get_user_data(e));
-        lv_obj_t *slider = static_cast<lv_obj_t *>(lv_event_get_target(e));
-        if (instance == nullptr || slider == nullptr || !lv_obj_has_class(slider, &lv_slider_class)) {
-            return;
-        }
-
-        const int32_t value = lv_slider_get_value(slider);
-        if (instance->label != nullptr) {
-            lv_label_set_text_fmt(instance->label, "%ld%%", static_cast<long>(value));
-        }
-        bsp_display_brightness_set(value);
     }
 
     void DisplayPage::design_cb(lv_event_t *e)
@@ -160,7 +104,6 @@ namespace esp_brookesia::apps
         {
             lv_obj_del(page_root);
             page_root = nullptr;
-            label = nullptr;
             list1 = nullptr;
             settings_ui::reset_list_styles(style_list, style_list_btn, style_list_text, style_list_btn_pressed);
         }

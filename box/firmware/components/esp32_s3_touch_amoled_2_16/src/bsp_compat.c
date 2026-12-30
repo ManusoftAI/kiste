@@ -141,7 +141,7 @@ esp_err_t bsp_display_brightness_set(int brightness_percent)
 
 int bsp_display_brightness_get(void)
 {
-    return s_brightness * 100 / 255;
+    return (s_brightness * 100 + 127) / 255;   // Kiste: rounded, so that it is the percentage that was set
 }
 
 esp_err_t bsp_display_backlight_on(void)

@@ -275,9 +275,10 @@ bool bsp_extra_codec_pa_is_enabled(void)
 
 esp_err_t bsp_extra_codec_volume_set(int volume, int *volume_set)
 {
-    ESP_RETURN_ON_FALSE(play_dev_handle, ESP_ERR_INVALID_STATE, TAG, "Player is not initialized");
-    ESP_RETURN_ON_ERROR(esp_codec_dev_set_out_vol(play_dev_handle, volume), TAG, "Set Codec volume failed");
-    _volume_intensity = volume;
+    _volume_intensity = volume;   // Kiste: also before there is a player, it counts from its start
+    if (play_dev_handle) {
+        ESP_RETURN_ON_ERROR(esp_codec_dev_set_out_vol(play_dev_handle, volume), TAG, "Set Codec volume failed");
+    }
 
     if (volume_set) {
         *volume_set = volume;

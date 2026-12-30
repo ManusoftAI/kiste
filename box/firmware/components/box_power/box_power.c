@@ -10,6 +10,7 @@
 // All three keys wake it up. PWR through a transistor on GPIO16, not through the AXP2101: its IRQ output is not connected.
 
 #include "box_power.h"
+#include "box_config.h"
 #include "box_tune.h"
 
 #include <stdatomic.h>
@@ -80,7 +81,6 @@ static const gpio_num_t LCD_BUS_GPIOS[] = {GPIO_NUM_38, GPIO_NUM_4, GPIO_NUM_5, 
 static SemaphoreHandle_t s_lock;       // one change of state at a time
 static _Atomic int s_screen = BOX_SCREEN_ON;
 static int64_t s_last_activity_us;
-static int s_user_brightness = 100;
 static bool (*s_busy_cb)(void);
 static void (*s_off_cb)(void);     // the display has just gone off (with LVGL lock, panel already dark)
 static bool (*s_hold_cb)(void);   // true = no deep sleep yet (queue, at most 5 min)
@@ -206,23 +206,14 @@ static void panel_brightness(int percent)
 
 static void screen_dim(void)
 {
-    int cur = bsp_display_brightness_get();
-    if (cur > DIM_PERCENT) {
-        s_user_brightness = cur;
-    }
-    panel_brightness(cur < DIM_PERCENT ? cur : DIM_PERCENT);
+    const int user = cfg_level(CFG_BRIGHTNESS), dim = DIM_PERCENT;
+    panel_brightness(user < dim ? user : dim);
     s_screen = BOX_SCREEN_DIM;
     ESP_LOGI(TAG, "display dimmed");
 }
 
 static void screen_off(void)
 {
-    if (s_screen == BOX_SCREEN_ON) {
-        int cur = bsp_display_brightness_get();
-        if (cur > DIM_PERCENT) {
-            s_user_brightness = cur;
-        }
-    }
     if (esp_lv_adapter_lock(1000) == ESP_OK) {
         bsp_display_brightness_set(0);
         if (s_panel) {
@@ -255,7 +246,7 @@ static void screen_on(void)
         vTaskDelay(pdMS_TO_TICKS(60));   // first draw a picture, then light on
     }
     if (was != BOX_SCREEN_ON) {
-        panel_brightness(s_user_brightness);
+        panel_brightness(cfg_level(CFG_BRIGHTNESS));
         ESP_LOGI(TAG, "display on");
     }
     s_screen = BOX_SCREEN_ON;
@@ -632,7 +623,8 @@ bool box_power_wake(void)
 void box_power_dim_level(int percent)
 {
     if (s_screen == BOX_SCREEN_DIM) {
-        bsp_display_brightness_set(percent < s_user_brightness ? percent : s_user_brightness);
+        const int user = cfg_level(CFG_BRIGHTNESS);
+        bsp_display_brightness_set(percent < user ? percent : user);
     }
 }
 
@@ -704,10 +696,6 @@ void box_power_start(void)
     rtc_gpio_deinit(PWR_GPIO);
     s_lock = xSemaphoreCreateMutex();
     bsp_display_get_handles(&s_panel, &s_io);
-    s_user_brightness = bsp_display_brightness_get();
-    if (s_user_brightness < 20) {
-        s_user_brightness = s_start_dark ? 70 : 100;   // started dark: default brightness for later
-    }
     if (s_start_dark) {
         s_screen = BOX_SCREEN_ON;   // screen_off() does panel off + LVGL pause
         screen_off();               // do not even show the display

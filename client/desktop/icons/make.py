@@ -43,6 +43,20 @@ def app(size, plate=824 / 1024):
     return img.resize((size, size), Image.LANCZOS)
 
 
+def tray(size, plate):
+    """Only the "i" with its dot: next to the clock the word would be 16 pixels wide. On a tile, because the dot keeps its colour, and then
+    the system does not turn the rest black or white to fit what is behind it."""
+    k = 16
+    n, m = size * k, size * k * (1 - plate) / 2
+    p = n * plate
+    img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([m, m, n - m - 1, n - m - 1], radius=p * 0.225, fill=(0, 0, 0, 255))
+    d.ellipse([n / 2 - p * 0.125, m + p * 0.14, n / 2 + p * 0.125, m + p * 0.39], fill=DOT)
+    d.rounded_rectangle([n / 2 - p * 0.075, m + p * 0.48, n / 2 + p * 0.075, m + p * 0.86], radius=p * 0.075, fill=WORD)
+    return img.resize((size, size), Image.LANCZOS)
+
+
 if __name__ == "__main__":
     mac = [app(n) for n in (16, 32, 64, 128, 256, 512, 1024)]
     mac[-1].save(HERE / "icon.png")
@@ -51,3 +65,5 @@ if __name__ == "__main__":
     windows[-1].save(HERE / "icon.ico", append_images=windows[:-1], sizes=[i.size for i in windows])
     windows[2].save(HERE / "32x32.png")
     windows[5].save(HERE / "128x128.png")
+    tray(72, 0.92).save(HERE / "tray.png")           # the menu bar shows it 18 points high
+    tray(32, 1).save(HERE / "tray-windows.png")      # 16 to 32 pixels, larger ones Windows shrinks badly

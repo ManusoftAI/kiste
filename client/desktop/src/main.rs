@@ -611,8 +611,12 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         move |m| drop(news.emit("news", m)),
     ));
 
+    #[cfg(windows)]
+    let icon = tauri::include_image!("icons/tray-windows.png");
+    #[cfg(not(windows))]
+    let icon = tauri::include_image!("icons/tray.png");
     TrayIconBuilder::with_id("kiste")
-        .icon_templated(tauri::include_image!("icons/tray.png"))
+        .icon(icon)   // not as a template: that would take the colour from the dot
         .tooltip("Kiste")
         .menu(&tray_menu(&handle, "Open", "New conversation", "Quit")?)
         .on_menu_event(|handle, event| match event.id().as_ref() {

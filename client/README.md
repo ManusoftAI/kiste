@@ -89,7 +89,7 @@ Dictate as always, with the key or the button of the box. There is no other key 
   writing or mean the text before is decided by the model; in doubt it is new text.
 - **"Undo that"** brings back what was there before, as does **Undo** in the window below the button.
 - Nothing is replaced unseen: if the text is not there any more exactly as it was written, everything stays and the new version is in the clipboard. In a terminal the last dictation can
-  only be changed as long as nobody has touched keyboard or mouse since, so with the box.
+  only be changed as long as nobody has pressed a key or a button of the mouse since (on Windows not even moved it), so with the box.
 
 Signs and smileys can be said, too: "in single quotes 2.5", "in brackets see below", "grinning smiley".
 

@@ -24,6 +24,8 @@ struct Page {
     corrects: bool,
     /// It has no marking with the keys, like a terminal.
     plain: bool,
+    /// It drops the space at the end, like the address of a browser.
+    trims: bool,
     gone: bool,
     touched: Option<Instant>,
     pressed: Vec<Press>,
@@ -43,6 +45,7 @@ impl Page {
     }
     fn put(&mut self, text: &str) {
         let text = if self.corrects { text.replace('H', "J") } else { text.to_string() };
+        let text = if self.trims { text.trim_end() } else { &text };
         let (a, b) = self.range();
         self.text.splice(a..b, text.chars());
         (self.cursor, self.anchor) = (a + text.chars().count(), None);
@@ -81,6 +84,7 @@ impl Hands for Editor {
                     p.anchor = p.anchor.or(Some(p.cursor));
                     p.cursor = p.cursor.saturating_sub(1);
                 }
+                Code::Right if keys.shift => p.cursor += 1,
                 Code::Right => (p.cursor, p.anchor) = (p.range().1, None),
                 Code::Backspace => {
                     if p.anchor.is_none() {
@@ -221,6 +225,21 @@ fn a_new_text_is_taken_back() {
     let d = desk(ANY, page("Vorher. "));
     d.say("", "Hallo.");
     assert_eq!((d.scribe.undo(), d.text()), (Outcome::Written, "Vorher. ".into()));
+}
+
+#[test]
+fn a_field_without_spaces_at_the_end() {
+    for speaks in [true, false] {
+        let d = desk(ANY, Page { speaks, trims: true, ..page("") });
+        d.say("", "Wie geht es dir?");
+        d.say("", "Das klappt.");
+        assert_eq!((d.say("change", "Das geht."), d.text()), (Outcome::Written, "Wie geht es dir?Das geht.".into()));
+        assert_eq!((d.say("delete", ""), d.text()), (Outcome::Written, "Wie geht es dir?".into()));
+        d.page.lock().unwrap().put("!");
+        assert_eq!((d.say("undo", ""), d.text()), (Outcome::Written, "Wie geht es dir?!Das geht.".into()), "nothing to look for, it goes where the cursor is");
+        d.page.lock().unwrap().put("!");
+        assert_eq!((d.say("delete", ""), d.text()), (Outcome::Unchanged, "Wie geht es dir?!Das geht.!".into()));
+    }
 }
 
 #[test]

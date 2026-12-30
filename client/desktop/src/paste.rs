@@ -181,6 +181,13 @@ mod mac {
         unsafe { CGEventSourceSecondsSinceLastEventType(HARDWARE, ANYTHING) }.max(0.0)
     }
 
+    /// Seconds since a key or a button of the mouse was pressed. Moving the mouse does not move the cursor.
+    fn unpressed() -> f64 {
+        const HARDWARE: i32 = 1;
+        const LEFT_RIGHT_KEY_OTHER: [u32; 4] = [1, 3, 10, 25];
+        LEFT_RIGHT_KEY_OTHER.map(|kind| unsafe { CGEventSourceSecondsSinceLastEventType(HARDWARE, kind) }).into_iter().fold(f64::MAX, f64::min).max(0.0)
+    }
+
     /// Seconds since somebody has touched keyboard or mouse. None: nothing can be written now. Never asks the user for anything.
     pub fn untouched() -> Option<u64> {
         let secret = unsafe { IsSecureEventInputEnabled() } != 0;
@@ -281,7 +288,7 @@ mod mac {
         }
 
         fn untouched(&self) -> Option<f64> {
-            Some(idle())
+            Some(unpressed())
         }
     }
 

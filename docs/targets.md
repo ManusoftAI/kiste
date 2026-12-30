@@ -66,7 +66,7 @@ side knows. If the title does not say `nano`, this makes it, in `~/.bashrc` or `
 nano() { printf '\033]0;nano %s\007' "$*"; command nano "$@"; printf '\033]0;\007'; }
 ```
 
-A page in the browser works the same way: `based_on = "browser"` and a word from its title. A program with a window of its own needs `mac` and `windows` instead of
+A page in the browser works the same way: `based_on = "browser"` and a word from its title. If the page is a terminal, `based_on = "terminal"`, a word from the title, and the browsers in `mac` and `windows`, copied from `kiste/targets/browser.toml`: nothing can be marked with the keys there. A program with a window of its own needs `mac` and `windows` instead of
 `title`, as in [`slack.toml`](../kiste/targets/slack.toml).
 
 ## All keys
@@ -139,7 +139,7 @@ the built-in ones. If nothing fits, only `general.toml` and the one for the syst
   the last one changed, deleted or taken back; in doubt it is new text.
 - **Nothing is replaced unseen.** Before that the app reads the place again. If the text there is not exactly the one it is about, it leaves everything as it is and puts the new
   version into the clipboard.
-- **With `replace = "backspace"`** it cannot look. So it only does it if nobody has touched keyboard or mouse since, which means dictating with the box, and only for one
+- **With `replace = "backspace"`** it cannot look. So it only does it if nobody has pressed a key or a button of the mouse since (on Windows not even moved it), which means dictating with the box, and only for one
   line of at most 500 characters.
 - `change = false` under `[dictation]` in `config/kiste.toml` switches all of this off: then everything is written down.
 

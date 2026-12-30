@@ -187,6 +187,16 @@ impl Scribe {
         }
     }
 
+    /// Some fields drop the space at the end, like the address of a browser. Then as much of what stands before it got marked, too.
+    fn too_much(&self, there: &str, old: &str, how: &Behavior) -> bool {
+        let spaces = old.graphemes(true).count() - old.trim_end().graphemes(true).count();
+        before_it(there, old).is_some_and(|more| {
+            (1..=spaces).contains(&more)
+                && self.hands.press(Press { shift: true, ..Press::of(Code::Right) }, more)
+                && self.selected(how).is_some_and(|now| same(&now, old))
+        })
+    }
+
     /// `marked`: the old text is marked, otherwise it is the one before the cursor, written at `at`.
     fn replace(&self, old: &str, new: &str, how: &Behavior, marked: bool, at: Option<Instant>) -> bool {
         let backspace = Press::of(Code::Backspace);
@@ -206,7 +216,7 @@ impl Scribe {
                 }
             }
         }
-        if !old.is_empty() && !self.selected(how).is_some_and(|there| same(&there, old)) {
+        if !old.is_empty() && !self.selected(how).is_some_and(|there| same(&there, old) || (!marked && self.too_much(&there, old, how))) {
             if !marked {
                 self.hands.press(Press::of(Code::Right), 1); // nothing is marked any more, and the cursor is where it was
             }
@@ -214,6 +224,12 @@ impl Scribe {
         }
         if new.is_empty() { old.is_empty() || self.hands.press(backspace, 1) } else { self.put(new, how) }
     }
+}
+
+/// How much of it stands before the old text, if that is at its end.
+fn before_it(there: &str, old: &str) -> Option<usize> {
+    let starts = there.char_indices().map(|(at, _)| at).filter(|at| same(&there[*at..], old)).last()?;
+    Some(there[..starts].graphemes(true).count())
 }
 
 /// The new text with the spaces and new lines around the old one.

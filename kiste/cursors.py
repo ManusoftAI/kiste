@@ -6,6 +6,9 @@ that wakes up an hour later must not write into whatever is open then. If nobody
 Of several computers it is the one used last, unless the owner has chosen one: for this text by saying so, or on the box for all of
 them. A chosen one that is not there is never replaced by another. An app keeps its choice itself and names the computer with every
 text, because without one it writes here.
+
+Before the brain corrects a text it may want to know what stands there: `look` asks the computer for a place, see Place in dictation.py. It
+then calls again, and gets the text like any other.
 """
 from __future__ import annotations
 
@@ -13,15 +16,20 @@ import json
 import logging
 import threading
 import time
+import uuid
 from collections import OrderedDict
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Optional
+
+from .dictation import Place
 
 log = logging.getLogger("kiste.cursors")
 
 IDLE_MAX_S = 30 * 60   # nobody has touched this computer for so long: the owner is somewhere else
 TAKEN_S = 3.0          # so long it has to answer
 WRITTEN_S = 4.0        # and then to insert it
+LOOKED_S = 1.5         # to say what is marked there
 BETWEEN_S = 2.0        # between two calls it is there all the same
 CHOSEN_S = 30 * 60     # without a dictation for so long the choice on the box is forgotten, nobody remembers it either
 SPEAKING_S = 5 * 60    # but not for a text that was begun while the choice was still on the display
@@ -37,6 +45,8 @@ class Seat:
     idle: float
     since: float = field(default_factory=time.monotonic)
     key: str = ""
+    looks: bool = False   # it can say what stands there
+    look: bool = False    # and is asked for that now, not to write
 
     def untouched(self) -> float:
         return self.idle + time.monotonic() - self.since
@@ -49,6 +59,7 @@ class Offer:
     enter: bool = False   # press the key after it
     taken: bool = False
     written: bool | None = None
+    change: str = ""      # what happens to what stands there, see write() in dictation.py
 
 
 class Cursors:
@@ -58,19 +69,20 @@ class Cursors:
         self._chosen: dict[str, dict] = self._load()   # {box: {"to": computer, "at": Unix time of the last use}}
         self._seats: list[Seat] = []
         self._offers: dict[str, Offer] = {}
+        self._looks: dict[str, tuple[str, Optional[Place]]] = {}   # {key: (computer, what it said)}
         self._left: dict[str, float] = {}           # when a computer ended its last call
         self._done: OrderedDict[str, str] = OrderedDict()   # an upload that is repeated must not be written twice
 
-    def wait(self, device: str, idle: float, seconds: float) -> str:
-        """For the computer: the id of a text that belongs there, or nothing. `idle`: seconds since somebody has touched it."""
-        seat = Seat(device, max(0.0, idle))
+    def wait(self, device: str, idle: float, seconds: float, looks: bool = False) -> Seat:
+        """For the computer: `key` is the id of a text that belongs there, or empty. `idle`: seconds since somebody has touched it."""
+        seat = Seat(device, max(0.0, idle), looks=looks)
         with self._changed:
             self._seats.append(seat)
             self._changed.notify_all()
             self._changed.wait_for(lambda: seat.key, seconds)
             self._seats.remove(seat)
             self._left[device] = time.monotonic()
-            return seat.key
+            return seat
 
     def take(self, key: str) -> Offer | None:
         """None: too late, or somebody else has it."""
@@ -81,6 +93,33 @@ class Cursors:
             offer.taken = True
             self._changed.notify_all()
             return offer
+
+    def look(self, sender: str = "", to: str = "") -> Optional[Place]:
+        """What stands there and is marked on the computer a text would go to now. None: it cannot say that, or not in time."""
+        with self._changed:
+            to = to or self._choice(sender, CHOSEN_S + SPEAKING_S)
+            if self._best(sender, to) is None and self._comes_back(sender, to):
+                self._changed.wait_for(lambda: self._best(sender, to) is not None, BETWEEN_S)
+            if (seat := self._best(sender, to)) is None or not seat.looks:
+                return None
+            key = str(uuid.uuid4())
+            self._looks[key] = (seat.device, None)
+            seat.key, seat.look = key, True
+            self._changed.notify_all()
+            try:
+                self._changed.wait_for(lambda: self._looks[key][1], LOOKED_S)
+            finally:
+                _, place = self._looks.pop(key)
+            return place
+
+    def looked(self, key: str, said: dict) -> bool:
+        with self._changed:
+            if key not in self._looks:
+                return False
+            device = self._looks[key][0]
+            self._looks[key] = (device, Place.of(said, device))
+            self._changed.notify_all()
+            return True
 
     def written(self, key: str, fine: bool) -> None:
         with self._changed:
@@ -121,7 +160,7 @@ class Cursors:
                 self._chosen[sender] = {"to": to, "at": time.time()}
             self._save()
 
-    def insert(self, key: str, text: str, sender: str = "", enter: bool = False, to: str = "") -> str:
+    def insert(self, key: str, text: str, sender: str = "", enter: bool = False, to: str = "", change: str = "") -> str:
         """The name of the computer that has it now, empty if there was none. `to`: only this one."""
         with self._changed:
             if not to and (to := self._choice(sender, CHOSEN_S + SPEAKING_S)):
@@ -136,7 +175,7 @@ class Cursors:
                 self._changed.wait_for(lambda: self._best(sender, to) is not None, BETWEEN_S)
             if (seat := self._best(sender, to)) is None:
                 return ""
-            offer = self._offers[key] = Offer(text, seat.device, enter)
+            offer = self._offers[key] = Offer(text, seat.device, enter, change=change)
             seat.key = key
             self._changed.notify_all()
             try:

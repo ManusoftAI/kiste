@@ -1,0 +1,15 @@
+# The same as mail.toml, but recognised by the title of the page
+name = "an e-mail"
+based_on = "browser"
+
+[match]
+title = ["Gmail", "Outlook"]
+
+[write]
+instructions = """
+A greeting at the beginning and the closing words with the name at the end stand in lines of their own, with an empty line between them and the text. \
+Never add a greeting or closing words that were not said."""
+
+[[test]]
+say = "Hi Anna, the invoice is here. I will send it tomorrow. Best regards Tom"
+expect = ["Hi Anna,\n\n", "\n\nBest regards"]

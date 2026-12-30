@@ -1,5 +1,7 @@
 # Extending the Kiste
 
+Your coding agent can do all of this for you. Open it in the folder of the Kiste and say, for example: "Read docs/extend.md and make dictating work in nano."
+
 | You want | You write | Where |
 |---|---|---|
 | [another language model](#a-language-model) or agent | `ask()` | `extensions/<name>/adapter.py` |
@@ -7,6 +9,7 @@
 | [another voice](#a-voice) | `speak()` | `extensions/<name>/adapter.py` |
 | [another language](#a-language) | sentences and a few rules | `extensions/<code>/language.py`, `lang/<code>.h` for the box |
 | [an app for the box](#an-app-for-the-box) | a component in C or C++ | `box/firmware/components` |
+| [dictating into another program](targets.md) | a text file, no code | `extensions/targets/<name>.toml` |
 | [another design](designs.md) | a text file | memory card |
 | [another device](protocol.md) instead of the box | anything that speaks HTTP | |
 

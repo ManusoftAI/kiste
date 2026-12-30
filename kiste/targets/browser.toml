@@ -1,0 +1,6 @@
+# Nothing special. For targets that are a page in a browser: based_on = "browser" and its name in `title`
+name = "a page in the browser"
+
+[match]
+mac = ["com.google.Chrome", "com.apple.Safari", "org.mozilla.firefox", "com.microsoft.edgemac", "com.brave.Browser", "company.thebrowser.Browser"]
+windows = ["chrome.exe", "msedge.exe", "firefox.exe", "brave.exe"]

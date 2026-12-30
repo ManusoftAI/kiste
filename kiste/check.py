@@ -4,6 +4,7 @@
     uv run python -m kiste.check stt whisper recording.wav
     uv run python -m kiste.check tts piper ["a sentence"]        writes check.wav
     uv run python -m kiste.check language fr
+    uv run --env-file .env python -m kiste.check target nano     a program to dictate into, see docs/targets.md; each test is one request
 
 Uses config/kiste.toml like the server. Asking a brain costs one real question.
 """
@@ -14,12 +15,16 @@ import sys
 import time
 import traceback
 import wave
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
 from . import registry
 from .contracts import BrainError, Capabilities, Done, FollowUps, Say, Turn, Working
+from .dictation import Place
 from .settings import Settings
+from .targets import LAYERS, Targets, Wrong
+from .targets import read as read_target
 
 
 class Broken(Exception):
@@ -100,9 +105,40 @@ def language(it, name: str) -> None:
     print(it.numbers_to_words("At 7:30 it is 21.5 degrees, 3 of 12."))
 
 
+def target(name: str, settings: Settings) -> None:
+    """Reads extensions/targets/<name>.toml or the built-in one, shows what it means, and tries its tests with the brain that corrects."""
+    there = Targets(settings.extensions / "targets")
+    expect(name in there.files(), f"there is no target {name!r}, there are: {', '.join(there.files())}")
+    one = read_target(there.files()[name])
+    print(one.path)
+    for system in ("mac", "windows"):
+        known = name in LAYERS or name in [t["id"] for t in there.for_app(system)]
+        r = there.resolve(name, system)
+        print(f"{system}: " + (f"programs {', '.join(r['programs']) or 'all'}; title {' or '.join(r['title']) or 'any'}; {r['behavior'] or 'nothing special'}"
+                               if known else "never used, no program is named for it"))
+    print(there.writing(name, "")[0] or "no instructions for the model")
+    if not one.tests:
+        return print("no tests")
+    from .server import Server   # late: it loads the ears and the voice
+    server = Server(settings)
+    expect(server.dictation.quick, "nobody corrects dictations, see [dictation] in config.example/kiste.toml")
+
+    def attempt(test: dict) -> tuple[dict, str, str]:
+        place = Place(test.get("marked", ""), test.get("before", ""), bool(test.get("before")), name)
+        return test, *server.dictation.correct(test["say"], lambda: place, 20)
+    wrong = 0
+    with ThreadPoolExecutor(3) as pool:
+        for test, text, change in pool.map(attempt, one.tests):
+            told = {k: [test[k]] if isinstance(test.get(k), str) else test.get(k, []) for k in ("expect", "never")}
+            fine = all(t in text for t in told["expect"]) and not any(t in text for t in told["never"]) and test.get("change", change) == change
+            wrong += not fine
+            print(f"{'ok    ' if fine else 'NOT OK'} {test['say']!r} -> {change or 'text'} {text!r}")
+    expect(not wrong, f"{wrong} of {len(one.tests)} tests")
+
+
 def main(args: list[str]) -> int:
     kinds = {"brain": brain, "stt": stt, "tts": tts}
-    if len(args) < 2 or args[0] not in (*kinds, "language"):
+    if len(args) < 2 or args[0] not in (*kinds, "language", "target"):
         print(__doc__)
         return 2
     settings = Settings.from_environment()
@@ -113,13 +149,15 @@ def main(args: list[str]) -> int:
     try:
         if args[0] == "language":
             language(lang, name)
+        elif args[0] == "target":
+            target(args[1], settings)
         else:
             adapter = registry.load(args[0], args[1], settings)
             if args[0] == "brain":
                 registry.setup_of(args[1], settings)   # has the right shape, or there is none
             print(adapter.path)
             kinds[args[0]](adapter.instance, lang, name, *args[2:3])
-    except (Broken, BrainError) as e:
+    except (Broken, BrainError, Wrong) as e:
         print(f"NOT OK: {f'{e.kind}: ' if isinstance(e, BrainError) else ''}{e}")
         return 1
     except Exception as e:   # where it happened helps whoever writes the adapter

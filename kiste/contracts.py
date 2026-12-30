@@ -238,6 +238,7 @@ class Language(Protocol):
     DICTATE_INSERTED: str          # dictated to the box: it stands where the cursor is on a computer
     DICTATE_KEPT: str              # nobody could insert it, it is in the list
     DICTATE_EMPTY: str             # "Dictate", and nothing behind it
+    # May be missing, for what was said about a text that stands there: DICTATE_CHANGED, DICTATE_DELETED, DICTATE_UNCHANGED (it did not work)
     UNKNOWN_VOICE: str
     TOO_SHORT: str
     NO_VOICE_LEARNED: str          # the voice check is on, but there is no profile yet

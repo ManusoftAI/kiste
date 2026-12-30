@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from kiste import cursors
 from kiste.api import create_app
+from kiste.contracts import Say
 from kiste.cursors import Cursors
 from kiste.lang import de, en
 
@@ -25,7 +26,7 @@ class Computer(threading.Thread):
             time.sleep(0.005)
 
     def run(self):
-        key = self.seats.wait(self.device, self.idle, 3)
+        key = self.seats.wait(self.device, self.idle, 3).key
         if key and self.takes:
             offer = self.seats.take(key)
             self.got.append(offer.text)
@@ -35,7 +36,7 @@ class Computer(threading.Thread):
 
 @pytest.fixture(autouse=True)
 def fast(monkeypatch):
-    for name in ("TAKEN_S", "WRITTEN_S", "BETWEEN_S"):
+    for name in ("TAKEN_S", "WRITTEN_S", "BETWEEN_S", "LOOKED_S"):
         monkeypatch.setattr(cursors, name, 0.2)
 
 
@@ -73,7 +74,7 @@ def test_only_one_can_take_it():
 
 def test_between_two_calls_it_is_still_there():
     seats = Cursors()
-    assert not seats.ready("box") and seats.wait("mac", 0, 0) == ""
+    assert not seats.ready("box") and seats.wait("mac", 0, 0).key == ""
     assert seats.ready("box") and not seats.ready("mac")
     threading.Timer(0.05, Computer, (seats,)).start()
     assert seats.insert(KEY, "Hallo.", "box") == "mac"
@@ -296,3 +297,89 @@ def test_whose_voice_it_is(w, monkeypatch, tmp_path, score, secs, owner):
     assert w.server.voices.is_owner(tmp_path / "x.wav") is owner
     monkeypatch.setattr(w.server.voices, "mode", "off")
     assert w.server.voices.is_owner(tmp_path / "x.wav")
+
+
+# ------------------------------------------------------------------ about what stands there
+
+class Knows(threading.Thread):
+    """An app that can say what is marked, and is asked for it before it gets the text."""
+
+    def __init__(self, api, **place):
+        super().__init__(daemon=True)
+        self.api, self.place, self.got = api, place, []
+        self.start()
+
+    def run(self):
+        for _ in range(2):
+            seat = self.api.get("/api/cursor", params={"device": "mac", "idle": 1, "wait": 3, "looks": 1}).json()
+            if seat.get("look"):
+                self.api.post(f"/api/cursor/{seat['id']}/place", json=self.place)
+            elif seat["id"]:
+                self.got.append(self.api.post(f"/api/cursor/{seat['id']}").json())
+                self.api.post(f"/api/cursor/{seat['id']}/done", params={"ok": "1"})
+
+
+def says(w, answer):
+    def quick(instructions, text):
+        w.asked = text()[0]
+        yield Say(answer)
+    w.server.dictation.quick = quick
+
+
+def ready(w):
+    while not w.server.cursors.ready():
+        time.sleep(0.005)
+
+
+@pytest.mark.parametrize("place,answer,got,shown", [
+    ({"marked": "das Screen"}, "der Screen", {"text": "der Screen", "enter": False, "change": "change"}, "der Screen"),
+    ({"before": "Bis Dienstag."}, "DELETE", {"text": "", "enter": False, "change": "delete"}, de.DICTATE_DELETED),
+    ({}, "Hallo Anna.", {"text": "Hallo Anna.", "enter": False}, "Hallo Anna.")])
+def test_only_the_button_of_the_box(api, w, place, answer, got, shown):
+    says(w, answer)
+    w.heard, mac = "Hallo Anna", Knows(api, **place)
+    ready(w)
+    out = dictated(api, insert="1")
+    mac.join(5)
+    assert (mac.got, out["inserted"], out["text"]) == ([got], "mac", shown)
+
+
+def test_what_is_marked_is_not_shown_to_another_voice(api, w, monkeypatch):
+    monkeypatch.setattr(w.server.voices, "is_owner", lambda recording: False)
+    says(w, "Hallo Anna.")
+    w.heard, mac = "Hallo Anna", Knows(api, marked="Geheim")
+    ready(w)
+    assert dictated(api, insert="1")["inserted"] == "" and "Geheim" not in w.asked and not mac.got
+
+
+def test_a_change_that_did_not_work(api, w):
+    says(w, "")
+    w.heard, mac = "Kürzer", Knows(api, marked="Ein langer Text.")
+    ready(w)
+    out = dictated(api, insert="1")
+    assert (out["change"], out["inserted"], out["text"]) == ("failed", "", de.DICTATE_UNCHANGED) and not mac.got
+
+
+def test_a_change_said_like_a_question(w):
+    api = TestClient(create_app(w.server), headers={"Authorization": "Bearer t"})
+    says(w, "der Screen")
+    w.heard, mac = "Diktiere falscher Artikel", Knows(api, marked="das Screen")
+    ready(w)
+    job = w.ask(source="box", can=4, device="box1")
+    mac.join(5)
+    assert job["answer"] == de.DICTATE_CHANGED and [g["text"] for g in mac.got] == ["der Screen"], "and small, as it stood there"
+
+
+def test_an_older_app_is_not_asked(api, w):
+    says(w, "Hallo Anna.")
+    w.heard, mac = "Hallo Anna", Computer(w.server.cursors)
+    assert dictated(api, insert="1")["inserted"] == "mac" and mac.got == ["Hallo Anna."]
+
+
+def test_an_app_that_does_not_say_it_in_time():
+    seats = Cursors()
+    threading.Thread(target=lambda: seats.wait("mac", 1, 2, True), daemon=True).start()
+    while not seats.ready():
+        time.sleep(0.005)
+    began = time.monotonic()
+    assert seats.look("box") is None and time.monotonic() - began < 1 and not seats.looked("gone", {})

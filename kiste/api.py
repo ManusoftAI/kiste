@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hmac
+import json
 import re
 import shutil
 import tempfile
@@ -23,6 +24,7 @@ from . import phone
 from . import commands, version
 from .commands import DO_FRESH_S
 from .cursors import shown
+from .dictation import ID, Place
 from .jobs import is_done, is_readable, now_iso
 from .server import Server
 
@@ -67,6 +69,39 @@ def box_format(path: Path, format: str) -> Optional[FileResponse]:
     return FileResponse(mp3, media_type="audio/mpeg", filename=mp3.name)
 
 
+class Places:
+    """What stands where the next text goes. It is only needed for the dictation right after it."""
+    KEPT_S = 300
+
+    def __init__(self):
+        self._all: dict[str, tuple[float, Place]] = {}
+
+    def add(self, place: Place) -> str:
+        now, key = time.monotonic(), str(uuid.uuid4())
+        self._all = {k: v for k, v in list(self._all.items()) if now - v[0] < self.KEPT_S} | {key: (now, place)}
+        return key
+
+    def get(self, key: str) -> Optional[Place]:
+        """The same one again: a dictation may be sent twice."""
+        return self._all[key][1] if key in self._all else None
+
+
+async def said(request: Request) -> dict:
+    """A small JSON object."""
+    body = b""
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > 1 << 20:
+            raise HTTPException(413, "too much")
+    try:
+        out = json.loads(body)
+    except ValueError:
+        out = None
+    if not isinstance(out, dict):
+        raise HTTPException(400, "bad json")
+    return out
+
+
 def computer(name: str) -> str:
     """As the apps call themselves, see kiste/cursors.py."""
     return re.sub(r"[^\w-]", "", name)[:20].lower()
@@ -92,6 +127,7 @@ def create_app(server: Server) -> FastAPI:
     # Waiting takes a thread each. With weak Wi-Fi the box asks again while its old calls are still waiting: in the pool
     # all calls share (40 threads) they would keep out everything else, uploads too
     waiting = anyio.CapacityLimiter(200)
+    places = Places()
 
     async def wait_for(job_id: str, seconds: float, until=None) -> Optional[dict]:
         return await anyio.to_thread.run_sync(jobs.wait, job_id, seconds, until, limiter=waiting)
@@ -268,34 +304,67 @@ def create_app(server: Server) -> FastAPI:
 
     @app.post("/api/dictate", dependencies=protected)
     async def dictate(request: Request, literal: str = Query(default=""), id: str = Query(default=""), device: str = Query(default=""),
-                      insert: str = Query(default=""), to: str = Query(default="")) -> dict:
+                      insert: str = Query(default=""), to: str = Query(default=""), place: str = Query(default="")) -> dict:
         """The body is a recording, the answer its text, corrected by the brain. No job, and the recording is not kept.
+        `place`: what stands where it goes, from /api/place, or with `insert` that computer is asked for it.
         `insert=1`: the text does not belong to this device but to the computer that was used last, or to `to`, if the owner is speaking."""
         device = re.sub(r"[^\w-]", "", device)[:40]
         ctype = request.headers.get("content-type", "").split(";")[0].strip().lower()
         with tempfile.TemporaryDirectory(prefix="kiste-") as folder:
             recording = Path(folder) / f"input{AUDIO_EXT.get(ctype, '.wav')}"
             await store(recording, request.stream(), "empty body")
-            out = await anyio.to_thread.run_sync(server.dictation.write, recording, yes(literal), limiter=waiting)
-            fits = bool(yes(insert) and out["text"] and server.cursors.ready(device, computer(to))
-                        and await anyio.to_thread.run_sync(voices.is_owner, recording, limiter=waiting))
+            there: list = []
+
+            def fits() -> bool:   # another voice must not even learn what is marked there
+                if not there:
+                    there.append(bool(yes(insert) and server.cursors.ready(device, computer(to)) and voices.is_owner(recording)))
+                return there[0]
+
+            def look() -> Optional[Place]:
+                return places.get(place) if not yes(insert) else server.cursors.look(device, computer(to)) if fits() else None
+            out = await anyio.to_thread.run_sync(server.dictation.write, recording, yes(literal), look, limiter=waiting)
+            if yes(insert) and (out["text"] or out["change"]):
+                await anyio.to_thread.run_sync(fits, limiter=waiting)
         if out["text"]:
             out["id"] = server.texts.add(out["text"], id, device)
         if yes(insert):
-            out["inserted"] = await anyio.to_thread.run_sync(server.cursors.insert, out["id"], out["text"], device, out["enter"], computer(to), limiter=waiting) if fits else ""
+            key = out.get("id") or (id if ID.fullmatch(id) else str(uuid.uuid4()))
+            out["inserted"] = await anyio.to_thread.run_sync(server.cursors.insert, key, out["text"], device, out["enter"], computer(to), out["change"], limiter=waiting) \
+                if there and there[0] and out["change"] != "failed" else ""
+            if out["change"] and not out["text"]:   # there is no new text, and the box shows what it gets
+                out["text"] = server.pipeline.done_with_it(out["change"], bool(out["inserted"]))
         return out
 
+    @app.post("/api/place", dependencies=protected)
+    async def place(request: Request) -> dict:
+        """What is marked where a dictation of this device will go, see Place in kiste/dictation.py. In the body, because addresses end up in logs."""
+        return {"id": places.add(Place.of(await said(request)))}
+
+    @app.get("/api/targets", dependencies=protected)
+    def targets(os: str = Query(default="")) -> dict:
+        """How the app recognises the programs that need something special, and what it does differently there, see docs/targets.md."""
+        return {"targets": server.targets.for_app(os)}
+
     @app.get("/api/cursor", dependencies=protected)
-    async def cursor(device: str = Query(default=""), idle: float = Query(default=0), wait: float = Query(default=25)) -> dict:
-        """A computer waits for text that was dictated to another device. Only the id: see kiste/cursors.py."""
-        return {"id": await anyio.to_thread.run_sync(server.cursors.wait, re.sub(r"[^\w-]", "", device)[:40], idle, min(max(wait, 0), 55),
-                                                     limiter=waiting)}
+    async def cursor(device: str = Query(default=""), idle: float = Query(default=0), wait: float = Query(default=25),
+                     looks: str = Query(default="")) -> dict:
+        """A computer waits for text that was dictated to another device. Only the id: see kiste/cursors.py. With `looks` it can also
+        be asked what stands there, then the answer has `look`."""
+        seat = await anyio.to_thread.run_sync(server.cursors.wait, re.sub(r"[^\w-]", "", device)[:40], idle, min(max(wait, 0), 55), yes(looks),
+                                              limiter=waiting)
+        return {"id": seat.key} | ({"look": True} if seat.look else {})
+
+    @app.post("/api/cursor/{key}/place", dependencies=protected)
+    async def looked(key: str, request: Request) -> dict:
+        if not server.cursors.looked(key, await said(request)):
+            raise HTTPException(410, "too late")
+        return {"ok": True}
 
     @app.post("/api/cursor/{key}", dependencies=protected)
     def take_text(key: str) -> dict:
         if (offer := server.cursors.take(key)) is None:
             raise HTTPException(410, "too late")
-        return {"text": offer.text, "enter": offer.enter}
+        return {"text": offer.text, "enter": offer.enter} | ({"change": offer.change} if offer.change else {})
 
     @app.post("/api/cursor/{key}/done", dependencies=protected)
     def text_written(key: str, ok: str = Query(default="1")) -> dict:

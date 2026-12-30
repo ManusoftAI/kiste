@@ -593,7 +593,10 @@ class Pipeline:
         said, enter = without_enter(said, getattr(self.lang, "ENTER", None))
         said, t = said[0].upper() + said[1:], time.monotonic()
         if job.get("inserts") != "literal":
-            said = self.correct(said)
+            goes = not job.get("inserts") or to not in ("", job.get("device") or "")   # otherwise the app puts it in itself
+            said, change = self.correct(said, (lambda: self.cursors.look(job.get("device") or "", to)) if goes and not self.late(job) else None)
+            if change:
+                return self._changed(job, said, change, to, timings)
         timings["correct"] = round(time.monotonic() - t, 1)
         self.texts.add(said, job["id"], job.get("device") or job.get("source") or "")
         device = job.get("device") or ""
@@ -608,6 +611,21 @@ class Pipeline:
         self._fixed(job["id"], self.lang.DICTATE_INSERTED if there else self.lang.DICTATE_ABSENT.format(name=shown(only)) if absent
                     else self.lang.DICTATE_KEPT, timings)
         return True
+
+    def _changed(self, job: dict, text: str, change: str, to: str, timings: dict) -> bool:
+        """It was about what stands there already."""
+        if text:
+            self.texts.add(text, job["id"], job.get("device") or job.get("source") or "")
+        there = change != "failed" and self.cursors.insert(job["id"], text, job.get("device") or "", False, to, change)
+        self.jobs.update(job["id"], transcript="")
+        self._fixed(job["id"], self.done_with_it(change, bool(there)), timings)
+        return True
+
+    def done_with_it(self, change: str, there: bool) -> str:
+        """A language may lack these three."""
+        name, instead = ("DICTATE_UNCHANGED", "DICTATE_KEPT") if not there else \
+            ("DICTATE_DELETED", "DICTATE_INSERTED") if change == "delete" else ("DICTATE_CHANGED", "DICTATE_INSERTED")
+        return getattr(self.lang, name, getattr(self.lang, instead))
 
     def _addressed(self, text: str, said: str) -> tuple[str, str]:
         """"Dictate to Windows: Dear Anna": the text and the computer. "Dictate: On Windows this works" is only text: then the

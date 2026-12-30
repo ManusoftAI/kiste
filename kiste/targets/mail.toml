@@ -1,0 +1,19 @@
+name = "an e-mail"
+
+[match]
+mac = ["com.apple.mail", "com.microsoft.Outlook", "org.mozilla.thunderbird"]
+windows = ["OUTLOOK.EXE", "olk.exe", "thunderbird.exe"]
+
+[write]
+instructions = """
+A greeting at the beginning and the closing words with the name at the end stand in lines of their own, with an empty line between them and the text. \
+Never add a greeting or closing words that were not said."""
+
+[[test]]
+say = "Hallo Anna, die Rechnung ist da. Ich schicke sie dir morgen. Viele Grüße Tom"
+expect = ["Hallo Anna,\n\n", "\n\nViele Grüße"]
+
+[[test]]
+say = "Die Rechnung schicke ich dir morgen."
+expect = "Rechnung"
+never = ["Hallo", "Grüße"]

@@ -1,0 +1,18 @@
+name = "a chat in Slack"
+
+[match]
+mac = ["com.tinyspeck.slackmacgap"]
+windows = ["slack.exe"]
+
+[write]
+instructions = """
+A channel is written with its sign if it is called one: "im Kanal general", "in channel general" is #general. \
+Names of commands, functions and files stand between backticks: `git push`."""
+
+[[test]]
+say = "Ich habe das im Kanal Marketing geschrieben"
+expect = "#marketing"
+
+[[test]]
+say = "Mach mal git push"
+expect = "`git push`"

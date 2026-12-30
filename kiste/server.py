@@ -20,6 +20,7 @@ from .pipeline import Pipeline
 from .profiles import Diary, KidsSwitch, Profile
 from .settings import BRAIN, KIDS_BRAIN, ROOT, Settings
 from .speech import Voice
+from .targets import Targets
 from .voices import FOREIGN, VoiceCheck
 from .words import WordList
 
@@ -52,8 +53,10 @@ class Server:
                                  s.on("owner.follow_ups", True), s.on("owner.follow_up_reply", True))
         self.arrivals = Arrivals(self.jobs, self.voice, self.lang, s.data / "late-times.json", self.pipeline.late)
         self.pipeline.took = self.arrivals.learn
+        self.targets = Targets(s.extensions / "targets")
         self.dictation = Dictation(self.pipeline.hear, self._quick() if s.on("dictation.correct", True) else None,
-                                   WordList(s.config / "words.txt"), getattr(self.lang, "ENTER", None))
+                                   WordList(s.config / "words.txt"), getattr(self.lang, "ENTER", None), self.targets.writing,
+                                   s.on("dictation.change", True))
         self.texts = Texts(s.data / "dictations", s.float("dictation.keep_days", KEEP_DAYS))
         self.cursors = Cursors(s.data / "cursors.json")
         self.pipeline.correct, self.pipeline.texts, self.pipeline.cursors = self.dictation.correct, self.texts, self.cursors

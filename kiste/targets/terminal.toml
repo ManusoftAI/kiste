@@ -1,0 +1,19 @@
+# Terminals, and the programs in them, such as coding agents. What is marked there is output, it cannot be replaced.
+name = "a terminal"
+
+[match]
+mac = ["com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "dev.warp.Warp-Stable", "net.kovidgoyal.kitty", "org.alacritty", "com.github.wez.wezterm"]
+windows = ["WindowsTerminal.exe", "cmd.exe", "powershell.exe", "pwsh.exe", "wezterm-gui.exe", "alacritty.exe", "mintty.exe"]
+
+[write]
+instructions = """
+Commands, options, paths and names of files are written as one types them: git status, --help, config.toml."""
+
+[behavior]
+selection = "none"
+replace = "backspace"    # there are no keys to mark something
+one_line = true          # a new line would run what is written so far
+
+[[test]]
+say = "Schau dir mal die config Punkt toml an, und dann git status"
+expect = ["config.toml", "git status"]

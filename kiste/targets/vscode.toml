@@ -1,0 +1,13 @@
+name = "a code editor"
+
+[match]
+mac = ["com.microsoft.VSCode", "com.vscodium"]
+windows = ["Code.exe", "VSCodium.exe"]
+
+[behavior]
+copies_line = true       # with nothing marked it copies the whole line
+
+[[test]]
+marked = "das Screen"
+say = "falscher Artikel"
+expect = "der Screen"

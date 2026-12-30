@@ -55,6 +55,19 @@ device, also from `/insert` and "Dictate …", no matter when it was used. If it
 it asks again. `idle` says how long nobody has touched it: the one used last gets the text, and none that was not used for 30 minutes. **`POST /api/cursor/{key}`** fetches the text, `{"text": "…", "enter": false}`,
 within 3 seconds and only once, otherwise 410: a computer that was asleep must not write it later. **`POST /api/cursor/{key}/done?ok=<0 or 1>`** says whether it is written.
 
+With `looks=1` in `GET /api/cursor` the computer can also say what stands there. The answer then may be `{"id": "…", "look": true}`: not a text, but the question what is marked. It
+answers within 1.5 seconds with **`POST /api/cursor/{key}/place`** and a place as below, and calls again: the text comes with the next call. `change` in it says what to do:
+nothing or missing: insert `text`. `change`: `text` takes the place of what is marked, or of the text dictated last. `delete`: that goes. `undo`: the last text, change or deletion is taken back.
+If it does not stand there any more, nothing may be touched: `ok=0`.
+
+**`POST /api/place`** is the same for a device with a cursor of its own, before `/api/dictate`: a JSON object of what stands there, the answer is `{"id": "…"}` for `place` in the
+address of `/api/dictate`. Whose answer then has `change`, too, and also `failed`: something is marked, but there is no new version of it, so leave it alone.
+All fields may be missing: `marked`, `before` (the text dictated last, if the user is still in the same program), `undo` (`true`: something can be taken back), `target` and `system` (`mac`,
+`windows`): which program it is. It is kept for five minutes, in memory only. Older servers answer 404.
+
+**`GET /api/targets?os=<mac or windows>`** returns `{"targets": [{"id": "nano", "programs": ["com.apple.Terminal"], "title": ["nano"], "behavior": {…}}]}`: the programs that need something special, see
+[targets.md](targets.md). The first one that fits counts; the last one has no `id` and fits always.
+
 **`GET /api/dictations?limit=<n>&chars=<n>`** returns what was dictated in the last days, by all devices, newest first:
 `{"days": 7, "dictations": [{"id": "…", "t": <Unix time>, "text": "…", "device": "mac"}]}`. `chars` cuts long texts.
 **`GET /api/dictations/{key}`** is one of them, whole. **`DELETE /api/dictations/{key}`** deletes one.

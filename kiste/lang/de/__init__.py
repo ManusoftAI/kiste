@@ -29,6 +29,9 @@ DICTATE_TO = re.compile(r"(?:auf|an|in|am|im)\s+(?:(?:den|dem|das|meinen|meinem|
                         r"(?:[- ]?(?:pc|rechner|computer|app))?\b\W*", re.I)
 DICTATE_ABSENT = "{name} ist gerade nicht da. Der Text steht bei deinen Diktaten."
 DICTATE_INSERTED = "Ist eingefügt."
+DICTATE_CHANGED = "Ist geändert."
+DICTATE_DELETED = "Ist gelöscht."
+DICTATE_UNCHANGED = "Das hat nicht geklappt, der Text ist wie vorher."
 DICTATE_KEPT = "Steht bei deinen Diktaten."
 DICTATE_EMPTY = "Sag den Text gleich hinter „Diktiere“."
 TOO_SHORT = "Das war zu kurz. Sag es bitte in einem ganzen Satz."

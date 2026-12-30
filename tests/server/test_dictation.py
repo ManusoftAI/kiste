@@ -58,7 +58,7 @@ def test_corrected(dictate, w):
     (w.server.settings.config).mkdir(exist_ok=True)
     (w.server.settings.config / "words.txt").write_text("Kiste\nRulantica\n")
     out = dictate(quick)
-    assert out.pop("id") and out == {"text": RIGHT, "heard": HEARD, "corrected": True, "enter": False}
+    assert out.pop("id") and out == {"text": RIGHT, "heard": HEARD, "corrected": True, "enter": False, "change": ""}
     text, seconds = quick.texts[0]
     assert HEARD in text and 3 < seconds < 4 and "Kiste, Rulantica" in quick.instructions
     assert not w.calls and not list(w.jobs.folder.iterdir()), "no question, no job, no recording"
@@ -93,7 +93,7 @@ def test_literally(dictate):
 
 def test_nothing_said(dictate, w):
     w.heard, quick = " ", Quick(RIGHT)
-    assert dictate(quick) == {"text": "", "heard": "", "corrected": False, "enter": False}
+    assert dictate(quick) == {"text": "", "heard": "", "corrected": False, "enter": False, "change": ""}
     assert quick.ended.wait(2) and not quick.texts, "the brain that was started already is not needed"
     assert dictate(body=b"") == 400
 
@@ -121,6 +121,70 @@ def test_another_brain_corrects(tmp_path):
     own = brain(KISTE_DICTATION_BRAIN="openai-compatible", KISTE_DICTATION_MODEL="small", KISTE_DICTATION_URL="http://127.0.0.1:1234/v1")
     assert (own.model, own.key, own.url.port) == ("small", "", 1234), "the key belongs to the other address"
     assert brain(KISTE_DICTATION_BRAIN="openai-compatible", KISTE_DICTATION_URL="http://a/v1", KISTE_DICTATION_KEY="k").key == "k"
+
+
+# ------------------------------------------------------------------ about what stands there already
+
+OLD = "Hallo Anna, das Screen ist fertig. Bis Dienstag."
+Place = dictation.Place
+
+
+@pytest.mark.parametrize("says,place,text,change", [
+    ("CHANGE\nHallo Anna, der Screen ist fertig. Bis Dienstag.", Place(before=OLD), "Hallo Anna, der Screen ist fertig. Bis Dienstag.", "change"),
+    ("DELETE", Place(before=OLD), "", "delete"), ("UNDO", Place(before=OLD, undo=True), "", "undo"), ("UNDO", Place(undo=True), "", "undo"),
+    (f"TEXT\n{RIGHT}", Place(before=OLD), RIGHT, ""), (RIGHT, Place(before=OLD), RIGHT, ""),
+    ("DELETE", Place(undo=True), HEARD, ""), ("CHANGE", Place(before=OLD), HEARD, ""), ("CHANGE\nWas denn?", Place(undo=True), HEARD, ""),
+    (f"DELETE\n{OLD}", Place(before=OLD), HEARD, ""), ("TEXT\nDas Wetter wird schön, mit wenig Wind aus dem Süden.", Place(before=OLD), HEARD, ""),
+    ("der Screen", Place(marked="das Screen", before=OLD), "der Screen", "change"), ("<nothing/>", Place(marked="das Screen"), "", "delete"),
+    ("", Place(marked="das Screen"), "", "failed")])
+def test_text_or_change(says, place, text, change):
+    out = dictation.Dictation(lambda _: HEARD, Quick(says)).write(None, place=lambda: place)
+    assert (out["text"], out["change"]) == (text, change)
+
+
+def test_the_brain_sees_what_it_is_about():
+    quick = Quick("x")
+    d = dictation.Dictation(lambda _: HEARD, quick, writing=lambda target, system: (f"{target} on {system}", False))
+    d.write(None, place=lambda: Place(marked="das Screen", before=OLD, target="nano", system="mac"))
+    assert quick.texts[0][0].startswith("<marked>\ndas Screen\n</marked>\n<dictation>") and OLD not in quick.texts[0][0]
+    assert "nano on mac" in quick.instructions and dictation.MARKED in quick.instructions and dictation.AFTER_A_TEXT not in quick.instructions
+    d.write(None, place=lambda: Place())
+    assert quick.texts[1][0].startswith("<dictation>") and dictation.AFTER_A_TEXT not in quick.instructions
+    d.write(None, place=lambda: Place(before="x" * 5000))
+    assert quick.texts[2][0].startswith("<dictation>"), "too long to be written out again"
+
+
+@pytest.mark.parametrize("place", [lambda: None, lambda: 1 / 0])
+def test_nobody_knows_where_it_goes(place):
+    assert dictation.Dictation(lambda _: HEARD, Quick(RIGHT)).write(None, place=place)["text"] == RIGHT
+
+
+def test_what_is_marked_stays_if_the_brain_fails():
+    """"Shorter" must not take the place of the whole text."""
+    for quick in (Quick(error=BrainError("limit")), Quick("never")):
+        marked = "x" * 5000 if not quick.error else "Text."
+        out = dictation.Dictation(lambda _: "Kürzer.", quick).write(None, place=lambda: Place(marked=marked))
+        assert (out["text"], out["change"]) == ("", "failed")
+    off = dictation.Dictation(lambda _: HEARD, Quick(RIGHT), change=False).write(None, place=lambda: Place(marked="Text."))
+    assert (off["text"], off["change"]) == (RIGHT, "")
+
+
+def test_a_target_may_allow_other_words():
+    says = "Dear customer, we are sorry to hear that."
+    for free, text in ((True, says), (False, HEARD)):
+        assert dictation.Dictation(lambda _: HEARD, Quick(says), writing=lambda *_: ("Always English.", free)).write(None, place=lambda: Place(target="x"))["text"] == text
+
+
+def test_the_app_says_first_what_is_there(dictate, w):
+    api = TestClient(create_app(w.server), headers={"Authorization": "Bearer t"})
+    key = api.post("/api/place", json={"marked": "das Screen", "target": "slack", "system": "mac", "undo": 1}).json()["id"]
+    quick = w.server.dictation.quick = Quick("der Screen")
+    for _ in range(2):   # sent again, the answer was lost
+        out = api.post("/api/dictate", params={"place": key}, content=b"RIFF", headers={"Content-Type": "audio/wav"}).json()
+        assert out["change"] == "change" and out["text"] == "der Screen"
+    assert "#general" in quick.instructions
+    assert dictate(Quick(RIGHT), place="gone")["text"] == RIGHT
+    assert api.post("/api/place", content=b"[]").status_code == 400 and TestClient(create_app(w.server)).post("/api/place", json={}).status_code == 401
 
 
 # ------------------------------------------------------------------ Claude Code

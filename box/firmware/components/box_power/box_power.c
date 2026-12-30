@@ -7,8 +7,7 @@
 // PWR short with a bright display switches it off at once (as on a phone).
 // Deep sleep: after 60 s of rest as well, 2 min on the USB cable (the AXP2101 goes on charging, the box then uses none of it).
 // Open answers and recordings delay it by up to 5 min (s_hold_cb), later answers are caught up after waking up.
-// Only the side key wakes it up
-// (the IRQ output of the AXP2101 is not connected to the ESP, so PWR cannot).
+// All three keys wake it up. PWR through a transistor on GPIO16, not through the AXP2101: its IRQ output is not connected.
 
 #include "box_power.h"
 #include "box_tune.h"
@@ -27,6 +26,7 @@
 #include "esp_lcd_panel_ops.h"
 #include "esp_attr.h"
 #include "esp_log.h"
+#include "esp_rom_sys.h"
 #include "esp_lv_adapter.h"
 #include "esp_sleep.h"
 #include "esp_system.h"
@@ -42,6 +42,7 @@ static const char *TAG = "box_power";
 
 #define KEY_GPIO          GPIO_NUM_18
 #define HOME_GPIO         GPIO_NUM_0   // left key (BOOT), wakes as well
+#define PWR_GPIO          GPIO_NUM_16  // middle key (PWR), only to wake up: high while pressed, the other two are low then
 #define DIM_PERCENT       cfg_tune(TUNE_dim_brightness)   // the times come from cfg_screen_times (dark, but Wi-Fi on: ~40 mA)
 #define USB_FACTOR        2            // twice as long on the cable
 #define LOOP_MS           100
@@ -86,6 +87,7 @@ static bool (*s_hold_cb)(void);   // true = no deep sleep yet (queue, at most 5 
 static i2c_master_dev_handle_t s_axp;
 static bool s_usb;
 static bool s_woke_by_key;
+static bool s_woke_by_pwr;
 static bool s_start_dark;          // woken by the side key or by itself
 static volatile bool s_alone, s_alone_done;   // see box_power_alone
 static int (*s_alarm_cb)(void);    // see box_power_set_alarm_cb
@@ -419,6 +421,14 @@ static void sleep_now(void)
     esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_ON);   // keep the pull-ups during sleep
     // side key: wake up dark and record at once; BOOT: wake up normally (display on, home)
     esp_sleep_enable_ext1_wakeup_io((1ULL << KEY_GPIO) | (1ULL << HOME_GPIO), ESP_EXT1_WAKEUP_ANY_LOW);
+    // PWR: like BOOT. EXT1 has one level for all its pins, so this one goes over EXT0. Only if the line is low now:
+    // otherwise (key held, or a board without this line) the box would wake up again at once, all night long
+    rtc_gpio_init(PWR_GPIO);
+    rtc_gpio_set_direction(PWR_GPIO, RTC_GPIO_MODE_INPUT_ONLY);
+    rtc_gpio_pullup_dis(PWR_GPIO);
+    rtc_gpio_pulldown_en(PWR_GPIO);
+    esp_rom_delay_us(100);
+    if (rtc_gpio_get_level(PWR_GPIO) == 0) esp_sleep_enable_ext0_wakeup(PWR_GPIO, 1);
     esp_deep_sleep_start();
 }
 
@@ -438,7 +448,7 @@ static void deep_sleep(void)
     }
     const int alarm = s_alarm_cb ? s_alarm_cb() : 0;
     if (alarm > 0) esp_sleep_enable_timer_wakeup((uint64_t)alarm * 1000000);
-    ESP_LOGW(TAG, "deep sleep, the side key wakes me up%s", alarm > 0 ? ", or the alarm" : "");
+    ESP_LOGW(TAG, "deep sleep, any key wakes me up%s", alarm > 0 ? ", or the alarm" : "");
     if (alarm > 0) ESP_LOGI(TAG, "alarm in %d s", alarm);
     axp_write(AXP_SLEEP_STEP, SLEEP_STEP_START);
     static esp_timer_handle_t s_wd;
@@ -667,7 +677,8 @@ void box_power_release_sleep_holds(void)
     // Only the side key counts as "woken by key" (start dark + record); BOOT starts normally
     s_woke_by_key = (esp_sleep_get_wakeup_causes() & BIT(ESP_SLEEP_WAKEUP_EXT1)) != 0 &&
                     (esp_sleep_get_ext1_wakeup_status() & (1ULL << KEY_GPIO)) != 0;
-    s_alone = !(esp_sleep_get_wakeup_causes() & BIT(ESP_SLEEP_WAKEUP_EXT1)) &&
+    s_woke_by_pwr = (esp_sleep_get_wakeup_causes() & BIT(ESP_SLEEP_WAKEUP_EXT0)) != 0;
+    s_alone = !s_woke_by_pwr && !(esp_sleep_get_wakeup_causes() & BIT(ESP_SLEEP_WAKEUP_EXT1)) &&
               (esp_sleep_get_wakeup_causes() & BIT(ESP_SLEEP_WAKEUP_TIMER)) != 0;
     s_start_dark = s_woke_by_key || s_alone;
     if (s_start_dark) {
@@ -686,10 +697,11 @@ void box_power_start(void)
     } else if (s_start_dark) {
         ESP_LOGI(TAG, "woken from deep sleep by the alarm: stays dark");
     } else if (esp_reset_reason() == ESP_RST_DEEPSLEEP) {
-        ESP_LOGI(TAG, "woken from deep sleep (BOOT key)");
+        ESP_LOGI(TAG, "woken from deep sleep (%s key)", s_woke_by_pwr ? "PWR" : "BOOT");
     }
     rtc_gpio_deinit(KEY_GPIO);   // normal GPIOs again after deep sleep
     rtc_gpio_deinit(HOME_GPIO);
+    rtc_gpio_deinit(PWR_GPIO);
     s_lock = xSemaphoreCreateMutex();
     bsp_display_get_handles(&s_panel, &s_io);
     s_user_brightness = bsp_display_brightness_get();

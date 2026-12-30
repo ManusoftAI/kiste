@@ -97,7 +97,7 @@ else, for example ["Set up a second brain for me"](second-brain.md).
 |---|---|
 | **Talk key** (side) | talk, wake up. While a meeting is recorded: hold for 2 seconds to stop it |
 | **Left key** (BOOT) | one step back; wake up |
-| **PWR** | display on or off, also while it reads. Hold for 4 seconds: switch off. It cannot wake the box from deep sleep, use the talk key |
+| **PWR** | display on or off, also while it reads. Hold for 4 seconds: switch off. It also wakes the box from deep sleep, with the display on |
 
 ## The screens
 

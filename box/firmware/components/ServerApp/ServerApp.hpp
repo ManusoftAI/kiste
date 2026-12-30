@@ -8,6 +8,7 @@ class ServerApp: public systems::phone::App {
 public:
     static ServerApp *requestInstance();
     static const char *tileIcon();
+    static void tileStatus(char *out, size_t n);   // the one in use, and whether it answers
     static void show(lv_obj_t *screen);   // the list, also as a page of the settings. It exists once: the last one to show it has it
     static void hide();
 

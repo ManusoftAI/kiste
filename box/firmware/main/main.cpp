@@ -757,7 +757,7 @@ extern "C" void app_main(void)
         // Kiste: start screen and pages with tiles above the icon grid. New apps: add a tile here
         LvLockGuard gui_guard;
 #if BOX_HAS_ServerApp
-        start_screen_add_tile(LV_SYMBOL_HOME, "Server", ServerApp::requestInstance(), nullptr, ServerApp::tileIcon);   // the first: on the start page
+        start_screen_add_tile(LV_SYMBOL_HOME, "Server", ServerApp::requestInstance(), ServerApp::tileStatus, ServerApp::tileIcon);
         Settings::setServerPage(ServerApp::show, ServerApp::hide);
 #endif
 #if BOX_HAS_MeetingApp

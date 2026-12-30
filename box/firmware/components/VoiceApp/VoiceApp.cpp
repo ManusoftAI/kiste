@@ -378,8 +378,6 @@ void VoiceApp::refresh(bool force)
     switch (st.state) {
     case VE_IDLE:
         snprintf(state, sizeof(state), tr("Ready"));
-        hint = mode == VE_DICTATE ? tr("Whatever you say becomes text,\nalso with the key")
-               : mode == VE_KIDS ? tr("Answers everybody like a child") : tr("Hold the key to talk\nor press it shortly");
         break;
     case VE_RECORDING:
         snprintf(state, sizeof(state), "%s\n%lu:%02lu", ui_theme()->commands ? "> listen_" : tr("Listening"), (unsigned long)(st.rec_ms / 60000),

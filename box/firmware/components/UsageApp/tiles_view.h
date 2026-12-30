@@ -17,7 +17,6 @@ typedef struct {
 } home_tile_t;
 
 bool tiles_add(const home_tile_t *tile);      // before tiles_create; false = no room left
-const home_tile_t *tiles_first(void);         // it is on the start page, not on the pages behind it; NULL = none
 int tiles_pages(void);                        // 0 = nothing behind the start page
 void tiles_create(lv_obj_t *parent);
 void tiles_show(int page);                    // 1.. = that page of tiles, 0 = none (start page); moves the dots too

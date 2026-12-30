@@ -1,5 +1,5 @@
 // Start screen of the box: the switch for what becomes of what is said (modes_view.c), the button for it, the list of what was before,
-// quota, server, settings. The same as the window of the app for the computer. The design says whether with one large round button
+// quota, apps, settings. The same as the window of the app for the computer. The design says whether with one large round button
 // (page_ball), as tiles (page_tiles) or below a large clock (page_clock).
 //
 // It is a layer of its own above Brookesia's icon grid (lv_layer_top), Waveshare's code stays
@@ -53,11 +53,13 @@ static Context *s_ctx;
 static App *s_voice, *s_usage, *s_settings;
 static lv_obj_t *s_first;                            // the start page without the header
 static lv_obj_t *s_talk, *s_ball, *s_symbol, *s_word;   // the button to talk: a card with a symbol and a word, or a round one
-static lv_obj_t *s_hint;                             // two lines below its word: what waits, with which server, or what it does
+static lv_obj_t *s_hint;                             // what waits, what is missing, with which server: below the word of the list, on a card below its own
+static int s_word_x;                                 // where the word on the card begins
 static lv_obj_t *s_list;                             // word on the button for the list, or what was just dictated
 static lv_obj_t *s_go;                               // and then the arrow beside it
 static lv_area_t s_row, s_text_row;                  // where the button is with the word, and with a text
 static char s_text[160];                             // the text on it, "" = the word
+static char s_news[128];                             // and what is in s_hint
 static bool s_text_new;
 static App *s_meeting, *s_lists;                     // may be missing
 static void (*s_meeting_wish)(bool record), (*s_lists_wish)(ui_look_t look);
@@ -69,7 +71,6 @@ static lv_obj_t *s_status, *s_wg, *s_wifi, *s_bat;   // status line at the top r
 static lv_obj_t *s_place;                            // status line: where the server is, if not at home
 static lv_obj_t *s_val[2], *s_sub[2];
 static lv_obj_t *s_mini;                             // design with the round button: the first quota inside a small ring
-static lv_obj_t *s_server_icon;
 static lv_obj_t *s_big;                              // design with the large clock
 static const ui_theme_t *s_theme;                    // the one it is drawn in
 static bool s_fresh;                                 // just drawn: fill in everything
@@ -459,12 +460,14 @@ static const char *word_of(ui_look_t look)
     }
 }
 
-// Below the large button is only one thing: the button for the list, or what was just dictated, which leads there, too
-static void show_text(const char *text)
+// Below the large button is only one thing: the button for the list, or what was just dictated, which leads there, too.
+// How to use it stands nowhere: only news do, below the word of the button, which grows for them
+static void show_list(const char *text, const char *news)
 {
-    if (!s_list || (strcmp(s_text, text) == 0 && !s_text_new)) return;
+    if (!s_list || (strcmp(s_text, text) == 0 && strcmp(s_news, news) == 0 && !s_text_new)) return;
     s_text_new = false;
     strlcpy(s_text, text, sizeof(s_text));
+    strlcpy(s_news, news, sizeof(s_news));
     lv_obj_t *b = lv_obj_get_parent(s_list);
     const lv_area_t &r = text[0] ? s_text_row : s_row;
     const int w = lv_area_get_width(&r), h = lv_area_get_height(&r);
@@ -485,6 +488,15 @@ static void show_text(const char *text)
         lv_obj_center(s_list);
         lv_obj_add_flag(s_go, LV_OBJ_FLAG_HIDDEN);
     }
+    if (!s_ball) return;   // a card has them itself
+    lv_label_set_text(s_hint, text[0] ? "" : news);
+    if (text[0] || !news[0]) return;
+    const int line = lv_font_get_line_height(ui_font(16)), lines = strchr(news, '\n') ? 2 : 1, high = 40 + lines * line;
+    lv_obj_set_pos(b, 80, r.y1 + (h - high) / 2);
+    lv_obj_set_size(b, 320, high);
+    lv_obj_align(s_list, LV_ALIGN_TOP_MID, 0, 8);
+    lv_obj_set_size(s_hint, 300, lines * line);
+    lv_obj_align(s_hint, LV_ALIGN_TOP_MID, 0, 33);
 }
 
 // "Auto" is the computer used last, then come those that are there, and a chosen one that is not
@@ -521,10 +533,7 @@ static void show_goals(const ct_target_t &t)
 static void update_hint(void)
 {
     if (!s_hint) return;
-    const char *does = s_look == UI_DICTATION ? tr("Whatever you say becomes text,\nalso with the key")
-                       : s_look == UI_MEETING ? tr("Records until you stop it,\nalso without Wi-Fi")
-                       : s_look == UI_KIDS ? tr("Answers everybody like a child") : tr("Hold the key to talk\nor press it shortly");
-    char line[192], missing[64] = "", text[sizeof(s_text)] = "";
+    char line[192] = "", missing[64] = "", text[sizeof(s_text)] = "";
     ct_target_t target = {};
     if (s_look == UI_DICTATION) {
         ct_target(&target);
@@ -532,27 +541,23 @@ static void update_hint(void)
         else if (!s_wait[0]) ve_dictated(text, sizeof(text));
     }
     show_goals(target);
-    show_text(text);
+    char goes[72] = "";   // on a card the computer stands in the button, above the news
+    if (!s_ball && target.name[0]) snprintf(goes, sizeof(goes), LV_SYMBOL_RIGHT " %s", missing[0] ? missing : target.name);
+    const char *parts[] = {s_ball ? missing : goes, s_wait, s_with};
+    int lines = 0;
+    for (const char *p : parts) {
+        if (!p[0] || lines == 2) continue;   // there is room for two
+        if (lines++) strlcat(line, "\n", sizeof(line));
+        strlcat(line, p, sizeof(line));
+    }
+    show_list(text, s_ball ? line : "");
     if (s_ball) {
         ui_ball_word(s_ball, target.name);
-        if (s_wait[0] || (s_with[0] && !missing[0])) snprintf(line, sizeof(line), "%s%s%s", s_wait, s_wait[0] && s_with[0] ? "\n" : "", s_with);
-        else if (missing[0]) snprintf(line, sizeof(line), "%s\n%s", missing, tr("The text stays with your dictations"));
-        else snprintf(line, sizeof(line), "%s", does);
-        if (text[0]) lv_obj_add_flag(s_hint, LV_OBJ_FLAG_HIDDEN);   // the text needs its place
-        else lv_obj_remove_flag(s_hint, LV_OBJ_FLAG_HIDDEN);
         lv_obj_set_style_text_color(s_hint, lv_color_hex(s_wait[0] || missing[0] ? UI_WARN : UI_DIM), 0);
-    } else {
-        char goes[72] = "";   // here it stands in the button, above the news
-        if (target.name[0]) snprintf(goes, sizeof(goes), LV_SYMBOL_RIGHT " %s", missing[0] ? missing : target.name);
-        const char *parts[] = {goes, s_wait, s_with};
-        line[0] = 0;
-        for (const char *p : parts) {
-            if (p[0] && line[0]) strlcat(line, "\n", sizeof(line));
-            strlcat(line, p, sizeof(line));
-        }
-        if (!line[0]) snprintf(line, sizeof(line), "%s", does);
+        return;
     }
     if (strcmp(lv_label_get_text(s_hint), line) != 0) lv_label_set_text(s_hint, line);
+    lv_obj_align(s_word, LV_ALIGN_LEFT_MID, s_word_x, line[0] ? -22 : 0);
 }
 
 static void show_look(void)
@@ -587,13 +592,6 @@ void start_screen_pick(ui_look_t look)
     if (!s_root) return;
     s_page = 0;
     pick(look);
-}
-
-static void server_icon(void)
-{
-    const home_tile_t *t = tiles_first();
-    const char *icon = s_server_icon && t->icon ? t->icon() : nullptr;
-    if (icon && strcmp(lv_label_get_text(s_server_icon), icon) != 0) lv_label_set_text(s_server_icon, icon);
 }
 
 static void timer_cb(lv_timer_t *)
@@ -647,7 +645,6 @@ static void timer_cb(lv_timer_t *)
     if (++n % 10 == 0) {                               // every second
         update_clock();
         if (box_power_screen() == BOX_SCREEN_ON) tiles_tick();
-        server_icon();
     }
     if (!show) return;
     if (n % 600 == 0) usage_request_refresh();         // ask again every minute
@@ -655,10 +652,10 @@ static void timer_cb(lv_timer_t *)
     else update_usage(false);
 }
 
-static void tile_cb(lv_event_t *)
+static void apps_cb(lv_event_t *)
 {
-    const home_tile_t *t = tiles_first();
-    t->open(t->arg);
+    s_page = 1;
+    page_show();
 }
 
 static lv_obj_t *button(lv_obj_t *parent, int x, int y, int w, int h, App *app)
@@ -669,7 +666,7 @@ static lv_obj_t *button(lv_obj_t *parent, int x, int y, int w, int h, App *app)
     ui_card(b, 28);
     lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
     if (app) lv_obj_add_event_cb(b, click_cb, LV_EVENT_CLICKED, app);
-    else lv_obj_add_event_cb(b, tile_cb, LV_EVENT_CLICKED, nullptr);   // the first tile
+    else lv_obj_add_event_cb(b, apps_cb, LV_EVENT_CLICKED, nullptr);
     lv_obj_set_style_bg_color(b, lv_color_hex(UI_PRESSED), LV_STATE_PRESSED);   // transparent would be expensive to draw
     return b;
 }
@@ -716,10 +713,26 @@ static lv_obj_t *symbol_button(int x, int y, int w, int h, const char *symbol, i
     return l;
 }
 
-// Quota as a small ring, server, settings: side by side over the whole width
+// To the pages with tiles: four little ones, the fonts of the box have no such symbol
+static void apps_button(int x, int y, int w, int h, bool card)
+{
+    lv_obj_t *b = lv_obj_get_parent(symbol_button(x, y, w, h, "", 2, nullptr, card));
+    for (int i = 0; i < 4; i++) {
+        lv_obj_t *q = lv_obj_create(b);
+        lv_obj_remove_style_all(q);
+        lv_obj_remove_flag(q, (lv_obj_flag_t)(LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE));
+        lv_obj_set_size(q, 17, 17);
+        lv_obj_set_style_radius(q, ui_radius(5), 0);
+        lv_obj_set_style_bg_opa(q, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(q, lv_color_hex(UI_ICON(2)), 0);
+        lv_obj_align(q, LV_ALIGN_CENTER, i % 2 ? 11 : -11, i / 2 ? 11 : -11);
+    }
+}
+
+// Quota as a small ring, apps, settings: side by side over the whole width
 static void symbol_row(int y, int h, bool card)
 {
-    const int n = 2 + (tiles_first() ? 1 : 0), gap = card ? 12 : 0, w = (432 - (n - 1) * gap) / n;
+    const int n = 2 + (tiles_pages() ? 1 : 0), gap = card ? 12 : 0, w = (432 - (n - 1) * gap) / n;
     int x = 24;
     lv_obj_t *none = lv_obj_create(s_first);   // the numbers of the card have no place here
     lv_obj_remove_style_all(none);
@@ -730,8 +743,8 @@ static void symbol_row(int y, int h, bool card)
     s_mini = label(b, ui_font(16), UI_FG, "");
     lv_obj_center(s_mini);
     x += w + gap;
-    if (tiles_first()) {
-        s_server_icon = symbol_button(x, y, w, h, tiles_first()->symbol, 2, nullptr, card);
+    if (tiles_pages()) {
+        apps_button(x, y, w, h, card);
         x += w + gap;
     }
     symbol_button(x, y, w, h, SYM_GEAR, 3, s_settings, card);
@@ -747,7 +760,7 @@ static void talk_card(int y, int w, int h, int radius, int left)
     s_symbol = label(s_talk, ui_font(40), UI_INK, "");
     lv_obj_align(s_symbol, LV_ALIGN_LEFT_MID, left, 0);
     s_word = label(s_talk, ui_font(28), UI_INK, "");
-    lv_obj_align(s_word, LV_ALIGN_LEFT_MID, left + 60, -22);
+    s_word_x = left + 60;
     s_hint = label(s_talk, ui_font(16), UI_INK, "");
     lv_obj_set_size(s_hint, w - left - 60 - 8, 2 * lv_font_get_line_height(ui_font(16)));
     lv_label_set_long_mode(s_hint, LV_LABEL_LONG_DOT);
@@ -782,8 +795,8 @@ static void page_tiles(void)   // the button and the list, beside them the symbo
 {
     talk_card(124, 312, 96, 28, 16);
     list_button(24, 230, 312, 52, 312, 52);
-    if (tiles_first()) {
-        s_server_icon = symbol_button(348, 124, 108, 74, tiles_first()->symbol, 2, nullptr, true);
+    if (tiles_pages()) {
+        apps_button(348, 124, 108, 74, true);
         symbol_button(348, 208, 108, 74, SYM_GEAR, 3, s_settings, true);
     } else {
         symbol_button(348, 124, 108, 158, SYM_GEAR, 3, s_settings, true);
@@ -805,14 +818,13 @@ static void page_clock(void)   // large clock, the button to talk, symbols
 static void page_ball(void)   // one large round button, small symbols below
 {
     s_ball = ui_ball_create(s_first, 160);
-    lv_obj_align(s_ball, LV_ALIGN_CENTER, 0, -32);
+    lv_obj_align(s_ball, LV_ALIGN_CENTER, 0, -18);   // the same distance to the switch, the list and the symbols
     talk_button(s_ball);
-    s_hint = label(s_first, ui_font(16), UI_DIM, "");
-    lv_obj_set_size(s_hint, 400, 2 * lv_font_get_line_height(ui_font(16)));
+    list_button(120, 334, 240, 48, 432, 76);
+    lv_area_move(&s_text_row, 0, -14);   // it is higher and may come closer to the button
+    s_hint = label(lv_obj_get_parent(s_list), ui_font(16), UI_DIM, "");
     lv_label_set_long_mode(s_hint, LV_LABEL_LONG_DOT);
     lv_obj_set_style_text_align(s_hint, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_align(s_hint, LV_ALIGN_TOP_MID, 0, 358);   // between the list and the symbols, so that a finger does not get the wrong one
-    list_button(120, 304, 240, 48, 432, 76);
     symbol_row(396, 72, false);
     modes_create(s_first, 62, 128, s_meeting, pick);
 }
@@ -821,7 +833,7 @@ static void draw(void)
 {
     s_theme = ui_theme();
     s_fresh = true;
-    s_mini = s_server_icon = s_big = s_talk = s_ball = s_symbol = s_word = s_hint = s_list = s_go = nullptr;
+    s_mini = s_big = s_talk = s_ball = s_symbol = s_word = s_hint = s_list = s_go = nullptr;
     // In Brookesia's system layer (above status bar and gesture bar)
     s_root = lv_obj_create(s_layer);
     lv_obj_remove_style_all(s_root);
@@ -857,7 +869,6 @@ static void draw(void)
     else if (ui_theme()->home == UI_HOME_CLOCK) page_clock();
     else page_tiles();
     show_look();
-    server_icon();
 
     tiles_create(s_root);
     s_shown_page = 0;   // page_show() turns to the right one

@@ -153,7 +153,7 @@ An app is an ESP-IDF component with a class derived from Brookesia's `systems::p
 1. Copy the folder `box/firmware/components/ServerApp`, rename it and the class.
 2. Add the name to `BOX_ALL_APPS` in `box/firmware/box_apps.cmake` and to `main_requires` in `main/CMakeLists.txt`.
 3. In `main/main.cpp` include it, add it to `shortcuts`, and give it a tile: `start_screen_add_tile(symbol, title, app, status, icon)`.
-   It appears on a page behind the start screen, swipe left past "Meeting". `status` writes the small lines on it, for example what is new, and may be `nullptr`.
+   It appears among the apps, behind the four squares on the start screen. `status` writes the small lines on it, for example what is new, and may be `nullptr`.
 4. Texts in English inside `tr("…")`, the translation in `lang/de.h`. Colours and fonts from `box_ui.h`, so that every design fits.
 
 Rules that keep the box quick:

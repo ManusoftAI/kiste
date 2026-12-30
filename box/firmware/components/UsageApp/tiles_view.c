@@ -4,7 +4,6 @@
 #include "box_ui.h"
 
 #define PER_PAGE 4
-#define ON_START 1   // the first tile is on the start page and not repeated behind it
 #define MAX_TILES 12
 #define MAX_PAGES (MAX_TILES / PER_PAGE)
 
@@ -19,9 +18,7 @@ bool tiles_add(const home_tile_t *tile)
     return true;
 }
 
-const home_tile_t *tiles_first(void) { return s_n ? &s_tile[0] : NULL; }
-
-int tiles_pages(void) { return s_n > ON_START ? (s_n - ON_START + PER_PAGE - 1) / PER_PAGE : 0; }
+int tiles_pages(void) { return (s_n + PER_PAGE - 1) / PER_PAGE; }
 
 static void clicked(lv_event_t *e)
 {
@@ -41,9 +38,8 @@ static lv_obj_t *text(lv_obj_t *parent, const lv_font_t *font, uint32_t color, c
 void tiles_create(lv_obj_t *parent)
 {
     memset(s_pages, 0, sizeof(s_pages));   // drawn anew after a change of the design
-    for (int i = ON_START; i < s_n; i++) {
-        const int at = i - ON_START;
-        lv_obj_t **page = &s_pages[at / PER_PAGE];
+    for (int i = 0; i < s_n; i++) {
+        lv_obj_t **page = &s_pages[i / PER_PAGE];
         if (!*page) {
             *page = lv_obj_create(parent);
             lv_obj_remove_style_all(*page);
@@ -52,7 +48,7 @@ void tiles_create(lv_obj_t *parent)
             lv_obj_add_flag(*page, LV_OBJ_FLAG_HIDDEN);
         }
         lv_obj_t *b = lv_obj_create(*page);
-        lv_obj_set_pos(b, 24 + at % 2 * 222, 66 + at % PER_PAGE / 2 * 201);
+        lv_obj_set_pos(b, 24 + i % 2 * 222, 66 + i % PER_PAGE / 2 * 201);
         lv_obj_set_size(b, 210, 189);
         ui_card(b, 28);
         lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
@@ -102,7 +98,7 @@ void tiles_show(int page)
 void tiles_tick(void)
 {
     if (!s_page) return;
-    for (int i = ON_START + (s_page - 1) * PER_PAGE; i < s_n && i < ON_START + s_page * PER_PAGE; i++) {
+    for (int i = (s_page - 1) * PER_PAGE; i < s_n && i < s_page * PER_PAGE; i++) {
         char line[96] = "";
         if (s_tile[i].status) s_tile[i].status(line, sizeof(line));
         if (strcmp(lv_label_get_text(s_status[i]), line) != 0) lv_label_set_text(s_status[i], line);

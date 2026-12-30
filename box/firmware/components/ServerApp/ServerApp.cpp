@@ -99,6 +99,15 @@ static const char *state_text(int state, uint32_t *color)
 
 const char *ServerApp::tileIcon() { return ui_place_symbol(cfg_server_place(cfg_server_id())); }
 
+void ServerApp::tileStatus(char *out, size_t n)
+{
+    check_if_old(30 * 1000000LL);
+    int i = 0;
+    while (cfg_server_at(i, nullptr) && cfg_server_at(i, nullptr) != cfg_server()) i++;
+    uint32_t color;
+    if (cfg_server_at(i, nullptr)) snprintf(out, n, "%s\n%s", cfg_server()->name, state_text(s_state[i], &color));
+}
+
 void ServerApp::refresh(bool force)
 {
     static server_row_t shown[CFG_SERVERS];

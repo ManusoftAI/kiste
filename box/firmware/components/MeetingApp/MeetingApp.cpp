@@ -50,7 +50,7 @@ static const char *note_text(const meet_status_t &st)
     case MEET_AUDIO: return tr("The microphone does not work right now.");
     default: break;
     }
-    if (!st.seconds) return tr("Records until you stop it,\nalso without Wi-Fi");
+    if (!st.seconds) return "";
     switch (meeting_upload_state()) {
     case MEET_SENDING: return tr("On its way to the server …");
     case MEET_WAITING: return tr("It is on the microSD card and goes to the server when there is Wi-Fi.");

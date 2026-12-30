@@ -102,7 +102,7 @@ else, for example ["Set up a second brain for me"](second-brain.md).
 ## The screens
 
 The **start screen** has a switch for what becomes of what you say, the button for it, the list of what was before, and below the quota of your language model,
-the server in use and the settings. Press the left key to go back. [The app for the computer](../client/README.md) is laid out the same.
+the apps and the settings. Press the left key to go back. [The app for the computer](../client/README.md) is laid out the same.
 
 | Switch | The button and the talk key | The list |
 |---|---|---|
@@ -112,11 +112,13 @@ the server in use and the settings. Press the left key to go back. [The app for 
 | **Meeting** | the button [records a meeting](#meetings), the talk key still asks | **Recordings** |
 
 Swiping left and right changes the switch as well. It stays that way when the display goes dark and the box falls asleep. After 10 minutes without a word it is back at *Ask*, so that the key never does something unexpected hours later; the left key
-takes you there at once. If somebody else spoke last, your conversations and dictations stay hidden until you have asked something yourself. Apps of your own have tiles on a page behind it, swipe on. At the top: date, WireGuard, Wi-Fi, battery. The clock follows the time zone of
+takes you there at once. If somebody else spoke last, your conversations and dictations stay hidden until you have asked something yourself. If something is waiting or missing, it stands on the button for the list. At the top: date, WireGuard, Wi-Fi, battery. The clock follows the time zone of
 the first server.
 
 - **Quota** shows how much of your limits is used and when they start again, or the money spent. Tap it for details.
-- **Server** switches between up to four, for example one at home and one at work. The conversation, waiting recordings and answers
+- **Apps** (the four squares) opens the page with the tiles, a swipe to the left behind *Meeting* does, too; apps of your own have theirs there.
+  A swipe to the right or the left key leads back.
+- **Server**, a tile among the apps, shows which one is in use and whether it answers, and switches between up to four, for example one at home and one at work. The conversation, waiting recordings and answers
   stay with the server they belong to. Updates always come from the first one.
 - **Settings:** Wi-Fi, Server (the same list), Setup, Sound (volume), Display (brightness, [design](designs.md)), Battery, Storage, About.
 
@@ -188,7 +190,7 @@ become one, which cannot be separated afterwards. Read the minutes before you re
 
 With a cable the computer does it: `kiste box` puts on the firmware, the box opens this page by itself, and gets Wi-Fi, server and language.
 The server gets the place you chose in `kiste setup`: home, work, a data centre. What it had stored stays. For the settings alone tap Settings, then Setup, leave the page open, and run `kiste box --settings`. If the box knows
-another server already, this one is added; tap Server on the start screen to choose it.
+another server already, this one is added; tap Apps and then Server on the start screen to choose it.
 
 **The server runs on another computer than the one with the cable?** Install it there first and run `kiste connect wifi`: it shows one line with address and token. Then, on the computer
 with the cable: `kiste box --server "http://192.168.1.20:10041#…"`, with that line. It tries both, and gives them to the box instead of its own. With the address alone it asks for the token. This also works

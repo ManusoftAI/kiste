@@ -41,7 +41,8 @@ int cfg_server_place(int) { return PLACE_HOME; }
 bool box_wg_wanted(void) { return false; }
 bool box_wg_connected(void) { return false; }
 bool box_setup_active(void) { return false; }
-void box_power_set_home_cb(void (*)(void)) {}
+static void (*box_home)(void);
+void box_power_set_home_cb(void (*cb)(void)) { box_home = cb; }
 void box_power_go_home(void) {}
 void box_power_set_busy_cb(bool (*)(void)) {}
 void box_power_set_hold_cb(bool (*)(void)) {}
@@ -68,7 +69,8 @@ static bool has_new;
 bool ve_has_new(void) { return has_new; }
 static bool rests = true;
 bool ve_resting(void) { return rests; }
-int ve_held(void) { return 0; }
+static int waiting;
+int ve_held(void) { return waiting; }
 bool ve_busy(void) { return false; }
 bool ve_answer_started(void) { return now_st.answer[0]; }
 bool ve_recording(void) { return now_st.state == VE_RECORDING; }
@@ -116,6 +118,7 @@ void usage_request_refresh(void) {}
 void usage_server_changed(void) {}
 }
 
+static int tile_seen;   // its status is only asked while the page is in sight
 static uint8_t fb[480 * 480 * 4];
 
 static void run_for(int ms) { for (const uint32_t end = film_ms + ms; film_ms < end; film_ms++) lv_timer_handler(); }
@@ -181,7 +184,7 @@ static bool touches(systems::phone::Phone &phone, apps::VoiceApp *voice)
     phone.manager.active = nullptr;
     target = "";
     run_for(1200);
-    tap(240, 330);
+    tap(240, 358);
     is("the list of the dictations", listed == UI_DICTATION);
     phone.manager.active = nullptr;
     computers = 1; target = "Mac"; started = 0;
@@ -219,6 +222,19 @@ static bool touches(systems::phone::Phone &phone, apps::VoiceApp *voice)
     run_for(300);
     tap(90, 86);
     is("the switch: ask", mode == VE_ASK);
+    auto seen = [&] { tile_seen = 0; run_for(1500); return tile_seen > 0; };
+    is("the tiles are out of sight", !seen());
+    tap(240, 432);
+    is("the symbol in the middle leads to them", seen() && !started);
+    finger = {100, 250, true}; run_for(40); finger.x = 300; run_for(40); finger.down = false; run_for(300);
+    is("a swipe leads back", !seen() && mode == VE_ASK);
+    waiting = 2; listed = -1;
+    run_for(1200);
+    tap(240, 380);
+    is("answers that wait stand on the button for the list", listed == UI_ASK && !started);
+    waiting = 0;
+    phone.manager.active = nullptr;
+    run_for(1200);
     tap(90, 86);
     tap(120, 195);
     is("behind it: the kids mode", mode == VE_KIDS);
@@ -255,8 +271,8 @@ static bool touches(systems::phone::Phone &phone, apps::VoiceApp *voice)
             if (lv_obj_check_type(o, &lv_image_class)) return true;
         return false;
     };
-    is("the round button feels a finger up to its edge", pressed_at(240, 208) && pressed_at(240, 132) && pressed_at(164, 208));
-    is("but not in its glow", !pressed_at(152, 208) && !pressed_at(240, 120) && !pressed_at(240, 296));
+    is("the round button feels a finger up to its edge", pressed_at(240, 222) && pressed_at(240, 146) && pressed_at(164, 222));
+    is("but not in its glow", !pressed_at(152, 222) && !pressed_at(240, 134) && !pressed_at(240, 310));
     test("tap, an answer waits", 100, 0, true, 0, 0, KEY_IDLE);
     test("tap", 100, 0, false, 1, 0, KEY_LATCHED);   // and then away with the left key
     cancelled = 0;
@@ -377,6 +393,17 @@ static int stills(systems::phone::Phone &phone, apps::VoiceApp *voice, int n, ch
         ok &= still(t->id, "1home");
         now_st = {};
         if (looks) {   // the other ones of the switch
+            waiting = 2;
+            run_for(1500);
+            ok &= still(t->id, "1news");
+            waiting = 0;
+            lv_point_t apps = {240, 432};
+            if (t->home == UI_HOME_TILES) apps = {402, 161};
+            lv_obj_send_event(lv_indev_search_obj(phone.getDisplay().getSystemScreenObject(), &apps), LV_EVENT_CLICKED, NULL);
+            run_for(300);
+            ok &= still(t->id, "1apps");
+            box_home();   // the left key
+            run_for(300);
             static const struct { ui_look_t look; const char *name; } others[] = {{UI_KIDS, "1kids"}, {UI_DICTATION, "1dictate"}, {UI_MEETING, "1meeting"}, {UI_ASK, "1x"}};
             for (auto &o : others) {
                 apps::start_screen_pick(o.look);
@@ -483,7 +510,7 @@ int main(int argc, char **argv)
     phone.display.system = lv_layer_top();
     phone.display.main = lv_screen_active();
     auto *voice = apps::VoiceApp::requestInstance();
-    apps::start_screen_add_tile(LV_SYMBOL_HOME, "Server", voice, [](char *o, size_t n) { snprintf(o, n, "Home\n%s", tr("reachable")); },
+    apps::start_screen_add_tile(LV_SYMBOL_HOME, "Server", voice, [](char *o, size_t n) { tile_seen++; snprintf(o, n, "Home\n%s", tr("reachable")); },
                                 []() -> const char * { return ui_place_symbol(1); });
     apps::start_screen_set_meeting(voice, [](bool record) { wished = record ? 1 : 2; });
     apps::start_screen_set_lists(voice, [](ui_look_t look) { listed = look; });

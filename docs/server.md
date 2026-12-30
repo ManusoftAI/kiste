@@ -75,7 +75,10 @@ no job, no recording is kept, and the conversation does not know of it. The text
   puts it where the cursor is. Only if the voice check recognises you; without a voice check everybody counts as you. Of several computers the one used last gets the text, unless one was chosen on the box (kept in `data/cursors.json`, for 30 minutes after the last dictation) or named: "Dictate to Windows: …". In any case it is with the dictations.
 - **Corrected by the brain:** words that were heard wrong, punctuation, "um", and what you take back yourself ("on Tuesday, no, Wednesday"). It gets the words
   of `config/words.txt`, but no tools, and is told to write down questions and instructions instead of following them.
-- **It has little time:** 3 seconds, longer texts a little more. If it takes longer, fails or returns something quite different, you get the text as it was
+- **Or it changes what stands there:** the computer says what is marked there and what was dictated last, and the same request decides between a new text, a change, deleting and undoing. See
+  [Changing what stands there](../client/README.md#changing-what-stands-there). In doubt it is new text. `change = false` switches that off, for example for a small model that confuses the two.
+- **What is special about a program,** such as a terminal or an e-mail, is in a text file each: [targets](targets.md).
+- **It has little time:** 3 seconds, 3 more if it is about a text that stands there, longer texts a little more. If it takes longer, fails or returns something quite different, you get the text as it was
   heard. Claude Code is started while the speech recognition is still at work, which hides most of its start.
 - **Which brains can do it:** Claude Code and the OpenAI-compatible ones. With Codex the text stays as it was heard, since it cannot be asked without its tools.
 - **Another model only for this:** `brain`, `model` and `url` under `[dictation]`. A small one on the computer of the server is enough, and then neither the sound nor the
@@ -91,10 +94,10 @@ no job, no recording is kept, and the conversation does not know of it. The text
   With only `model`, the brain that answers corrects as well, but with that model. Thinking is switched off for it (`reasoning_effort` `none`), otherwise a local model takes
   longer than anybody waits. If it cannot be reached, the text stays as it was heard; it never goes to another model instead.
 - `correct = false` under `[dictation]` switches the correction off.
-- **What the correction uses:** with Claude Code about 950 tokens in and 25 to 50 out for a sentence of 15 words, about 1,100 in and 165 out for 110 words. Nearly all of
+- **What the correction uses:** with Claude Code about 1,200 tokens in and 40 out for a sentence of 15 words. If there is a text before it or something is marked, about 1,600 in, and the changed text comes out as a whole. Nearly all of
   what goes in are the instructions, so one long dictation is cheaper than many short ones, and every name in `config/words.txt` adds a few tokens. It gets no tools, no files and no
   conversation, which is why it is far less than a question. Hearing the words happens on your own computer and uses none; without the correction a dictation uses none at all.
-  Measured in December 2026 with Claude Code 2.1.358 and Opus 5.6 at low effort, which put such a sentence at $0.008. Another model counts differently.
+  Measured in December 2026 with Claude Code 2.1.358 and Opus 5.6 at low effort, which put such a sentence at $0.006. Another model counts differently.
 
 ## Meetings
 

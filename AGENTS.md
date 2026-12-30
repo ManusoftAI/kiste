@@ -20,6 +20,7 @@ You run on the computer of the server, in the working folder of the user. This f
 | another voice, model, pause before a new conversation, a daily limit, whether you hear what is said while you work and whether that is confirmed | `config/kiste.toml`; every setting is explained in `config.example/kiste.toml` | restart |
 | notes, a memory, "a second brain" | [docs/second-brain.md](docs/second-brain.md), second part | see there |
 | a model, voice or speech recognition that is not built in, another language | a file in `extensions/`, recipes in [docs/extend.md](docs/extend.md) | restart |
+| dictating into a program that needs something special: other keys, another style, "make it work in nano" | a target, one text file in `extensions/targets/`: [docs/targets.md](docs/targets.md), try it with `kiste.check target NAME` | the next dictation |
 | other colours and shapes on the display | a design, one JSON file on the memory card: [docs/designs.md](docs/designs.md) | restart of the box |
 | when the box dims, goes dark or falls asleep, battery warning, quiet hours, changing between access points, transmit power | `[box]` in `config/kiste.toml` | restart, then the next start of the box or 15 minutes |
 | Wi-Fi, servers, WireGuard, language of the box | not you: Settings → Setup on the box, see [docs/using.md](docs/using.md#setup-page) | at once |
@@ -84,6 +85,8 @@ box or phone ──recording──▶ api.py ─▶ voices.py ─▶ pipeline.py
 | recordings the box sends late, one answer for all, on a worker of their own (`late_queue`), and what the conversation remembers of both | `process_late` in `kiste/pipeline.py`, `SessionMemory`; that they have arrived and how long it takes: `kiste/arrivals.py`, `tell_arrived` in `voice_engine.c` | `tests/server/test_late.py`, `test_late_aside.py`, `tests/box/test_engine.c` |
 | a call of the HTTP interface | `kiste/api.py` and `docs/protocol.md` | `tests/server/test_api.py` |
 | dictation: speech becomes text in another program, corrected by the brain | `kiste/dictation.py`, "Dictate …" instead of a question: `_dictated` in `kiste/pipeline.py`, `DICTATE` in `kiste/lang/<code>`, `quick` in the adapter of the brain; inserting: `client/desktop/src/paste.rs` | `tests/server/test_dictation.py`, `client/core/tests/stories.rs` |
+| what is special about dictating into a program: targets | `kiste/targets/`, one file each, the guide: `docs/targets.md`; what a file can say: `BEHAVIOR` there and `Behavior` in `client/core/src/target.rs` | `tests/server/test_targets.py`, `client/core/tests/targets.rs` |
+| changing what is marked or was dictated last | the decision: `AFTER_A_TEXT`, `MARKED` and `Task` in `kiste/dictation.py`; what stands there: `Place`, `look` in `kiste/cursors.py`; on the computer: `client/core/src/scribe.rs`, `hands.rs`, `paste.rs` and `paste_windows.rs` | `tests/server/test_dictation.py`, `test_cursors.py`, `client/core/tests/targets.rs` |
 | recorded meetings: transcript, minutes, talking about them | `kiste/apps/meetings/`, on the box `MeetingApp` | `tests/server/test_meetings.py`, `test_transcript.py`, `test_minutes.py`, `test_samples.py`, `tests/box/test_meeting.c` |
 | Claude Code, Codex, other models: asking, but also finding, installing, logging in, checking (`SETUP`, `BrainSetup` in `contracts.py`) | `kiste/adapters/brain/`, for all programs `kiste/agent_setup.py` | `tests/server/test_brains.py`, `test_install.py` |
 | speech recognition, voices | `kiste/adapters/stt/`, `kiste/adapters/tts/` | `tests/server/test_audio.py`, `tests/server/test_parakeet.py` |
@@ -126,6 +129,7 @@ tests/box/run.sh                                          firmware logic on the 
 tests/box/run.sh <story>                                  one story with the log of the box
 tests/run.sh                                              everything without a device, before every commit
 uv run --env-file .env python -m kiste.check brain NAME   try an adapter
+uv run --env-file .env python -m kiste.check target NAME  try a program to dictate into
 uv run python -m kiste doctor                             what is wrong, and what to do about it
 uv run python -m kiste ask "What time is it?"             ask the running server without a box
 uv run python -m kiste restart                            restart the running server when nobody is waiting

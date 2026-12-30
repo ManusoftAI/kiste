@@ -1,5 +1,7 @@
 #pragma once
 
+#include <initializer_list>
+
 #include "lvgl.h"
 #include "box_config.h"
 #include "box_lang.h"

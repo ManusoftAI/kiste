@@ -143,6 +143,8 @@
 {"Press shortly to send", "Kurz drücken zum Senden"},
 {"Press the key and ask again", "Taste drücken und neu fragen"},
 {"Inserted on the computer", "Am Computer eingefügt"},
+{"Changed on the computer", "Am Computer geändert"},
+{"Nothing was changed", "Nichts geändert"},
 {"It is with your dictations", "Steht bei deinen Diktaten"},
 {"Protected", "Gesichert"},
 {"Quota", "Kontingent"},

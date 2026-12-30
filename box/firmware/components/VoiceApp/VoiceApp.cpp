@@ -419,7 +419,8 @@ void VoiceApp::refresh(bool force)
             hint = !st.muted ? tr("Tap to hear it") : st.hidden ? tr("Tap below to show it") : "";   // nothing else shows that one can tap there
         } else {
             snprintf(state, sizeof(state), tr("Done"));
-            if (mode == VE_DICTATE) hint = st.inserted ? tr("Inserted on the computer") : tr("It is with your dictations");
+            if (mode == VE_DICTATE) hint = st.changed ? (st.inserted ? tr("Changed on the computer") : tr("Nothing was changed"))
+                                                    : st.inserted ? tr("Inserted on the computer") : tr("It is with your dictations");
         }
         break;
     case VE_ERROR:

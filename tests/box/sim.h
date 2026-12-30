@@ -68,6 +68,7 @@ typedef struct {   // survives a simulated restart (shared memory)
     int texts;                        // dictations that have arrived, texts_same: the last one again
     int texts_same;
     int inserts;                      // of those, how many may be written into a computer. computer: there is one
+    const char *change;   // what a dictation has done to a text that stands on the computer
     bool computer;
     char text_id[40];
     int jobs_n;

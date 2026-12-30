@@ -1498,6 +1498,7 @@ static void servers_field(char *out, size_t size, const char *boundary)
 static const char *s_refused;        // why
 static char *s_text;   // what the last dictation has become, as long as an answer. In PSRAM: 4 KB of internal memory are missing at the start
 static bool s_inserted;              // and it stands where the cursor is on a computer
+static bool s_changed;               // it was about a text that stands there already
 #define DICTATE_WAIT_MS 120000       // the answer is the text: it is written down and corrected meanwhile
 
 static bool upload(char *job_id, char *created, const rq_item_t *m, bool from_file, bool *refused)
@@ -1592,6 +1593,8 @@ static bool upload(char *job_id, char *created, const rq_item_t *m, bool from_fi
                 text_copy(s_text, said ? said : "", sizeof(s_st.answer));
                 const char *there = cJSON_GetStringValue(cJSON_GetObjectItem(j, "inserted"));
                 s_inserted = there && there[0];
+                const char *change = cJSON_GetStringValue(cJSON_GetObjectItem(j, "change"));
+                s_changed = change && change[0];
                 ok = said != NULL;
             } else if (cJSON_IsString(id)) {
                 strlcpy(job_id, id->valuestring, 40);
@@ -2849,6 +2852,7 @@ static void dictated(void)
     xSemaphoreTake(s_lock, portMAX_DELAY);
     strlcpy(s_st.answer, s_text, sizeof(s_st.answer));
     s_st.inserted = s_inserted;
+    s_st.changed = s_changed;
     xSemaphoreGive(s_lock);
     if (box_power_screen() == BOX_SCREEN_OFF) tell_finished();   // otherwise nothing was read out that could be over
     st_set(VE_DONE);
@@ -2862,7 +2866,7 @@ static void send_and_answer(bool queued)
     s_st.mode = (ve_mode_t)s_rec_meta.mode;
     xSemaphoreGive(s_lock);
     s_text[0] = 0;
-    s_inserted = false;
+    s_inserted = s_changed = false;
     audio_close();   // no I2S during upload/waiting, the answer opens it again
     // Older saved recordings first, in their order: otherwise the model gets the new question before
     // the old ones. If it is the same conversation, their answers are read out before (waiting list).

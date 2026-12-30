@@ -42,6 +42,7 @@ typedef struct {
     bool bat_low;           // battery almost empty and not on the cable
     int queued;             // recordings waiting on the microSD to be sent
     bool inserted;          // VE_DONE of a dictation: a computer has put it where the cursor stands
+    bool changed;           // and with that changed a text there; without `inserted` it could not
     bool wait_net;          // VE_SENDING: still waiting for the Wi-Fi
     char transcript[512];   // what was recognised
     char answer[4096];      // text of the answer, grows part by part

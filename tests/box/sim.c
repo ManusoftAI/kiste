@@ -354,6 +354,7 @@ static void serve(esp_http_client_handle_t c)
         const bool insert = strstr(p, "&insert=1") != NULL;
         S->inserts += insert;
         if (insert) cJSON_AddStringToObject(o, "inserted", S->computer ? "mac" : "");
+        if (S->change) cJSON_AddStringToObject(o, "change", S->change);
         reply(c, o);
     } else if (strncmp(p, "/api/ask", 8) == 0 || strncmp(p, "/api/kids/ask", 13) == 0) {
         const bool kids = p[5] == 'k';

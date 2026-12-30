@@ -2209,6 +2209,7 @@ STORY(dictation)   // the text is shown, nothing is read out, and it is no quest
 }
 static void check_inserted(void) { CHECK(s_st.state == VE_DONE && s_st.inserted, "state %d, inserted %d", s_st.state, s_st.inserted); }
 static void no_computer(void) { S->computer = false; }
+static void it_changes(void) { CHECK(!s_st.changed, "a new text"); S->change = "change"; }
 DECL(dictation_into_the_computer);
 STORY(dictation_into_the_computer)   // it says where the text is, each time anew
 {
@@ -2220,6 +2221,17 @@ STORY(dictation_into_the_computer)   // it says where the text is, each time ane
     speak(35, 3);
     sim_run(60);
     CHECK(s_st.state == VE_DONE && !s_st.inserted && S->inserts == 2, "state %d, inserted %d", s_st.state, s_st.inserted);
+}
+DECL(dictation_changes_what_stands_there);
+STORY(dictation_changes_what_stands_there)
+{
+    S->computer = true;
+    sim_at(9, to_dictation);
+    speak(10, 3);
+    sim_at(31, it_changes);
+    speak(35, 3);
+    sim_run(60);
+    CHECK(s_st.state == VE_DONE && s_st.inserted && s_st.changed, "inserted %d, changed %d", s_st.inserted, s_st.changed);
 }
 DECL(dictation_nothing_said);
 STORY(dictation_nothing_said)
@@ -2281,7 +2293,7 @@ int main(int argc, char **argv)
 #define T(n) {#n, n}
     static const struct { const char *name; void (*fn)(void); } tests[] = {
         T(kids_mode_whoever_speaks), T(kids_mode_unknown_to_the_server), T(mode_ends_by_itself), T(mode_survives_deep_sleep), T(kids_mode_survives_deep_sleep), T(topic_survives_deep_sleep), T(mode_ends_during_deep_sleep),
-        T(mode_counts_on_after_deep_sleep), T(mode_ends_with_a_real_start), T(dictation), T(dictation_into_the_computer), T(dictation_nothing_said), T(dictation_without_wifi),
+        T(mode_counts_on_after_deep_sleep), T(mode_ends_with_a_real_start), T(dictation), T(dictation_into_the_computer), T(dictation_changes_what_stands_there), T(dictation_nothing_said), T(dictation_without_wifi),
         T(dictation_does_not_hold_up_the_key), T(dictation_while_an_answer_is_awaited), T(topic_wins_over_the_mode),
         T(question), T(too_short), T(too_short_keeps_waiting_ones), T(answer_lost_same_id), T(waiting_then_second_question),
         T(reading_interrupted), T(key_works_at_once_while_waiting),

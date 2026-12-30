@@ -55,7 +55,7 @@
   "keys": [
     ["Rechte Taste", "Sprechen und aufwecken."],
     ["Linke Taste", "Zurück, oder Aufnahme verwerfen."],
-    ["Ein/Aus (PWR)", "Display an und aus. Vier Sekunden halten: ausschalten."]
+    ["Ein/Aus (PWR)", "Display an und aus, weckt auch. Vier Sekunden halten: ausschalten."]
   ],
   "offline_title": "Ohne WLAN",
   "offline": "Einfach trotzdem sprechen. Mit Speicherkarte geht nichts verloren: Die Kiste schickt alles los, sobald sie wieder Verbindung hat, sagt dir bei mehreren Aufnahmen, wie lange es etwa dauert, und meldet sich mit der Antwort. Einmal eingerichtet, kommt sie unterwegs auch über den Hotspot deines Handys nach Hause.",

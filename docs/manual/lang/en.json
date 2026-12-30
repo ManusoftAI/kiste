@@ -55,7 +55,7 @@
   "keys": [
     ["Right key", "Talk and wake up."],
     ["Left key", "Back, or drop a recording."],
-    ["Power (PWR)", "Display on and off. Hold for four seconds: switch off."]
+    ["Power (PWR)", "Display on and off, also wakes it up. Hold for four seconds: switch off."]
   ],
   "offline_title": "Without Wi-Fi",
   "offline": "Just talk anyway. With a memory card nothing gets lost: the Kiste sends everything as soon as it is connected again, tells you with several recordings roughly how long it will take, and comes back with the answer. Set up once, it also reaches your home from anywhere through the hotspot of your phone.",

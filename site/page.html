@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="{{code}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://manusoftai.github.io/kiste/banner.webp">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="{{up}}icon.png">
+{{alternates}}
+<link rel="preload" href="{{up}}montserrat.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{up}}style.css">
+</head>
+<body>
+<a class="skip" href="#main">{{skip}}</a>
+<header>
+  <a class="word" href="./" aria-label="Kiste">kıste</a>
+  <nav aria-label="{{nav}}"><a href="#install">{{nav_install}}</a><a href="https://github.com/ManusoftAI/kiste">GitHub</a><span class="langs">{{langs}}</span></nav>
+</header>
+
+<main id="main">
+<section class="hero">
+  <div class="text">
+    <h1>{{h1}}</h1>
+    <p class="lead">{{lead}}</p>
+    <p class="act"><a class="go" href="#install">{{go}}</a><a class="quiet" href="#film">{{watch}}</a></p>
+  </div>
+  <div class="stage">
+    <button type="button" id="box" aria-label="{{box_label}}"><img id="screen" src="{{up}}screens/{{code}}-sunset-home.webp" width="480" height="480" alt="{{box_alt}}"><i class="key"></i></button>
+    <p class="hint" id="hint">{{hint}}</p>
+    <div class="designs" role="group" aria-label="{{designs_label}}">{{designs}}</div>
+  </div>
+</section>
+
+<section class="say">
+  <h2>{{say_h}}</h2>
+  <p>{{say_p}}</p>
+  <ul>{{says}}</ul>
+</section>
+
+<section class="ways">
+  <h2>{{ways_h}}</h2>
+  <p>{{ways_p}}</p>
+  <ul>{{ways}}</ul>
+</section>
+
+<section class="two">
+  <div>
+    <img src="{{up}}screens/{{code}}-dictate.webp" width="480" height="480" alt="{{dictate_alt}}" loading="lazy">
+    <h2>{{dictate_h}}</h2>
+    <p>{{dictate_p}}</p>
+  </div>
+  <div>
+    <img src="{{up}}screens/{{code}}-meeting.webp" width="480" height="480" alt="{{meeting_alt}}" loading="lazy">
+    <h2>{{meeting_h}}</h2>
+    <p>{{meeting_p}}</p>
+  </div>
+</section>
+
+<section class="film" id="film">
+  <h2>{{film_h}}</h2>
+  <video controls preload="none" poster="{{up}}film.webp" width="800" height="450" src="{{up}}kiste.mp4"></video>
+  <p>{{film_p}}</p>
+  <img class="photos" src="{{up}}photos.webp" width="1760" height="576" alt="{{photos_alt}}" loading="lazy">
+  <p>{{photos_p}}</p>
+</section>
+
+<section class="data">
+  <h2>{{data_h}}</h2>
+  <ol>{{path}}</ol>
+  <p>{{data_p}}</p>
+  <h3>{{care_h}}</h3>
+  <ul>{{care}}</ul>
+</section>
+
+<section class="install" id="install">
+  <h2>{{install_h}}</h2>
+  <p>{{install_p}}</p>
+  <div class="tabs" role="group" aria-label="{{system}}"><button type="button" data-for="unix" aria-pressed="true">{{unix}}</button><button type="button" data-for="windows" aria-pressed="false">Windows</button></div>
+  <div class="cmd" data-is="unix"><code>curl -fsSL https://raw.githubusercontent.com/ManusoftAI/kiste/main/install.sh | bash</code><button type="button" data-done="{{copied}}">{{copy}}</button></div>
+  <div class="cmd" data-is="windows"><code>irm https://raw.githubusercontent.com/ManusoftAI/kiste/main/install.ps1 | iex</code><button type="button" data-done="{{copied}}">{{copy}}</button></div>
+  <p class="after" data-is="windows">{{windows_p}}</p>
+  <p class="after">{{after}}</p>
+  <h3>{{need_h}}</h3>
+  <dl>{{need}}</dl>
+</section>
+
+<section class="open">
+  <h2>{{open_h}}</h2>
+  <p>{{open_p}}</p>
+  <ul>{{more}}</ul>
+</section>
+</main>
+
+<footer><p>{{foot}}</p><p>{{private}} {{imprint}}</p></footer>
+<script type="application/json" id="data">{{design_data}}</script>
+<script src="{{up}}site.js" data-screens="{{up}}screens/{{code}}-"></script>
+</body>
+</html>

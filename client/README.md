@@ -2,7 +2,7 @@
 
 A small window that does what the box does: talk to your server, hear and read the answer. And it writes for you: **dictate into any program.**
 For the Mac and for Windows. Linux compiles the same code, but dictation does not insert anything there yet.
-The same code also becomes an app for the iPhone. That has only begun: it can be built, but it cannot be installed yet.
+The same code is also an [app for the iPhone](#the-iphone), with a widget. So far you have to build that one yourself.
 
 ## Install
 
@@ -152,3 +152,34 @@ macOS remembers its permissions for your builds, too.
 | `core` | everything without a window: server, sound, order of the answers, dictation. `cargo test -p kiste-core` |
 | `desktop/src` | window, menu bar, keys, `paste.rs` inserts the text, `panel.rs` leaves the cursor where it is, both with a file of their own for Windows; `terminal.rs` opens a terminal to set up the server |
 | `desktop/ui` | what the window shows, `tests/page/client.mjs` tries it out |
+
+## The iPhone
+
+The window is the same as on the computer. The point of the app is its **widget**, though: you ask, dictate, record a meeting and read the answer on the Home Screen, and the app stays closed.
+It needs iOS 26 or newer and is not in the App Store yet.
+
+| Where | What it can do |
+|---|---|
+| Widget, large | Everything: ask, dictate, meeting, kids; the answer to read, a tap on it turns the page; pause, stop, read it again, new conversation, sound, next server, quota |
+| Widget, medium and small | The same with less text, or only the button |
+| Lock Screen, while it is at work | What it is doing, the text of the answer, send, pause, stop |
+| Lock Screen, beside the clock | Begin to talk. What it says there never shows an answer |
+| Control Center, or the two places at the bottom of the Lock Screen | *Ask* and *Dictate* |
+| Siri and shortcuts | "Talk to Kiste", "Ask Kiste". As a shortcut also for a tap on the back of the phone: Settings, Accessibility, Touch, Back Tap |
+
+- **Tap to begin, tap again to send.** A widget does not notice how long a finger stays on it, so holding the button does not work there. In the app it does.
+- **The first tap** opens the app, because only an app can ask for the microphone. If the system does not let the widget listen later either, the app comes to the front and listens there.
+  Settings, *Info* shows what the system said the last times.
+- **A dictation is copied**: an iPhone lets no app write into another one. Hold the finger on the field, *Paste*.
+- **AirPods and other headsets:** press the stem to pause the answer and go on, press it while you talk to send, press it twice for the next question, also in the middle of an answer. After an answer one press begins the
+  next question, until you play music: the system gives the button to whatever played last.
+
+Build it on a Mac with Xcode, Rust with the target `aarch64-apple-ios`, and [XcodeGen](https://github.com/yonaskolb/XcodeGen):
+
+```
+client/ios/build.sh sim                       # for the simulator, needs no account
+KISTE_TEAM=ABCDE12345 KISTE_ID=com.example.kiste client/ios/build.sh phone     # signed, onto the connected iPhone
+```
+
+The team is shown in Xcode, Settings, Accounts. With a free Apple account the app works for seven days, then build it again. `ios/Shared` belongs to the app and to the widget, `ios/App/Live.swift` is where a tap arrives,
+and `desktop/src/phone.rs` hands it to the same engine the computer uses. `ios/Tests/Tour.swift` uses the widget with a real finger, in the simulator.

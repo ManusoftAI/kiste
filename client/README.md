@@ -149,7 +149,7 @@ macOS remembers its permissions for your builds, too.
 
 | | |
 |---|---|
-| `core` | everything without a window: server, sound, order of the answers, dictation. `cargo test -p kiste-core` |
+| `core` | everything without a window: server, sound, order of the answers, dictation. `cargo test -p kiste-core`, and with the real window: `tests/client/run.sh` |
 | `desktop/src` | window, menu bar, keys, `paste.rs` inserts the text, `panel.rs` leaves the cursor where it is, both with a file of their own for Windows; `terminal.rs` opens a terminal to set up the server |
 | `desktop/ui` | what the window shows, `tests/page/client.mjs` tries it out |
 
@@ -183,7 +183,7 @@ KISTE_TEAM=ABCDE12345 KISTE_ID=com.example.kiste client/ios/build.sh phone     #
 ```
 
 The team is shown in Xcode, Settings, Accounts. With a free Apple account the app works for seven days, then build it again. `ios/Shared` belongs to the app and to the widget, `ios/App/Live.swift` is where a tap arrives,
-and `desktop/src/phone.rs` hands it to the same engine the computer uses. `ios/Tests/Tour.swift` uses the widget with a real finger, in the simulator.
+and `desktop/src/phone.rs` hands it to the same engine the computer uses. `ios/test.sh` tries all of it out in the simulator, with a real finger on the widget.
 
 ## Android
 
@@ -208,6 +208,7 @@ With Docker nothing else has to be installed, the first time takes a while:
 ```
 client/android/docker.sh             # client/android/build/out/kiste-phone.apk
 client/android/docker.sh emulator    # the same for the emulator of a PC
+tests/android/run.sh                 # tries it out there
 adb install client/android/build/out/kiste-phone.apk
 ```
 

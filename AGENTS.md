@@ -112,9 +112,9 @@ box or phone ──recording──▶ api.py ─▶ voices.py ─▶ pipeline.py
 | recordings that wait | `box/firmware/components/VoiceApp/rec_queue.c` | `tests/box/test_queue.c` |
 | the start screen, tiles, idle picture. The switch ask, dictate, meeting, kids: `modes_view.c`; its colours and the button: `ui_look_t`, `ui_ball_create` in `box_ui` | `box/firmware/components/UsageApp/` | `KISTE_LOOKS=1 tests/view/film.sh --stills` draws and taps it |
 | older conversations and dictations on the box | `box/firmware/components/HistoryApp/` | `tests/box/test_history.c`, `tests/view/view.sh` |
-| the app for the iPhone: widget, Lock Screen, Siri, headset | `client/ios`, `Live.swift` is where a tap arrives; `client/desktop/src/phone.rs` gives it to the same engine and tells the widget what to show | `client/ios/Tests/Tour.swift`, in the simulator |
-| the app for Android: widget, notification, tiles, headset | `client/android`, `Live.kt` is where the news arrive; `client/desktop/src/phone_android.rs` is the way there and back | `client/android/docker.sh emulator`, then by hand |
-| the website, English and German | `site/lang/<code>.json` (texts), `site/page.html`, `site/style.css`; the screens in `site/screens` are made with `KISTE_LANG=de KISTE_LOOKS=1` and the program of `tests/view/film.sh --stills` | `site/build.py`, then look at `site/_site` |
+| the app for the iPhone: widget, Lock Screen, Siri, headset | `client/ios`, `Live.swift` is where a tap arrives; `client/desktop/src/phone.rs` gives it to the same engine and tells the widget what to show | `client/ios/test.sh` on a Mac: its parts and buttons in `client/ios/Units`, a real finger in `client/ios/Tests/Tour.swift` |
+| the app for Android: widget, notification, tiles, headset | `client/android`, `Live.kt` is where the news arrive; `client/desktop/src/phone_android.rs` is the way there and back | `tests/android/run.sh` with a running emulator: `client/android/app/src/androidTest` |
+| the website, English and German | `site/lang/<code>.json` (texts), `site/page.html`, `site/style.css`; the screens in `site/screens` are made with `KISTE_LANG=de KISTE_LOOKS=1` and the program of `tests/view/film.sh --stills` | `tests/server/test_site.py`, `tests/page/site.mjs`; `site/build.py`, then look at `site/_site` |
 | reading an earlier answer out again: the parts of its job are still there | `job` in `conversations()`, `kiste/conversation.py`; `ve_read_again` in `voice_engine.c`, `Command::Read` in `client/core/src/engine.rs` | `tests/server/test_conversation.py`, `tests/box/test_engine.c`, `client/core/tests/stories.rs` |
 | a settings page; a value of its own goes into `box_config`, like `cfg_done_sound` | `box/firmware/components/Settings/ui/`, its rows: `SettingsUI.hpp` | the rows: `tests/view/view.sh`, the page itself only on the box |
 | the setup page for the phone | `box/firmware/components/box_service/setup.html`, `box_config/setup_api.c` | `tests/page` |
@@ -131,6 +131,10 @@ uv run pytest tests/server -q                             server, 20 s
 tests/box/run.sh                                          firmware logic on the PC, needs box/idf.sh reconfigure once
 tests/box/run.sh <story>                                  one story with the log of the box
 tests/run.sh                                              everything without a device, before every commit
+tests/client/run.sh                                       the app for the computer in its real window, and cargo test (Docker), 3 min
+tests/android/run.sh                                      the app for Android, with a running emulator, 5 min
+client/ios/test.sh                                        the app for the iPhone, on a Mac with a running simulator, 5 min
+tests/coverage.sh [server box page client android]        which lines the tests run: a table, and a page with every line
 uv run --env-file .env python -m kiste.check brain NAME   try an adapter
 uv run --env-file .env python -m kiste.check target NAME  try a program to dictate into
 uv run python -m kiste doctor                             what is wrong, and what to do about it

@@ -1,7 +1,7 @@
 // The page of `kiste phone`: copies the connection, offers both shortcuts, and hides the token from the address.
 import assert from "node:assert";
 import { readFileSync } from "node:fs";
-import { chromium } from "playwright";
+import { chromium } from "./counted.mjs";
 
 const URL = "http://kiste.test:10041/phone", browser = await chromium.launch();
 async function open(locale, hash, userAgent) {

@@ -1,5 +1,5 @@
 // The window of the app (client/desktop/ui) in a real browser; the engine behind it only pretends. SHOT=<folder> keeps pictures.
-import {chromium} from "playwright";
+import {chromium} from "./counted.mjs";
 import {strict as assert} from "node:assert";
 const SHOT = process.env.SHOT, b = await chromium.launch();
 const base = {state: "ready", dictation: false, latched: false, paused: false, muted: false, new: false, about: "", seconds: 0, level: 0, question: "", answer: [], read: 0, error: "", detail: "", unsent: false, to: ""};
@@ -449,6 +449,86 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
   await d.click("#page .spot >> nth=2");
   assert.deepEqual(await d.evaluate(() => calls.filter(c => ["widget", "looks"].includes(c[0])).map(c => c[1]?.design || c[0]).slice(-2)), ["widget", "paper"]);
   await d.close();
+
+  // What rarely happens: a quota that is used up, a server without this or that, keys at the wrong moment
+  const c = await b.newPage({viewport: {width: 480, height: 480}, locale, userAgent: "Mac"});
+  c.setDefaultTimeout(3000);
+  c.on("pageerror", e => { throw e; });
+  await c.addInitScript(pretend, base);
+  await c.addInitScript(() => {
+    const {core} = window.__TAURI__, invoke = core.invoke;
+    window.answers = {};   // of the program, instead of the usual ones
+    core.invoke = async (n, x) => { if (!(n in answers)) return invoke(n, x); calls.push([n, x]); if (answers[n] instanceof Error) throw answers[n].message; return answers[n]; };
+  });
+  await c.goto("file:///ui/index.html");
+  await c.waitForFunction(() => document.getElementById("apps").classList.contains("on"));
+  const says = (sel, text) => c.waitForFunction(([s, t]) => document.querySelector(s)?.textContent.includes(t), [sel, text]);
+  const did = () => c.evaluate(() => calls.splice(0).filter(([n]) => n === "act").map(([, x]) => x.what));
+  const T = await c.evaluate(() => structuredClone({...L, errors: L.errors})), limit = more => ({label: "Week", used: .5, resets_at: null, window_s: null, status: "allowed", ...more});
+  const seconds = n => Math.floor(Date.now() / 1000) + n;
+  await c.click("#quota");
+  for (const [l, text] of [[limit({status: "rejected"}), T.usedUp], [limit({resets_at: seconds(-5), window_s: 60}), T.resetsNow], [limit({resets_at: seconds(600), window_s: 3600}), "10 min"],
+    [limit({resets_at: seconds(20 * 86400), window_s: 30 * 86400}), T.resets]]) {
+    await c.evaluate(l => { window.limits = [l]; }, l); await c.click("#rings"); await says("#rings footer", text);
+  }
+  await c.evaluate(() => { answers.usage = {updated: null, limits: null}; }); await c.click("#rings"); await says("#of", T.noQuota);
+  await c.evaluate(() => { answers.usage = null; }); await c.click("#rings"); await says("#side", T.failed);
+  await c.evaluate(() => { usage = null; rings(); servers = []; rings(); }); await says("#of", T.none);
+  await c.click("#back"); await c.evaluate(() => { answers = {}; return load(); });
+
+  // Errors that say more, a break, the right button of the mouse
+  await c.evaluate(v => tell(v), {...base, state: "error", error: "refused", detail: "No room left"}); assert((await c.textContent("#hint")).includes("No room left"));
+  await c.evaluate(v => tell(v), {...base, state: "error", error: "something new"}); assert.equal((await c.textContent("#state")).split("\n")[0], T.error.split("\n")[0]);
+  await c.evaluate(v => tell(v), {...base, state: "speaking", paused: true, answer: [a], level: .5}); await c.waitForTimeout(150);
+  assert.equal(await c.evaluate(() => $("pause").ariaLabel), T.resume);
+  await c.click("#text", {button: "right"}); await did();
+  await c.click("#mute2"); assert.deepEqual(await did(), ["mute"]);
+  await c.evaluate(v => tell(v), {...base, state: "error", error: "unreachable", unsent: true}); await c.click("#again"); assert.deepEqual(await did(), ["again"]);
+  await c.evaluate(v => tell(v), {...base, state: "thinking", question: q}); await c.mouse.click(240, 420); assert.deepEqual(await did(), ["down", "up"], "below the question it can be stopped");
+  await c.evaluate(v => tell(v), base);
+  await c.keyboard.down("Space"); await c.evaluate(() => press()); await c.evaluate(() => dispatchEvent(new Event("blur"))); await c.keyboard.up("Space");
+  assert.deepEqual(await did(), ["down", "up"], "once, however often it is let go");
+  for (const wave of ["lines", "blocks"]) {
+    await c.evaluate(w => { design = {...design, wave: w}; }, wave);
+    for (const more of [{state: "listening", dictation: true}, {state: "listening", about: "meetings:x"}, {state: "speaking", answer: [a]}]) { await c.evaluate(v => tell(v), {...base, level: .7, ...more}); await c.waitForTimeout(80); }
+  }
+  await c.evaluate(v => { tell(v); set_mode("ask"); }, base);
+
+  // Older servers and none at all
+  await c.click("#open"); await c.waitForSelector(".tile");
+  await c.evaluate(() => { answers.server_version = null; }); await c.click(".tile >> nth=5"); await says("#page", T.unknown); await c.click("#back");
+  await c.click(".tile >> nth=0"); await c.click(".pen >> nth=0");
+  await c.evaluate(() => { answers.set_server = Error("what is this"); }); await c.focus("input >> nth=1"); await c.keyboard.press("Enter"); await says(".note.bad", T.error.split("\n")[0]);
+  await c.click(".do >> nth=0"); await c.click(".do >> nth=0"); assert.equal(await c.locator("input").count(), 2, "not removed after all");
+  await c.evaluate(() => { servers = [{name: "Far", place: "cloud", url: "http://10.0.0.5:1"}]; go(choose); }); await c.click(".item >> nth=-1"); await says("#page", T.installHave);
+  await c.evaluate(() => { answers.install = Error("no terminal"); }); await c.click(".do.main"); await says(".note.bad", "no terminal"); await c.click("#back"); assert.equal(await c.locator(".item").count(), 3);
+  await c.evaluate(() => { answers = {}; servers = []; go(home); }); await says(".tile .detail", T.none); await c.click(".tile >> nth=5"); await says("#page", T.none);
+  await c.evaluate(() => load()); await c.click("#back");
+
+  // Keys: Escape gives up, a modifier alone is none yet
+  await c.click(".tile >> nth=3"); await c.click(".item >> nth=0"); await c.click(".do"); await c.waitForSelector(".wait");
+  await c.keyboard.press("Shift"); await c.keyboard.press("Meta+Alt+KeyJ"); await c.waitForSelector(".big:not(.wait)"); assert.equal(await c.textContent(".big"), "⌥ ⌘ J");
+  await c.click(".do"); await c.keyboard.press("Escape"); await c.waitForSelector(".big:not(.wait)"); await c.click(".do"); await c.click(".do"); assert.equal(await c.locator(".wait").count(), 0);
+  await c.click("#back"); await c.click("#back"); await c.click(".tile >> nth=2"); await c.click(".item >> nth=0"); await c.click("#back"); await c.click("#back");
+
+  // Lists of a server that is older, gone, or empty
+  for (const [mode, command, empty, sel] of [["ask", "conversations", {conversations: []}, T.noTalks], ["dictation", "dictations", {days: 7, dictations: []}, T.noDictations], ["meeting", "meetings", {online: true, meetings: []}, T.noRecordings]]) {
+    await c.evaluate(([m, n]) => { set_mode(m); answers[n] = null; open_page(MODES[m].list); }, [mode, command]); await says("#page", mode === "meeting" ? T.oldList : T.oldServer);
+    await c.click("#back"); await c.evaluate(([m, n, e]) => { answers[n] = e; open_page(MODES[m].list); }, [mode, command, empty]); await says("#page", sel); await c.click("#back");
+  }
+  await c.evaluate(() => { answers = {conversation: null, go_on: false}; set_mode("ask"); open_page(talks); }); await c.click(".item"); await says("#page", T.oldServer);
+  await c.evaluate(() => { answers = {go_on: false}; go(talks); }); await c.click(".item"); await c.click(".on-with"); await c.waitForSelector(".item");
+  await c.evaluate(() => { answers = {}; }); await c.click(".item"); await c.evaluate(v => tell(v), {...base, new: true}); await did(); await c.click(".on-with"); await c.waitForSelector("#settings", {state: "hidden"});
+  assert.deepEqual(await did(), ["new", "down", "up"], "it was to be a new one, but now it goes on");
+  await c.evaluate(v => tell(v), base);
+
+  // What becomes of a meeting, in words
+  const about = m => c.evaluate(m => condition(m), {state: "ready", days: 7, ...m});
+  assert.equal(await about({state: "?"}), T.meetingStates.ready); assert((await about({state: "names", days: 1})).includes(T.soundToday)); assert((await about({state: "names", days: 3})).includes("3"));
+  await c.evaluate(() => set_mode("meeting"));
+  for (const [m, text] of [[{phase: "saving"}, T.saving], [{seconds: 9, sending: true}, T.onItsWay], [{seconds: 9, waiting: 1}, T.staysHere], [{seconds: 9}, T.isThere]]) { await c.evaluate(m => window.meet(m), m); await says("#hint", text); }
+  assert.equal(await c.evaluate(() => when({t: 0})), T.noDate);
+  await c.close();
 }));
 await b.close();
 console.log("Window of the app: ok");

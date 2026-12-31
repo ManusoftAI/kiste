@@ -11,10 +11,11 @@ if ! docker image inspect "$IMAGE" > /dev/null 2>&1; then
   echo "Setup page in the browser: skipped (docker pull $IMAGE)"; exit 0
 fi
 CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/kiste-page-test-$VERSION"
-in_docker() { docker run --rm --network host -u "$(id -u):$(id -g)" -e HOME=/tmp -e PLAYWRIGHT_BROWSERS_PATH=/ms-playwright "$@"; }
+# COVERAGE=<folder>: also counts which lines of the scripts have run, see tests/coverage.sh
+in_docker() { docker run --rm --network host ${COVERAGE:+-e COVERAGE=/cov -v "$COVERAGE:/cov"} -v "$HERE/counted.mjs:/work/counted.mjs:ro" -u "$(id -u):$(id -g)" -e HOME=/tmp -e PLAYWRIGHT_BROWSERS_PATH=/ms-playwright "$@"; }
 if [ ! -d "$CACHE/node_modules/playwright" ]; then
   mkdir -p "$CACHE"
-  in_docker -v "$CACHE:/work" -w /work -e PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 "$IMAGE" npm install --no-audit --no-fund "playwright@$VERSION" > /dev/null
+  docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$CACHE:/work" -w /work -e PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 "$IMAGE" npm install --no-audit --no-fund "playwright@$VERSION" > /dev/null
 fi
 OUT="$(mktemp -d)"
 SERVER=

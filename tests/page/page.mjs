@@ -1,5 +1,5 @@
 // Clicks through the setup page. Started by run.sh
-import { chromium } from "playwright";
+import { chromium } from "./counted.mjs";
 const K1="A".repeat(43)+"=", conf=`[Interface]\nPrivateKey = ${K1}\nAddress = 192.168.1.203/24\n[Peer]\nPublicKey = ${K1}\nAllowedIPs = 192.168.1.0/24\nEndpoint = abc.myfritz.net:58000\n`;
 const BASE = `http://127.0.0.1:${process.env.PORT}`;
 const b = await chromium.launch(), errs=[];

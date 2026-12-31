@@ -236,6 +236,9 @@ struct Ears {
     queue: VecDeque<usize>,
     since: Instant,
     paused: bool,
+    /// There is no speaker, or the microphone was taken away while somebody spoke.
+    mute: bool,
+    deaf: bool,
     /// Sizes of the clips that were heard to the end.
     heard: Vec<usize>,
     tones: Vec<Tone>,
@@ -260,6 +263,9 @@ impl Sound for Pretend {
         if self.0.lock().unwrap().room.is_empty() { Err("microphone") } else { Ok(()) }
     }
     fn heard(&mut self) -> Result<Clip, &'static str> {
+        if self.0.lock().unwrap().deaf {
+            return Err("microphone");
+        }
         Ok(Clip { rate: 48000, samples: self.0.lock().unwrap().room.clone() })
     }
     fn level(&self) -> f32 {
@@ -267,6 +273,9 @@ impl Sound for Pretend {
     }
     fn play(&mut self, clip: Clip) -> Result<(), &'static str> {
         let mut ears = self.0.lock().unwrap();
+        if ears.mute {
+            return Err("speaker");
+        }
         ears.pass();
         if ears.queue.is_empty() {
             ears.since = Instant::now();
@@ -348,6 +357,8 @@ fn table(each: u64, scripts: &[Script]) -> Table {
         queue: VecDeque::new(),
         since: Instant::now(),
         paused: false,
+        mute: false,
+        deaf: false,
         heard: vec![],
         tones: vec![],
     }));
@@ -1087,4 +1098,61 @@ fn locked_while_it_waited() {
 #[test]
 fn nothing_can_be_written_here() {
     assert_eq!(from_the_box(&[("a", Some("Hello."))], Err("system"), || true), (vec![], vec![]));
+}
+
+#[test]
+fn thrown_away_while_speaking() {
+    let t = table(30, &[parts(1)]);
+    t.engine.send(Command::Down);
+    t.state(State::Listening);
+    t.engine.send(Command::Stop);
+    t.state(State::Ready);
+    t.engine.send(Command::Up);
+    t.engine.send(Command::Gong);
+    sleep(ms(100));
+    assert!(t.kiste.lock().unwrap().asked.is_empty());
+    assert_eq!(t.ears.lock().unwrap().tones, [Tone::Listening, Tone::Gong], "and it is ready for the next one");
+}
+
+#[test]
+fn without_a_speaker_it_can_be_read() {
+    let t = table(30, &[parts(2)]);
+    t.ears.lock().unwrap().mute = true;
+    t.talk();
+    let v = t.until("the answer", |v| v.answer.len() == 2 && v.error == "speaker");
+    assert_eq!(v.answer, ["text 1.1", "text 1.2"]);
+}
+
+#[test]
+fn the_microphone_is_taken_away() {
+    let t = table(30, &[parts(1)]);
+    t.engine.send(Command::Down);
+    t.engine.send(Command::Up);
+    t.state(State::Listening);
+    t.ears.lock().unwrap().deaf = true;
+    t.engine.send(Command::Down);
+    t.engine.send(Command::Up);
+    assert_eq!(t.state(State::Error).error, "microphone");
+    assert!(t.kiste.lock().unwrap().asked.is_empty());
+}
+
+/// A program without hands, such as an example or a phone: it can only talk.
+#[test]
+fn a_program_that_cannot_write_elsewhere() {
+    let hands = ();
+    assert_eq!((hands.here(), hands.front(), hands.seen(1), hands.ready(1)), (Err("system"), None, None, false));
+    let keys = Press::of(Code::Enter);
+    assert!(!hands.copy("x") && !hands.paste("x", keys) && !hands.typed("x") && !hands.press(keys, 1));
+    assert_eq!((hands.marked(), hands.copied(keys), hands.untouched()), (None, None, None));
+}
+
+#[test]
+fn a_recording_in_other_numbers() {
+    let mut out = std::io::Cursor::new(Vec::new());
+    let spec = |bits, format| hound::WavSpec { channels: 2, sample_rate: 8000, bits_per_sample: bits, sample_format: format };
+    let mut wav = hound::WavWriter::new(&mut out, spec(32, hound::SampleFormat::Float)).unwrap();
+    [0.5f32, 0.0, -0.5, -0.5].iter().for_each(|s| wav.write_sample(*s).unwrap());
+    wav.finalize().unwrap();
+    let clip = Clip::from_wav(&out.into_inner()).unwrap();
+    assert_eq!((clip.rate, clip.samples), (8000, vec![0.25, -0.5]));
 }

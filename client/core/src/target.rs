@@ -215,7 +215,12 @@ mod tests {
     fn keys() {
         let press = |text: &str| Press::try_from(text.to_string());
         assert_eq!(press("ctrl+shift+v"), Ok(Press { ctrl: true, shift: true, ..Press::of(Code::Char('v')) }));
-        assert_eq!(press("escape"), Ok(Press::of(Code::Escape)));
+        assert_eq!(press("alt+cmd+7"), Ok(Press { alt: true, cmd: true, ..Press::of(Code::Char('7')) }));
+        let named = [("enter", Code::Enter), ("backspace", Code::Backspace), ("delete", Code::Delete), ("insert", Code::Insert), ("escape", Code::Escape), ("tab", Code::Tab), ("space", Code::Space),
+            ("left", Code::Left), ("right", Code::Right), ("up", Code::Up), ("down", Code::Down), ("home", Code::Home), ("end", Code::End)];
+        for (name, code) in named {
+            assert_eq!(press(name), Ok(Press::of(code)));
+        }
         for wrong in ["", "+", "strg+v", "ctrl+", "V", "ä", "ctrl+vv"] {
             assert!(press(wrong).is_err(), "{wrong}");
         }

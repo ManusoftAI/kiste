@@ -282,3 +282,30 @@ fn never_to_another_server() {
     assert!(r.arrived().is_empty() && r.on_disk() == 1);
     assert!(r.meetings().list(&r.client()).meetings.is_empty(), "nor does it show there");
 }
+
+/// The disk is full, or the folder may not be written: it says so, and the next one may work again.
+#[test]
+fn nowhere_to_put_it() {
+    let mut r = closed_room(&[16000, 16000], vec![]);
+    fs::write(&r.folder, "a file where the folder should be").unwrap();
+    r.start();
+    r.meetings().record(Some(r.link.url.clone()));
+    r.until("it says so", |r| r.meetings().view().error == "disk");
+    fs::remove_file(&r.folder).unwrap();
+    r.record();
+    r.until("it is recorded", |r| r.meetings().view().seconds > 0);
+    r.meetings().stop();
+    r.until("it arrives", |r| r.arrived().contains_key("end.json"));
+}
+
+/// Closing the app ends the recording properly, and nothing of it is lost.
+#[test]
+fn the_app_is_closed_while_it_records() {
+    let mut r = room(&[16000], vec![]);
+    r.record();
+    r.until("something is there", |r| r.meetings().view().seconds > 1);
+    r.meetings = None;
+    r.start();
+    r.until("it arrives", |r| r.arrived().contains_key("end.json"));
+    assert!(r.arrived().contains_key("000.opus"));
+}

@@ -18,7 +18,8 @@ def note(kind: str, **data) -> None:
 
 def heard(samples) -> str:
     pcm = np.round(np.asarray(samples) * 32768).astype("<i2").tobytes()
-    return (CTL / "heard" / hashlib.sha256(pcm).hexdigest()).read_text()
+    known = CTL / "heard" / hashlib.sha256(pcm).hexdigest()
+    return (known if known.exists() or not (CTL / "says").exists() else CTL / "says").read_text()   # "says": whatever comes out of a real microphone, see tests/client
 
 
 def tone(w, text: str) -> None:

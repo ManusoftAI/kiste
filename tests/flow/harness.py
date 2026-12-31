@@ -143,7 +143,8 @@ class Kiste:
             "VOICE_SPEAKER": "on", "VOICE_SPEAKER_MODEL": "none",   # its library is a stub; otherwise every fresh clone loads 25 MB
             "VOICE_KIDS_TOKEN": "kids-secret",
             "KISTE_CONFIG": str(self.tmp / "config"),
-            "KISTE_LANGUAGE": "de", "KISTE_FIRMWARE_DIR": str(self.tmp / "no-firmware"), "KISTE_EXTENSIONS": str(self.tmp / "no-extensions"), **env}
+            "KISTE_LANGUAGE": "de", "KISTE_FIRMWARE_DIR": str(self.tmp / "no-firmware"), "KISTE_EXTENSIONS": str(self.tmp / "no-extensions"),
+            **{k: v for k, v in os.environ.items() if k.startswith("COVERAGE_")}, **env}   # tests/coverage.sh counts what the server does
         self.log: list = []
         self.proc = None
         self._replies = 0

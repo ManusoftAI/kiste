@@ -26,6 +26,8 @@ static SEEN: AtomicBool = AtomicBool::new(false);
 /// A connection out of a link, until the window has shown it.
 static OFFERED: Mutex<Option<String>> = Mutex::new(None);
 static TOLD: Mutex<String> = Mutex::new(String::new());
+/// What the recorder said last. It says so while nobody else can ask it, so asking it in glance() would have both wait for each other.
+static MEETING: Mutex<Option<MeetingView>> = Mutex::new(None);
 static QUOTA: Mutex<Option<(Instant, Value)>> = Mutex::new(None);
 
 /// Whoever comes first makes it: the window or the widget.
@@ -152,24 +154,20 @@ pub fn changed(before: &View, v: &View) {
     {
         quota(app);
     }
-    write(None);
+    glance();
 }
 
 pub fn meeting(m: &MeetingView) {
-    write(Some(m));
+    *lock(&MEETING) = Some(m.clone());
+    glance();
 }
 
 /// Something else has changed.
 pub fn glance() {
-    write(None);
-}
-
-/// `meeting`: given by whoever is just changing it, and cannot be asked for it.
-fn write(meeting: Option<&MeetingView>) {
     let (Some(tell), Some(app)) = (TELL.get(), KISTE.get()) else { return };
     let mut told = lock(&TOLD); // from here on nobody else, or an older one could come last
     let v = lock(&app.view).clone();
-    let m = meeting.cloned().unwrap_or_else(|| app.meetings.view());
+    let m = lock(&MEETING).clone().unwrap_or_default();
     let settings = lock(&app.settings);
     let server = settings.server().map(|s| json!({"name": s.name, "place": s.place, "many": settings.servers.len() > 1}));
     let news = json!({

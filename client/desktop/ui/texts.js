@@ -48,6 +48,7 @@ const TEXTS = {
     oneQuestion: "1 question", questions: "% questions", noTalks: "No conversations yet", goOn: "Go on with it", readAgain: "Read it out",
     copy: "Copy", insert: "Insert", inserted: "Inserted", notInserted: "Not inserted", onlyCopied: "Only copied", sure: "Delete?",
     quota: "Quota", used: "used", usedUp: "used up", resets: "resets", resetsIn: "resets in", resetsNow: "being reset right now", time: "Time",
+    talk: "Talk", send: "Send", stop: "Stop", pause: "Pause", resume: "Go on", soundOff: "Sound off", soundOn: "Sound on", back: "Back", minimise: "Minimise", shut: "Close",   // for whoever has the screen read out
     loading: "Loading …", justNow: "just now", ago: "% min ago", failed: "Error", noQuota: "no quota known",
     open: "Open", fresh: "New conversation", quit: "Quit",
     install: "Set up", installWhat: "The Kiste needs a server that listens and answers. It can run on this computer, then your recordings stay here. It is set up in a terminal, that takes about 15 minutes and loads up to 4 GB.",
@@ -102,6 +103,7 @@ const TEXTS = {
     oneQuestion: "1 Frage", questions: "% Fragen", noTalks: "Noch keine Gespräche", goOn: "Weiterführen", readAgain: "Vorlesen",
     copy: "Kopieren", insert: "Einfügen", inserted: "Eingefügt", notInserted: "Nicht eingefügt", onlyCopied: "Nur kopiert", sure: "Löschen?",
     quota: "Kontingent", used: "verbraucht", usedUp: "aufgebraucht", resets: "neu", resetsIn: "neu in", resetsNow: "wird gerade erneuert", time: "Zeit",
+    talk: "Sprechen", send: "Senden", stop: "Stopp", pause: "Pause", resume: "Weiter", soundOff: "Ton aus", soundOn: "Ton an", back: "Zurück", minimise: "Minimieren", shut: "Schließen",
     loading: "Lade …", justNow: "gerade eben", ago: "vor % min", failed: "Fehler", noQuota: "kein Kontingent bekannt",
     open: "Öffnen", fresh: "Neues Gespräch", quit: "Beenden",
     install: "Einrichten", installWhat: "Die Kiste braucht einen Server, der zuhört und antwortet. Er kann auf diesem Computer laufen, dann bleiben deine Aufnahmen hier. Eingerichtet wird er in einem Terminal, das dauert etwa 15 Minuten und lädt bis zu 4 GB.",

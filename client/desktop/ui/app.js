@@ -75,9 +75,12 @@ function show(v) {
   for (const id of ["mute", "mute2"]) {
     $(id).classList.toggle("muted", v.muted);
     icon(id, v.muted ? "mute" : "loud");
+    $(id).ariaLabel = v.muted ? L.soundOn : L.soundOff;
   }
   $("pause").classList.toggle("muted", v.paused);
   icon("pause", v.paused ? "play" : "pause");
+  $("pause").ariaLabel = v.paused ? L.resume : L.pause;
+  for (const id of ["ball", "middle"]) $(id).ariaLabel = v.state === "listening" ? L.send : ["speaking", "sending", "thinking"].includes(v.state) ? L.stop : L.talk;
   $("pause").style.visibility = v.state === "speaking" ? "" : "hidden";
   $("middle").className = `${v.state === "speaking" ? "speaks" : ["sending", "thinking"].includes(v.state) ? "works" : "over"} ${mode === "kids" ? "kids" : ""}`;
   // Only what is new: a selection in the text must survive
@@ -598,6 +601,7 @@ document.documentElement.classList.toggle("win", navigator.userAgent.includes("W
 $("minimise").onclick = () => invoke("frame", {what: "minimise"});
 $("shut").onclick = () => invoke("frame", {what: "close"});
 $("again").textContent = L.again;
+for (const [id, name] of Object.entries({apps: L.apps, open: L.settings, leave: L.back, back: L.back, minimise: L.minimise, shut: L.shut})) $(id).ariaLabel = name;   // a symbol says nothing to whoever has the screen read out
 if (!phone) invoke("menu", {open: L.open, new: L.fresh, quit: L.quit});
 start_meetings();
 if (phone) listen("offered", offered);

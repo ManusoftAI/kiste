@@ -79,6 +79,7 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
     await fits("0" + name);
   }
   await p.evaluate(v => tell(v), base);
+  assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll("button")].filter(b => !b.textContent.trim() && !b.ariaLabel && !["again", "undo", "list", "rec"].includes(b.id)).map(b => b.id || b.className)), [], "a button without a name");
 
   // The window can be taken at its upper edge and wherever nothing else is, but not by the buttons, nor where a click ends a recording
   const drags = async (x, y, state = "ready", far = 30) => {

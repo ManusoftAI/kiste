@@ -39,6 +39,9 @@ start c-log gcc "${FLAGS[@]}" -o "$OUT/log" "$HERE/test_log.c"
 start c-meeting gcc -std=gnu17 "${SAN[@]}" -D_GNU_SOURCE -DMF_ROOT='"sdcard"' -I"$C/MeetingApp" -I"$CJSON" -o "$OUT/meeting" "$HERE/test_meeting.c" "$C/MeetingApp/meeting_file.c" "$C/MeetingApp/meeting_list.c" "$CJSON/cJSON.c" -lm
 start c-history gcc -std=gnu17 "${SAN[@]}" -D_GNU_SOURCE -I"$C/HistoryApp" -I"$CJSON" -o "$OUT/history" "$HERE/test_history.c" "$C/HistoryApp/history_parse.c" "$CJSON/cJSON.c" -lm
 start c-hload gcc "${FLAGS[@]}" -I"$C/HistoryApp" -o "$OUT/hload" "$HERE/test_history_load.c" "$C/HistoryApp/history_parse.c" "$CJSON/cJSON.c" -lm
+MEET=("${FLAGS[@]}" -DMF_ROOT='"sdcard"' -I"$C/MeetingApp" "$C/MeetingApp/meeting_file.c")
+start c-recorder gcc "${MEET[@]}" -o "$OUT/recorder" "$HERE/test_recorder.c" -lm
+start c-upload gcc "${MEET[@]}" -o "$OUT/upload" "$HERE/test_upload.c" "$C/MeetingApp/meeting_list.c" "$CJSON/cJSON.c" -lm
 start c-cursor gcc "${FLAGS[@]}" -o "$OUT/cursor" "$HERE/test_cursor.c" "$CJSON/cJSON.c" -lm
 start c-config gcc "${FLAGS[@]}" -o "$OUT/config" "$HERE/test_config.c" "$CJSON/cJSON.c" -lm
 start c-design gcc -std=gnu17 "${SAN[@]}" -D_GNU_SOURCE -I"$HERE/stubs" -I"$CJSON" -I"$C/box_ui/include" -o "$OUT/design" "$HERE/test_design.c" "$CJSON/cJSON.c" -lm
@@ -57,6 +60,8 @@ start cursor "$OUT/cursor"
 start meeting "$OUT/meeting"
 start history "$OUT/history"
 start hload "$OUT/hload"
+start recorder "$OUT/recorder"
+start upload "$OUT/upload"
 SHARDS=4
 for ((i = 0; i < SHARDS; i++)); do start "engine$i" "$OUT/engine" --part "$i" "$SHARDS"; done
 FAILED=0

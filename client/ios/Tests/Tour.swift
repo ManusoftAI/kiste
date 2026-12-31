@@ -124,6 +124,38 @@ final class Tour: XCTestCase {
         sleep(1)
     }
 
+    /// The page of `kiste phone` hands over the connection, whether the app runs already or not. Nothing is connected here.
+    func testLink() {
+        let app = start()
+        for (i, address) in ["http://10.0.0.9:10041", "http://10.0.0.8:10041"].enumerated() {
+            XCUIDevice.shared.system.open(URL(string: "kiste://connect?link=" + (address + "#tok").addingPercentEncoding(withAllowedCharacters: .alphanumerics)!)!)
+            let yes = first(home.buttons, ["Öffnen", "Open"])
+            if yes.waitForExistence(timeout: 4) { yes.tap() }
+            XCTAssertTrue(app.staticTexts[address].waitForExistence(timeout: 8), address)
+            shot("\(i + 1) link")
+        }
+        app.terminate()
+    }
+
+    /// The widget wears what the window wears.
+    func testDesigns() {
+        let app = start()
+        for (i, names) in [["Petrol", "Teal"], ["Papier", "Paper"], ["Terminal"], ["Neuronales Netz", "Neural net"], ["Sonnenuntergang", "Sunset"]].enumerated() {
+            app.activate()
+            sleep(2)
+            for wanted in [["Einstellungen", "Settings"], ["Design"], names] {
+                let one = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", wanted)).firstMatch
+                XCTAssertTrue(one.waitForExistence(timeout: 4), "\(wanted)")
+                one.tap()
+            }
+            sleep(1)
+            app.terminate()
+            home.swipeLeft()
+            sleep(2)
+            shot("\(i + 1) \(names[0])")
+        }
+    }
+
     private func start() -> XCUIApplication {
         let app = XCUIApplication(bundleIdentifier: "io.github.manusoftai.kiste")
         app.launch() // after an update the widget looks the same until the app has run once

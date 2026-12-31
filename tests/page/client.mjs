@@ -405,7 +405,11 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
   await i.click("#open");
   await i.waitForFunction(() => document.querySelector(".tile .detail").textContent !== "…");
   await pic("settings");
-  assert.equal(await i.locator(".tile").count(), 4);
+  assert.equal(await i.locator(".tile").count(), 5);
+  await i.click(".tile >> nth=3");
+  assert.equal(await i.locator("#page .note").count(), 4, "how to add the widget");
+  await pic("widget");
+  await i.click("#back");
   await i.click(".tile >> nth=2");
   assert.equal(await i.locator(".switch").count(), 0, "only the designs");
   await pic("designs");

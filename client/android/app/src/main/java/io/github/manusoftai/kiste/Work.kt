@@ -119,9 +119,9 @@ class Work : Service() {
         /** On the Lock Screen everybody can read the first line, the answer only its owner. */
         private fun note(context: Context, now: Glance): Notification {
             val all = context.getSystemService(NotificationManager::class.java)
-            all.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.channel), NotificationManager.IMPORTANCE_LOW))
+            all.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.channel), NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null, null); enableVibration(false) }) // a silent one would not be on the Lock Screen
             val look = Look.named(context, now.design)
-            val title = context.getString(if (now.state == "done" && now.trouble == null && now.mode != "dictation") R.string.answer else now.says)
+            val title = context.getString(if (now.state == "done" && now.trouble == null && now.mode != "dictation") R.string.answer else if (now.listening) R.string.listening else now.says)
 
             fun build(secret: Boolean) = Notification.Builder(context, CHANNEL).apply {
                 setSmallIcon(if (now.recording) R.drawable.people else R.drawable.mic)

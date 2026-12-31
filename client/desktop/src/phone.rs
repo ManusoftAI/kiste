@@ -15,7 +15,7 @@ mod system;
 #[cfg(target_os = "android")]
 #[path = "phone_android.rs"]
 mod system;
-pub use system::copy;
+pub use system::{copy, pin};
 use system::session;
 
 static KISTE: OnceLock<App> = OnceLock::new();
@@ -190,6 +190,12 @@ pub fn opened(urls: &[tauri::Url]) {
         *lock(&OFFERED) = Some(link);
         crate::tell("offered", ());
     }
+}
+
+/// Puts the widget onto the Home Screen. False: only the owner of the phone can do that.
+#[tauri::command(async)]
+pub fn widget() -> bool {
+    pin()
 }
 
 /// (address, all of it)

@@ -38,6 +38,10 @@ class HomeWidget : AppWidgetProvider() {
             all.updateAppWidget(ids, views(context, Live.now))
         }
 
+        /** The system asks whether it may put one onto the Home Screen. */
+        fun pin(context: Context): Boolean =
+            AppWidgetManager.getInstance(context).requestPinAppWidget(ComponentName(context, HomeWidget::class.java), null, null)
+
         fun views(context: Context, now: Glance): RemoteViews {
             val look = Look.named(context, now.design)
             return RemoteViews(mapOf(

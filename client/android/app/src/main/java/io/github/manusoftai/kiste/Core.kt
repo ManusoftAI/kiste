@@ -18,6 +18,7 @@ object Core {
 
     @JvmStatic fun tell(news: String) = Live.told(news)
     @JvmStatic fun need(what: Int): Boolean = Live.need(what)
+    @JvmStatic fun pin() = HomeWidget.pin(Live.app)
     @JvmStatic fun copy(text: String): Boolean = Live.copy(text)
 }
 

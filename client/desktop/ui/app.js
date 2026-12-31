@@ -392,6 +392,7 @@ function home() {
     ["loud", L.speaker, p && device(p.speakers, p.devices.speaker), () => sounds("speaker")],
     !phone && ["keyboard", L.keys, p && nice(p.shortcut), keys],
     phone ? ["window", L.design, " ", windows] : ["window", L.window, p && (p.on_top ? L.onTopShort : L.normal), windows],
+    phone && ["apps", "Widget", " ", widget],
     ["info", L.about, p && "Kiste " + p.version, about],
   ];
   draw(L.settings, close, tiled(tiles.filter(Boolean)));
@@ -553,6 +554,13 @@ function windows() {
   draw(L.window, () => go(home), flip(L.onTop, p.on_top, async on => { await invoke("on_top", {on}); return p.on_top = on; }),
     flip(p.kind === "mac" ? L.toBar : L.toTray, p.to_tray, async on => { await invoke("to_tray", {on}); return p.to_tray = on; }),
     flip(L.autostart, p.autostart, async on => p.autostart = await invoke("autostart", {on})), ...design());
+}
+
+// The most useful part of the app on a phone, and nobody finds it alone
+function widget() {
+  const android = navigator.userAgent.includes("Android");
+  draw("Widget", () => go(home), line("note", L.widget), ...(android ? [] : L.widgetSteps.map((s, i) => line("note", `${i + 1}. ${s}`))),
+    android && el("div", {className: "pair"}, button(L.widgetAdd, () => invoke("widget"), true)));
 }
 
 function about() {

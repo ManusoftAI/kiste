@@ -70,3 +70,7 @@ pub fn copy(text: &str) -> bool {
     })
     .unwrap_or(false)
 }
+
+pub fn pin() -> bool {
+    call(|env, core| env.call_static_method(core, "pin", "()Z", &[])?.z()).unwrap_or(false)
+}

@@ -62,3 +62,7 @@ pub fn copy(text: &str) -> bool {
     unsafe { UIPasteboard::generalPasteboard().setString(Some(&NSString::from_str(text))) };
     true
 }
+
+pub fn pin() -> bool {
+    false
+}

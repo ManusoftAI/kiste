@@ -110,7 +110,7 @@ def test_a_slow_voice_and_ears_are_loaded_first_and_it_is_said(run, tmp_path, mo
     ears = "class E:\n    def load(self): self.text = 'Hello'\n    def transcribe(self, file, language): return self.text\ndef create(s): return E()"
     assert "'Hello'" in run("stt", ears, "a.wav")[1]
     clock = iter([0.0, 60.0])
-    monkeypatch.setattr(check.time, "monotonic", lambda: next(clock, 60.0))
+    monkeypatch.setattr(check, "time", type("", (), {"monotonic": lambda: next(clock)}))   # only there: other threads look at the real one
     voice = "class V:\n    def load(self): self.file = 'a.wav'\n    def speak(self, text): return open(self.file, 'rb').read()\ndef create(s): return V()"
     code, out = run("tts", voice)
     assert code == 0 and "slower than speaking" in out

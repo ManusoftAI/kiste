@@ -156,7 +156,7 @@ macOS remembers its permissions for your builds, too.
 ## The iPhone
 
 The window is the same as on the computer. The point of the app is its **widget**, though: you ask, dictate, record a meeting and read the answer on the Home Screen, and the app stays closed.
-It needs iOS 26 or newer and is not in the App Store yet.
+It needs iOS 26 or newer and is not in the App Store yet. So far it has only been tried in the simulator, not on a real iPhone, and not with real AirPods.
 
 | Where | What it can do |
 |---|---|

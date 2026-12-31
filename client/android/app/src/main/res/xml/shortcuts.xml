@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="ask" android:icon="@drawable/shortcut_mic" android:shortcutShortLabel="@string/ask" android:shortcutLongLabel="@string/tile_ask">
+        <intent android:action="kiste.talk" android:targetPackage="io.github.manusoftai.kiste" android:targetClass="io.github.manusoftai.kiste.MainActivity"><extra android:name="mode" android:value="ask" /></intent>
+    </shortcut>
+    <shortcut android:shortcutId="dictation" android:icon="@drawable/shortcut_pencil" android:shortcutShortLabel="@string/dictate">
+        <intent android:action="kiste.talk" android:targetPackage="io.github.manusoftai.kiste" android:targetClass="io.github.manusoftai.kiste.MainActivity"><extra android:name="mode" android:value="dictation" /></intent>
+    </shortcut>
+    <shortcut android:shortcutId="meeting" android:icon="@drawable/shortcut_people" android:shortcutShortLabel="@string/meeting">
+        <intent android:action="kiste.talk" android:targetPackage="io.github.manusoftai.kiste" android:targetClass="io.github.manusoftai.kiste.MainActivity"><extra android:name="mode" android:value="meeting" /></intent>
+    </shortcut>
+</shortcuts>

@@ -1976,7 +1976,9 @@ name = "kiste-desktop"
 version = "0.3.0"
 dependencies = [
  "block2",
+ "jni 0.21.1",
  "kiste-core",
+ "ndk-context",
  "objc2",
  "objc2-app-kit",
  "objc2-avf-audio",

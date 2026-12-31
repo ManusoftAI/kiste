@@ -71,6 +71,9 @@ if __name__ == "__main__":
     phone = Image.new("RGB", (1024, 1024))
     word(phone, (512, 512), 1024 * 0.72)
     phone.save(HERE.parents[1] / "ios/App/Assets.xcassets/AppIcon.appiconset/icon.png")
+    # Android moves the word and its ground apart, and shows only what lies in the middle two thirds
+    word(front := Image.new("RGBA", (432, 432)), (216, 216), 432 * 0.5)
+    front.save(HERE.parents[1] / "android/app/src/main/res/mipmap-xxxhdpi/icon_front.png")
     # 16 to 32 pixels are needed, from a larger one Windows makes a bad small one
     tray(32, (255, 255, 255)).save(HERE / "tray-white.png")
     tray(32, (0, 0, 0)).save(HERE / "tray-black.png")

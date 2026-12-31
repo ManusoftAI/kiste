@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/round" android:backgroundTint="#000000" android:clipToOutline="true" android:theme="@android:style/Theme.DeviceDefault" android:orientation="vertical" android:padding="14dp">
+    <LinearLayout android:id="@+id/modes" android:layout_width="match_parent" android:layout_height="44dp" android:orientation="horizontal" android:padding="4dp">
+        <TextView android:id="@+id/ask" style="@style/Mode" android:text="@string/ask" />
+        <TextView android:id="@+id/dictate" style="@style/Mode" android:text="@string/dictate" />
+        <TextView android:id="@+id/meeting" style="@style/Mode" android:text="@string/meeting" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/empty" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
+        <ImageView android:id="@+id/ball" android:layout_width="140dp" android:layout_height="140dp" android:layout_gravity="center" android:contentDescription="@string/talk" android:src="@drawable/preview" android:adjustViewBounds="true" android:scaleType="fitCenter" />
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:orientation="horizontal">
+            <TextView android:id="@+id/says" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/ask" android:textColor="#a1a1a6" android:textSize="17sp" android:maxLines="1" android:fontFamily="sans-serif-medium" />
+            <Chronometer android:id="@+id/time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:textColor="#a1a1a6" android:textSize="17sp" android:fontFeatureSettings="tnum" android:visibility="gone" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:id="@+id/full" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:paddingTop="10dp" android:visibility="gone">
+        <TextView android:id="@+id/question" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="14sp" android:textColor="#a1a1a6" android:maxLines="2" android:ellipsize="end" android:paddingBottom="4dp" />
+        <ListView android:id="@+id/answer" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:divider="@null" android:dividerHeight="0dp" android:scrollbarStyle="outsideOverlay" android:listSelector="@android:color/transparent" android:fadingEdge="vertical" android:requiresFadingEdge="vertical" android:fadingEdgeLength="14dp" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+            <ImageView android:id="@+id/ball2" android:layout_width="64dp" android:layout_height="64dp" android:layout_gravity="center" android:contentDescription="@string/talk" android:src="@drawable/preview" android:adjustViewBounds="true" android:scaleType="fitCenter" />
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:layout_marginStart="10dp" android:orientation="horizontal">
+                <TextView android:id="@+id/says2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/ask" android:textColor="#a1a1a6" android:textSize="15sp" android:maxLines="1" android:fontFamily="sans-serif-medium" />
+                <Chronometer android:id="@+id/time2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:textColor="#a1a1a6" android:textSize="15sp" android:fontFeatureSettings="tnum" android:visibility="gone" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:orientation="horizontal">
+        <ImageView android:id="@+id/quota" style="@style/Sign" android:src="@drawable/stop" android:contentDescription="@string/quota" />
+        <ImageView android:id="@+id/left" style="@style/Sign" android:src="@drawable/pencil" android:contentDescription="@string/new_one" />
+        <ImageView android:id="@+id/middle" style="@style/Sign" android:src="@drawable/play" android:contentDescription="@string/read" />
+        <ImageView android:id="@+id/mute" style="@style/Sign" android:src="@drawable/sound" android:contentDescription="@string/sound" />
+        <ImageView android:id="@+id/server" style="@style/Sign" android:src="@drawable/home" android:contentDescription="@string/server" />
+    </LinearLayout>
+</LinearLayout>

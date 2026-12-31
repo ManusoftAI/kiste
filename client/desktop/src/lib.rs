@@ -734,6 +734,7 @@ fn symbol(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
+#[cfg_attr(target_os = "android", tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default();
     #[cfg(desktop)]

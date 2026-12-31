@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="no_microphone">No microphone</string>
+    <string name="heard_nothing">Heard nothing</string>
+    <string name="no_sound">No sound</string>
+    <string name="unreachable">Server not reachable</string>
+    <string name="no_server">No server yet</string>
+    <string name="token">Connection no longer valid</string>
+    <string name="disk">No space left</string>
+    <string name="trouble">That did not work</string>
+    <string name="recording">Meeting is being recorded</string>
+    <string name="tap_to_send">Tap to send</string>
+    <string name="sending">Sending</string>
+    <string name="thinking">Thinking</string>
+    <string name="writing">Writing it down</string>
+    <string name="paused">Paused</string>
+    <string name="speaking">Speaking</string>
+    <string name="new_one">New conversation</string>
+    <string name="copied">Copied</string>
+    <string name="dictate">Dictate</string>
+    <string name="record">Record a meeting</string>
+    <string name="kids">Kids</string>
+    <string name="ask">Ask</string>
+    <string name="meeting">Meeting</string>
+    <string name="stop">Stop</string>
+    <string name="pause">Pause</string>
+    <string name="go_on">Go on</string>
+    <string name="again">Send again</string>
+    <string name="read">Read the last answer again</string>
+    <string name="read_short">Read again</string>
+    <string name="sound">Sound</string>
+    <string name="server">Next server</string>
+    <string name="quota">Quota</string>
+    <string name="talk">Talk</string>
+    <string name="send">Send</string>
+    <string name="discard">Discard</string>
+    <string name="tile_ask">Ask the Kiste</string>
+    <string name="answer">Answer</string>
+    <string name="answer_there">The answer is there</string>
+    <string name="widget">Talk, listen and read without opening the app.</string>
+    <string name="channel">While the Kiste is at work</string>
+    <string name="example_question">When do the swifts come back?</string>
+    <string name="example_answer">At the beginning of May, mostly in the first week. They stay until the beginning of August.</string>
+</resources>

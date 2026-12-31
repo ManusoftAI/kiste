@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="no_microphone">Kein Mikrofon</string>
+    <string name="heard_nothing">Nichts gehört</string>
+    <string name="no_sound">Kein Ton</string>
+    <string name="unreachable">Server nicht erreichbar</string>
+    <string name="no_server">Noch kein Server</string>
+    <string name="token">Verbindung gilt nicht mehr</string>
+    <string name="disk">Kein Platz mehr</string>
+    <string name="trouble">Hat nicht geklappt</string>
+    <string name="recording">Meeting läuft</string>
+    <string name="tap_to_send">Tippen zum Senden</string>
+    <string name="sending">Sende</string>
+    <string name="thinking">Denke nach</string>
+    <string name="writing">Schreibe auf</string>
+    <string name="paused">Pause</string>
+    <string name="speaking">Lese vor</string>
+    <string name="new_one">Neues Gespräch</string>
+    <string name="copied">Kopiert</string>
+    <string name="dictate">Diktat</string>
+    <string name="record">Meeting aufnehmen</string>
+    <string name="kids">Kinder</string>
+    <string name="ask">Fragen</string>
+    <string name="meeting">Meeting</string>
+    <string name="stop">Stopp</string>
+    <string name="pause">Pause</string>
+    <string name="go_on">Weiter</string>
+    <string name="again">Nochmal senden</string>
+    <string name="read">Letzte Antwort nochmal vorlesen</string>
+    <string name="read_short">Nochmal vorlesen</string>
+    <string name="sound">Ton</string>
+    <string name="server">Nächster Server</string>
+    <string name="quota">Kontingent</string>
+    <string name="talk">Sprechen</string>
+    <string name="send">Senden</string>
+    <string name="discard">Verwerfen</string>
+    <string name="tile_ask">Kiste fragen</string>
+    <string name="answer">Antwort</string>
+    <string name="answer_there">Die Antwort ist da</string>
+    <string name="widget">Sprechen, hören und lesen, ohne die App zu öffnen.</string>
+    <string name="channel">Während die Kiste arbeitet</string>
+    <string name="example_question">Wann kommen die Mauersegler zurück?</string>
+    <string name="example_answer">Anfang Mai, meistens in der ersten Woche. Sie bleiben bis Anfang August.</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 1: home screen, 2: lock screen, where a phone has widgets there -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="110dp" android:minHeight="110dp" android:targetCellWidth="4" android:targetCellHeight="4"
+    android:minResizeWidth="110dp" android:minResizeHeight="100dp" android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="0" android:initialLayout="@layout/small" android:previewLayout="@layout/small"
+    android:widgetCategory="home_screen|keyguard" android:description="@string/widget" />

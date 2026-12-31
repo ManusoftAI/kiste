@@ -28,7 +28,7 @@ mod mac {
     use objc2_app_kit::{NSAppearance, NSBezierPath, NSColor, NSImage, NSImageCacheMode};
     use objc2_foundation::{NSPoint, NSRect, NSSize};
 
-    /// As high as the others up there, with a line and a dot like those of `tray` in icons/make.py.
+    /// The picture is as high as the others up there, the "i" in it is lower. Like `tray` in icons/make.py.
     const HIGH: f64 = 18.0;
     const WIDE: f64 = 10.0;
 
@@ -37,9 +37,9 @@ mod mac {
             let part = |wide: f64, top: f64, high: f64| NSRect::new(NSPoint::new((WIDE - wide) / 2.0, top), NSSize::new(wide, high));
             let dark = NSAppearance::currentDrawingAppearance().name().to_string().contains("Dark");
             NSColor::colorWithSRGBRed_green_blue_alpha(1.0, 90.0 / 255.0, 54.0 / 255.0, 1.0).setFill();
-            NSBezierPath::bezierPathWithOvalInRect(part(4.0, 0.5, 4.0)).fill();
+            NSBezierPath::bezierPathWithOvalInRect(part(3.0, 3.0, 3.0)).fill();
             if dark { NSColor::whiteColor() } else { NSColor::blackColor() }.setFill();
-            NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(part(2.0, 6.0, 11.5), 1.0, 1.0).fill();
+            NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(part(2.0, 8.5, 6.5), 1.0, 1.0).fill();
             Bool::YES
         });
         let image = NSImage::imageWithSize_flipped_drawingHandler(NSSize::new(WIDE, HIGH), true, &draw);
@@ -76,7 +76,7 @@ mod mac {
 
         #[test]
         fn the_line_is_seen_on_every_bar() {
-            let at = [(10, 6), (10, 24), (1, 24)]; // the dot, the line, beside it
+            let at = [(10, 9), (10, 24), (1, 24)]; // the dot, the line, beside it
             let (dark, light) = unsafe { (colors(NSAppearanceNameDarkAqua, at), colors(NSAppearanceNameAqua, at)) };
             assert_eq!((dark[1], light[1]), ([255; 4], [0, 0, 0, 255]));
             assert_eq!((dark[2][3], light[2][3]), (0, 0), "nothing behind it");

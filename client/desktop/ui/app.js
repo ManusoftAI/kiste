@@ -545,6 +545,7 @@ function about() {
   if (servers[active]) invoke("server_version", {at: active}).then(v => { server.textContent = v || L.unknown; });
   draw(L.about, () => go(home), item("Kiste", {detail: line("detail", p.version)}), item(servers[active] ? called(servers[active]) : L.server, {detail: server}),
     ...(p.seen ? [line("label", L.lastDictation), line("note seen", [p.seen[0] || L.unknown, p.seen[1], p.seen[2] || L.noTarget].filter(Boolean).join("\n"))] : []));
+  if (phone) invoke("sounds").then(all => { if (all.length) $("page").append(line("label", L.microphone), line("note seen", all.join("\n"))); });   // whether it may listen without the app
 }
 
 $("open").onclick = () => settings();

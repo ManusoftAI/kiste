@@ -17,10 +17,10 @@ pub use mac::{Paste, untouched, watch, we_are_in_front};
 #[cfg(not(any(target_os = "macos", windows)))]
 pub struct Nowhere;
 
-#[cfg(not(any(target_os = "macos", windows)))]
+#[cfg(all(desktop, not(any(target_os = "macos", windows))))]
 pub fn watch(_: tauri::AppHandle) {}
 
-#[cfg(not(any(target_os = "macos", windows)))]
+#[cfg(all(desktop, not(any(target_os = "macos", windows))))]
 pub fn untouched() -> Option<u64> {
     None
 }
@@ -35,6 +35,10 @@ impl kiste_core::Hands for Nowhere {
     }
     fn paste(&self, _: &str, _: kiste_core::Press) -> bool {
         false
+    }
+    #[cfg(mobile)]
+    fn copy(&self, text: &str) -> bool {
+        crate::phone::copy(text)
     }
 }
 

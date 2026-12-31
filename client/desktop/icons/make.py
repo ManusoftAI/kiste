@@ -67,6 +67,10 @@ if __name__ == "__main__":
     windows[-1].save(HERE / "icon.ico", append_images=windows[:-1], sizes=[i.size for i in windows])
     windows[2].save(HERE / "32x32.png")
     windows[5].save(HERE / "128x128.png")
+    # A phone cuts the corners itself, and wants nothing to shine through
+    phone = Image.new("RGB", (1024, 1024))
+    word(phone, (512, 512), 1024 * 0.72)
+    phone.save(HERE.parents[1] / "ios/App/Assets.xcassets/AppIcon.appiconset/icon.png")
     # 16 to 32 pixels are needed, from a larger one Windows makes a bad small one
     tray(32, (255, 255, 255)).save(HERE / "tray-white.png")
     tray(32, (0, 0, 0)).save(HERE / "tray-black.png")

@@ -1,0 +1,72 @@
+# The app for the iPhone and its widget. build.sh makes the project from this; nothing is changed in Xcode itself.
+name: Kiste
+options:
+  deploymentTarget: { iOS: "26.0" }
+  developmentLanguage: en
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: ${KISTE_TEAM}
+    TARGETED_DEVICE_FAMILY: "1"
+    MARKETING_VERSION: ${KISTE_VERSION}
+    CURRENT_PROJECT_VERSION: ${KISTE_BUILD}
+    KISTE_ID: ${KISTE_ID}
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+targets:
+  Kiste:
+    type: application
+    platform: iOS
+    sources: [App, Shared, { path: ../desktop/ui/designs.js, buildPhase: resources }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(KISTE_ID)
+        SWIFT_OBJC_BRIDGING_HEADER: App/kiste.h
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: KISTE_APP
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        LIBRARY_SEARCH_PATHS: $(PROJECT_DIR)/build/$(PLATFORM_NAME)
+        OTHER_LDFLAGS: -lkiste_app -framework UIKit -framework WebKit -framework Security -framework AudioToolbox -framework CoreAudio -framework AVFAudio -framework QuartzCore -framework Metal -framework MediaPlayer
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Kiste
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        KisteGroup: group.$(KISTE_ID)
+        UILaunchScreen: { UIColorName: "" }
+        NSMicrophoneUsageDescription: The Kiste listens after you have tapped its button.
+        NSLocalNetworkUsageDescription: Your Kiste Server is in your own network.
+        NSSupportsLiveActivities: true
+        UIBackgroundModes: [audio]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false
+    entitlements:
+      path: App/Kiste.entitlements
+      properties: { com.apple.security.application-groups: [group.$(KISTE_ID)] }
+    dependencies: [{ target: KisteWidget }]
+  KisteWidget:
+    type: app-extension
+    platform: iOS
+    sources: [Widget, Shared, { path: ../desktop/ui/designs.js, buildPhase: resources }]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: $(KISTE_ID).widget } }
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Kiste
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        KisteGroup: group.$(KISTE_ID)
+        NSSupportsLiveActivities: true
+        NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
+    entitlements:
+      path: Widget/Widget.entitlements
+      properties: { com.apple.security.application-groups: [group.$(KISTE_ID)] }
+  KisteTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Tests]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: $(KISTE_ID).tests, GENERATE_INFOPLIST_FILE: YES, TEST_TARGET_NAME: Kiste } }
+    dependencies: [{ target: Kiste }]
+schemes:
+  Kiste: { build: { targets: { Kiste: all } }, run: { config: Release }, test: { config: Release, targets: [KisteTests] } }

@@ -1,0 +1,36 @@
+{
+ "sourceLanguage": "en",
+ "version": "1.0",
+ "strings": {
+  "Talk to ${applicationName}": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Mit ${applicationName} sprechen"
+     }
+    }
+   }
+  },
+  "Start ${applicationName}": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "${applicationName} starten"
+     }
+    }
+   }
+  },
+  "Ask ${applicationName}": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "${applicationName} fragen"
+     }
+    }
+   }
+  }
+ }
+}

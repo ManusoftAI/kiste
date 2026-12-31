@@ -39,8 +39,8 @@ pub trait Sound: Send {
     fn silence(&mut self);
     /// Not counted in `waiting`.
     fn tone(&mut self, tone: Tone);
-    /// Called about every 50 ms, to let go of devices nobody needs.
-    fn tick(&mut self) {}
+    /// Called about every 50 ms, to let go of devices nobody needs. `busy`: an answer or a text is still awaited.
+    fn tick(&mut self, _busy: bool) {}
 }
 
 impl Clip {

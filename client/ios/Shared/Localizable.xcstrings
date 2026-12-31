@@ -1,0 +1,516 @@
+{
+ "sourceLanguage": "en",
+ "version": "1.0",
+ "strings": {
+  "No microphone": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Kein Mikrofon"
+     }
+    }
+   }
+  },
+  "Heard nothing": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Nichts gehört"
+     }
+    }
+   }
+  },
+  "No sound": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Kein Ton"
+     }
+    }
+   }
+  },
+  "Server not reachable": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Server nicht erreichbar"
+     }
+    }
+   }
+  },
+  "No server yet": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Noch kein Server"
+     }
+    }
+   }
+  },
+  "Connection no longer valid": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Verbindung gilt nicht mehr"
+     }
+    }
+   }
+  },
+  "No space left": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Kein Platz mehr"
+     }
+    }
+   }
+  },
+  "That did not work": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Hat nicht geklappt"
+     }
+    }
+   }
+  },
+  "Meeting is being recorded": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Meeting läuft"
+     }
+    }
+   }
+  },
+  "Tap to send": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Tippen zum Senden"
+     }
+    }
+   }
+  },
+  "Sending": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Sende"
+     }
+    }
+   }
+  },
+  "Thinking": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Denke nach"
+     }
+    }
+   }
+  },
+  "Writing it down": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Schreibe auf"
+     }
+    }
+   }
+  },
+  "Paused": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Pause"
+     }
+    }
+   }
+  },
+  "Speaking": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Lese vor"
+     }
+    }
+   }
+  },
+  "New conversation": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Neues Gespräch"
+     }
+    }
+   }
+  },
+  "Copied": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Kopiert"
+     }
+    }
+   }
+  },
+  "Dictate": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Diktat"
+     }
+    }
+   }
+  },
+  "Record a meeting": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Meeting aufnehmen"
+     }
+    }
+   }
+  },
+  "Kids": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Kinder"
+     }
+    }
+   }
+  },
+  "Ask": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Fragen"
+     }
+    }
+   }
+  },
+  "At home": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Zuhause"
+     }
+    }
+   }
+  },
+  "At work": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Firma"
+     }
+    }
+   }
+  },
+  "Internet": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Internet"
+     }
+    }
+   }
+  },
+  "Elsewhere": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Woanders"
+     }
+    }
+   }
+  },
+  "Mode": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Modus"
+     }
+    }
+   }
+  },
+  "Meeting": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Meeting"
+     }
+    }
+   }
+  },
+  "Talk to the Kiste": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Mit der Kiste sprechen"
+     }
+    }
+   }
+  },
+  "Listens at once. The second time it sends what you have said.": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Hört sofort zu. Beim zweiten Mal wird gesendet, was du gesagt hast."
+     }
+    }
+   }
+  },
+  "Ask the Kiste a question": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Die Kiste etwas fragen"
+     }
+    }
+   }
+  },
+  "Question": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Frage"
+     }
+    }
+   }
+  },
+  "What do you want to know?": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Was möchtest du wissen?"
+     }
+    }
+   }
+  },
+  "Previous page": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Vorige Seite"
+     }
+    }
+   }
+  },
+  "Next page": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Nächste Seite"
+     }
+    }
+   }
+  },
+  "Stop": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Stopp"
+     }
+    }
+   }
+  },
+  "Pause": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Pause"
+     }
+    }
+   }
+  },
+  "Send again": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Nochmal senden"
+     }
+    }
+   }
+  },
+  "Read the last answer again": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Letzte Antwort nochmal vorlesen"
+     }
+    }
+   }
+  },
+  "Sound": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Ton"
+     }
+    }
+   }
+  },
+  "Next server": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Nächster Server"
+     }
+    }
+   }
+  },
+  "Quota": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Kontingent"
+     }
+    }
+   }
+  },
+  "Quota %lld %%": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Kontingent %lld %%"
+     }
+    }
+   }
+  },
+  "When do the swifts come back?": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Wann kommen die Mauersegler zurück?"
+     }
+    }
+   }
+  },
+  "At the beginning of May, mostly in the first week. They stay until the beginning of August.": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Anfang Mai, meistens in der ersten Woche. Sie bleiben bis Anfang August."
+     }
+    }
+   }
+  },
+  "Talk, listen and read without opening the app.": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Sprechen, hören und lesen, ohne die App zu öffnen."
+     }
+    }
+   }
+  },
+  "Talk from the Lock Screen.": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Vom Sperrbildschirm aus sprechen."
+     }
+    }
+   }
+  },
+  "Ask the Kiste": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Kiste fragen"
+     }
+    }
+   }
+  },
+  "Listens at once.": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Hört sofort zu."
+     }
+    }
+   }
+  },
+  "Dictate with the Kiste": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Mit der Kiste diktieren"
+     }
+    }
+   }
+  },
+  "The text is copied, ready to be pasted.": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Der Text wird kopiert und kann gleich eingefügt werden."
+     }
+    }
+   }
+  },
+  "Talk": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Sprechen"
+     }
+    }
+   }
+  }
+ }
+}

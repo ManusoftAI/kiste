@@ -322,7 +322,7 @@ impl Desk {
                 Ok(Input::Quit) | Err(RecvTimeoutError::Disconnected) => return,
             }
             self.play();
-            self.sound.tick();
+            self.sound.tick(self.recording.is_some() || !self.talks.is_empty() || !self.writing.is_empty());
             self.draw();
         }
     }

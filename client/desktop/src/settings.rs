@@ -38,6 +38,10 @@ pub struct Settings {
     /// What this computer is called on the others. Empty: what it is.
     pub called: String,
     pub muted: bool,
+    /// What the widget of a phone does with what is said, as the switch in the window: ask, kids, dictation or meeting.
+    pub mode: String,
+    /// The widget looks like the window.
+    pub design: String,
     #[serde(skip)]
     file: PathBuf,
 }
@@ -62,6 +66,8 @@ impl Default for Settings {
             from_box: false,
             called: String::new(),
             muted: false,
+            mode: "ask".into(),
+            design: String::new(),
             file: PathBuf::new(),
         }
     }
@@ -112,6 +118,11 @@ impl Settings {
         }
         self.save();
         true
+    }
+
+    #[cfg(mobile)]
+    pub fn beside(&self, name: &str) -> PathBuf {
+        self.file.with_file_name(name)
     }
 
     pub fn server(&self) -> Option<&Server> {

@@ -31,6 +31,18 @@ impl Devices {
     }
 }
 
+/// What the devices are needed for. A phone has to be told before they are opened, and that they are free again.
+#[derive(Clone, Copy, Debug, Default, PartialEq, PartialOrd)]
+pub enum Need {
+    #[default]
+    Nothing,
+    Speaker,
+    Microphone,
+}
+
+/// Tells the phone. False: it does not allow it.
+pub type Phone = Box<dyn Fn(Need) -> bool + Send>;
+
 fn pick(id: &Option<String>, default: impl Fn(&cpal::Host) -> Option<Device>) -> Option<Device> {
     let host = cpal::default_host();
     let chosen = id.as_ref().and_then(|id| host.device_by_id(&id.parse().ok()?));
@@ -223,12 +235,21 @@ pub struct Computer {
     devices: Arc<Mutex<Devices>>,
     mic: Option<Mic>,
     out: Option<Out>,
+    phone: Option<Phone>,
 }
 
 impl Computer {
     /// Another choice in `devices` counts from the next recording or answer on.
     pub fn new(devices: Arc<Mutex<Devices>>) -> Computer {
-        Computer { devices, mic: None, out: None }
+        Computer { devices, mic: None, out: None, phone: None }
+    }
+
+    pub fn of_phone(devices: Arc<Mutex<Devices>>, phone: Phone) -> Computer {
+        Computer { phone: Some(phone), ..Computer::new(devices) }
+    }
+
+    fn need(&self, what: Need) -> bool {
+        self.phone.as_ref().is_none_or(|p| p(what))
     }
 
     fn out(&mut self) -> Option<&mut Out> {
@@ -247,6 +268,9 @@ impl Computer {
             }
         }
         if self.out.is_none() {
+            if self.mic.is_none() {
+                self.need(Need::Speaker);
+            }
             let id = lock(&self.devices).speaker.clone();
             self.out = Out::open(&id).map_err(|e| eprintln!("speaker: {e}")).ok();
         }
@@ -260,6 +284,9 @@ impl Sound for Computer {
         if self.waiting() == 0 {
             self.out = None; // if it is the same headset it sounds different in a moment, so the tone gets a new one
         }
+        if !self.need(Need::Microphone) {
+            return Err("microphone");
+        }
         let mic = Mic::open(&id).map_err(|e| {
             eprintln!("microphone: {e}");
             "microphone"
@@ -270,6 +297,9 @@ impl Sound for Computer {
 
     fn heard(&mut self) -> Result<Clip, &'static str> {
         let mic = self.mic.take().ok_or("microphone")?;
+        if self.phone.is_some() {
+            self.out = None; // a headset sounds better without its microphone
+        }
         let samples = std::mem::take(&mut *lock(&mic.samples));
         let ms = |n: usize| n * 1000 / mic.rate as usize;
         let nothing = samples.iter().take_while(|s| s.abs() < 1e-6).count();
@@ -323,7 +353,13 @@ impl Sound for Computer {
         }
     }
 
-    fn tick(&mut self) {
+    fn tick(&mut self, busy: bool) {
+        // A phone sends a program to sleep that cannot be seen and plays nothing. So the speaker stays open until the answer is there
+        if self.phone.is_some() && busy && self.mic.is_none() {
+            if let Some(out) = self.out() {
+                out.used = Instant::now();
+            }
+        }
         if self.waiting() > 0 {
             self.out(); // another one, if it was unplugged
         }
@@ -332,6 +368,9 @@ impl Sound for Computer {
                 out.used = Instant::now();
             } else if out.used.elapsed() > Duration::from_secs(3) {
                 self.out = None;
+                if self.mic.is_none() {
+                    self.need(Need::Nothing);
+                }
             }
         }
     }
@@ -341,16 +380,24 @@ impl Sound for Computer {
 pub struct Table {
     devices: Arc<Mutex<Devices>>,
     mic: Option<Mic>,
+    phone: Option<Phone>,
 }
 
 impl Table {
     pub fn new(devices: Arc<Mutex<Devices>>) -> Table {
-        Table { devices, mic: None }
+        Table { devices, mic: None, phone: None }
+    }
+
+    pub fn of_phone(devices: Arc<Mutex<Devices>>, phone: Phone) -> Table {
+        Table { phone: Some(phone), ..Table::new(devices) }
     }
 }
 
 impl Microphone for Table {
     fn open(&mut self) -> Result<u32, &'static str> {
+        if self.phone.as_ref().is_some_and(|p| !p(Need::Microphone)) {
+            return Err("microphone");
+        }
         let id = lock(&self.devices).microphone.clone();
         let mic = Mic::open(&id).map_err(|e| {
             eprintln!("microphone: {e}");
@@ -370,6 +417,9 @@ impl Microphone for Table {
 
     fn close(&mut self) {
         self.mic = None;
+        if let Some(phone) = &self.phone {
+            phone(Need::Nothing);
+        }
     }
 }
 

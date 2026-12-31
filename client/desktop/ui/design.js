@@ -15,6 +15,7 @@ function use_design(id) {
   root.style.setProperty("--border", design.border + "px");
   root.dataset.shape = design.shape.join(" ");
   localStorage.design = design.id;
+  if (navigator.userAgent.includes("iPhone")) window.__TAURI__?.core.invoke("looks", {design: design.id});   // its widget
 }
 
 /// Each with its button: that says more than its name.

@@ -22,5 +22,5 @@ pub use scribe::{Outcome, Scribe};
 pub use server::{Ask, Client, Dictated, Failure, Meeting, Question};
 pub use sound::{Clip, Sound, Tone};
 #[cfg(feature = "sound")]
-pub use sound_cpal::{Computer, Devices, Table};
+pub use sound_cpal::{Computer, Devices, Need, Phone, Table};
 pub use target::{Code, Press};

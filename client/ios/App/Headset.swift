@@ -21,14 +21,14 @@ enum Headset {
     }
 
     /// Speaks: pause and go on. Otherwise: talk, and send.
-    private static func once() {
+    static func once() {
         Task {
             if Live.shared.now.speaks { await Live.shared.act("pause") } else { _ = await Live.shared.talk(nil) }
         }
     }
 
     /// The next question, also in the middle of an answer.
-    private static func twice() {
+    static func twice() {
         Task { _ = await Live.shared.talk(nil) }
     }
 

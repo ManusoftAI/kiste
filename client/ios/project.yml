@@ -69,5 +69,16 @@ targets:
     sources: [Tests]
     settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: $(KISTE_ID).tests, GENERATE_INFOPLIST_FILE: YES, TEST_TARGET_NAME: Kiste } }
     dependencies: [{ target: Kiste }]
+  KisteUnits:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [{ path: Units, excludes: ["*.py"] }, { path: Widget, excludes: ["*.plist", "*.entitlements"] }, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(KISTE_ID).units
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Kiste.app/Kiste
+        BUNDLE_LOADER: $(TEST_HOST)
+    dependencies: [{ target: Kiste }]
 schemes:
-  Kiste: { build: { targets: { Kiste: all } }, run: { config: Release }, test: { config: Release, targets: [KisteTests] } }
+  Kiste: { build: { targets: { Kiste: all } }, run: { config: Release }, test: { config: Release, targets: [KisteUnits, KisteTests] } }

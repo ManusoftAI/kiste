@@ -6,6 +6,11 @@ import WidgetKit
 struct Beside: View {
     @Environment(\.widgetFamily) private var family
     let glance: Glance
+    var body: some View { Clockside(family: family, glance: glance).containerBackground(.clear, for: .widget) }
+}
+
+struct Clockside: View {
+    let family: WidgetFamily, glance: Glance
 
     private var sign: String { glance.listening ? "arrow.up" : glance.recording ? "stop.fill" : glance.waits ? "ellipsis" : glance.speaks ? "waveform" : "mic.fill" }
 
@@ -30,7 +35,7 @@ struct Beside: View {
                     ZStack { AccessoryWidgetBackground(); Image(systemName: sign).font(.system(size: 26, weight: .semibold)).widgetAccentable() }
                 }
             }
-        }.containerBackground(.clear, for: .widget)
+        }
     }
 }
 

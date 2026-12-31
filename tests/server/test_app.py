@@ -175,3 +175,28 @@ def test_the_app_has_the_version_and_the_name_of_the_server():
     assert tomllib.loads((ROOT / "client/Cargo.toml").read_text())["workspace"]["package"]["version"] == \
         tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
     assert json.loads((ROOT / "client/desktop/tauri.conf.json").read_text())["identifier"] == ID and f"ID={ID}\n" in SCRIPT
+
+
+@pytest.mark.parametrize("platform, windows, code, says", [("linux", False, 1, "kiste connect app"), ("darwin", False, 0, "Accessibility"), ("win32", True, 0, "Ctrl, Alt and K")])
+def test_the_command_on_each_system(monkeypatch, capsys, platform, windows, code, says):
+    done = []
+    monkeypatch.setattr(app.sys, "platform", platform)
+    monkeypatch.setattr(app, "WINDOWS", windows)
+    monkeypatch.setattr(app, "connect", done.append)
+    monkeypatch.setattr(app, "get", lambda *_: 0)
+    monkeypatch.setenv("KISTE_LANGUAGE", "en")
+    assert app.main([]) == code and says in capsys.readouterr().out and len(done) == (platform != "linux")
+    monkeypatch.setattr(app, "get", lambda *_: 7)   # it did not work, so nothing about keys
+    assert app.main([]) == (1 if platform == "linux" else 7)
+
+
+def test_what_can_break_on_windows(windows, monkeypatch, capsys):
+    windows.publish(b"one")
+    assert app.get() == 0 and app.get() == 0 and "up to date" in capsys.readouterr().out
+    del windows.web[app.SETUP]
+    windows.web[f"{app.SETUP}.sha256"] = b"0  kiste-setup.exe\n"
+    assert app.get() == 1 and "broke off" in capsys.readouterr().out
+    windows.publish(b"two")
+    run = windows.run
+    monkeypatch.setattr(app, "subprocess", type("", (), {"DEVNULL": subprocess.DEVNULL, "run": lambda cmd, **k: run(cmd, **k) if cmd[0] == "curl" else subprocess.CompletedProcess(cmd, 3)}))
+    assert app.get() == 3 and (app.notes() / "installed").read_text() == hashlib.sha256(b"one").hexdigest()   # so the next time it is tried again

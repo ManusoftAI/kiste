@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Click through the setup page in a real browser (~10 s), behind it the real C code of the box. Then through the page for the iPhone and the window of the app.
+# Click through the setup page in a real browser (~10 s), behind it the real C code of the box. Then through the page for the iPhone, the window of the app and the website.
 # Needs Docker with the Playwright image, otherwise the test is skipped. The npm package goes to ~/.cache once.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -27,13 +27,15 @@ export ASAN_OPTIONS=detect_leaks=0
 python3 "$HERE/server.py" "$OUT/page" "$C/box_service/setup.html" > "$OUT/port" &
 SERVER=$!
 for _ in $(seq 50); do [ -s "$OUT/port" ] && break; sleep 0.1; done
-# All three at once
+python3 "$HERE/../../site/build.py" "$OUT/site"
+# All at once
 in_docker -e PORT="$(cat "$OUT/port")" -v "$HERE/page.mjs:/work/page.mjs:ro" -v "$CACHE/node_modules:/work/node_modules:ro" -w /work \
   "$IMAGE" timeout 60 node page.mjs & RUNS=($!)
 in_docker ${SHOT:+-e SHOT=/shot -v "$SHOT:/shot"} -v "$HERE/phone.mjs:/work/phone.mjs:ro" -v "$HERE/../../kiste/phone.html:/work/phone.html:ro" \
   -v "$CACHE/node_modules:/work/node_modules:ro" -w /work "$IMAGE" timeout 60 node phone.mjs & RUNS+=($!)
 in_docker ${SHOT:+-e SHOT=/shot -v "$SHOT:/shot"} -v "$HERE/client.mjs:/work/client.mjs:ro" -v "$HERE/../../client/desktop/ui:/ui:ro" \
   -v "$CACHE/node_modules:/work/node_modules:ro" -w /work "$IMAGE" timeout 120 node client.mjs & RUNS+=($!)
+in_docker -v "$HERE/site.mjs:/work/site.mjs:ro" -v "$OUT/site:/site:ro" -v "$CACHE/node_modules:/work/node_modules:ro" -w /work "$IMAGE" timeout 60 node site.mjs & RUNS+=($!)
 FAILED=0
 for run in "${RUNS[@]}"; do wait "$run" || FAILED=1; done
 exit $FAILED

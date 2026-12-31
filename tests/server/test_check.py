@@ -83,3 +83,34 @@ def test_built_in_languages(code, capsys):
 
 def test_help(capsys):
     assert check.main([]) == 2 and "kiste.check brain" in capsys.readouterr().out
+
+
+FORKS = """
+from kiste.contracts import *
+class B:
+    capabilities = Capabilities(sessions=True, forks=True)
+    def ask(self, turn):
+        yield Say('Nine.')
+        yield Done(session={})
+    def usage(self, fresh): return {}
+def create(settings): return B()
+"""
+SHAPE = "{'provider': 'mine', 'name': 'Mine', 'limits': ['5 h']}"
+
+
+@pytest.mark.parametrize("session,usage,complaint", [
+    ("'copy' if turn.fork else 's'", SHAPE, ""), ("'s'", SHAPE, "made no new session"), ("'copy' if turn.fork else 's'", "{'used': 3}", "usage() has another shape")])
+def test_a_brain_that_forks_and_knows_its_quota(run, session, usage, complaint):
+    code, out = run("brain", FORKS.format(session, usage))
+    assert (code, complaint in out) == (int(bool(complaint)), True) and ("quota: ['5 h']" in out) == (not complaint)
+
+
+def test_a_slow_voice_and_ears_are_loaded_first_and_it_is_said(run, tmp_path, monkeypatch):
+    (tmp_path / "a.wav").write_bytes(beep())
+    ears = "class E:\n    def load(self): self.text = 'Hello'\n    def transcribe(self, file, language): return self.text\ndef create(s): return E()"
+    assert "'Hello'" in run("stt", ears, "a.wav")[1]
+    clock = iter([0.0, 60.0])
+    monkeypatch.setattr(check.time, "monotonic", lambda: next(clock, 60.0))
+    voice = "class V:\n    def load(self): self.file = 'a.wav'\n    def speak(self, text): return open(self.file, 'rb').read()\ndef create(s): return V()"
+    code, out = run("tts", voice)
+    assert code == 0 and "slower than speaking" in out

@@ -832,6 +832,54 @@ STORY(an_old_answer_is_gone)
     sim_run(60);
     CHECK(s_st.state == VE_ERROR && times("play:") == 2, "state %d", s_st.state);
 }
+DECL(a_late_answer_is_gone);
+STORY(a_late_answer_is_gone)   // announced, but when somebody wants to hear it the server has forgotten it
+{
+    while_it_is_voiced();
+    sim_run(700);
+    CHECK(s_st.late, "it is announced");
+    const int before = s_late_n;
+    S->gone = true;
+    sim_at(710, tap);
+    sim_run(740);
+    CHECK(s_st.state == VE_ERROR && s_late_n == before - 1 && times("play:") == 0, "state %d, %d of %d left", s_st.state, s_late_n, before);
+}
+// Parts of the program that no story reaches from outside
+static void upload_twice(void)
+{
+    static char buf[8192];
+    uint64_t pos = 0;
+    S->log_refused = 1;
+    log_upload(cfg_server(), &pos, buf, sizeof(buf));
+    CHECK(pos == 0 && S->log_got == 0, "refused: again from there, not from %llu", (unsigned long long)pos);
+    log_upload(cfg_server(), &pos, buf, sizeof(buf));
+    CHECK(pos == 20000 && S->log_got == 20000 && S->log_reads == 4, "%d bytes, read %d times", S->log_got, S->log_reads);
+}
+DECL(the_log_arrives_whole);
+STORY(the_log_arrives_whole)
+{
+    S->log_size = 20000;
+    sim_run(5);
+    upload_twice();
+}
+static void other_rates(void)
+{
+    static int16_t in[4000 * 2];
+    static const struct { uint32_t rate; int ch; } kinds[] = {{16000, 1}, {16000, 2}, {48000, 1}, {22050, 2}};
+    for (size_t k = 0; k < 4; k++) {
+        for (int i = 0; i < 4000; i++) for (int c = 0; c < kinds[k].ch; c++) in[i * kinds[k].ch + c] = (int16_t)(i * 8);
+        S->frames = S->steps_back = S->last_sample = 0;
+        output_pcm(in, 4000, kinds[k].ch, kinds[k].rate);
+        const int want = (int)(4000LL * RATE / kinds[k].rate);
+        CHECK(abs((int)S->frames - want) <= 2 && !S->steps_back && S->last_sample > 3990 * 8, "%u Hz: %d frames, expected %d, %d steps back, up to %d", (unsigned)kinds[k].rate, (int)S->frames, want, S->steps_back, S->last_sample);
+    }
+}
+DECL(voices_of_other_rates);
+STORY(voices_of_other_rates)   // as long as it was, and without a crackle
+{
+    sim_run(5);
+    other_rates();
+}
 static void unmute(void) { ve_set_muted(false); }
 DECL(muted_dark_then_loud);
 STORY(muted_dark_then_loud)
@@ -2300,7 +2348,7 @@ int main(int argc, char **argv)
         T(released_before_the_pling), T(pressed_while_a_part_loads),
         T(released_too_early_with_a_late_answer), T(child_interrupts_fetched_answer), T(short_without_wifi), T(long_without_wifi), T(several_without_wifi_in_order),
         T(server_gone_display_calm), T(muted_and_dark_not_lost), T(muted_dark_lights_up),
-        T(muted_dark_new_question), T(muted_dark_then_loud), T(muted_bright_normal), T(dark_done_sound), T(bright_done_sound_if_wanted), T(an_old_answer_again), T(an_old_answer_instead_of_another), T(an_old_answer_is_gone),
+        T(muted_dark_new_question), T(muted_dark_then_loud), T(muted_bright_normal), T(dark_done_sound), T(bright_done_sound_if_wanted), T(an_old_answer_again), T(an_old_answer_instead_of_another), T(an_old_answer_is_gone), T(a_late_answer_is_gone), T(the_log_arrives_whole), T(voices_of_other_rates),
         T(dark_done_only_after_the_last), T(dark_interrupted_no_done), T(muted_dark_stranger), T(muted_dark_restart), T(foreign_wifi_without_tunnel),
         T(saved_over_a_restart), T(missed_answer), T(child_does_not_hear_others_answer), T(child_restart),
         T(note_answer_waiting), T(note_only_with_a_waiting_answer), T(note_restart), T(battery_warning_once),

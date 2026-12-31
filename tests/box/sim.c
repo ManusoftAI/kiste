@@ -227,6 +227,11 @@ esp_err_t bsp_extra_i2s_write(const void *b, size_t n, size_t *d, uint32_t to)
     if (S->sound_at && S->now - S->sound_at > S->worst_gap) S->worst_gap = S->now - S->sound_at;
     sim_advance((int64_t)n * 1000000 / (24000 * 4));
     S->sound_at = S->now;
+    const int16_t *s = b;
+    for (size_t i = 0; i < n / 4; i++, S->frames++) {
+        S->steps_back += s[i * 2] < S->last_sample;
+        S->last_sample = s[i * 2];
+    }
     return ESP_OK;
 }
 void box_wifi_search_now(void) { S->searches++; }
@@ -251,7 +256,15 @@ uint32_t box_boot_id(void) { return 1; }
 bool box_sdlog_active(void) { return false; }
 size_t box_sdlog_next(uint32_t *b, uint32_t *p, char *o, size_t m) { return 0; }
 void box_sdlog_sent(uint32_t b, uint32_t e) {}
-size_t box_log_read_since(uint64_t *p, char *o, size_t m) { S->log_reads++; return 0; }
+size_t box_log_read_since(uint64_t *p, char *o, size_t m)
+{
+    S->log_reads++;
+    size_t n = *p < (uint64_t)S->log_size ? (size_t)S->log_size - *p : 0;
+    if (n > m) n = m;
+    memset(o, 'x', n);
+    *p += n;
+    return n;
+}
 
 // ---------------------------------------------------------------- falscher Server
 struct sim_http {
@@ -411,6 +424,9 @@ static void serve(esp_http_client_handle_t c)
             cJSON_AddStringToObject(o, "job", j->id);
         }
         reply(c, o);
+    } else if (strncmp(p, "/api/box/log?", 13) == 0) {
+        if (S->log_refused > 0) S->log_refused--, c->status = 500;
+        else S->log_got += (int)c->req_n, c->status = 200;
     } else if (strncmp(p, "/api/jobs?", 10) == 0) {
         cJSON *a = cJSON_CreateArray();
         const char *device = strstr(p, "device=");
@@ -515,7 +531,14 @@ esp_err_t esp_http_client_set_header(esp_http_client_handle_t c, const char *k, 
     if (strcmp(k, "Range") == 0 && sscanf(v, "bytes=%u-", &from) == 1) c->from = from;
     return ESP_OK;
 }
-esp_err_t esp_http_client_set_post_field(esp_http_client_handle_t c, const char *d, int n) { return ESP_OK; }
+esp_err_t esp_http_client_set_post_field(esp_http_client_handle_t c, const char *d, int n)
+{
+    c->req = realloc(c->req, (size_t)n + 1);
+    memcpy(c->req, d, (size_t)n);
+    c->req_n = (size_t)n;
+    c->req[n] = 0;
+    return ESP_OK;
+}
 
 // Does a packet get through right now? Wi-Fi there, tunnel (if needed) up, server on, nothing stuck
 static bool path_ok(void) { return S->wlan && !S->frozen && S->server_up && box_server_path(); }

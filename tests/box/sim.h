@@ -28,6 +28,9 @@ typedef struct {   // survives a simulated restart (shared memory)
     int lose_next;                    // this many answers to "is there a part?" get lost
     bool no_restart;                  // updates have to wait, however long it takes
     int log_reads;                    // how often the log was read for sending
+    int log_size, log_got, log_refused;   // bytes in it, bytes the server has got, this many uploads it does not take
+    int64_t frames;                   // put out by the loudspeaker
+    int last_sample, steps_back;      // of the left side; how often it was lower than the one before
     int lose_replies;                 // this many answers to uploads get lost
     int screen;                       // box_screen_t
     bool done_sound;                  // the switch in the settings

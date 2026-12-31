@@ -102,8 +102,9 @@ fn act(what: &str) {
 /// One tap begins, the next one sends, as with the key of the box.
 fn talk(app: &App) {
     let mode = lock(&app.settings).mode.clone();
-    if mode == "meeting" {
-        return app.record(app.meetings.view().phase == Phase::Idle);
+    let phase = app.meetings.view().phase;
+    if mode == "meeting" || phase == Phase::Recording { // the window may have begun it, whatever the widget is set to
+        return app.record(phase == Phase::Idle);
     }
     app.engine.send(Command::Kids(mode == "kids"));
     app.engine.send(Command::Dictates(true)); // a phone lets nobody write into other programs, the text is copied instead

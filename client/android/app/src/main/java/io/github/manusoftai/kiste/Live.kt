@@ -50,6 +50,12 @@ object Live {
         Core.act(what)
     }
 
+    /** The big button: listens, or sends. Without the permission Rust asks for it, which works only while the window is there. */
+    fun talk(mode: String) {
+        if (mode.isNotEmpty() && mode != now.mode && !now.live) act("mode:$mode")
+        act("talk")
+    }
+
     // ------------------------------------------------------------ called by Rust, on any thread
 
     fun told(news: String) {

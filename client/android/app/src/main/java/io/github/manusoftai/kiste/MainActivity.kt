@@ -61,7 +61,9 @@ class MainActivity : TauriActivity() {
         val mode = talk ?: return
         talk = null
         window.decorView.postDelayed({
-            if (Live.now.connected) Work.start(this, if (mode.isEmpty()) "talk" else "talk:$mode") // otherwise the page shows how to connect one
+            if (!Live.now.connected) return@postDelayed // the page shows how to connect one
+            // The system lets nobody work with a microphone that is not allowed yet. As soon as it is, told() begins the rest
+            if (Live.mayListen()) Work.start(this, if (mode.isEmpty()) "talk" else "talk:$mode") else Live.talk(mode)
         }, 300)
     }
 

@@ -37,7 +37,8 @@ class Work : Service() {
         } catch (e: Exception) {
             Log.w("kiste", "not in the background", e) // then the window has to do it
             runCatching { startForeground(NOTE, note(Live.app, now), kind(false)) } // whoever does not is stopped by the system
-            runCatching { startActivity(MainActivity.talk(this, what.substringAfter(':', ""))) }
+            val mode = what.substringAfter(':', "")
+            if (what.startsWith("talk")) runCatching { if (Live.window == null) startActivity(MainActivity.talk(this, mode)) else Live.talk(mode) }
             stopSelf()
             return START_NOT_STICKY
         }
@@ -46,11 +47,7 @@ class Work : Service() {
         Live.main.removeCallbacks(idle)
         Live.main.postDelayed(idle, 8000) // in case nothing comes of it
         when {
-            what.startsWith("talk") -> {
-                val mode = what.substringAfter(':', "")
-                if (mode.isNotEmpty() && mode != now.mode && !now.live) Live.act("mode:$mode")
-                Live.act("talk")
-            }
+            what.startsWith("talk") -> Live.talk(what.substringAfter(':', ""))
             what.isNotEmpty() -> Live.act(what)
         }
         return START_NOT_STICKY

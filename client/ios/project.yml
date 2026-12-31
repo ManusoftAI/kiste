@@ -39,6 +39,7 @@ targets:
         NSLocalNetworkUsageDescription: Your Kiste Server is in your own network.
         NSSupportsLiveActivities: true
         UIBackgroundModes: [audio]
+        CFBundleURLTypes: [{ CFBundleURLName: connect, CFBundleURLSchemes: [kiste] }]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
     entitlements:

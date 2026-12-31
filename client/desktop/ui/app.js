@@ -3,7 +3,7 @@ const {invoke} = window.__TAURI__.core, {listen} = window.__TAURI__.event;
 const $ = id => document.getElementById(id);
 document.documentElement.lang = L === TEXTS.de ? "de" : "en";
 // An iPhone says "like Mac OS X"
-const phone = navigator.userAgent.includes("iPhone"), mac = !phone && navigator.userAgent.includes("Mac"), TOP = 62;   // below the buttons of the window and the arrow back
+const phone = /iPhone|Android/.test(navigator.userAgent), mac = !phone && navigator.userAgent.includes("Mac"), TOP = 62;   // below the buttons of the window and the arrow back
 let view = {state: "ready", answer: []}, shown = "";
 
 // ---------------------------------------------------------------- the four looks of the box: button, listen, think, text
@@ -434,12 +434,13 @@ function server_first(started) {
     el("div", {className: "pair"}, button(L.installHave, () => go(edit)), button(started ? L.installAgain : L.installGo, start, !started)));
 }
 
-function edit(at) {
+function edit(at, given) {   // given: a connection that came with a link
   const s = servers[at];
   let place = s ? s.place : servers.length ? "other" : "home";
   const link = el("input", {type: "password", autocomplete: "off", spellcheck: false, placeholder: s ? L.keep : L.paste});
   const name = el("input", {maxLength: 20, spellcheck: false, value: s ? s.name : ""});
-  const note = line("note", s ? s.url : L.linkHint);
+  const note = line("note", given ? given[0] : s ? s.url : L.linkHint);
+  if (given) link.value = given[1];
   const places = el("div", {className: "places"}, ...PLACES.map(v => el("button", {title: L.places[v], ariaLabel: L.places[v], onclick: () => { place = v; mark(); }}, symbol(v))));
   const label = line("label", "");
   const mark = () => {
@@ -465,7 +466,18 @@ function edit(at) {
   mark();
   draw(s ? called(s) : L.add, () => go(choose), line("label", L.link), link, note, line("label", L.name), name, label, places,
     el("div", {className: "pair"}, s && button(L.remove, () => go(remove, at)), save));
-  if (!s) link.focus();
+  if (given) save.focus(); else if (!s) link.focus();
+}
+
+// The page of `kiste phone` was tapped. Whether that is really the own server, only its owner can say
+async function offered() {
+  const given = phone && await invoke("offered");
+  if (!given) return false;
+  await load();
+  const known = servers.findIndex(s => s.url === given[0]);
+  $("settings").hidden = false;
+  go(edit, known < 0 ? undefined : known, given);
+  return true;
 }
 
 function remove(at) {
@@ -588,6 +600,7 @@ $("shut").onclick = () => invoke("frame", {what: "close"});
 $("again").textContent = L.again;
 if (!phone) invoke("menu", {open: L.open, new: L.fresh, quit: L.quit});
 start_meetings();
+if (phone) listen("offered", offered);
 listen("connected", async () => {
   await load();
   if (page === server_first) close();
@@ -596,7 +609,7 @@ listen("connected", async () => {
 listen("view", e => show(e.payload)).then(async () => {
   show(await invoke("view"));
   await load();
-  if (servers.length) return;
+  if (await offered() || servers.length) return;
   $("settings").hidden = false;   // the first start
   go(phone ? edit : server_first);
 });

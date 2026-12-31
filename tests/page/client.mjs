@@ -37,6 +37,7 @@ function pretend(base) {   // runs in the page: what main.rs does
     usage: () => { const t = Math.floor(Date.now() / 1000); return {name: "Claude", updated: t - 130, age_s: 130, error: null, limits: structuredClone(window.limits || [
       {label: "5 Stunden", used: .27, resets_at: t + 8000, window_s: 18000, status: "allowed"}, {label: "Woche", used: .34, resets_at: t + 290000, window_s: 604800, status: "allowed"}])}; },
     use_server: ({at}) => { active = at; }, on_top: ({on}) => { p.on_top = on; }, from_box: ({on}) => p.from_box = on, autostart: ({on}) => on, shortcut: ({keys}) => !keys.includes("KeyX"),
+    offered: () => { const given = window.given; window.given = null; return given; },
     remove_server: ({at}) => { servers.splice(at, 1); active = 0; },
     set_server: ({at, name, place, text}) => {
       if (text === "wrong") throw "token";
@@ -50,6 +51,7 @@ function pretend(base) {   // runs in the page: what main.rs does
   window.heard_hidden = () => heard.hidden();
   window.meet = v => heard.meeting({...meet, ...v});
   window.news = v => heard.news(v);
+  window.offer = v => { window.given = v; heard.offered(); };
 }
 
 await Promise.all(["de-DE", "en-US"].map(async locale => {
@@ -406,6 +408,14 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
   await i.click(".tile >> nth=2");
   assert.equal(await i.locator(".switch").count(), 0, "only the designs");
   await pic("designs");
+  // The page of `kiste phone` hands over a connection: it is shown, and nothing happens before somebody agrees
+  await i.evaluate(() => { calls.length = 0; offer(["http://10.0.0.9:10041", "http://10.0.0.9:10041#tok"]); });
+  await i.waitForFunction(() => document.querySelector("#page .note")?.textContent === "http://10.0.0.9:10041");
+  await pic("offered");
+  assert(!(await i.evaluate(() => calls.map(c => c[0]))).includes("set_server"));
+  await i.click(".pair button >> nth=-1");
+  await i.waitForFunction(() => calls.some(c => c[0] === "set_server"));
+  assert.deepEqual(await i.evaluate(() => { const c = calls.find(c => c[0] === "set_server")[1]; return [c.at, c.text]; }), [null, "http://10.0.0.9:10041#tok"]);
   await i.close();
 }));
 await b.close();

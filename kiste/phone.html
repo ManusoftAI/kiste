@@ -29,6 +29,7 @@ en: {title:"Kiste on the iPhone", copyT:"1. Copy the connection", copyP:"Address
   startT:"4. Start it faster", startP:"Choose what you like, all of them work side by side.",
   startS:"Siri: say “Hey Siri, Kiste”.|Action button: Settings → Action Button → Shortcut → Kiste.|Tap on the back: Settings → Accessibility → Touch → Back Tap → Double Tap → Kiste.|Home screen: in the Shortcuts app hold “Kiste”, then Share → Add to Home Screen.|Lock screen or Control Center: edit it and add the control “Shortcut”, then choose Kiste.",
   awayP:"Away from home the iPhone needs a tunnel to your network, such as WireGuard.",
+  appT:"You have the Kiste app?", appP:"Then one tap is enough, and you need none of the steps below.", appP2:"Then one tap is enough.", app:"Connect the app", phone:"Kiste on the phone",
   none:"Run “kiste phone” on the computer of your server and scan the code it shows."},
 de: {title:"Kiste auf dem iPhone", copyT:"1. Verbindung kopieren", copyP:"Adresse und Token deines Servers, in einem Stück.", copy:"Kopieren", copied:"Kopiert",
   addT:"2. Kurzbefehl hinzufügen", addP:"Mach das für einen oder für beide. Die Kopie aus Schritt 1 gilt für beide.",
@@ -37,6 +38,7 @@ de: {title:"Kiste auf dem iPhone", copyT:"1. Verbindung kopieren", copyP:"Adress
   startT:"4. Schneller starten", startP:"Such dir aus, was dir gefällt, alles geht nebeneinander.",
   startS:"Siri: „Hey Siri, Kiste“ sagen.|Aktionstaste: Einstellungen → Aktionstaste → Kurzbefehl → Kiste.|Auf die Rückseite tippen: Einstellungen → Bedienungshilfen → Tippen → Auf Rückseite tippen → Doppeltippen → Kiste.|Home-Bildschirm: in der App Kurzbefehle „Kiste“ gedrückt halten, dann Teilen → Zum Home-Bildschirm.|Sperrbildschirm oder Kontrollzentrum: bearbeiten, das Steuerelement „Kurzbefehl“ hinzufügen und Kiste wählen.",
   awayP:"Unterwegs braucht das iPhone einen Tunnel in dein Netz, etwa WireGuard.",
+  appT:"Du hast die Kiste-App?", appP:"Dann reicht ein Tipp, und die Schritte darunter brauchst du nicht.", appP2:"Dann reicht ein Tipp.", app:"App verbinden", phone:"Kiste auf dem Handy",
   none:"Starte „kiste phone“ auf dem Computer deines Servers und scanne den Code, den es zeigt."}};
 const lang = navigator.language.startsWith("de") ? "de" : "en", L = T[lang];
 document.documentElement.lang = lang;
@@ -57,7 +59,11 @@ function copy(button) {
 const part = (title, text, ...more) => el("section", {}, el("h2", {textContent: title}), el("p", {textContent: text}), ...more);
 const list = (tag, text) => el(tag, {}, ...text.split("|").map(x => el("li", {textContent: x})));
 const add = (name, text) => el("a", {href: "/phone/" + encodeURIComponent(name) + ".shortcut", textContent: text});
-document.getElementById("main").append(el("h1", {textContent: L.title}), ...(token ? [
+const android = navigator.userAgent.includes("Android");   // it has no shortcuts
+const app = () => { location.href = "kiste://connect?link=" + encodeURIComponent(location.origin + "#" + token); };   // the app asks before it connects
+const own = part(L.appT, android ? L.appP2 : L.appP, el("button", {textContent: L.app, onclick: app}));
+document.getElementById("main").append(el("h1", {textContent: android ? L.phone : L.title}), ...(token ? android ? [own] : [
+  own,
   part(L.copyT, L.copyP, el("button", {textContent: L.copy, onclick: e => copy(e.target)})),
   part(L.addT, L.addP, list("ol", L.addS), add("Kiste", L.rec), add("Kiste Text", L.dict)),
   part(L.askT, L.askP),

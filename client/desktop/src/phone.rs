@@ -23,6 +23,8 @@ static KISTE: OnceLock<App> = OnceLock::new();
 static TELL: OnceLock<fn(String)> = OnceLock::new();
 /// Whether the window is in front.
 static SEEN: AtomicBool = AtomicBool::new(false);
+/// A connection out of a link, until the window has shown it.
+static OFFERED: Mutex<Option<String>> = Mutex::new(None);
 static TOLD: Mutex<String> = Mutex::new(String::new());
 static QUOTA: Mutex<Option<(Instant, Value)>> = Mutex::new(None);
 
@@ -177,6 +179,23 @@ fn write(meeting: Option<&MeetingView>) {
         tell(news.clone());
         *told = news;
     }
+}
+
+/// The page of `kiste phone` hands over the connection: kiste://connect?link=http%3A%2F%2F… Any page could do that, so it is only filled in,
+/// and whoever holds the phone sees where it leads and has to say yes.
+pub fn opened(urls: &[tauri::Url]) {
+    let link = urls.iter().filter(|u| u.scheme() == "kiste").find_map(|u| u.query_pairs().find(|(name, _)| name == "link").map(|(_, link)| link.into_owned()));
+    if let Some(link) = link.filter(|l| kiste_core::Link::parse(l).is_some()) {
+        *lock(&OFFERED) = Some(link);
+        crate::tell("offered", ());
+    }
+}
+
+/// (address, all of it)
+#[tauri::command]
+pub fn offered() -> Option<(String, String)> {
+    let text = lock(&OFFERED).take()?;
+    Some((kiste_core::Link::parse(&text)?.url, text))
 }
 
 /// The widget gets the colours of the window.

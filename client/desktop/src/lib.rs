@@ -758,7 +758,7 @@ pub fn run() {
     app.invoke_handler(tauri::generate_handler![
             #[cfg(desktop)] install, #[cfg(desktop)] frame, #[cfg(desktop)] drag, #[cfg(desktop)] typing, #[cfg(desktop)] on_top,
             #[cfg(desktop)] to_tray, #[cfg(desktop)] autostart, #[cfg(desktop)] shortcut, #[cfg(desktop)] menu,
-            #[cfg(mobile)] phone::looks, #[cfg(mobile)] phone::sounds,
+            #[cfg(mobile)] phone::looks, #[cfg(mobile)] phone::sounds, #[cfg(mobile)] phone::offered,
             act, about, dictates, dictate_to, computers, insert_there, call_it, kids, insert, called, dictations, forget_dictation, conversations, conversation, go_on, read_again, copy, meeting, record, meetings, view, page, servers, set_server, use_server, remove_server, reachable, server_version, usage, choose, correct, chime, from_box
         ])
         .setup(setup)
@@ -768,6 +768,10 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Reopen { .. } = _event {
                 open(_handle);
+            }
+            #[cfg(mobile)]
+            if let tauri::RunEvent::Opened { urls } = _event {
+                phone::opened(&urls);
             }
         });
 }

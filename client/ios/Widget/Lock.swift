@@ -78,7 +78,7 @@ struct AtWork: View {
                         Text(s.says).font(.system(size: 16, weight: .semibold)).foregroundStyle(s.trouble ? look("bad") : look("fg"))
                         if s.busy, s.state != "speaking" { Text(s.since, style: .timer).font(.system(size: 14)).monospacedDigit().foregroundStyle(look("dim")).frame(maxWidth: 52, alignment: .leading) }
                     }
-                    if !s.question.isEmpty { Text(s.question).font(.system(size: 13)).foregroundStyle(look("dim")).lineLimit(1) }
+                    if !s.question.isEmpty { Text(s.question).font(.system(size: 13)).foregroundStyle(look("dim")).lineLimit(1).privacySensitive() }
                 }
                 Spacer(minLength: 0)
                 if s.state == "speaking" {
@@ -90,7 +90,7 @@ struct AtWork: View {
                     Tap(intent: ReadIntent(), name: "Read the last answer again") { Sign(name: "play.fill", color: look("p2")).frame(width: 40) }
                 }
             }
-            if !s.text.isEmpty { Text(s.text).font(.system(size: 15)).foregroundStyle(look("fg")).lineLimit(4) }
+            if !s.text.isEmpty { Text(s.text).font(.system(size: 15)).foregroundStyle(look("fg")).lineLimit(4).privacySensitive() }
         }
         .padding(14).fontDesign(look.mono ? .monospaced : .rounded)
         .activityBackgroundTint(look("bg")).activitySystemActionForegroundColor(look("fg"))

@@ -12,7 +12,9 @@ mod terminal;
 #[cfg(desktop)]
 mod tray;
 
-use kiste_core::{Client, Command, Computer, Devices, Dictated, Engine, Hands, Outcome, Scribe, Failure, Link, Listing, MeetingView, Meetings, Table, View};
+#[cfg(desktop)]
+use kiste_core::{Computer, Table};
+use kiste_core::{Client, Command, Devices, Dictated, Engine, Hands, Outcome, Scribe, Failure, Link, Listing, MeetingView, Meetings, View};
 use paste::Paste;
 use serde::Serialize;
 use settings::{Server, Settings};

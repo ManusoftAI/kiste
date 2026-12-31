@@ -36,7 +36,7 @@ enum Headset {
     static func shows(_ g: Glance) {
         guard g.speaks || g.state == "done" else { return }
         let center = MPNowPlayingInfoCenter.default()
-        center.nowPlayingInfo = [MPMediaItemPropertyTitle: g.question.isEmpty ? "Kiste" : g.question, MPMediaItemPropertyArtist: "Kiste",
+        center.nowPlayingInfo = [MPMediaItemPropertyTitle: "Kiste", // not the question: everybody can read this on the Lock Screen
                                  MPNowPlayingInfoPropertyPlaybackRate: g.speaks && !g.paused ? 1.0 : 0.0]
         center.playbackState = g.speaks && !g.paused ? .playing : .paused
     }

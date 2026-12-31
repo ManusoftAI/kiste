@@ -49,16 +49,7 @@ final class Tour: XCTestCase {
 
     /// Only the finger and the widget: the app must not come to the front.
     func testAsk() {
-        let app = XCUIApplication(bundleIdentifier: "io.github.manusoftai.kiste")
-        app.launch() // after an update the widget looks the same until the app has run once
-        sleep(3)
-        shot("0 app")
-        XCUIDevice.shared.press(.home)
-        sleep(1)
-        app.terminate()
-        XCUIDevice.shared.press(.home)
-        home.swipeLeft()
-        sleep(1)
+        let app = start()
         shot("1 ready")
         tap(["Sprechen", "Talk"])
         sleep(3)
@@ -83,14 +74,14 @@ final class Tour: XCTestCase {
     func testRest() {
         let app = start()
         tap(["Diktat", "Dictate"])
-        sleep(1)
+        sleep(4) // the app has to start first, until then the system swallows every tap
         tap(["Sprechen", "Talk"])
         sleep(2)
         shot("1 dictating")
         tap(["Tippen zum Senden", "Tap to send"])
         sleep(3)
         shot("2 copied")
-        XCTAssertEqual(UIPasteboard.general.string, "Bitte noch Milch und Brot mitbringen.")
+        // The test may not read the clipboard: xcrun simctl pbpaste booted
         tap(["Meeting"])
         sleep(1)
         tap(["Sprechen", "Talk"])
@@ -99,7 +90,9 @@ final class Tour: XCTestCase {
         tap(["Meeting läuft", "Meeting is being recorded"])
         sleep(2)
         tap(["Fragen", "Ask"])
+        sleep(1)
         tap(["Nächster Server", "Next server"])
+        sleep(1)
         tap(["Letzte Antwort nochmal vorlesen", "Read the last answer again"])
         sleep(3)
         shot("4 again")
@@ -111,6 +104,24 @@ final class Tour: XCTestCase {
         shot("5 locked")
         home.swipeUp()
         XCUIDevice.shared.press(.home)
+    }
+
+    /// The first time the system has to ask, and only the app can. Before: xcrun simctl privacy booted reset microphone io.github.manusoftai.kiste
+    func testFirst() {
+        let app = start()
+        tap(["Sprechen", "Talk"])
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 8))
+        let yes = first(home.buttons, ["Erlauben", "Allow", "OK"])
+        XCTAssertTrue(yes.waitForExistence(timeout: 5))
+        shot("1 asks")
+        yes.tap()
+        sleep(3)
+        shot("2 listening")
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        shot("3 goes on")
+        tap(["Tippen zum Senden", "Tap to send"])
+        sleep(1)
     }
 
     private func start() -> XCUIApplication {

@@ -91,6 +91,7 @@ pub extern "C" fn kiste_act(what: *const c_char) {
                 settings.save();
                 app.engine.send(Command::Server(settings.server().map(|s| settings.client(&s.link))));
                 *lock(&QUOTA) = None;
+                quota(app.clone());
                 crate::tell("connected", ());
             }
         }

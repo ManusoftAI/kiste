@@ -14,6 +14,7 @@ android {
         targetSdk = 36
         versionName = System.getenv("KISTE_VERSION") ?: "0"
         versionCode = (System.getenv("KISTE_BUILD") ?: "1").toInt()
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
         // The same key for ever, or nobody can update. Without one: that of the computer, only to try it out
@@ -27,6 +28,7 @@ android {
         }
     }
     buildTypes {
+        debug { enableAndroidTestCoverage = true } // only for tests/android
         release {
             isMinifyEnabled = false
             signingConfig = signingConfigs.findByName("ours") ?: signingConfigs.getByName("debug")
@@ -45,4 +47,7 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.webkit:webkit:1.14.0")
     implementation("androidx.lifecycle:lifecycle-process:2.9.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
 }

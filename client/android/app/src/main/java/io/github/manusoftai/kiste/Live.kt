@@ -60,6 +60,7 @@ object Live {
             now = next
             Log.i("kiste", "now ${next.state} part ${next.part} of ${next.answer.size} paused ${next.paused} error ${next.error}")
             HomeWidget.draw(app)
+            Doorway.changed()
             Headset.shows(next)
             // For whoever leaves the window in the middle of an answer. Only as long as it is seen the system allows us to begin this
             if (next.busy && work == null && window != null) Work.start(app, "")

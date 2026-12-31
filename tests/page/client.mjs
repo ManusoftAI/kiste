@@ -421,6 +421,13 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
   await i.click(".pair button >> nth=-1");
   await i.waitForFunction(() => calls.some(c => c[0] === "set_server"));
   assert.deepEqual(await i.evaluate(() => { const c = calls.find(c => c[0] === "set_server")[1]; return [c.at, c.text]; }), [null, "http://10.0.0.9:10041#tok"]);
+  // Nobody has opened the settings before: the way back leads to them all the same
+  await i.reload();
+  await i.evaluate(() => offer(["http://10.0.0.9:10041", "http://10.0.0.9:10041#tok"]));
+  await i.waitForFunction(() => document.querySelector("#page .note")?.textContent === "http://10.0.0.9:10041");
+  await i.click("#back");
+  await i.click("#back");
+  await i.waitForFunction(() => document.querySelectorAll(".tile .detail").length && ![...document.querySelectorAll(".tile .detail")].some(d => d.textContent === "…"));
   await i.close();
 }));
 await b.close();

@@ -33,10 +33,11 @@ class Work : Service() {
         val now = Live.now
         val listens = now.live || what.startsWith("talk")
         try {
-            startForeground(NOTE, note(this, now), kind(listens))
+            startForeground(NOTE, note(Live.app, now), kind(listens))
         } catch (e: Exception) {
             Log.w("kiste", "not in the background", e) // then the window has to do it
-            startActivity(MainActivity.talk(this, what.substringAfter(':', "")))
+            runCatching { startForeground(NOTE, note(Live.app, now), kind(false)) } // whoever does not is stopped by the system
+            runCatching { startActivity(MainActivity.talk(this, what.substringAfter(':', ""))) }
             stopSelf()
             return START_NOT_STICKY
         }
@@ -59,9 +60,9 @@ class Work : Service() {
         if (now.busy) {
             worked = true
             Live.main.removeCallbacks(idle)
-            if (before.live != now.live) runCatching { startForeground(NOTE, note(this, now), kind(now.live)) } else show(this, now)
+            if (before.live != now.live) runCatching { startForeground(NOTE, note(Live.app, now), kind(now.live)) } else show(Live.app, now)
         } else if (worked) {
-            show(this, now)
+            show(Live.app, now)
             // The button of a headset may still ask the next question. After a dictation or an error there is nothing to wait for
             Live.main.removeCallbacks(idle)
             Live.main.postDelayed(idle, if (now.state == "done" && now.mode != "dictation") 20_000 else 500)
@@ -75,7 +76,7 @@ class Work : Service() {
         Live.work = null
         val keep = !Live.now.empty || Live.now.trouble != null
         stopForeground(if (keep && Live.window == null) STOP_FOREGROUND_DETACH else STOP_FOREGROUND_REMOVE)
-        if (keep && Live.window == null) show(this, Live.now)
+        if (keep && Live.window == null) show(Live.app, Live.now)
         Headset.ends()
         stopSelf()
     }

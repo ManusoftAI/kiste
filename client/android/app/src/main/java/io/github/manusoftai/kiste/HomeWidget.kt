@@ -40,7 +40,11 @@ class HomeWidget : AppWidgetProvider() {
 
         /** The system asks whether it may put one onto the Home Screen. */
         fun pin(context: Context): Boolean =
-            AppWidgetManager.getInstance(context).requestPinAppWidget(ComponentName(context, HomeWidget::class.java), null, null)
+            AppWidgetManager.getInstance(context).requestPinAppWidget(
+                ComponentName(context, HomeWidget::class.java),
+                Bundle().apply { putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW, RemoteViews(context.packageName, R.layout.large)) }, null)
+
+        fun large(context: Context, now: Glance): RemoteViews = Drawing(context, now, Look.named(context, now.design), R.layout.large).views
 
         fun views(context: Context, now: Glance): RemoteViews {
             val look = Look.named(context, now.design)
@@ -146,7 +150,7 @@ private class Drawing(val context: Context, val now: Glance, val look: Look, val
         val asks = kids || now.mode == "ask"
         views.setInt(R.id.modes, "setBackgroundResource", if (look.square) R.drawable.square else R.drawable.card)
         tint(R.id.modes, look["card"])
-        one(R.id.ask, context.getString(if (kids) R.string.kids else R.string.ask) + if (asks && now.empty) " ⌄" else "", asks, if (!asks) "mode:ask" else if (!now.empty) "home" else if (kids) "mode:ask" else "mode:kids")
+        one(R.id.ask, context.getString(if (kids) R.string.kids else R.string.ask) + if (asks && now.empty) " ▾" else "", asks, if (!asks) "mode:ask" else if (!now.empty) "home" else if (kids) "mode:ask" else "mode:kids")
         one(R.id.dictate, context.getString(R.string.dictate), now.mode == "dictation", "mode:dictation")
         one(R.id.meeting, context.getString(R.string.meeting), now.mode == "meeting", "mode:meeting")
     }

@@ -370,8 +370,13 @@ async function load() {
 
 let came = null;   // where the choice of the server goes back to: settings or apps
 
-async function settings() {
+function settings() {
   open_page(home);
+  return fill();
+}
+
+/// What the tiles show. Whoever opens a page behind them directly needs it too: the way back leads there.
+async function fill() {
   const news = await invoke("page");   // looks for microphones, that takes a moment
   p = news;
   if (page === home) home();
@@ -481,6 +486,7 @@ async function offered() {
   const known = servers.findIndex(s => s.url === given[0]);
   $("settings").hidden = false;
   go(edit, known < 0 ? undefined : known, given);
+  fill();
   return true;
 }
 
@@ -624,4 +630,5 @@ listen("view", e => show(e.payload)).then(async () => {
   if (await offered() || servers.length) return;
   $("settings").hidden = false;   // the first start
   go(phone ? edit : server_first);
+  fill();
 });

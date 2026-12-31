@@ -48,7 +48,7 @@ const TEXTS = {
     oneQuestion: "1 question", questions: "% questions", noTalks: "No conversations yet", goOn: "Go on with it", readAgain: "Read it out",
     copy: "Copy", insert: "Insert", inserted: "Inserted", notInserted: "Not inserted", onlyCopied: "Only copied", sure: "Delete?",
     quota: "Quota", used: "used", usedUp: "used up", resets: "resets", resetsIn: "resets in", resetsNow: "being reset right now", time: "Time",
-    widget: "Ask, dictate and read the answer on the Home Screen, without opening the app.", widgetAdd: "Add to the Home Screen",
+    widget: "Ask, dictate and read the answer without opening the app.", widgetAdd: "Add to the Home Screen",
     widgetSteps: ["Hold an empty place on the Home Screen.", "At the top tap Edit, then Add Widget.", "Look for Kiste. The large one can do everything."],
     talk: "Talk", send: "Send", stop: "Stop", pause: "Pause", resume: "Go on", soundOff: "Sound off", soundOn: "Sound on", back: "Back", minimise: "Minimise", shut: "Close",   // for whoever has the screen read out
     loading: "Loading …", justNow: "just now", ago: "% min ago", failed: "Error", noQuota: "no quota known",
@@ -105,7 +105,7 @@ const TEXTS = {
     oneQuestion: "1 Frage", questions: "% Fragen", noTalks: "Noch keine Gespräche", goOn: "Weiterführen", readAgain: "Vorlesen",
     copy: "Kopieren", insert: "Einfügen", inserted: "Eingefügt", notInserted: "Nicht eingefügt", onlyCopied: "Nur kopiert", sure: "Löschen?",
     quota: "Kontingent", used: "verbraucht", usedUp: "aufgebraucht", resets: "neu", resetsIn: "neu in", resetsNow: "wird gerade erneuert", time: "Zeit",
-    widget: "Fragen, diktieren und die Antwort lesen, direkt auf dem Home-Bildschirm, ohne die App zu öffnen.", widgetAdd: "Zum Startbildschirm hinzufügen",
+    widget: "Fragen, diktieren und die Antwort lesen, ohne die App zu öffnen.", widgetAdd: "Zum Startbildschirm hinzufügen",
     widgetSteps: ["Halte eine freie Stelle auf dem Home-Bildschirm gedrückt.", "Tippe oben auf Bearbeiten, dann auf Widget hinzufügen.", "Such nach Kiste. Das große kann alles."],
     talk: "Sprechen", send: "Senden", stop: "Stopp", pause: "Pause", resume: "Weiter", soundOff: "Ton aus", soundOn: "Ton an", back: "Zurück", minimise: "Minimieren", shut: "Schließen",
     loading: "Lade …", justNow: "gerade eben", ago: "vor % min", failed: "Fehler", noQuota: "kein Kontingent bekannt",

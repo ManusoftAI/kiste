@@ -30,6 +30,8 @@
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
 
+        <activity android:name=".Doorway" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:taskAffinity=""
+            android:excludeFromRecents="true" android:showWhenLocked="true" />
         <service android:name=".Work" android:exported="false" android:foregroundServiceType="microphone|mediaPlayback" />
         <receiver android:name=".Tap" android:exported="false" />
 

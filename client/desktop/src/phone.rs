@@ -84,8 +84,7 @@ fn act(what: &str) {
                 settings.active = (settings.active + 1) % settings.servers.len();
                 settings.save();
                 app.engine.send(Command::Server(settings.server().map(|s| settings.client(&s.link))));
-                *lock(&QUOTA) = None;
-                quota(app.clone());
+                server(&app);
                 crate::tell("connected", ());
             }
         }
@@ -123,6 +122,12 @@ fn read(app: App) {
             app.engine.send(Command::Read(job));
         }
     });
+}
+
+/// Another one is asked from now on: its quota is another one too.
+pub fn server(app: &App) {
+    *lock(&QUOTA) = None;
+    quota(app.clone());
 }
 
 fn quota(app: App) {

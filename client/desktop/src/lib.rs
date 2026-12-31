@@ -321,6 +321,8 @@ fn set_server(at: Option<usize>, name: &str, place: &str, text: &str, app: State
     let now = settings.server().map(|s| s.link.clone());
     if now != before {
         app.engine.send(Command::Server(now.as_ref().map(|link| settings.client(link))));
+        #[cfg(mobile)]
+        phone::server(&app);
     }
     Ok(())
 }
@@ -332,6 +334,8 @@ fn use_server(at: usize, app: State<App>) {
         settings.active = at;
         settings.save();
         app.engine.send(Command::Server(settings.server().map(|s| settings.client(&s.link))));
+        #[cfg(mobile)]
+        phone::server(&app);
     }
 }
 
@@ -454,6 +458,8 @@ fn remove_server(at: usize, app: State<App>) {
     settings.save();
     if used {
         app.engine.send(Command::Server(settings.server().map(|s| settings.client(&s.link))));
+        #[cfg(mobile)]
+        phone::server(&app);
     }
 }
 

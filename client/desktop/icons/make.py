@@ -44,14 +44,18 @@ def app(size, plate=824 / 1024):
 
 
 def tray(size, color):
-    """Only the "i" with its dot, next to the clock the word would be 16 pixels wide. Lower than the picture, with
-    room between line and dot. The same in src/tray.rs."""
+    """Only "ki" with its dot, next to the clock the word would be 16 pixels wide. Bolder than in the word, and with more room below the
+    dot. Out of 16 pixels, the long lines on whole ones. The same in src/tray.rs, there out of 18."""
     k = 16
     p = size * k / 16
     img = Image.new("RGBA", (size * k, size * k), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    d.ellipse([p * 6.5, p * 2.5, p * 9.5 - 1, p * 5.5 - 1], fill=DOT)
-    d.rounded_rectangle([p * 7, p * 8, p * 9 - 1, p * 13.5 - 1], radius=p, fill=color)
+    circle = lambda x, y, r, fill: d.ellipse([(x - r) * p, (y - r) * p, (x + r) * p - 1, (y + r) * p - 1], fill=fill)
+    for x0, y0, x1, y1 in [(3, 3, 3, 13), (7.2, 7.5, 3.2, 10.7), (4.6, 9.5, 7.7, 13), (11.5, 7.5, 11.5, 13)]:
+        d.line([x0 * p, y0 * p, x1 * p, y1 * p], fill=color, width=round(2 * p))
+        circle(x0, y0, 1, color)
+        circle(x1, y1, 1, color)
+    circle(11.5, 3.5, 1.5, DOT)
     return img.resize((size, size), Image.LANCZOS)
 
 

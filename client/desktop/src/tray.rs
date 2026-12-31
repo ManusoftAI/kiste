@@ -1,4 +1,4 @@
-//! The symbol in the menu bar and next to the clock: the "i" of the logo with its dot, and nothing behind it. The line is white, and black
+//! The symbol in the menu bar and next to the clock: "ki" of the logo with its dot, and nothing behind it. The lines are white, and black
 //! where the bar is light. The system could do that by itself, but only for symbols of one colour.
 use tauri::image::Image;
 use tauri::tray::TrayIcon;
@@ -25,21 +25,27 @@ mod mac {
     use block2::RcBlock;
     use objc2::rc::Retained;
     use objc2::runtime::Bool;
-    use objc2_app_kit::{NSAppearance, NSBezierPath, NSColor, NSImage, NSImageCacheMode};
+    use objc2_app_kit::{NSAppearance, NSBezierPath, NSColor, NSImage, NSImageCacheMode, NSLineCapStyle};
     use objc2_foundation::{NSPoint, NSRect, NSSize};
 
-    /// The picture is as high as the others up there, the "i" in it is lower. Like `tray` in icons/make.py.
+    /// The picture is as high as the others up there, the letters in it are lower. Like `tray` in icons/make.py.
     const HIGH: f64 = 18.0;
-    const WIDE: f64 = 10.0;
+    const WIDE: f64 = 12.0;
 
     pub fn image() -> Retained<NSImage> {
         let draw = RcBlock::new(|_: NSRect| {
-            let part = |wide: f64, top: f64, high: f64| NSRect::new(NSPoint::new((WIDE - wide) / 2.0, top), NSSize::new(wide, high));
             let dark = NSAppearance::currentDrawingAppearance().name().to_string().contains("Dark");
             NSColor::colorWithSRGBRed_green_blue_alpha(1.0, 90.0 / 255.0, 54.0 / 255.0, 1.0).setFill();
-            NSBezierPath::bezierPathWithOvalInRect(part(3.0, 3.0, 3.0)).fill();
-            if dark { NSColor::whiteColor() } else { NSColor::blackColor() }.setFill();
-            NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(part(2.0, 8.5, 6.5), 1.0, 1.0).fill();
+            NSBezierPath::bezierPathWithOvalInRect(NSRect::new(NSPoint::new(8.5, 3.0), NSSize::new(3.0, 3.0))).fill();
+            if dark { NSColor::whiteColor() } else { NSColor::blackColor() }.setStroke();
+            let lines = NSBezierPath::bezierPath();
+            lines.setLineWidth(2.0);
+            lines.setLineCapStyle(NSLineCapStyle::Round);
+            for (x0, y0, x1, y1) in [(1.5, 4.0, 1.5, 14.0), (5.7, 8.5, 1.7, 11.7), (3.1, 10.5, 6.2, 14.0), (10.0, 8.5, 10.0, 14.0)] {
+                lines.moveToPoint(NSPoint::new(x0, y0));
+                lines.lineToPoint(NSPoint::new(x1, y1));
+            }
+            lines.stroke();
             Bool::YES
         });
         let image = NSImage::imageWithSize_flipped_drawingHandler(NSSize::new(WIDE, HIGH), true, &draw);
@@ -54,7 +60,7 @@ mod mac {
         use objc2_app_kit::{NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSBitmapImageRep, NSCalibratedRGBColorSpace, NSCompositingOperation, NSGraphicsContext};
 
         /// Red, green, blue and how solid it is, at one point of the picture.
-        fn colors(name: &objc2_app_kit::NSAppearanceName, points: [(isize, isize); 3]) -> Vec<[u8; 4]> {
+        fn colors(name: &objc2_app_kit::NSAppearanceName, points: [(isize, isize); 4]) -> Vec<[u8; 4]> {
             let (w, h) = (WIDE as isize * 2, HIGH as isize * 2);
             let map = unsafe {
                 NSBitmapImageRep::initWithBitmapDataPlanes_pixelsWide_pixelsHigh_bitsPerSample_samplesPerPixel_hasAlpha_isPlanar_colorSpaceName_bytesPerRow_bitsPerPixel(
@@ -75,11 +81,11 @@ mod mac {
         }
 
         #[test]
-        fn the_line_is_seen_on_every_bar() {
-            let at = [(10, 9), (10, 24), (1, 24)]; // the dot, the line, beside it
+        fn the_letters_are_seen_on_every_bar() {
+            let at = [(20, 9), (20, 22), (3, 14), (12, 9)]; // the dot, the i, the k, between them
             let (dark, light) = unsafe { (colors(NSAppearanceNameDarkAqua, at), colors(NSAppearanceNameAqua, at)) };
-            assert_eq!((dark[1], light[1]), ([255; 4], [0, 0, 0, 255]));
-            assert_eq!((dark[2][3], light[2][3]), (0, 0), "nothing behind it");
+            assert_eq!((&dark[1..3], &light[1..3]), (&[[255; 4]; 2][..], &[[0, 0, 0, 255]; 2][..]));
+            assert_eq!((dark[3][3], light[3][3]), (0, 0), "nothing behind it");
             assert!(dark[0] == light[0] && dark[0][0] > 200 && dark[0][2] < 120, "{dark:?}");
         }
     }

@@ -48,9 +48,11 @@ def page(code: str) -> str:
 
 
 def main() -> None:
-    if TO.exists():
+    if (TO / ".nojekyll").exists():   # made here
         shutil.rmtree(TO)
-    TO.mkdir(parents=True)
+    TO.mkdir(parents=True, exist_ok=True)
+    if any(TO.iterdir()):
+        sys.exit(f"{TO} is not empty")
     for code in LANGS:
         to = TO / ("index.html" if code == LANGS[0] else f"{code}/index.html")
         to.parent.mkdir(exist_ok=True)

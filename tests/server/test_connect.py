@@ -59,7 +59,8 @@ def test_nobody_is_sent_to_the_iphone_for_the_app():
     """`kiste phone` was the only one that showed the connection, also for a Windows computer."""
     texts = (ROOT / "client/desktop/ui/texts.js").read_text(encoding="utf-8")
     assert "kiste phone" not in texts and texts.count("kiste connect") == 2
-    assert "kiste phone" not in (ROOT / "client/README.md").read_text(encoding="utf-8")
+    computer, *phones = re.split(r"^## (?=The iPhone|iPhone|Android)", (ROOT / "client/README.md").read_text(encoding="utf-8"), flags=re.M)
+    assert phones and "kiste phone" not in computer   # for the apps of the phones it is the right one
     german = (ROOT / "kiste/lang/de/setup.py").read_text(encoding="utf-8")
     for button in ("installHave", "add"):   # what the terminal tells people to click is what they see
         en, de = re.findall(rf'\b{button}: "([^"]+)"', texts)

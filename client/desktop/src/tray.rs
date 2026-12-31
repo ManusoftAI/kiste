@@ -28,20 +28,18 @@ mod mac {
     use objc2_app_kit::{NSAppearance, NSBezierPath, NSColor, NSImage, NSImageCacheMode};
     use objc2_foundation::{NSPoint, NSRect, NSSize};
 
-    /// As high as the others up there. The numbers are those of `tray` in icons/make.py.
+    /// As high as the others up there, with a line and a dot like those of `tray` in icons/make.py.
     const HIGH: f64 = 18.0;
     const WIDE: f64 = 10.0;
 
     pub fn image() -> Retained<NSImage> {
         let draw = RcBlock::new(|_: NSRect| {
-            let part = |wide: f64, top: f64, high: f64| {
-                NSRect::new(NSPoint::new((WIDE - wide * HIGH) / 2.0, top * HIGH), NSSize::new(wide * HIGH, high * HIGH))
-            };
+            let part = |wide: f64, top: f64, high: f64| NSRect::new(NSPoint::new((WIDE - wide) / 2.0, top), NSSize::new(wide, high));
             let dark = NSAppearance::currentDrawingAppearance().name().to_string().contains("Dark");
             NSColor::colorWithSRGBRed_green_blue_alpha(1.0, 90.0 / 255.0, 54.0 / 255.0, 1.0).setFill();
-            NSBezierPath::bezierPathWithOvalInRect(part(0.28, 0.03, 0.28)).fill();
+            NSBezierPath::bezierPathWithOvalInRect(part(4.0, 0.5, 4.0)).fill();
             if dark { NSColor::whiteColor() } else { NSColor::blackColor() }.setFill();
-            NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(part(0.18, 0.38, 0.59), 0.09 * HIGH, 0.09 * HIGH).fill();
+            NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(part(2.0, 6.0, 11.5), 1.0, 1.0).fill();
             Bool::YES
         });
         let image = NSImage::imageWithSize_flipped_drawingHandler(NSSize::new(WIDE, HIGH), true, &draw);

@@ -1982,6 +1982,7 @@ dependencies = [
  "objc2-avf-audio",
  "objc2-core-graphics",
  "objc2-foundation",
+ "objc2-ui-kit",
  "serde",
  "serde_json",
  "tauri",

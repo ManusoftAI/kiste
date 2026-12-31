@@ -202,7 +202,8 @@ fn typing(on: bool, window: WebviewWindow) {
 #[tauri::command(async)]
 fn insert(text: &str, app: State<App>) -> bool {
     let program = Paste.here().ok();
-    let client = client_at(lock(&app.settings).active, &app);
+    let at = lock(&app.settings).active; // on a line of its own: client_at needs the lock, too
+    let client = client_at(at, &app);
     let place = program.zip(client).and_then(|(program, client)| app.scribe.look(&client, program, false));
     app.scribe.write(&Dictated { text: text.into(), ..Dictated::default() }, program, place.as_ref()) == Outcome::Written
 }

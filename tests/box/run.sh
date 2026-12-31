@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Test the logic of the firmware on the PC, without a box and without ESP-IDF. One story with its log: run.sh <name>
+# COVERAGE=<folder>: also counts which lines have run, see tests/coverage.sh
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 C="$HERE/../../box/firmware/components"
@@ -7,7 +8,7 @@ CJSON="$HERE/../../box/firmware/managed_components/espressif__cjson/cJSON"
 [ -f "$CJSON/cJSON.c" ] || { echo "cJSON is missing: run box/idf.sh reconfigure once" >&2; exit 1; }
 OUT="$(mktemp -d)"
 trap 'rm -r -- "$OUT"' EXIT
-SAN=(-g -O1 -fsanitize=address,undefined -fno-sanitize-recover=undefined -Wall -Wno-unused -Wno-format -Wno-unused-result -Werror=implicit-function-declaration)
+SAN=(-g -O1 -fsanitize=address,undefined -fno-sanitize-recover=undefined -Wall -Wno-unused -Wno-format -Wno-unused-result -Werror=implicit-function-declaration ${COVERAGE:+--coverage -DKISTE_COVERAGE -fprofile-update=atomic})
 INC=(-I"$HERE/stubs" -I"$HERE" -I"$CJSON" -I"$C/VoiceApp" -I"$C/box_power/include" -I"$C/box_service/include"
      -I"$C/box_config/include" -I"$C/UsageApp" -I"$C/../main")
 FLAGS=(-std=gnu17 "${SAN[@]}" -D_GNU_SOURCE -DRQ_ROOT='"sdcard"' -DSDLOG_ROOT='"sdcard"' -DBOX_STATUS_REPORT=0 "${INC[@]}")
@@ -37,6 +38,7 @@ start c-power gcc -std=gnu17 "${SAN[@]}" -I"$C/system_status/include" -o "$OUT/p
 start c-log gcc "${FLAGS[@]}" -o "$OUT/log" "$HERE/test_log.c"
 start c-meeting gcc -std=gnu17 "${SAN[@]}" -D_GNU_SOURCE -DMF_ROOT='"sdcard"' -I"$C/MeetingApp" -I"$CJSON" -o "$OUT/meeting" "$HERE/test_meeting.c" "$C/MeetingApp/meeting_file.c" "$C/MeetingApp/meeting_list.c" "$CJSON/cJSON.c" -lm
 start c-history gcc -std=gnu17 "${SAN[@]}" -D_GNU_SOURCE -I"$C/HistoryApp" -I"$CJSON" -o "$OUT/history" "$HERE/test_history.c" "$C/HistoryApp/history_parse.c" "$CJSON/cJSON.c" -lm
+start c-hload gcc "${FLAGS[@]}" -I"$C/HistoryApp" -o "$OUT/hload" "$HERE/test_history_load.c" "$C/HistoryApp/history_parse.c" "$CJSON/cJSON.c" -lm
 start c-cursor gcc "${FLAGS[@]}" -o "$OUT/cursor" "$HERE/test_cursor.c" "$CJSON/cJSON.c" -lm
 start c-config gcc "${FLAGS[@]}" -o "$OUT/config" "$HERE/test_config.c" "$CJSON/cJSON.c" -lm
 start c-design gcc -std=gnu17 "${SAN[@]}" -D_GNU_SOURCE -I"$HERE/stubs" -I"$CJSON" -I"$C/box_ui/include" -o "$OUT/design" "$HERE/test_design.c" "$CJSON/cJSON.c" -lm
@@ -54,6 +56,13 @@ start config "$OUT/config"
 start cursor "$OUT/cursor"
 start meeting "$OUT/meeting"
 start history "$OUT/history"
+start hload "$OUT/hload"
 SHARDS=4
 for ((i = 0; i < SHARDS; i++)); do start "engine$i" "$OUT/engine" --part "$i" "$SHARDS"; done
-finish show
+FAILED=0
+finish show || FAILED=1
+if [ -n "${COVERAGE:-}" ]; then
+  uvx -q gcovr --root "$(realpath "$HERE/../..")" --filter "$(realpath "$C")/" --merge-mode-functions merge-use-line-min --gcov-ignore-errors no_working_dir_found --lcov "$COVERAGE/box.lcov" "$OUT" 2> "$OUT/gcovr.log" ||
+    { cat "$OUT/gcovr.log" >&2; exit 1; }
+fi
+exit $FAILED

@@ -644,6 +644,10 @@ void sim_boot(void (*script)(void), bool deepsleep)
         script();
         if (n) memcpy(rtc, __start_rtc_data, n);
         fflush(stdout);
+#ifdef KISTE_COVERAGE
+        extern void __gcov_dump(void);
+        __gcov_dump();   // _exit() would leave it out
+#endif
         _exit(0);
     }
     int st;

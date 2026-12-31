@@ -149,8 +149,7 @@ final class Tour: XCTestCase {
                 one.tap()
             }
             sleep(1)
-            app.terminate()
-            home.swipeLeft()
+            app.terminate() // back on the page with the widgets
             sleep(2)
             shot("\(i + 1) \(names[0])")
         }

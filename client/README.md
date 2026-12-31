@@ -2,7 +2,7 @@
 
 A small window that does what the box does: talk to your server, hear and read the answer. And it writes for you: **dictate into any program.**
 For the Mac and for Windows. Linux compiles the same code, but dictation does not insert anything there yet.
-The same code is also an [app for the iPhone](#the-iphone), with a widget. So far you have to build that one yourself.
+The same code is also an [app for the iPhone](#the-iphone) and one [for Android](#android), each with a widget. So far you have to build these two yourself.
 
 ## Install
 
@@ -184,3 +184,32 @@ KISTE_TEAM=ABCDE12345 KISTE_ID=com.example.kiste client/ios/build.sh phone     #
 
 The team is shown in Xcode, Settings, Accounts. With a free Apple account the app works for seven days, then build it again. `ios/Shared` belongs to the app and to the widget, `ios/App/Live.swift` is where a tap arrives,
 and `desktop/src/phone.rs` hands it to the same engine the computer uses. `ios/Tests/Tour.swift` uses the widget with a real finger, in the simulator.
+
+## Android
+
+The same window again, and the same widget: ask, dictate, record a meeting and read the answer on the Home Screen, while the app stays closed. It needs Android 12 or newer and is not in a store.
+So far it has only been tried in the emulator with Android 16, not on a real phone, and not with a real headset.
+
+| Where | What it can do |
+|---|---|
+| Widget | Everything, in three sizes: pull it larger or smaller. The answer can be scrolled, what is being read out is bright |
+| Notification, also on the Lock Screen | Send, discard, pause, stop, the next question. From Android 16 on also a small sign beside the clock |
+| Quick Settings, beside the switches for Wi-Fi and light | *Ask the Kiste* and *Dictate*. On the Lock Screen they open the large widget, without unlocking |
+| A long press on the icon | Ask, dictate, meeting |
+
+- **Connect it with one tap:** `kiste phone`, scan the code, *Connect the app*, as on the iPhone.
+- **The widget:** Settings, *Widget*, *Add to the Home Screen*. The two tiles are behind the pencil in the Quick Settings.
+- **On the Lock Screen** whoever holds the phone can ask with the tile, and hear the answer. If you do not want that, leave the tile out. Whether the notification shows the answer there is a setting of Android.
+- **A dictation is copied**, as on the iPhone.
+- **Headsets:** press once to pause the answer and go on, or to send while you talk. Press twice for the next question.
+
+With Docker nothing else has to be installed, the first time takes a while:
+
+```
+client/android/docker.sh             # client/android/build/out/kiste-phone.apk
+client/android/docker.sh emulator    # the same for the emulator of a PC
+adb install client/android/build/out/kiste-phone.apk
+```
+
+Without `KISTE_KEYSTORE` it is signed with a key that is made on your computer the first time. Android only replaces an app by one with the same key, so keep `~/.cache/kiste/android/home`.
+`Live.kt` is where the news of the engine arrive, `Work.kt` keeps the app alive while it is at work and is the notification, `HomeWidget.kt` draws the widget.

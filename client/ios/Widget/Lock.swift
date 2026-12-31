@@ -15,7 +15,7 @@ struct Beside: View {
             case .accessoryInline:
                 Label { Text(glance.says) } icon: { Image(systemName: sign) }
             case .accessoryRectangular:
-                Tap(intent: TalkIntent(), name: glance.says) {
+                Talk(sends: glance.listening || glance.recording, name: glance.says) {
                     HStack(spacing: 10) {
                         Image(systemName: sign).font(.system(size: 24, weight: .semibold)).widgetAccentable()
                         VStack(alignment: .leading) {
@@ -26,7 +26,7 @@ struct Beside: View {
                     }.frame(maxHeight: .infinity)
                 }
             default:
-                Tap(intent: TalkIntent(), name: glance.says) {
+                Talk(sends: glance.listening || glance.recording, name: glance.says) {
                     ZStack { AccessoryWidgetBackground(); Image(systemName: sign).font(.system(size: 26, weight: .semibold)).widgetAccentable() }
                 }
             }
@@ -69,7 +69,7 @@ struct AtWork: View {
         let look = Look.named(s.design), live = s.listening || s.recording
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
-                Tap(intent: TalkIntent(), name: "Talk") {
+                Talk(sends: s.listening || s.recording, name: "Talk") {
                     RoundedRectangle(cornerRadius: look.square ? 0 : 24).fill(live ? AnyShapeStyle(Color(red: 0.9, green: 0.28, blue: 0.3)) : AnyShapeStyle(look.glow(s.mode))).frame(width: 48, height: 48)
                         .overlay(Image(systemName: s.recording ? "stop.fill" : live ? "arrow.up" : "mic.fill").font(.system(size: 20, weight: .semibold)).foregroundStyle(live ? .white : look("ink")))
                 }
@@ -87,7 +87,7 @@ struct AtWork: View {
                 if s.busy, !s.recording {
                     Tap(intent: ActIntent("stop"), name: "Stop") { Sign(name: "xmark", color: look("bad")).frame(width: 40) }
                 } else if !s.text.isEmpty {
-                    Tap(intent: ActIntent("read"), name: "Read the last answer again") { Sign(name: "play.fill", color: look("p2")).frame(width: 40) }
+                    Tap(intent: ReadIntent(), name: "Read the last answer again") { Sign(name: "play.fill", color: look("p2")).frame(width: 40) }
                 }
             }
             if !s.text.isEmpty { Text(s.text).font(.system(size: 15)).foregroundStyle(look("fg")).lineLimit(4) }
@@ -107,7 +107,7 @@ struct WorkActivity: Widget {
                     VStack(spacing: 8) {
                         if !s.text.isEmpty { Text(s.text).font(.subheadline).lineLimit(3) }
                         HStack {
-                            Tap(intent: TalkIntent(), name: "Talk") { Sign(name: s.listening ? "arrow.up" : "mic.fill", color: look("accent")) }
+                            Talk(sends: s.listening || s.recording, name: "Talk") { Sign(name: s.listening ? "arrow.up" : "mic.fill", color: look("accent")) }
                             Tap(intent: ActIntent("stop"), name: "Stop") { Sign(name: "xmark", color: look("bad")) }
                         }
                     }

@@ -322,16 +322,6 @@
     }
    }
   },
-  "Previous page": {
-   "localizations": {
-    "de": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "Vorige Seite"
-     }
-    }
-   }
-  },
   "Next page": {
    "localizations": {
     "de": {
@@ -508,6 +498,16 @@
      "stringUnit": {
       "state": "translated",
       "value": "Sprechen"
+     }
+    }
+   }
+  },
+  "Send": {
+   "localizations": {
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Senden"
      }
     }
    }

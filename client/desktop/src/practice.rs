@@ -1,7 +1,10 @@
-//! The simulator of the iPhone has no microphone unless somebody at the Mac allows it, and aborts the program that asks for one. So there it
-//! gets sound that nobody hears, which takes as long as the real one.
-use kiste_core::{Clip, Microphone, Sound, Tone};
+//! The simulator of the iPhone has no microphone until somebody at the Mac allows it, and aborts the program that asks for one. With a file
+//! "practice" beside the settings it gets sound that nobody hears, which takes as long as the real one.
+use crate::phone;
+use kiste_core::{Clip, Devices, Microphone, Sound, Tone};
 use std::collections::VecDeque;
+use std::path::Path;
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 const RATE: u32 = 16000;
@@ -14,6 +17,10 @@ pub struct Practice {
     at: f32,
     ticked: Option<Instant>,
     paused: bool,
+}
+
+pub fn sound(config: &Path, devices: &Arc<Mutex<Devices>>) -> (Box<dyn Sound>, Box<dyn Microphone>) {
+    if config.join("practice").exists() { (Box::new(Practice::default()), Box::new(Practice::default())) } else { phone::sound(devices) }
 }
 
 fn hum(seconds: f32) -> Vec<f32> {

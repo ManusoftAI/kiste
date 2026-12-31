@@ -2,12 +2,12 @@
 //! its buttons wake this program, without a window. So everything here also works before there is one.
 //! The other side: client/ios.
 use crate::{App, begin, lock};
-use kiste_core::{Client, Command, MeetingView, Need, Phase, State, View};
+use kiste_core::{Client, Command, Computer, Devices, MeetingView, Microphone, Need, Phase, Sound, State, Table, View};
 use serde_json::{Value, json};
 use std::ffi::{CStr, CString, c_char};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 type Tell = extern "C" fn(*const c_char);
@@ -219,8 +219,12 @@ fn note(line: String) {
     });
 }
 
+pub fn sound(devices: &Arc<Mutex<Devices>>) -> (Box<dyn Sound>, Box<dyn Microphone>) {
+    (Box::new(Computer::of_phone(devices.clone(), needs(0))), Box::new(Table::of_phone(devices.clone(), needs(1))))
+}
+
 /// Two may need sound at the same time: a question and a meeting. The phone gets to know what is needed most.
-pub fn needs(who: usize) -> kiste_core::Phone {
+fn needs(who: usize) -> kiste_core::Phone {
     static ALL: Mutex<[Need; 2]> = Mutex::new([Need::Nothing; 2]);
     Box::new(move |need| {
         let mut all = lock(&ALL);

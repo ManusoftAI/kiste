@@ -10,8 +10,10 @@ struct Source: TimelineProvider {
     func getSnapshot(in context: Context, completion: @escaping (Now) -> Void) {
         completion(context.isPreview ? placeholder(in: context) : Now(date: .now, glance: .read(), page: Glance.page))
     }
-    func getTimeline(in: Context, completion: @escaping (Timeline<Now>) -> Void) {
-        completion(Timeline(entries: [Now(date: .now, glance: .read(), page: Glance.page)], policy: .never))
+    func getTimeline(in context: Context, completion: @escaping (Timeline<Now>) -> Void) {
+        let glance = Glance.read()
+        trace.notice("drawn \(String(describing: context.family), privacy: .public) \(glance.state, privacy: .public) part \(glance.part) paused \(glance.paused)")
+        completion(Timeline(entries: [Now(date: .now, glance: glance, page: Glance.page)], policy: .never))
     }
 }
 
@@ -38,7 +40,7 @@ struct Small: View {
     var body: some View {
         VStack(spacing: 10) {
             Ball(glance: glance, look: look, size: 84)
-            Says(glance: glance, look: look, size: 13)
+            Says(glance: glance, look: look, size: 13, short: true)
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
@@ -49,7 +51,7 @@ struct Medium: View {
         HStack(spacing: 14) {
             VStack(spacing: 8) {
                 Ball(glance: glance, look: look, size: 78)
-                Says(glance: glance, look: look, size: 12)
+                Says(glance: glance, look: look, size: 12, short: true)
             }.frame(width: 100)
             VStack(spacing: 0) {
                 if glance.text.isEmpty, glance.question.isEmpty {

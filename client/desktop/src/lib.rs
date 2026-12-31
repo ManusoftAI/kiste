@@ -622,12 +622,12 @@ fn begin(config: &Path, data: &Path) -> App {
     let seen = view.clone();
     let scribe = Scribe::new(Arc::new(Paste));
     #[cfg(desktop)]
-    let (sound, table) = (Computer::new(devices.clone()), Table::new(devices.clone()));
+    let (sound, table) = (Box::new(Computer::new(devices.clone())), Box::new(Table::new(devices.clone())));
     #[cfg(all(target_os = "ios", target_abi = "sim"))]
-    let (sound, table) = (practice::Practice::default(), practice::Practice::default());
+    let (sound, table) = practice::sound(config, &devices);
     #[cfg(all(mobile, not(target_abi = "sim")))]
-    let (sound, table) = (Computer::of_phone(devices.clone(), phone::needs(0)), Table::of_phone(devices.clone(), phone::needs(1)));
-    let engine = Engine::start(Box::new(sound), scribe.clone(), settings.server().map(|s| settings.client(&s.link)), move |v| {
+    let (sound, table) = phone::sound(&devices);
+    let engine = Engine::start(sound, scribe.clone(), settings.server().map(|s| settings.client(&s.link)), move |v| {
         let before = std::mem::replace(&mut *lock(&seen), v.clone());
         tell("view", v);
         #[cfg(mobile)]
@@ -655,7 +655,7 @@ fn begin(config: &Path, data: &Path) -> App {
     let servers = settings.clone();
     let meetings = Meetings::start(
         data.join("meetings"),
-        Box::new(table),
+        table,
         Box::new(move |url| {
             let settings = lock(&servers);
             settings.servers.iter().find(|s| s.link.url == url).map(|s| settings.client(&s.link))

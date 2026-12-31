@@ -1,4 +1,8 @@
 import Foundation
+import OSLog
+
+/// xcrun simctl spawn booted log stream --predicate 'subsystem == "kiste"'
+let trace = Logger(subsystem: "kiste", category: "widget")
 
 /// What the widget shows. The app writes it down whenever something changes, see `write` in client/desktop/src/phone.rs.
 struct Glance: Codable, Equatable {

@@ -13,6 +13,16 @@ struct Tap<I: AppIntent, V: View>: View {
     }
 }
 
+/// The big button, wherever it is: begins to listen, and sends.
+struct Talk<V: View>: View {
+    let sends: Bool, name: LocalizedStringResource
+    @ViewBuilder let look: V
+
+    var body: some View {
+        if sends { Tap(intent: ActIntent("talk"), name: name) { look } } else { Tap(intent: TalkIntent(), name: name) { look } }
+    }
+}
+
 struct Sign: View {
     let name: String
     var color: Color
@@ -39,7 +49,7 @@ struct Ball: View {
         let mode = glance.mode, live = glance.listening || glance.recording
         let red = LinearGradient(colors: [Color(red: 1, green: 0.48, blue: 0.35), Color(red: 0.94, green: 0.27, blue: 0.27), Color(red: 0.75, green: 0.07, blue: 0.24)], startPoint: .topLeading, endPoint: .bottomTrailing)
         let shape = look.square ? AnyShape(Rectangle()) : AnyShape(Circle())
-        Tap(intent: TalkIntent(), name: live ? glance.says : "Talk") {
+        Talk(sends: live, name: live ? glance.says : "Talk") {
             shape.fill(live ? red : look.glow(mode)).frame(width: size, height: size)
                 .overlay(Image(systemName: sign).font(.system(size: size * 0.36, weight: .semibold)).foregroundStyle(live ? .white : look("ink")))
                 .padding(size * 0.08)
@@ -53,38 +63,46 @@ struct Ball: View {
 struct Says: View {
     let glance: Glance, look: Look
     var size = 15.0
+    var short = false
 
     var body: some View {
         HStack(spacing: 6) {
-            Text(glance.says).foregroundStyle(glance.trouble != nil ? look("bad") : look("dim"))
-            if glance.listening || glance.recording || glance.waits, let since = glance.since {
+            Text(short && glance.listening ? "Send" : glance.says).foregroundStyle(glance.trouble != nil ? look("bad") : look("dim"))
+            if glance.listening || glance.recording || (glance.waits && !short), let since = glance.since {
                 Text(since, style: .timer).monospacedDigit().foregroundStyle(look("dim")).frame(maxWidth: size * 3.4, alignment: .leading)
             }
         }.font(.system(size: size, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
     }
 }
 
-/// Question and answer. As it is read out the text moves on; afterwards it has pages.
+/// Question and answer. As it is read out the text moves on; afterwards a tap turns the page.
 struct Reading: View {
     let glance: Glance, look: Look, page: Int, size: Double, letters: Int, questions: Int
 
     var body: some View {
-        let text = glance.speaks ? glance.ahead : glance.text
-        let pages = Glance.pages(text, of: letters), at = glance.speaks ? 0 : min(page, pages.count - 1)
+        let pages = Glance.pages(glance.speaks ? glance.ahead : glance.text, of: letters), at = glance.speaks ? 0 : page % pages.count
+        if pages.count > 1, !glance.speaks {
+            Tap(intent: PageIntent(at + 1), name: "Next page") {
+                text(pages[at], at).overlay(alignment: .bottomTrailing) {
+                    HStack(spacing: 4) {
+                        Text(verbatim: "\(at + 1) / \(pages.count)").monospacedDigit()
+                        Image(systemName: at + 1 < pages.count ? "chevron.right" : "arrow.uturn.left")
+                    }.font(.system(size: 12, weight: .semibold)).foregroundStyle(look("accent"))
+                }
+            }
+        } else {
+            text(pages[at], at)
+        }
+    }
+
+    private func text(_ page: String, _ at: Int) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             if !glance.question.isEmpty, at == 0 {
                 Text(glance.question).font(.system(size: size * 0.82)).foregroundStyle(look("dim")).lineLimit(questions)
             }
-            Text(pages[at]).font(.system(size: size, weight: .medium)).foregroundStyle(look("fg")).minimumScaleFactor(0.75)
+            Text(page).font(.system(size: size, weight: .medium)).foregroundStyle(look("fg")).minimumScaleFactor(0.75).multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            if pages.count > 1, !glance.speaks {
-                HStack(spacing: 0) {
-                    if at > 0 { Tap(intent: PageIntent(at - 1), name: "Previous page") { Sign(name: "chevron.left", color: look("accent"), size: 16) } } else { Color.clear.frame(height: 44) }
-                    Text(verbatim: "\(at + 1) / \(pages.count)").font(.system(size: 13)).monospacedDigit().foregroundStyle(look("dim")).frame(maxWidth: .infinity)
-                    if at + 1 < pages.count { Tap(intent: PageIntent(at + 1), name: "Next page") { Sign(name: "chevron.right", color: look("accent"), size: 16) } } else { Color.clear.frame(height: 44) }
-                }
-            }
-        }.fixedSize(horizontal: false, vertical: false)
+        }
     }
 }
 
@@ -105,7 +123,7 @@ struct Row: View {
             } else if glance.unsent {
                 Tap(intent: ActIntent("again"), name: "Send again") { Sign(name: "arrow.clockwise", color: look("warn")) }
             } else {
-                Tap(intent: ActIntent("read"), name: "Read the last answer again") { Sign(name: "play.fill", color: glance.busy ? look("off") : look("p2")) }.disabled(glance.busy)
+                Tap(intent: ReadIntent(), name: "Read the last answer again") { Sign(name: "play.fill", color: glance.busy ? look("off") : look("p2")) }.disabled(glance.busy)
             }
             Tap(intent: ActIntent("mute"), name: "Sound") { Sign(name: glance.muted ? "speaker.slash.fill" : "speaker.wave.2.fill", color: glance.muted ? look("warn") : look("p3")) }
             if all, glance.server?.many == true {

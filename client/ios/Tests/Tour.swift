@@ -71,12 +71,59 @@ final class Tour: XCTestCase {
         sleep(5)
         shot("4 speaking")
         tap(["Pause"])
-        sleep(1)
+        sleep(3)
         shot("5 paused")
         tap(["Pause"])
         sleep(16)
         shot("6 done")
         XCTAssertNotEqual(app.state, .runningForeground)
+    }
+
+    /// Everything else the widget can do.
+    func testRest() {
+        let app = start()
+        tap(["Diktat", "Dictate"])
+        sleep(1)
+        tap(["Sprechen", "Talk"])
+        sleep(2)
+        shot("1 dictating")
+        tap(["Tippen zum Senden", "Tap to send"])
+        sleep(3)
+        shot("2 copied")
+        XCTAssertEqual(UIPasteboard.general.string, "Bitte noch Milch und Brot mitbringen.")
+        tap(["Meeting"])
+        sleep(1)
+        tap(["Sprechen", "Talk"])
+        sleep(3)
+        shot("3 meeting")
+        tap(["Meeting läuft", "Meeting is being recorded"])
+        sleep(2)
+        tap(["Fragen", "Ask"])
+        tap(["Nächster Server", "Next server"])
+        tap(["Letzte Antwort nochmal vorlesen", "Read the last answer again"])
+        sleep(3)
+        shot("4 again")
+        XCTAssertNotEqual(app.state, .runningForeground)
+        XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
+        sleep(1)
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        shot("5 locked")
+        home.swipeUp()
+        XCUIDevice.shared.press(.home)
+    }
+
+    private func start() -> XCUIApplication {
+        let app = XCUIApplication(bundleIdentifier: "io.github.manusoftai.kiste")
+        app.launch() // after an update the widget looks the same until the app has run once
+        sleep(2)
+        XCUIDevice.shared.press(.home)
+        sleep(1)
+        app.terminate()
+        XCUIDevice.shared.press(.home)
+        home.swipeLeft()
+        sleep(1)
+        return app
     }
 
     private func tap(_ names: [String]) {

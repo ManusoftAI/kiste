@@ -33,8 +33,9 @@ struct TalkIntent: AudioRecordingIntent, LiveActivityIntent {
     }
 }
 
-/// Everything else the app does in the background, by the names in `kiste_act`.
-struct ActIntent: LiveActivityIntent, AudioPlaybackIntent {
+/// Everything else the app does in the background, by the names in `kiste_act`. Not a LiveActivityIntent: the system then waits three seconds for a
+/// new activity, and does not draw the widget before.
+struct ActIntent: AudioPlaybackIntent {
     static let title: LocalizedStringResource = "Kiste"
     static let isDiscoverable = false
     static let authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
@@ -46,6 +47,19 @@ struct ActIntent: LiveActivityIntent, AudioPlaybackIntent {
     func perform() async throws -> some IntentResult {
         #if KISTE_APP
         await Live.shared.act(what)
+        #endif
+        return .result()
+    }
+}
+
+/// The last answer once more.
+struct ReadIntent: LiveActivityIntent, AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "Read the last answer again"
+    static let authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
+
+    func perform() async throws -> some IntentResult {
+        #if KISTE_APP
+        await Live.shared.act("read")
         #endif
         return .result()
     }

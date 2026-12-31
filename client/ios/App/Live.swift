@@ -41,7 +41,9 @@ final class Live {
     }
 
     func act(_ what: String) async {
+        if what == "talk" { _ = await talk(nil); return }
         if what.hasPrefix("say:") || what == "read" { begin() }
+        trace.notice("tap \(what, privacy: .public)")
         let before = now
         kiste_act(what)
         await until(what == "read" ? 6 : 1) { $0 != before } // the widget is drawn anew when this returns
@@ -73,6 +75,7 @@ final class Live {
         guard news != now else { return }
         if news.question != now.question || news.text.isEmpty { Glance.page = 0 }
         now = news
+        trace.notice("now \(news.state, privacy: .public) part \(news.part) of \(news.answer.count) paused \(news.paused)")
         news.write()
         WidgetCenter.shared.reloadAllTimelines()
         Headset.shows(news)

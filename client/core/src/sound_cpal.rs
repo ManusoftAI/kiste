@@ -74,12 +74,41 @@ impl Level {
     }
 }
 
+/// Whether a device is still there. Some never say that they are gone, they only fail again and again.
+#[derive(Default)]
+struct Health {
+    failed: AtomicU32,
+    lost: AtomicBool,
+}
+
+impl Health {
+    const MOST: u32 = 20; // in a row
+
+    fn works(&self) {
+        self.failed.store(0, Relaxed);
+    }
+
+    fn fails(&self, what: &str, e: &cpal::Error) {
+        let before = self.failed.fetch_add(1, Relaxed);
+        if before == 0 {
+            eprintln!("{what}: {e}");
+        }
+        if before + 1 >= Health::MOST || matches!(e.kind(), cpal::ErrorKind::DeviceNotAvailable | cpal::ErrorKind::StreamInvalidated) {
+            self.lost.store(true, Relaxed);
+        }
+    }
+
+    fn lost(&self) -> bool {
+        self.lost.load(Relaxed)
+    }
+}
+
 struct Mic {
     _stream: Stream,
     rate: u32,
     samples: Arc<Mutex<Vec<f32>>>,
     level: Arc<Level>,
-    lost: Arc<AtomicBool>,
+    health: Arc<Health>,
 }
 
 /// A headset with Bluetooth has to change over first. AirPods give half a second of perfect silence meanwhile, and swallow what is played.
@@ -93,13 +122,13 @@ impl Mic {
         let began = Instant::now();
         let device = pick(id, |h| h.default_input_device()).ok_or_else(gone)?;
         let config = device.default_input_config()?;
-        let (samples, level, lost) = (Arc::new(Mutex::new(Vec::new())), Arc::new(Level::default()), Arc::<AtomicBool>::default());
+        let (samples, level, health) = (Arc::new(Mutex::new(Vec::new())), Arc::new(Level::default()), Arc::<Health>::default());
         let (format, plain) = (config.sample_format(), config.config());
         let stream = match format {
-            SampleFormat::F32 => record::<f32>(&device, plain, &samples, &level, &lost),
-            SampleFormat::I16 => record::<i16>(&device, plain, &samples, &level, &lost),
-            SampleFormat::U16 => record::<u16>(&device, plain, &samples, &level, &lost),
-            SampleFormat::I32 => record::<i32>(&device, plain, &samples, &level, &lost),
+            SampleFormat::F32 => record::<f32>(&device, plain, &samples, &level, &health),
+            SampleFormat::I16 => record::<i16>(&device, plain, &samples, &level, &health),
+            SampleFormat::U16 => record::<u16>(&device, plain, &samples, &level, &health),
+            SampleFormat::I32 => record::<i32>(&device, plain, &samples, &level, &health),
             _ => Err(cpal::ErrorKind::UnsupportedConfig.into()),
         }?;
         stream.play()?;
@@ -107,7 +136,7 @@ impl Mic {
             std::thread::sleep(Duration::from_millis(5));
         }
         eprintln!("microphone: {} listens after {} ms", device.description().map_or_else(|_| "?".into(), |d| d.name().to_string()), began.elapsed().as_millis());
-        Ok(Mic { _stream: stream, rate: config.sample_rate(), samples, level, lost })
+        Ok(Mic { _stream: stream, rate: config.sample_rate(), samples, level, health })
     }
 }
 
@@ -116,27 +145,23 @@ fn record<T: SizedSample>(
     config: StreamConfig,
     samples: &Arc<Mutex<Vec<f32>>>,
     level: &Arc<Level>,
-    lost: &Arc<AtomicBool>,
+    health: &Arc<Health>,
 ) -> Result<Stream, cpal::Error>
 where
     f32: FromSample<T>,
 {
     let channels = config.channels.max(1) as usize;
-    let (samples, level, lost) = (samples.clone(), level.clone(), lost.clone());
+    let (samples, level, health, failing) = (samples.clone(), level.clone(), health.clone(), health.clone());
     device.build_input_stream(
         config,
         move |data: &[T], _: &_| {
+            health.works();
             let mut all = lock(&samples);
             let from = all.len();
             all.extend(data.chunks(channels).map(|c| c.iter().map(|&s| s.to_sample::<f32>()).sum::<f32>() / channels as f32));
             level.set(all[from..].iter().copied());
         },
-        move |e| {
-            eprintln!("microphone: {e}");
-            if matches!(e.kind(), cpal::ErrorKind::DeviceNotAvailable | cpal::ErrorKind::StreamInvalidated) {
-                lost.store(true, Relaxed);
-            }
-        },
+        move |e| failing.fails("microphone", &e),
         None,
     )
 }
@@ -155,7 +180,7 @@ struct Out {
     rate: u32,
     queue: Arc<Mutex<Queue>>,
     level: Arc<Level>,
-    lost: Arc<AtomicBool>,
+    health: Arc<Health>,
     used: Instant,
 }
 
@@ -165,16 +190,16 @@ impl Out {
         let device = pick(id, |h| h.default_output_device()).ok_or_else(gone)?;
         let config = device.default_output_config()?;
         let (rate, format, plain) = (config.sample_rate(), config.sample_format(), config.config());
-        let (queue, level, lost) = (Arc::<Mutex<Queue>>::default(), Arc::<Level>::default(), Arc::<AtomicBool>::default());
+        let (queue, level, health) = (Arc::<Mutex<Queue>>::default(), Arc::<Level>::default(), Arc::<Health>::default());
         let stream = match format {
-            SampleFormat::F32 => replay::<f32>(&device, plain, &queue, &level, &lost),
-            SampleFormat::I16 => replay::<i16>(&device, plain, &queue, &level, &lost),
-            SampleFormat::U16 => replay::<u16>(&device, plain, &queue, &level, &lost),
-            SampleFormat::I32 => replay::<i32>(&device, plain, &queue, &level, &lost),
+            SampleFormat::F32 => replay::<f32>(&device, plain, &queue, &level, &health),
+            SampleFormat::I16 => replay::<i16>(&device, plain, &queue, &level, &health),
+            SampleFormat::U16 => replay::<u16>(&device, plain, &queue, &level, &health),
+            SampleFormat::I32 => replay::<i32>(&device, plain, &queue, &level, &health),
             _ => Err(cpal::ErrorKind::UnsupportedConfig.into()),
         }?;
         stream.play()?;
-        Ok(Out { _stream: stream, rate, queue, level, lost, used: Instant::now() })
+        Ok(Out { _stream: stream, rate, queue, level, health, used: Instant::now() })
     }
 }
 
@@ -183,14 +208,15 @@ fn replay<T: SizedSample + FromSample<f32>>(
     config: StreamConfig,
     queue: &Arc<Mutex<Queue>>,
     level: &Arc<Level>,
-    lost: &Arc<AtomicBool>,
+    health: &Arc<Health>,
 ) -> Result<Stream, cpal::Error> {
     let channels = config.channels.max(1) as usize;
-    let (queue, level, lost) = (queue.clone(), level.clone(), lost.clone());
+    let (queue, level, health, failing) = (queue.clone(), level.clone(), health.clone(), health.clone());
     let mut mixed: Vec<f32> = Vec::new();
     device.build_output_stream(
         config,
         move |data: &mut [T], _: &_| {
+            health.works();
             mixed.clear();
             mixed.resize(data.len() / channels, 0.0);
             lock(&queue).fill(&mut mixed);
@@ -199,12 +225,7 @@ fn replay<T: SizedSample + FromSample<f32>>(
                 frame.fill(T::from_sample(s.clamp(-1.0, 1.0)));
             }
         },
-        move |e| {
-            eprintln!("speaker: {e}");
-            if matches!(e.kind(), cpal::ErrorKind::DeviceNotAvailable | cpal::ErrorKind::StreamInvalidated) {
-                lost.store(true, Relaxed);
-            }
-        },
+        move |e| failing.fails("speaker", &e),
         None,
     )
 }
@@ -253,7 +274,7 @@ impl Computer {
     }
 
     fn out(&mut self) -> Option<&mut Out> {
-        if self.out.as_ref().is_some_and(|o| o.lost.load(Relaxed)) {
+        if self.out.as_ref().is_some_and(|o| o.health.lost()) {
             let old = self.out.take(); // unplugged in the middle of an answer: the rest comes out of another one
             let id = lock(&self.devices).speaker.clone();
             self.out = Out::open(&id).ok();
@@ -407,7 +428,7 @@ impl Microphone for Table {
     }
 
     fn read(&mut self) -> Option<Vec<f32>> {
-        let mic = self.mic.as_ref().filter(|m| !m.lost.load(Relaxed))?;
+        let mic = self.mic.as_ref().filter(|m| !m.health.lost())?;
         Some(std::mem::take(&mut *lock(&mic.samples)))
     }
 
@@ -440,6 +461,22 @@ mod tests {
         q.paused = false;
         q.fill(&mut out);
         assert_eq!((out, q.clips.len()), ([0.2, 0.2, 0.0, 0.0], 0));
+    }
+
+    /// Otherwise the rest of an answer would wait for ever for a speaker that only fails.
+    #[test]
+    fn a_device_that_only_fails_is_gone() {
+        let (health, busy, gone) = (Health::default(), cpal::ErrorKind::Other.into(), cpal::ErrorKind::DeviceNotAvailable.into());
+        for _ in 0..100 {
+            health.fails("speaker", &busy);
+            health.works(); // now and then is nothing
+        }
+        assert!(!health.lost());
+        (0..Health::MOST).for_each(|_| health.fails("speaker", &busy));
+        assert!(health.lost());
+        let health = Health::default();
+        health.fails("speaker", &gone);
+        assert!(health.lost());
     }
 
     #[test]

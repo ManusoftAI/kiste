@@ -78,22 +78,6 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
   }
   await p.evaluate(v => tell(v), base);
 
-  // A click on the answer asks the next question, but whoever marks a word or scrolls means something else
-  const asks = async (what, v = {state: "done", question: q, answer: [a, a, a, a, a, a]}) => {
-    await p.evaluate(v => { getSelection().removeAllRanges(); tell(v); calls.length = 0; }, {...base, ...v});
-    await what();
-    await p.waitForTimeout(400);
-    return p.evaluate(() => calls.splice(0).filter(([n]) => n === "act").map(([, x]) => x.what));
-  };
-  const at = {position: {x: 60, y: 15}}, mark = async () => { await p.mouse.move(60, 130); await p.mouse.down(); await p.mouse.move(260, 130, {steps: 4}); await p.mouse.up(); };
-  assert.deepEqual(await asks(() => p.click("#answer p", at)), ["down", "up"]);
-  assert.deepEqual(await asks(() => p.click("#answer p", at), {state: "speaking", question: q, answer: [a]}), ["down", "up"], "also in between");
-  assert.deepEqual(await asks(() => p.click("#answer p", at), {state: "thinking", question: q, answer: [a]}), []);
-  assert.deepEqual(await asks(() => p.dblclick("#answer p", at)), [], "marks a word");
-  assert.deepEqual(await asks(mark), [], "marks a line");
-  assert.deepEqual(await asks(async () => { await mark(); await p.click("#answer p", at); }), [], "takes the mark away");
-  await p.evaluate(v => { getSelection().removeAllRanges(); tell(v); }, base);
-
   // The window can be taken at its upper edge and wherever nothing else is, but not by the buttons, nor where a click ends a recording
   const drags = async (x, y, state = "ready", far = 30) => {
     await p.evaluate(v => { tell(v); calls.length = 0; }, {...base, state});
@@ -414,9 +398,6 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
   assert.deepEqual(await called(["act"]), ["down", "up"], "the big button is in the middle");
   await i.evaluate(v => tell(v), {...base, state: "done", question: q, answer: [a, a, a]});
   await pic("done");
-  await i.tap("#answer p");
-  await i.waitForTimeout(50);
-  assert.deepEqual(await called(["act", "drag"]), ["down", "up"], "a tap on the answer asks on");
   await i.evaluate(v => tell(v), base);
   await i.click("#open");
   await i.waitForFunction(() => document.querySelector(".tile .detail").textContent !== "…");

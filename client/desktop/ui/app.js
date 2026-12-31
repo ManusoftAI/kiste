@@ -222,18 +222,6 @@ addEventListener("keyup", e => {
     release();
   }
 });
-// A click on the answer asks the next question. Not one that marks something, or takes a mark away
-let marked = false, once = 0;
-$("text").addEventListener("pointerdown", () => { marked = !!getSelection().toString(); });
-$("text").addEventListener("click", e => {
-  clearTimeout(once);
-  if (marked || e.detail > 1 || e.target.closest("a") || !["speaking", "done"].includes(view.state)) return;
-  once = setTimeout(() => {
-    if (getSelection().toString() || !["speaking", "done"].includes(view.state)) return;
-    press();
-    release();
-  }, phone ? 0 : 300);   // on a computer a second click marks a word
-});
 $("mute").onclick = $("mute2").onclick = () => act("mute");
 $("pause").onclick = () => act("pause");
 function home_again() {

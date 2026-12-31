@@ -769,7 +769,7 @@ pub fn run() {
             if let tauri::RunEvent::Reopen { .. } = _event {
                 open(_handle);
             }
-            #[cfg(mobile)]
+            #[cfg(target_os = "ios")] // Android tells phone.rs itself: here it says nothing if the link starts the app
             if let tauri::RunEvent::Opened { urls } = _event {
                 phone::opened(&urls);
             }

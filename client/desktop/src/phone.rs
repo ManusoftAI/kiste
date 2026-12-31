@@ -89,6 +89,7 @@ fn act(what: &str) {
                 crate::tell("connected", ());
             }
         }
+        ("open", link) => opened(&link.parse().into_iter().collect::<Vec<tauri::Url>>()),
         ("read", _) => read(app.clone()),
         ("quota", _) => quota(app.clone()),
         ("seen", yes) => SEEN.store(yes == "yes", Relaxed),

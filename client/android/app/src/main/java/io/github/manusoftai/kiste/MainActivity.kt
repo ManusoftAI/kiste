@@ -9,10 +9,10 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Looper
 import android.view.View
+import android.webkit.WebView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import io.github.manusoftai.kiste.generated.TauriActivity
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -33,6 +33,13 @@ class MainActivity : TauriActivity() {
         if (saved == null) wants(intent)
     }
 
+    /** The page says itself how wide it is, as on the iPhone. */
+    override fun onWebViewCreate(webView: WebView) {
+        webView.settings.useWideViewPort = true
+        webView.settings.loadWithOverviewMode = true
+        webView.settings.textZoom = 100
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         wants(intent)
@@ -41,6 +48,8 @@ class MainActivity : TauriActivity() {
     /** Begun by a widget, a tile or a shortcut: listens as soon as it is seen. */
     private fun wants(intent: Intent) {
         if (intent.action == "kiste.talk") talk = intent.getStringExtra("mode") ?: ""
+        intent.data?.let { Core.act("open:$it") } // the connection, from the page of `kiste phone`
+        intent.data = null
         intent.action = null // not again when the phone is turned
     }
 

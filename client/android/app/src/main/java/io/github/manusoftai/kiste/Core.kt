@@ -8,11 +8,11 @@ object Core {
     init { System.loadLibrary("kiste_app") }
 
     /** The first thing the program does. */
-    external fun begin(program: Context, folder: String)
+    @JvmStatic external fun begin(program: Context, folder: String)
     /** Right before there is a window for the first time. */
-    external fun window()
+    @JvmStatic external fun window()
     /** What a button does, see `act` in phone.rs. Returns at once, [tell] hears what becomes of it. */
-    external fun act(what: String)
+    @JvmStatic external fun act(what: String)
 
     // From here on called by Rust, on any thread
 

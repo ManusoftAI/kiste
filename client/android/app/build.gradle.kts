@@ -34,6 +34,7 @@ android {
     }
     sourceSets["main"].assets.srcDir(rootProject.file("build/assets"))
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    buildFeatures { buildConfig = true } // for the files of Tauri
     packaging { jniLibs.useLegacyPackaging = false }
 }
 

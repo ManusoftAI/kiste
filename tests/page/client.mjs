@@ -412,6 +412,9 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
   await i.click("#back");
   await i.click(".tile >> nth=2");
   assert.equal(await i.locator(".switch").count(), 0, "only the designs");
+  await i.evaluate(() => { calls.length = 0; });
+  await i.click("#page .spot >> nth=2");
+  assert.deepEqual(await i.evaluate(() => calls.filter(c => c[0] === "looks").map(c => c[1].design)), ["paper"], "the widget gets the design");
   await pic("designs");
   // The page of `kiste phone` hands over a connection: it is shown, and nothing happens before somebody agrees
   await i.evaluate(() => { calls.length = 0; offer(["http://10.0.0.9:10041", "http://10.0.0.9:10041#tok"]); });
@@ -429,6 +432,23 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
   await i.click("#back");
   await i.waitForFunction(() => document.querySelectorAll(".tile .detail").length && ![...document.querySelectorAll(".tile .detail")].some(d => d.textContent === "…"));
   await i.close();
+
+  // Android: the widget gets the design as well, and one button adds it
+  const d = await b.newPage({viewport: {width: 480, height: 1038}, locale, hasTouch: true, userAgent: "Mozilla/5.0 (Linux; Android 16; Pixel 10)"});
+  d.setDefaultTimeout(3000);
+  d.on("pageerror", e => { throw e; });
+  await d.addInitScript(pretend, base);
+  await d.goto("file:///ui/index.html");
+  await d.waitForFunction(() => document.getElementById("apps").classList.contains("on"));
+  await d.click("#open");
+  await d.waitForFunction(() => document.querySelector(".tile .detail").textContent !== "…");
+  await d.click(".tile >> nth=3");
+  await d.click(".pair button");
+  await d.click("#back");
+  await d.click(".tile >> nth=2");
+  await d.click("#page .spot >> nth=2");
+  assert.deepEqual(await d.evaluate(() => calls.filter(c => ["widget", "looks"].includes(c[0])).map(c => c[1]?.design || c[0]).slice(-2)), ["widget", "paper"]);
+  await d.close();
 }));
 await b.close();
 console.log("Window of the app: ok");

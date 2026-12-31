@@ -62,6 +62,7 @@ object Live {
             HomeWidget.draw(app)
             Doorway.changed()
             Headset.shows(next)
+            if (next.design != before.design) window?.paint()
             // For whoever leaves the window in the middle of an answer. Only as long as it is seen the system allows us to begin this
             if (next.busy && work == null && window != null) Work.start(app, "")
             work?.changed(before, next)

@@ -57,15 +57,20 @@ class MainActivity : TauriActivity() {
         super.onResume()
         Live.window = this
         Core.act("seen:yes")
-        val look = Look.named(this, Live.now.design)
-        window.setBackgroundDrawable(ColorDrawable(look["bg"]))
-        val light = android.graphics.Color.luminance(look["bg"]) > 0.5f
-        WindowCompat.getInsetsController(window, window.decorView).run { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light }
+        paint()
         val mode = talk ?: return
         talk = null
         window.decorView.postDelayed({
             if (Live.now.connected) Work.start(this, if (mode.isEmpty()) "talk" else "talk:$mode") // otherwise the page shows how to connect one
         }, 300)
+    }
+
+    /** The bars above and below the page. */
+    fun paint() {
+        val back = Look.named(this, Live.now.design)["bg"]
+        window.setBackgroundDrawable(ColorDrawable(back))
+        val light = android.graphics.Color.luminance(back) > 0.5f
+        WindowCompat.getInsetsController(window, window.decorView).run { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light }
     }
 
     override fun onStop() {

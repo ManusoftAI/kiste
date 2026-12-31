@@ -1,9 +1,14 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 //! The window, the symbol in the menu bar and the keys that work everywhere. Everything else is in kiste-core.
+#[cfg(desktop)]
 mod panel;
 mod paste;
 mod settings;
+#[cfg(mobile)]
+mod phone;
+#[cfg(desktop)]
 mod terminal;
+#[cfg(desktop)]
 mod tray;
 
 use kiste_core::{Client, Command, Computer, Devices, Dictated, Engine, Hands, Outcome, Scribe, Failure, Link, Listing, MeetingView, Meetings, Table, View};
@@ -12,10 +17,12 @@ use serde::Serialize;
 use settings::{Server, Settings};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
-use tauri::menu::{Menu, MenuItem};
-use tauri::tray::TrayIconBuilder;
-use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, State};
+#[cfg(desktop)]
+use tauri::{WebviewWindow, WindowEvent, menu::{Menu, MenuItem}, tray::TrayIconBuilder};
+#[cfg(desktop)]
 use tauri_plugin_autostart::ManagerExt;
+#[cfg(desktop)]
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 struct App {
@@ -164,6 +171,7 @@ fn read_again(job: String, app: State<App>) {
 }
 
 /// Whether a field for text needs the keyboard, see panel.rs.
+#[cfg(desktop)]
 #[tauri::command]
 fn typing(on: bool, window: WebviewWindow) {
     if on {
@@ -228,7 +236,7 @@ fn page(handle: AppHandle, app: State<App>) -> Page {
         from_box: cfg!(any(target_os = "macos", windows)).then_some(settings.from_box),
         called: settings.called.clone(),
         kind: settings::KIND,
-        autostart: handle.autolaunch().is_enabled().unwrap_or(false),
+        autostart: starts_itself(&handle),
         on_top: settings.on_top,
         to_tray: settings.to_tray,
         seen: app.scribe.seen().map(|(seen, target)| (seen.name, seen.title, target)),
@@ -237,6 +245,16 @@ fn page(handle: AppHandle, app: State<App>) -> Page {
         devices: settings.devices.clone(),
         version: env!("CARGO_PKG_VERSION"),
     }
+}
+
+#[cfg(desktop)]
+fn starts_itself(handle: &AppHandle) -> bool {
+    handle.autolaunch().is_enabled().unwrap_or(false)
+}
+
+#[cfg(mobile)]
+fn starts_itself(_: &AppHandle) -> bool {
+    false
 }
 
 #[derive(Serialize)]
@@ -313,12 +331,11 @@ const DOES: &str = if cfg!(any(target_os = "macos", windows)) {
 /// After the answer has been read out. The window turns to the page.
 fn do_it(what: &str, handle: &AppHandle) {
     match what {
+        #[cfg(desktop)]
         "volume.up" | "volume.down" => louder(if what == "volume.up" { 12 } else { -12 }),
         "meeting.start" => {
             record(true, handle.state(), handle.state());
-            if let Some(window) = handle.get_webview_window("main") {
-                let _ = window.show(); // nobody should be recorded without seeing it
-            }
+            show(handle); // nobody should be recorded without seeing it
         }
         "open.meetings" | "open.dictations" | "open.settings" | "open.home" => open(handle),
         _ => {
@@ -331,7 +348,7 @@ fn do_it(what: &str, handle: &AppHandle) {
 }
 
 /// The volume of the computer, in percent. Some devices have none, such as a screen: then nothing happens.
-#[cfg(not(windows))]
+#[cfg(all(desktop, not(windows)))]
 fn louder(by: i32) {
     std::thread::spawn(move || {
         let script = format!("set volume output volume ((output volume of (get volume settings)) + ({by}))");
@@ -350,6 +367,7 @@ fn louder(by: i32) {
 }
 
 /// Sets up the server on this computer, in a terminal. `connect_later` notices when it is done.
+#[cfg(desktop)]
 #[tauri::command]
 fn install() -> Result<(), String> {
     terminal::set_up().map_err(|e| e.to_string())
@@ -377,12 +395,14 @@ fn connect_later(handle: AppHandle) {
 }
 
 /// The two buttons of the frame, which the window draws itself where the system cannot put its own over it.
+#[cfg(desktop)]
 #[tauri::command]
 fn frame(what: &str, window: tauri::WebviewWindow, app: State<App>) -> tauri::Result<()> {
     if what == "close" || lock(&app.settings).to_tray { window.close() } else { window.minimize() }
 }
 
 /// Minimised by the system, with its button, its keys or a click on the taskbar.
+#[cfg(desktop)]
 fn minimised(window: &tauri::Window) {
     let to_tray = window.try_state::<App>().is_some_and(|app| lock(&app.settings).to_tray);
     if to_tray && window.is_minimized().unwrap_or(false) {
@@ -395,6 +415,7 @@ fn minimised(window: &tauri::Window) {
 }
 
 /// The mouse has taken hold of the window, or moves it. Not async: this has to be the main thread.
+#[cfg(desktop)]
 #[tauri::command]
 fn drag(begins: bool, window: tauri::WebviewWindow) {
     panel::drag(&window, begins);
@@ -432,6 +453,7 @@ fn usage(fresh: bool, app: State<App>) -> Option<serde_json::Value> {
     client_at(at, &app)?.usage(fresh)
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 fn on_top(on: bool, window: WebviewWindow, app: State<App>) -> tauri::Result<()> {
     window.set_always_on_top(on)?;
@@ -441,6 +463,7 @@ fn on_top(on: bool, window: WebviewWindow, app: State<App>) -> tauri::Result<()>
     Ok(())
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 fn to_tray(on: bool, app: State<App>) {
     let mut settings = lock(&app.settings);
@@ -456,6 +479,7 @@ fn choose(devices: Devices, app: State<App>) {
     settings.save();
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 fn autostart(on: bool, handle: AppHandle) -> bool {
     let auto = handle.autolaunch();
@@ -464,6 +488,7 @@ fn autostart(on: bool, handle: AppHandle) -> bool {
 }
 
 /// Another key for "shortcut" (talk) or "dictate". If it is taken, the old one stays.
+#[cfg(desktop)]
 #[tauri::command]
 fn shortcut(which: &str, keys: &str, handle: AppHandle, app: State<App>) -> bool {
     let mut settings = lock(&app.settings);
@@ -481,6 +506,7 @@ fn shortcut(which: &str, keys: &str, handle: AppHandle, app: State<App>) -> bool
     true
 }
 
+#[cfg(desktop)]
 fn bind(handle: &AppHandle, keys: &str, dictating: bool) -> Result<(), tauri_plugin_global_shortcut::Error> {
     if handle.global_shortcut().is_registered(keys) {
         return Err(tauri_plugin_global_shortcut::Error::GlobalHotkey("taken".into()));
@@ -525,6 +551,7 @@ fn from_box(on: bool, app: State<App>) -> bool {
 }
 
 /// The window knows the language, so it brings the texts of the menu.
+#[cfg(desktop)]
 #[tauri::command]
 fn menu(open: &str, new: &str, quit: &str, handle: AppHandle) -> tauri::Result<()> {
     if let Some(tray) = handle.tray_by_id("kiste") {
@@ -533,11 +560,27 @@ fn menu(open: &str, new: &str, quit: &str, handle: AppHandle) -> tauri::Result<(
     Ok(())
 }
 
+#[cfg(desktop)]
 fn tray_menu(handle: &AppHandle, open: &str, new: &str, quit: &str) -> tauri::Result<Menu<tauri::Wry>> {
     let item = |id: &str, text: &str| MenuItem::with_id(handle, id, text, true, None::<&str>);
     Menu::with_items(handle, &[&item("open", open)?, &item("new", new)?, &item("quit", quit)?])
 }
 
+/// A phone has one window, and it is always the one that is seen.
+#[cfg(mobile)]
+fn open(_: &AppHandle) {}
+
+#[cfg(mobile)]
+fn show(_: &AppHandle) {}
+
+#[cfg(desktop)]
+fn show(handle: &AppHandle) {
+    if let Some(window) = handle.get_webview_window("main") {
+        let _ = window.show();
+    }
+}
+
+#[cfg(desktop)]
 fn open(handle: &AppHandle) {
     if let Some(window) = handle.get_webview_window("main") {
         let _ = window.show();
@@ -561,9 +604,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         // Whoever dictates looks at another program and would not learn what has become of the text
         if before != v.error
             && matches!(v.error.as_str(), "copied" | "unchanged" | "absent" | "access" | "old")
-            && let Some(window) = window.get_webview_window("main")
         {
-            let _ = window.show();
+            show(&window);
         }
     });
     paste::watch(handle.clone());
@@ -579,11 +621,15 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     engine.send(Command::Mute(settings.muted));
     engine.send(Command::Literal(settings.literal));
     engine.send(Command::Chime(settings.chime));
+    #[cfg(mobile)]
+    phone::sound();
+    #[cfg(desktop)]
     for (keys, dictating) in [(&settings.shortcut, false), (&settings.dictate, true)] {
         if let Err(e) = bind(&handle, keys, dictating) {
             eprintln!("shortcut {keys}: {e}");
         }
     }
+    #[cfg(desktop)]
     if let Some(window) = handle.get_webview_window("main") {
         panel::leaves_the_cursor(&window);
         window.set_zoom(0.5)?; // the 480 x 480 of the box on half as many points: its real size, and on a good screen no pixel is lost
@@ -612,10 +658,19 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         move |m| drop(news.emit("news", m)),
     ));
 
+    #[cfg(desktop)]
+    symbol(app)?;
+    Ok(())
+}
+
+/// In the menu bar, or next to the clock.
+#[cfg(desktop)]
+fn symbol(app: &tauri::App) -> tauri::Result<()> {
+    let handle = app.handle();
     let symbol = TrayIconBuilder::with_id("kiste")
         .icon(tray::white())
         .tooltip("Kiste")
-        .menu(&tray_menu(&handle, "Open", "New conversation", "Quit")?)
+        .menu(&tray_menu(handle, "Open", "New conversation", "Quit")?)
         .on_menu_event(|handle, event| match event.id().as_ref() {
             "open" => open(handle),
             "new" => handle.state::<App>().engine.send(Command::New),
@@ -628,14 +683,12 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn main() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default();
+    #[cfg(desktop)]
+    let app = app
         .plugin(tauri_plugin_single_instance::init(|handle, _, _| open(handle)))
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![
-            install, frame, drag, act, about, dictates, dictate_to, computers, insert_there, call_it, kids, insert, called, dictations, forget_dictation, conversations, conversation, go_on, read_again, typing, copy, meeting, record, meetings, view, page, servers, set_server, use_server, remove_server, reachable, server_version, usage, on_top, to_tray, choose, autostart, shortcut, correct, chime, from_box, menu
-        ])
-        .setup(setup)
         .on_window_event(|window, event| {
             // The keys work without the window, so closing it does not end the app
             match event {
@@ -648,7 +701,13 @@ fn main() {
                 WindowEvent::Focused(false) => panel::has_lost_them(),
                 _ => {}
             }
-        })
+        });
+    app.invoke_handler(tauri::generate_handler![
+            #[cfg(desktop)] install, #[cfg(desktop)] frame, #[cfg(desktop)] drag, #[cfg(desktop)] typing, #[cfg(desktop)] on_top,
+            #[cfg(desktop)] to_tray, #[cfg(desktop)] autostart, #[cfg(desktop)] shortcut, #[cfg(desktop)] menu,
+            act, about, dictates, dictate_to, computers, insert_there, call_it, kids, insert, called, dictations, forget_dictation, conversations, conversation, go_on, read_again, copy, meeting, record, meetings, view, page, servers, set_server, use_server, remove_server, reachable, server_version, usage, choose, correct, chime, from_box
+        ])
+        .setup(setup)
         .build(tauri::generate_context!())
         .expect("the app starts")
         .run(|_handle, _event| {

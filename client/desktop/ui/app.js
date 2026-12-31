@@ -2,7 +2,8 @@
 const {invoke} = window.__TAURI__.core, {listen} = window.__TAURI__.event;
 const $ = id => document.getElementById(id);
 document.documentElement.lang = L === TEXTS.de ? "de" : "en";
-const mac = navigator.userAgent.includes("Mac"), TOP = 62;   // below the buttons of the window and the arrow back
+// An iPhone says "like Mac OS X"
+const phone = navigator.userAgent.includes("iPhone"), mac = !phone && navigator.userAgent.includes("Mac"), TOP = 62;   // below the buttons of the window and the arrow back
 let view = {state: "ready", answer: []}, shown = "";
 
 // ---------------------------------------------------------------- the four looks of the box: button, listen, think, text
@@ -202,7 +203,7 @@ $("ball").addEventListener("pointerdown", () => mode === "meeting" && $("talk").
 for (const id of ["wave", "state", "think", "talk"]) $(id).addEventListener("pointerdown", e => {
   if (e.target.id === id && (view.state === "listening" || (view.state === "thinking" && e.offsetY + (id === "talk" ? 0 : 480) >= 270))) press();
 });
-addEventListener("pointerup", release);
+for (const what of ["pointerup", "pointercancel"]) addEventListener(what, release);
 addEventListener("blur", release);
 addEventListener("keydown", e => {
   if (!$("settings").hidden) {
@@ -384,13 +385,13 @@ function home() {
   const device = (list, id) => (list.find(d => d[0] === id) || [])[1] || L.system;
   const tiles = [
     [servers[active]?.place || "other", L.server, servers[active] ? called(servers[active]) : L.none, choose],
-    ["mic", L.microphone, p && device(p.microphones, p.devices.microphone), () => sounds("microphone")],
+    !phone && ["mic", L.microphone, p && device(p.microphones, p.devices.microphone), () => sounds("microphone")],
     ["loud", L.speaker, p && device(p.speakers, p.devices.speaker), () => sounds("speaker")],
-    ["keyboard", L.keys, p && nice(p.shortcut), keys],
-    ["window", L.window, p && (p.on_top ? L.onTopShort : L.normal), windows],
+    !phone && ["keyboard", L.keys, p && nice(p.shortcut), keys],
+    phone ? ["window", L.design, " ", windows] : ["window", L.window, p && (p.on_top ? L.onTopShort : L.normal), windows],
     ["info", L.about, p && "Kiste " + p.version, about],
   ];
-  draw(L.settings, close, tiled(tiles));
+  draw(L.settings, close, tiled(tiles.filter(Boolean)));
 }
 
 /// Tiles, and behind each one a page: [symbol, name, detail, page]
@@ -422,7 +423,7 @@ function choose() {
     return row;
   });
   draw(L.server, () => go(came || home), ...rows, item(L.add, {icon: square("plus", servers.length), onclick: () => go(edit)}),
-    !servers.some(s => local(s.url)) && item(L.install, {icon: square("home", servers.length + 1), detail: line("detail", L.here), onclick: () => go(server_first)}));
+    !phone && !servers.some(s => local(s.url)) && item(L.install, {icon: square("home", servers.length + 1), detail: line("detail", L.here), onclick: () => go(server_first)}));
 }
 
 // Without a server nothing works. It is set up in a terminal; when it is ready the connection comes by itself.
@@ -528,13 +529,15 @@ const flip = (name, on, set) => item(name, {on, end: el("span", {className: "swi
 }});
 
 function windows() {
+  const design = () => [line("label", L.design), ...design_rows(() => {
+    const at = $("page").scrollTop;
+    windows();
+    $("page").scrollTop = at;
+  })];
+  if (phone) return draw(L.design, () => go(home), ...design().slice(1));
   draw(L.window, () => go(home), flip(L.onTop, p.on_top, async on => { await invoke("on_top", {on}); return p.on_top = on; }),
     flip(p.kind === "mac" ? L.toBar : L.toTray, p.to_tray, async on => { await invoke("to_tray", {on}); return p.to_tray = on; }),
-    flip(L.autostart, p.autostart, async on => p.autostart = await invoke("autostart", {on})), line("label", L.design), ...design_rows(() => {
-      const at = $("page").scrollTop;
-      windows();
-      $("page").scrollTop = at;
-    }));
+    flip(L.autostart, p.autostart, async on => p.autostart = await invoke("autostart", {on})), ...design());
 }
 
 function about() {
@@ -560,7 +563,7 @@ let grip = null;
 
 addEventListener("pointerdown", e => {
   const bar = e.target.id === "drag" || (e.target.closest("header") && !e.target.closest("button"));
-  if (e.button || !(bar || (GRIPS.includes(e.target.id) && !["listening", "thinking"].includes(view.state)))) return;
+  if (phone || e.button || !(bar || (GRIPS.includes(e.target.id) && !["listening", "thinking"].includes(view.state)))) return;
   grip = {x: e.clientX, y: e.clientY, moves: false};
   e.target.setPointerCapture(e.pointerId);
   invoke("drag", {begins: true});
@@ -577,11 +580,12 @@ for (const what of ["pointerup", "pointercancel", "blur"]) addEventListener(what
 // ---------------------------------------------------------------- start
 
 document.documentElement.classList.toggle("mac", mac);
+document.documentElement.classList.toggle("phone", phone);
 document.documentElement.classList.toggle("win", navigator.userAgent.includes("Windows"));
 $("minimise").onclick = () => invoke("frame", {what: "minimise"});
 $("shut").onclick = () => invoke("frame", {what: "close"});
 $("again").textContent = L.again;
-invoke("menu", {open: L.open, new: L.fresh, quit: L.quit});
+if (!phone) invoke("menu", {open: L.open, new: L.fresh, quit: L.quit});
 start_meetings();
 listen("connected", async () => {
   await load();
@@ -593,5 +597,5 @@ listen("view", e => show(e.payload)).then(async () => {
   await load();
   if (servers.length) return;
   $("settings").hidden = false;   // the first start
-  go(server_first);
+  go(phone ? edit : server_first);
 });

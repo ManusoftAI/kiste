@@ -68,7 +68,13 @@ impl Default for Settings {
 }
 
 /// What this computer is, and what it is called as long as nobody says otherwise.
-pub const KIND: &str = if cfg!(target_os = "macos") { "mac" } else { std::env::consts::OS };
+pub const KIND: &str = if cfg!(target_os = "macos") {
+    "mac"
+} else if cfg!(target_os = "ios") {
+    "iphone"
+} else {
+    std::env::consts::OS
+};
 
 impl Settings {
     pub fn client(&self, link: &Link) -> Client {

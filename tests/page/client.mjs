@@ -381,6 +381,32 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
   await f.click("#back");
   if (SHOT) await f.screenshot({path: `${SHOT}/${lang}-9windows-start.png`});
   await f.close();
+
+  // An iPhone: the same screen, higher, and nothing on it that only a computer has
+  const i = await b.newPage({viewport: {width: 480, height: 1038}, locale, hasTouch: true, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 27_3 like Mac OS X)"});
+  i.setDefaultTimeout(3000);
+  i.on("pageerror", e => { throw e; });
+  await i.addInitScript(pretend, base);
+  await i.goto("file:///ui/index.html");
+  await i.waitForFunction(() => document.getElementById("apps").classList.contains("on"));
+  await i.evaluate(() => document.fonts.ready);
+  const pic = async name => { if (SHOT) { await i.waitForTimeout(200); await i.screenshot({path: `${SHOT}/${lang}-phone-${name}.png`}); } };
+  await pic("start");
+  const called = n => i.evaluate(n => calls.splice(0).filter(c => n.includes(c[0])).map(c => c[1]?.what || c[0]), n);
+  assert.deepEqual(await called(["menu", "typing", "frame", "drag"]), [], "a phone has no window");
+  await i.touchscreen.tap(240, 480);
+  assert.deepEqual(await called(["act"]), ["down", "up"], "the big button is in the middle");
+  await i.evaluate(v => tell(v), {...base, state: "done", question: q, answer: [a, a, a]});
+  await pic("done");
+  await i.evaluate(v => tell(v), base);
+  await i.click("#open");
+  await i.waitForFunction(() => document.querySelector(".tile .detail").textContent !== "…");
+  await pic("settings");
+  assert.equal(await i.locator(".tile").count(), 4);
+  await i.click(".tile >> nth=2");
+  assert.equal(await i.locator(".switch").count(), 0, "only the designs");
+  await pic("designs");
+  await i.close();
 }));
 await b.close();
 console.log("Window of the app: ok");

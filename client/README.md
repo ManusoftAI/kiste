@@ -2,6 +2,7 @@
 
 A small window that does what the box does: talk to your server, hear and read the answer. And it writes for you: **dictate into any program.**
 For the Mac and for Windows. Linux compiles the same code, but dictation does not insert anything there yet.
+The same code also becomes an app for the iPhone. That has only begun: it can be built, but it cannot be installed yet.
 
 ## Install
 

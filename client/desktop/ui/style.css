@@ -4,7 +4,7 @@
   --bg: #000; --card: #1c1c1e; --pressed: #2c2c2e; --fg: #fff; --dim: #a1a1a6; --off: #48484a;
   --accent: #ff5a36; --ink: #fff; --bad: #ff453a; --warn: #ff9f0a; --ok: #30d158;
   --p0: #ff5a36; --p1: #f08a24; --p2: #ff3d7f; --p3: #a855f7;
-  --red: #e5484d;
+  --red: #e5484d; --top: 0px;
   --ring0: #ff9f43; --ring1: #b66bff;
 }
 * { box-sizing: border-box; margin: 0; }
@@ -15,6 +15,13 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 :focus { outline: none; }
 :focus-visible { outline: 2px solid var(--dim); outline-offset: 2px; }
+
+/* A phone is as wide as the screen of the box (viewport in index.html) and higher: that is in the middle, the pages use all of it */
+.phone { --top: env(safe-area-inset-top); -webkit-text-size-adjust: none; -webkit-touch-callout: none; touch-action: manipulation; }
+.phone body { display: flex; flex-direction: column; }
+.phone #talk { margin: auto; flex: none; }
+.phone #settings { padding-top: var(--top); }
+.phone #page { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
 
 #talk { position: relative; width: 480px; height: 480px; margin: auto; }
 #talk > * { position: absolute; }
@@ -140,7 +147,7 @@ svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 #leave { left: 12px; top: 4px; z-index: 2; }   /* where #back is */
 .mac #leave { left: 146px; }
 #title { flex: 1; font: inherit; font-size: 24px; white-space: nowrap; }
-#page { position: absolute; inset: 64px 0 0; padding: 4px 20px 20px; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 10px; }
+#page { position: absolute; inset: calc(64px + var(--top)) 0 0; padding: 4px 20px 20px; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 10px; }
 #page::-webkit-scrollbar { display: none; }
 #page > * { flex: none; }
 #page button { text-align: left; }
@@ -186,7 +193,7 @@ svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 .item:has(.long) .detail { font-size: 16px; }
 .item .detail span { color: var(--dim); }
 .middle { text-align: center; }
-#one { position: fixed; inset: 64px 0 0; text-align: center; color: var(--dim); }
+#one { position: fixed; inset: calc(64px + var(--top)) 0 0; text-align: center; color: var(--dim); }
 #one > div { height: 192px; padding: 0 28px; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
 #one .what { color: var(--fg); font-size: 28px; line-height: 34px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 #page .talk { width: 330px; height: 84px; margin: 16px auto; border-radius: 42px; background: var(--card); color: var(--fg); font-size: 24px; display: flex; justify-content: center; align-items: center; gap: 14px; }
@@ -218,7 +225,7 @@ svg { width: 30px; height: 24px; fill: currentColor; display: block; }
 #page .on-with:active { background: var(--pressed); }
 .on-with svg { color: var(--accent); }
 /* As UsageApp.cpp */
-#rings { position: fixed; inset: 64px 0 0; }
+#rings { position: fixed; inset: calc(64px + var(--top)) 0 0; }
 #rings .ring { position: absolute; left: 90px; top: 4px; width: 300px; height: 300px; }
 #rings p { position: absolute; left: 146px; width: 188px; text-align: center; font-size: 16px; line-height: 20px; color: var(--dim); }
 #rings #used { top: 104px; font-size: 40px; line-height: 48px; color: var(--ring0); }

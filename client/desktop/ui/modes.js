@@ -168,7 +168,7 @@ function start_modes() {
   let has_keys = false;
   const look_at_keys = () => {
     const on = !!wanted || document.activeElement?.tagName === "INPUT";
-    if (on !== has_keys) invoke("typing", {on});
+    if (on !== has_keys && !phone) invoke("typing", {on});
     has_keys = on;
   };
   addEventListener("blur", () => { has_keys = false; });

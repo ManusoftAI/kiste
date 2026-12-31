@@ -167,6 +167,7 @@ It needs iOS 26 or newer and is not in the App Store yet. So far it has only bee
 | Control Center, or the two places at the bottom of the Lock Screen | *Ask* and *Dictate* |
 | Siri and shortcuts | "Talk to Kiste", "Ask Kiste". As a shortcut also for a tap on the back of the phone: Settings, Accessibility, Touch, Back Tap |
 
+- **Connect it with one tap:** `kiste phone` on the computer of the server shows a code. Scan it with the camera, and on the page that opens tap *Connect the app*. The app shows the address and asks before it connects.
 - **Tap to begin, tap again to send.** A widget does not notice how long a finger stays on it, so holding the button does not work there. In the app it does.
 - **The first tap** opens the app, because only an app can ask for the microphone. If the system does not let the widget listen later either, the app comes to the front and listens there.
   Settings, *Info* shows what the system said the last times.

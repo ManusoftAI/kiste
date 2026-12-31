@@ -9,7 +9,7 @@ Whatever you ask with, the same server answers, and all share one conversation. 
 - **The box:** this page describes it. [Setting it up](#setup-page).
 - **The app** for Mac and Windows looks and works like the box: ask, dictate, meetings, kids mode, older conversations, and the same things to say, except those
   about the display, and the volume only on a Mac. What is different there, such as the keys and dictating into any program: [the app](../client/README.md).
-- **An iPhone** asks with two shortcuts, see below.
+- **An iPhone** asks with two shortcuts, see below. There is also an [app with a widget](../client/README.md#the-iphone), which you still have to build yourself.
 
 What the server does is the same everywhere: a new conversation after a pause, your notes, the pronunciation, [its settings](server.md).
 

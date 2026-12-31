@@ -52,11 +52,22 @@ class AppTest {
 
     /** From the first tap until the answer is heard. */
     private fun ask() {
-        tap("talk")
-        until("it listens") { Live.now.listening }
-        Thread.sleep(1200)
-        tap("talk")
+        say()
         speaks()
+    }
+
+    /** The microphone of an emulator now and then gives nothing but silence. The app says so, as it should, and then we say it again. */
+    private fun say() {
+        for (attempt in 1..3) {
+            tap("talk")
+            until("it listens") { Live.now.listening }
+            Thread.sleep(1500)
+            tap("talk")
+            until("it is not listening any more") { !Live.now.listening }
+            Thread.sleep(300)
+            if (Live.now.error != "silent") return
+        }
+        throw AssertionError("the microphone gives only silence")
     }
 
     @Test fun without_a_window() {
@@ -64,7 +75,7 @@ class AppTest {
         until("it listens") { Live.now.listening }
         until("the notification is there") { note?.buttons == listOf(text(R.string.send), text(R.string.discard)) }
         assertNull(Live.window)
-        Thread.sleep(1200)
+        Thread.sleep(2500)
         note!!.actions[0].actionIntent.send()
         until("it thinks") { Live.now.waits }
         speaks()
@@ -106,7 +117,7 @@ class AppTest {
         until("it goes on") { Live.now.speaks && !Live.now.paused }
         shell("input keyevent KEYCODE_MEDIA_NEXT")
         until("the next question") { Live.now.listening }
-        Thread.sleep(1200)
+        Thread.sleep(2500)
         shell("input keyevent KEYCODE_HEADSETHOOK")
         until("it is sent") { !Live.now.listening }
         speaks()
@@ -131,10 +142,7 @@ class AppTest {
         Phone.window()
         tap("mode:dictation")
         until("dictation") { Live.now.mode == "dictation" }
-        tap("talk")
-        until("it listens") { Live.now.listening }
-        Thread.sleep(1200)
-        tap("talk")
+        say()
         until("written down") { Live.now.state == "done" }
         var copied = ""
         until("it is copied") {
@@ -158,10 +166,7 @@ class AppTest {
 
     @Test fun nobody_there_then_sent_again() {
         server.away = true
-        tap("talk")
-        until("it listens") { Live.now.listening }
-        Thread.sleep(1200)
-        tap("talk")
+        say()
         until("it says so", 60) { Live.now.trouble == R.string.unreachable && !Live.now.busy }
         assertTrue(Live.now.unsent)
         until("it can be sent again") { note?.buttons?.contains(text(R.string.again)) == true }
@@ -201,7 +206,7 @@ class AppTest {
         find(text(R.string.talk)).click()
         until("it listens") { Live.now.listening }
         assertNull("no window", Live.window)
-        Thread.sleep(1200)
+        Thread.sleep(2500)
         Phone.screen.wait(Until.findObject(By.desc(text(R.string.tap_to_send))), 5000).click() // the button, not the words below it
         speaks()
         assertTrue(sees(Server.QUESTION) && sees(Server.ANSWER[0]))

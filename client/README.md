@@ -64,6 +64,7 @@ A click on **Ask** while it is chosen shows the other way to ask: **Kids**, the 
 **Go on with it** makes the next question belong to it, on the box too. Dictation and the kids mode end when the window is closed. The four squares at the bottom lead to the apps, so far to the choice of the server.
 
 The bar below an answer says whether [more is to come](../docs/using.md#talk): a wave while it speaks, three moving dots while the agent is still at work, and the microphone on a filled button when it is your turn.
+A click on the answer itself also asks the next question, and ends the reading. Marking something in it does not.
 **Sound at the end**, under Settings → Speaker, adds three notes to that.
 
 Move the window by its upper edge or by any free place in it. A click into the window leaves the cursor in the program you are writing in. The window takes the keyboard only for the fields in the settings, or if you open the Kiste itself

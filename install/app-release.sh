@@ -9,10 +9,12 @@ OUT="${PWD}/target"
 (cd desktop && cargo tauri build)
 WORK="$(mktemp -d)"
 K="${WORK}/kiste.keychain-db"
-trap 'security delete-keychain "${K}" 2>/dev/null || true; rm -rf "${WORK}"' EXIT
+BEFORE=()
+while IFS= read -r one; do BEFORE+=("${one}"); done < <(security list-keychains -d user | sed 's/^ *"//; s/"$//')
+trap 'security list-keychains -d user -s ${BEFORE[@]+"${BEFORE[@]}"} || true; security delete-keychain "${K}" 2>/dev/null || true; rm -rf "${WORK}"' EXIT
 ditto target/release/bundle/macos/Kiste.app "${WORK}/Kiste.app"
 if [ -n "${KISTE_APP_CERTIFICATE:-}" ]; then
-  # In a keychain of its own that is gone afterwards. Changes neither the search list nor any trust
+  # In a keychain of its own that is gone afterwards. codesign of macOS 15 only finds the key if that is in the search list, for as long as this runs
   word="$(openssl rand -hex 24)"
   printf '%s\n' "${KISTE_APP_CERTIFICATE}" > "${WORK}/both.pem"
   openssl x509 -in "${WORK}/both.pem" -out "${WORK}/cert.pem"
@@ -21,6 +23,7 @@ if [ -n "${KISTE_APP_CERTIFICATE:-}" ]; then
   security unlock-keychain -p "${word}" "${K}"
   security import "${WORK}/both.p12" -k "${K}" -P "${word}" -T /usr/bin/codesign >/dev/null
   security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "${word}" "${K}" >/dev/null
+  security list-keychains -d user -s "${K}" ${BEFORE[@]+"${BEFORE[@]}"}
   codesign --force --keychain "${K}" --sign "$(openssl x509 -in "${WORK}/cert.pem" -noout -fingerprint -sha1 | sed 's/.*=//; s/://g')" \
     --preserve-metadata=entitlements,flags,identifier "${WORK}/Kiste.app"
 else

@@ -1959,7 +1959,7 @@ dependencies = [
 
 [[package]]
 name = "kiste-core"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "cpal",
  "hound",
@@ -1973,7 +1973,7 @@ dependencies = [
 
 [[package]]
 name = "kiste-desktop"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "block2",
  "jni 0.21.1",

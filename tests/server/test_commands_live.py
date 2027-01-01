@@ -55,6 +55,7 @@ def nobody(tmp_path, monkeypatch):
 
 def test_ask(live, capsys, monkeypatch):
     played = []
+    monkeypatch.setattr(client, "WINDOWS", False)   # which has a player of its own
     monkeypatch.setattr(client.shutil, "which", lambda name: f"/bin/{name}" if name == "ffplay" else None)
     monkeypatch.setattr(client.subprocess, "run", lambda cmd, **_: played.append((cmd[1], os.path.getsize(cmd[-1]) > 200)))
     assert client.main(["What", "time?"]) == 0
@@ -139,7 +140,8 @@ def test_token(well):
     assert well.look("Token") == (True, "is set")
     assert "every request is refused" in well.look("Token", KISTE_TOKEN="")[1]
     (well.root / ".env").chmod(0o644)
-    assert well.look("Token") == (False, "others on this computer can read .env: chmod 600 .env")
+    if os.name != "nt":   # no such rights there
+        assert well.look("Token") == (False, "others on this computer can read .env: chmod 600 .env")
 
 
 def test_typing_mistakes(well):

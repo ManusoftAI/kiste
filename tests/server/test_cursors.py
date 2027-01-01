@@ -47,7 +47,7 @@ def test_written_where_the_owner_sits():
     assert seats.insert(KEY, "Hallo Anna.", "box") == "new" and not old.got, "sent again, because the box did not get the answer"
 
 
-@pytest.mark.parametrize("how", [{"takes": False}, {"writes": False}, {"idle": cursors.IDLE_MAX_S}, {"device": "box"}])
+@pytest.mark.parametrize("how", [{"takes": False}, {"writes": False}, {"idle": cursors.IDLE_MAX_S + 1}, {"device": "box"}])
 def test_nobody_writes_it(how):
     seats = Cursors()
     Computer(seats, **how)

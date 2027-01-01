@@ -179,7 +179,7 @@ def test_server_is_not_idle_meanwhile(b):
 
 
 def test_brain_without_copies_answers_one_after_the_other(world, monkeypatch):
-    monkeypatch.setattr(pipeline, "GATHER_S", 0.2)
+    monkeypatch.setattr(pipeline, "GATHER_S", 1)   # both have to arrive within it
     w = world(brains={"owner": Capabilities(sessions=True, tools=True, follow_ups=True)})
     w.pipeline.start()
     b = Two(w)

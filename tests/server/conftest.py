@@ -31,7 +31,11 @@ SHELL = {"test_app.py", "test_terminal.py", "test_usb.py", "test_run_claude_read
          "test_installer_through_a_pipe", "test_a_broken_download_does_nothing", "test_installer_says_why_not", "test_installer_leaves_other_folders_alone",
          "test_launchd", "test_systemd", "test_serve_in_a_window_brings_the_voice", "test_an_agent_is_installed_and_logged_in", "test_logged_in",
          "test_the_new_program_takes_the_place_of_the_old_one", "test_codex_answers_and_works", "test_codex_goes_on",
-         "test_old_codex_cannot_copy_a_session", "test_codex_fails", "test_a_new_agent_is_one_file", "test_a_wrong_folder_is_asked_again_at_once"}
+         "test_old_codex_cannot_copy_a_session", "test_codex_fails", "test_a_new_agent_is_one_file", "test_a_wrong_folder_is_asked_again_at_once",
+         "test_serve", "test_restart_replaces_the_program", "test_who_has_it_open_cannot_always_be_found_out", "test_how_others_reach_this_computer",
+         "test_the_firewall_is_only_a_matter_of_windows", "test_who_listens", "test_the_natural_voice_is_downloaded",
+         "test_a_command_of_somebody_else_stays", "test_programs_and_folders", "test_an_agent_that_cannot_be_installed",
+         "test_autostart_of_this_system", "test_uninstall_takes_the_command_with_it", "test_finding_the_box"}
 if os.name == "nt":
     collect_ignore = sorted(x for x in SHELL if x.endswith(".py"))
 

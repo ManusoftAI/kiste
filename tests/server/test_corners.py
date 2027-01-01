@@ -306,7 +306,7 @@ def test_the_meetings_in_english():
             assert list(signature(getattr(Texts, n)).parameters) == list(signature(getattr(german, n)).parameters), n
     assert '"Budget"' in Texts.about("Alex", "Budget", "yesterday", "an hour", ["Alex", "Anna"]) and "nobody" in Texts.about("Alex", "Budget", "yesterday", "an hour", [])
     assert "failed several times" in Texts.empty("Alex", "Budget", "yesterday", True) and "Nobody spoke" in Texts.empty("Alex", "Budget", "yesterday", False)
-    assert "do it delete KEY" in Texts.only_delete("do it", "KEY") and "/folder" in Texts.with_files(Path("/folder"), "do it", "KEY")
+    assert "do it delete KEY" in Texts.only_delete("do it", "KEY") and str(Path("/folder")) in Texts.with_files(Path("/folder"), "do it", "KEY")
     assert Texts.voice(2, "Anna", "3 min", 4, True) == "  2: Anna, name open, spoke 3 min, samples: 4"
     assert "[[play 2]]" in Texts.voices(["  2: Anna"], "Alex")
     assert "the rest is missing" in Texts.with_text("x" * 50, 10) and "missing" not in Texts.with_text("x" * 5, 10)

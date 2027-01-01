@@ -276,7 +276,7 @@ class Kiste:
 
     def notes(self, kind: str) -> list[dict]:
         f = self.ctl / f"{kind}.jsonl"
-        return [json.loads(x) for x in f.read_text().splitlines()] if f.exists() else []
+        return [json.loads(x) for x in f.read_text().splitlines(True) if x.endswith("\n")] if f.exists() else []   # the last one may still be half written
 
     def edit(self, name: str, **fields) -> None:
         """Turn back the clock: change fields of a JSON file in the data folder while the server runs."""

@@ -27,8 +27,15 @@ case $what in
   check) xcodebuild "${args[@]}" -sdk $sdk CODE_SIGNING_ALLOWED=NO build ;;
   phone)
     [ -n "$KISTE_TEAM" ] || { echo "KISTE_TEAM is missing" >&2; exit 2; }
-    xcodebuild "${args[@]}" -destination 'generic/platform=iOS' -allowProvisioningUpdates build
-    phone=${KISTE_PHONE:-$(xcrun devicectl list devices --hide-headers --columns Identifier --filter "deviceProperties.name != '' AND connectionProperties.tunnelState != 'unavailable'" | awk 'NR==1{print $1}')}
+    # Not one of the simulators, they are in the same list
+    list=$(mktemp); trap 'rm -f "$list"' EXIT
+    xcrun devicectl list devices --json-output "$list" >/dev/null
+    phone=${KISTE_PHONE:-$(python3 -c 'import json, sys
+print(next((h["udid"] for d in json.load(open(sys.argv[1]))["result"]["devices"] for h in [d["hardwareProperties"]]
+            if h.get("reality") != "simulated" and h.get("platform") == "iOS" and d["connectionProperties"].get("tunnelState") != "unavailable"), ""))' "$list")}
+    [ -n "$phone" ] || { echo "no iPhone is connected" >&2; exit 1; }
+    # For this phone and not for any: a free account gets its permission only for a phone it knows
+    xcodebuild "${args[@]}" -destination "platform=iOS,id=$phone" -allowProvisioningUpdates -allowProvisioningDeviceRegistration build
     xcrun devicectl device install app --device "$phone" build/xcode/Build/Products/Release-iphoneos/Kiste.app ;;
 esac
 echo "client/ios/build/xcode/Build/Products/Release-$sdk/Kiste.app"

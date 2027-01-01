@@ -295,6 +295,12 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
   await p.click("#open"); await p.waitForFunction(() => !document.querySelector("#page").textContent.includes("…")); await fits("1home");
   await tile(0); await row(2); await fits("2new");
   await p.waitForFunction(() => calls.some(([n, x]) => n === "typing" && x.on) || (document.querySelector("input").focus(), false));
+  // Somebody goes on in another program, as Windows tells it: the keyboard stays there until the next click
+  const typed = async () => { await p.waitForTimeout(120); return (await calls()).filter(c => c.startsWith("typing")); };
+  await typed();
+  await p.evaluate(() => { document.activeElement.dispatchEvent(new FocusEvent("focusout", {bubbles: true})); dispatchEvent(new FocusEvent("blur")); });
+  assert.deepEqual(await typed(), []); await p.click("input >> nth=0"); assert.deepEqual(await typed(), ['typing {"on":true}']);
+  await p.evaluate(() => document.activeElement.blur()); assert.deepEqual(await typed(), ['typing {"on":false}']);
   await p.fill("input >> nth=0", "wrong"); await p.click(".do.main"); await p.waitForSelector(".note.bad"); await fits("2wrong");
   await p.fill("input >> nth=0", "http://new#t"); await p.fill("input >> nth=1", "Garten"); await p.click(".places button >> nth=2"); await p.click(".do.main");
   await p.waitForSelector(".item >> nth=3"); await fits("2added");

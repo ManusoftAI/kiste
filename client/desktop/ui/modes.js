@@ -166,13 +166,14 @@ function start_modes() {
   listen("hidden", () => { choosing = false; if (mode === "dictation" || mode === "kids") set_mode("ask"); });   // nobody sees the list any more, or who is answered
   // A click leaves the keyboard with the other program. Only who writes here needs it
   let has_keys = false;
-  const look_at_keys = () => {
+  const look_at_keys = how => {
     const on = !!wanted || document.activeElement?.tagName === "INPUT";
+    if (on && how === "focusout") return;   // somebody went to another program: on Windows the field says so too, and keeps its cursor
     if (on !== has_keys && !phone) invoke("typing", {on});
     has_keys = on;
   };
   addEventListener("blur", () => { has_keys = false; });
-  for (const what of ["focusin", "focusout", "click"]) addEventListener(what, () => setTimeout(look_at_keys, 50));
+  for (const what of ["focusin", "focusout", "click"]) addEventListener(what, () => setTimeout(look_at_keys, 50, what));
   addEventListener("pointerdown", e => { if (choosing && !e.target.closest("#kinds, #modes")) { choose_kind(false); e.stopPropagation(); } }, true);
   addEventListener("keydown", e => { if (choosing && e.key === "Escape") { choose_kind(false); e.stopImmediatePropagation(); } }, true);
   let turned = 0;   // two fingers to the side: the next one

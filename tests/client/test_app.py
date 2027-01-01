@@ -350,6 +350,21 @@ def test_dragging_it(app):
     until(lambda: app.run("xdotool", "getwindowgeometry", app.window()) != before)
 
 
+def test_who_writes_in_a_field_can_still_write_elsewhere(app):
+    """A field that was left open must not fetch the keyboard back from the program somebody clicks on next."""
+    app.run("bash", "-c", "xev -geometry 200x150+560+400 -event focus > /dev/null 2>&1 &")
+    other = until(lambda: app.run("bash", "-c", "xdotool search --onlyvisible --name 'Event Tester' || true").strip())
+    in_front = lambda: app.run("xdotool", "getwindowfocus").strip()
+    app.js("open_page(edit)")
+    until(lambda: app.js("return document.activeElement.tagName") == "INPUT")
+    app.run("xdotool", "windowactivate", "--sync", app.window())
+    app.run("xdotool", "mousemove", "660", "480", "click", "1")
+    until(lambda: in_front() == other)
+    time.sleep(0.6)
+    assert in_front() == other, "it stays there"
+    assert app.js("return document.activeElement.tagName") == "INPUT", "the field waits for the next click"
+
+
 def test_what_is_inserted_from_the_list(app):
     assert app.ask("insert", text="Hallo") is False, "it says that it could not, and does not wait for ever"
     assert app.ask("page")["version"], "and everything else goes on"

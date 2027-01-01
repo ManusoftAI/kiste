@@ -444,6 +444,13 @@ fn minimised(window: &tauri::Window) {
     }
 }
 
+/// Somebody has clicked into the window.
+#[cfg(desktop)]
+#[tauri::command]
+fn to_the_front() {
+    panel::to_the_front();
+}
+
 /// The mouse has taken hold of the window, or moves it. Not async: this has to be the main thread.
 #[cfg(desktop)]
 #[tauri::command]
@@ -609,6 +616,7 @@ fn show(_: &AppHandle) {}
 fn show(handle: &AppHandle) {
     if let Some(window) = handle.get_webview_window("main") {
         let _ = window.show();
+        panel::to_the_front();
     }
 }
 
@@ -763,7 +771,7 @@ pub fn run() {
             }
         });
     app.invoke_handler(tauri::generate_handler![
-            #[cfg(desktop)] install, #[cfg(desktop)] frame, #[cfg(desktop)] drag, #[cfg(desktop)] typing, #[cfg(desktop)] on_top,
+            #[cfg(desktop)] install, #[cfg(desktop)] frame, #[cfg(desktop)] drag, #[cfg(desktop)] to_the_front, #[cfg(desktop)] typing, #[cfg(desktop)] on_top,
             #[cfg(desktop)] to_tray, #[cfg(desktop)] autostart, #[cfg(desktop)] shortcut, #[cfg(desktop)] menu,
             #[cfg(mobile)] phone::looks, #[cfg(mobile)] phone::sounds, #[cfg(mobile)] phone::offered, #[cfg(mobile)] phone::widget,
             act, about, dictates, dictate_to, computers, insert_there, call_it, kids, insert, called, dictations, forget_dictation, conversations, conversation, go_on, read_again, copy, meeting, record, meetings, view, page, servers, set_server, use_server, remove_server, reachable, server_version, usage, choose, correct, chime, from_box

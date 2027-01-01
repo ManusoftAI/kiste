@@ -591,6 +591,8 @@ $("quota").onclick = () => {
 const GRIPS = ["drag", "talk", "state", "hint", "time", "loud"];
 let grip = null;
 
+if (!phone) addEventListener("pointerdown", () => invoke("to_the_front"), true);
+
 addEventListener("pointerdown", e => {
   const bar = e.target.id === "drag" || (e.target.closest("header") && !e.target.closest("button"));
   if (phone || e.button || !(bar || (GRIPS.includes(e.target.id) && !["listening", "thinking"].includes(view.state)))) return;

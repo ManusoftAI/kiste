@@ -8,6 +8,7 @@ mod other {
     pub fn take_the_keys() {}
     pub fn give_them_back() {}
     pub fn has_lost_them() {}
+    pub fn to_the_front() {}
     pub fn drag(window: &tauri::WebviewWindow, begins: bool) {
         if !begins {
             let _ = window.start_dragging();
@@ -92,6 +93,9 @@ mod mac {
     pub fn has_lost_them() {
         WANTED.store(false, Relaxed);
     }
+
+    /// The system does it with every click.
+    pub fn to_the_front() {}
 
     /// To the program in front, if that is not us. On the main thread. True: we had them.
     pub fn give_them_back() -> bool {

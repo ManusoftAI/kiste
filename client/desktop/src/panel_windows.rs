@@ -6,8 +6,8 @@ use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering::Relaxed};
 use windows::Win32::Foundation::{HWND, POINT, RECT};
 use windows::Win32::Graphics::Dwm::{DWMWA_BORDER_COLOR, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GWL_EXSTYLE, GetCursorPos, GetWindowLongPtrW, GetWindowRect, HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos,
-    WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
+    GWL_EXSTYLE, GetCursorPos, GetWindowLongPtrW, GetWindowRect, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow, SetWindowLongPtrW,
+    SetWindowPos, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOPMOST,
 };
 
 /// It lives as long as the app: closing only hides it.
@@ -40,6 +40,23 @@ pub fn leaves_the_cursor(window: &tauri::WebviewWindow) {
         // Since Windows 11. Before that, and in a virtual machine, the corners are square, and that is all
         let _ = DwmSetWindowAttribute(window, DWMWA_WINDOW_CORNER_PREFERENCE, (&raw const round).cast(), 4);
         let _ = DwmSetWindowAttribute(window, DWMWA_BORDER_COLOR, (&raw const grey).cast(), 4);
+    }
+}
+
+/// In front of the others, without the keys. A window that refuses them would stay behind the others, also after a click.
+pub fn to_the_front() {
+    if let Some(window) = window() {
+        raise(window);
+    }
+}
+
+fn raise(window: HWND) {
+    if unsafe { GetWindowLongPtrW(window, GWL_EXSTYLE) } & WS_EX_TOPMOST.0 as isize != 0 {
+        return; // it always is, and has to stay so
+    }
+    // The system lets only the program in front put a window on top. Above all and back again is the way for the others
+    for place in [HWND_TOPMOST, HWND_NOTOPMOST] {
+        let _ = unsafe { SetWindowPos(window, Some(place), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) };
     }
 }
 
@@ -82,17 +99,15 @@ pub fn give_them_back() {
         return;
     }
     if let (Some(id), Some(window)) = (before(), window()) {
-        unsafe {
-            let _ = SetForegroundWindow(HWND(id as *mut _));
-            let _ = SetWindowPos(window, Some(HWND_TOP), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); // or it would now be behind the other one
-        }
+        let _ = unsafe { SetForegroundWindow(HWND(id as *mut _)) };
+        raise(window); // or it would now be behind the other one
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, WS_POPUP};
+    use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, GW_HWNDPREV, GetWindow, HWND_TOP, WINDOW_EX_STYLE, WS_POPUP, WS_VISIBLE};
     use windows::core::w;
 
     #[test]
@@ -112,6 +127,34 @@ mod tests {
             moved(window, mouse(-300, 500), false); // onto another screen
             assert_eq!(place(), (-360, 480, 240));
             DestroyWindow(window).unwrap();
+        }
+    }
+
+    #[test]
+    fn it_comes_to_the_front_and_only_stays_there_if_it_should() {
+        unsafe {
+            let new = |style| CreateWindowExW(style, w!("STATIC"), None, WS_POPUP | WS_VISIBLE, 100, 100, 240, 240, None, None, None, None).unwrap();
+            let (ours, other) = (new(WS_EX_NOACTIVATE), new(WINDOW_EX_STYLE(0)));
+            let top = || GetWindowLongPtrW(ours, GWL_EXSTYLE) & WS_EX_TOPMOST.0 as isize != 0;
+            let in_front_of = |one: HWND, two: HWND| {
+                let mut above = GetWindow(two, GW_HWNDPREV);
+                while let Ok(window) = above {
+                    if window == one {
+                        return true;
+                    }
+                    above = GetWindow(window, GW_HWNDPREV);
+                }
+                false
+            };
+            SetWindowPos(other, Some(HWND_TOP), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE).unwrap();
+            assert!(in_front_of(other, ours));
+            raise(ours);
+            assert!(in_front_of(ours, other) && !top());
+            SetWindowPos(ours, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE).unwrap();
+            raise(ours);
+            assert!(top(), "the setting still counts");
+            DestroyWindow(ours).unwrap();
+            DestroyWindow(other).unwrap();
         }
     }
 }

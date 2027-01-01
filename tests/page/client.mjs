@@ -70,7 +70,7 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
       .map(e => e.textContent)), [], `${lang} ${name}: too long`);
     await shot(name);
   };
-  const calls = async () => (await p.evaluate(() => calls.splice(0).filter(([n]) => n !== "meetings" && !["dictations", "conversations", "conversation", "computers", "drag"].includes(n)))).map(([n, x]) => n + (x ? " " + JSON.stringify(x) : ""));
+  const calls = async () => (await p.evaluate(() => calls.splice(0).filter(([n]) => n !== "meetings" && !["dictations", "conversations", "conversation", "computers", "drag", "to_the_front"].includes(n)))).map(([n, x]) => n + (x ? " " + JSON.stringify(x) : ""));
   const title = () => p.textContent("#title"), tile = i => p.click(`.tile >> nth=${i}`), row = i => p.click(`.item >> nth=${i}`);
 
   assert.deepEqual(await p.evaluate(() => { const keys = o => Object.entries(o).flatMap(([k, v]) => typeof v === "object" ? keys(v).map(x => k + "." + x) : k).sort(); return keys(TEXTS.de).filter(k => !keys(TEXTS.en).includes(k)).concat(keys(TEXTS.en).filter(k => !keys(TEXTS.de).includes(k))); }), []);
@@ -282,6 +282,9 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
   await p.evaluate(() => voice("server.2")); await p.waitForTimeout(100);
   assert((await calls()).some(c => c.startsWith('called {"names":["')));
 
+  // Windows leaves a window where it is that refuses the keys, so every click asks for it
+  assert.equal(await p.evaluate(() => { calls.length = 0; $("open").dispatchEvent(new PointerEvent("pointerdown", {bubbles: true, button: 0})); return calls.filter(([n]) => n === "to_the_front").length; }), 1);
+
   // How to use it stands nowhere, and the buttons have the room
   for (const i of [0, 1, 2]) { await to(i); await p.waitForSelector(".frame.calm"); assert.equal(await hint(), ""); }
   await to(0); await calls();
@@ -402,7 +405,7 @@ await Promise.all(["de-DE", "en-US"].map(async locale => {
   const pic = async name => { if (SHOT) { await i.waitForTimeout(200); await i.screenshot({path: `${SHOT}/${lang}-phone-${name}.png`}); } };
   await pic("start");
   const called = n => i.evaluate(n => calls.splice(0).filter(c => n.includes(c[0])).map(c => c[1]?.what || c[0]), n);
-  assert.deepEqual(await called(["menu", "typing", "frame", "drag"]), [], "a phone has no window");
+  assert.deepEqual(await called(["menu", "typing", "frame", "drag", "to_the_front"]), [], "a phone has no window");
   await i.touchscreen.tap(240, 480);
   assert.deepEqual(await called(["act"]), ["down", "up"], "the big button is in the middle");
   await i.evaluate(v => tell(v), {...base, state: "done", question: q, answer: [a, a, a]});

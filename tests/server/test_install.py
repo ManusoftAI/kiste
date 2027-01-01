@@ -169,6 +169,26 @@ def test_second_run_keeps_everything(place, monkeypatch):
     assert file.read_text() == before and (place.root / ".env").read_text() == env
 
 
+def test_the_first_time_on_windows_it_says_where_the_command_works(place, monkeypatch, capsys):
+    """The window it was started from does not know it yet, even if the installer does."""
+    from kiste import windows
+    file = place.home / ".local/bin/kiste.cmd"
+
+    def put():
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text("")
+        return "kiste"
+    monkeypatch.setattr(setup, "WINDOWS", True)
+    monkeypatch.setattr(setup, "put_command", put)
+    monkeypatch.setattr(windows, "firewall_open", lambda _: True)
+    monkeypatch.setattr(windows, "write_certificates", lambda _: None)
+    said = []
+    for _ in range(2):
+        assert setup.main(["--yes", *QUIET]) == 0
+        said.append("open a new one" in capsys.readouterr().out)
+    assert said == [True, False]
+
+
 def test_codex_may_only_write_after_a_yes(place, monkeypatch):
     place.found = ["codex"]
     for reply, sandbox in (("n", "read-only"), ("y", "workspace-write")):

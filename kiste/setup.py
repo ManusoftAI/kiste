@@ -399,6 +399,7 @@ def set_up(ask: Ask, o) -> None:
         for p in temporary:
             p.terminate()
             p.wait()
+    first = not (Path.home() / ".local/bin/kiste.cmd").exists()
     command = put_command()
     print(f"\n  {mark(True)} {paint(tr('Done'), 'bold')}, {tr(f'this is Kiste {version.here(ROOT)}')}\n")
     for what, how in [("Ask here", f'{command} ask "{tr("What time is it?")}"'), ("Something is wrong", f"{command} doctor"),
@@ -407,8 +408,8 @@ def set_up(ask: Ask, o) -> None:
         print(f"  {tr(what):<23}{paint(how, 'orange')}")
     if sys.platform == "darwin":
         print("\n  " + tr("If macOS asks whether Python may accept incoming connections: allow it, otherwise no other device reaches the server."))
-    if WINDOWS and not shutil.which("kiste"):
-        print("\n  " + tr("The command kiste works in every new window, not in this one yet."))
+    if WINDOWS and first:   # asking for the command does not help: install.ps1 knows it, the window it was started from does not
+        print("\n  " + tr("If a window does not know the command kiste yet, open a new one."))
     if WINDOWS and background:
         print("\n  " + tr("The server runs while you are logged in, and not while the computer sleeps."))
     os.environ |= read_env(ROOT / ".env")

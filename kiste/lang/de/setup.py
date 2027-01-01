@@ -48,7 +48,7 @@ TEXTS = {
     "Box, app or iPhone": "Kiste, App, iPhone",
     "If macOS asks whether Python may accept incoming connections: allow it, otherwise no other device reaches the server.":
         "Fragt macOS, ob Python eingehende Verbindungen annehmen darf: erlauben, sonst erreicht kein anderes Gerät den Server.",
-    "The command kiste works in every new window, not in this one yet.": "Der Befehl kiste geht in jedem neuen Fenster, in diesem noch nicht.",
+    "If a window does not know the command kiste yet, open a new one.": "Kennt ein Fenster den Befehl kiste noch nicht, öffne ein neues.",
     "The server runs while you are logged in, and not while the computer sleeps.":
         "Der Server läuft, solange du angemeldet bist, und nicht, während der Computer schläft.",
     "The app is connected now. You can close this window.": "Die App ist jetzt verbunden. Dieses Fenster kannst du schließen.",

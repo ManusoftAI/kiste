@@ -4,6 +4,7 @@
 #   install/publish.sh go               main and the release: from now on `kiste update` brings it to everybody
 # In the folder: notes.md, kiste-firmware.tar.gz and its .sha256 (install/release.sh), Kiste-Manual.pdf, Kiste-Anleitung.pdf
 set -euo pipefail
+from="$(realpath "${2:-.}")"
 cd "$(dirname "$0")/.."
 REPO="${KISTE_REPO:-ManusoftAI/kiste}"
 URL="https://github.com/${REPO}.git"
@@ -28,7 +29,7 @@ run() {
 
 case "${1:-}" in
   draft)
-    from="${2:?the folder with notes.md}"
+    [ -f "${from}/notes.md" ] || { echo "no notes.md in ${from}" >&2; exit 1; }
     (cd "${from}" && sha256sum -c kiste-firmware.tar.gz.sha256)
     git push "${URL}" "HEAD:refs/tags/${TAG}"
     gh workflow run tests.yml -R "${REPO}" --ref "${TAG}"

@@ -66,7 +66,7 @@ side knows. If the title does not say `nano`, this makes it, in `~/.bashrc` or `
 nano() { printf '\033]0;nano %s\007' "$*"; command nano "$@"; printf '\033]0;\007'; }
 ```
 
-A page in the browser works the same way: `based_on = "browser"` and a word from its title. If the page is a terminal, `based_on = "terminal"`, a word from the title, and the browsers in `mac` and `windows`, copied from `kiste/targets/browser.toml`: nothing can be marked with the keys there. A program with a window of its own needs `mac` and `windows` instead of
+A page in the browser works the same way: `based_on = "browser"` and a word from its title. If the page is a terminal, `based_on = "terminal"`, a word from the title, and the browsers in `mac` and `windows`, copied from `kiste/targets/browser.toml`: nothing can be marked with the keys there. On Windows such a page needs `[behavior.windows]` with `paste = "ctrl+shift+v"`, because Ctrl+V belongs to the shell. A program with a window of its own needs `mac` and `windows` instead of
 `title`, as in [`slack.toml`](../kiste/targets/slack.toml).
 
 ## All keys

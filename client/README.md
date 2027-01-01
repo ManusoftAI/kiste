@@ -82,6 +82,8 @@ into the program you were in before the click. And into the list in any case: th
 
 #### Changing what stands there
 
+**Experimental:** it does not work in every program yet, and sometimes the model takes your wish for new text. Then *Undo*, or change it by hand.
+
 Dictate as always, with the key or the button of the box. There is no other key for it:
 
 - **Mark something and say what should become of it:** "shorter", "write that more casually", "in English", "replace it with …", "put that in quotes", or simply the new words. The result takes

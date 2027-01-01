@@ -12,6 +12,8 @@ use unicode_segmentation::UnicodeSegmentation;
 const REMEMBERED: Duration = Duration::from_secs(15 * 60);
 /// Marking goes key by key, a longer text would take too long.
 const SELECT_MAX: usize = 1500;
+/// So long a program may need until it has marked everything, key by key. Before that it says that only the end is marked.
+const CATCHES_UP: Duration = Duration::from_secs(1);
 /// Without being able to look, only what surely stands there as it was written. Some programs show longer texts only as a placeholder.
 const BACKSPACE_MAX: usize = 500;
 
@@ -187,6 +189,19 @@ impl Scribe {
         }
     }
 
+    /// What is marked after we have marked the old text.
+    fn by_now(&self, old: &str, how: &Behavior) -> Option<String> {
+        let (old, began) = (plain(old), Instant::now());
+        loop {
+            let there = self.selected(how)?;
+            let so_far = plain(&there);
+            if so_far.len() >= old.trim_end().len() || !old.ends_with(&so_far) || began.elapsed() > CATCHES_UP {
+                return Some(there);
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
     /// Some fields drop the space at the end, like the address of a browser. Then as much of what stands before it got marked, too.
     fn too_much(&self, there: &str, old: &str, how: &Behavior) -> bool {
         let spaces = old.graphemes(true).count() - old.trim_end().graphemes(true).count();
@@ -216,7 +231,8 @@ impl Scribe {
                 }
             }
         }
-        if !old.is_empty() && !self.selected(how).is_some_and(|there| same(&there, old) || (!marked && self.too_much(&there, old, how))) {
+        let there = || if marked { self.selected(how) } else { self.by_now(old, how) };
+        if !old.is_empty() && !there().is_some_and(|there| same(&there, old) || (!marked && self.too_much(&there, old, how))) {
             if !marked {
                 self.hands.press(Press::of(Code::Right), 1); // nothing is marked any more, and the cursor is where it was
             }
@@ -243,9 +259,10 @@ fn edges(old: &str, new: &str) -> String {
 }
 
 /// Programs change quotes, dashes and spaces while one writes. That is still the same text.
+fn plain(text: &str) -> String {
+    text.replace("\r\n", "\n").replace(['\r', '\u{2028}', '\u{2029}'], "\n").replace(['\u{a0}', '\u{202f}'], " ").replace(['‘', '’', '‚'], "'").replace(['“', '”', '„'], "\"").replace(['–', '—'], "-").replace('…', "...")
+}
+
 fn same(a: &str, b: &str) -> bool {
-    let plain = |text: &str| {
-        text.replace("\r\n", "\n").replace(['\r', '\u{2028}', '\u{2029}'], "\n").replace(['\u{a0}', '\u{202f}'], " ").replace(['‘', '’', '‚'], "'").replace(['“', '”', '„'], "\"").replace(['–', '—'], "-").replace('…', "...")
-    };
     plain(a).trim_end() == plain(b).trim_end()
 }

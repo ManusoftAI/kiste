@@ -26,6 +26,8 @@ struct Page {
     plain: bool,
     /// It drops the space at the end, like the address of a browser.
     trims: bool,
+    /// So often it says that less is marked than in the end.
+    lags: usize,
     gone: bool,
     touched: Option<Instant>,
     pressed: Vec<Press>,
@@ -99,8 +101,10 @@ impl Hands for Editor {
         true
     }
     fn marked(&self) -> Option<String> {
-        let p = self.0.lock().unwrap();
-        p.speaks.then(|| p.marked())
+        let mut p = self.0.lock().unwrap();
+        let left = if p.anchor.is_some() { p.lags } else { 0 };
+        p.lags -= left.min(1);
+        p.speaks.then(|| p.marked().chars().skip(left * 3).collect())
     }
     fn copied(&self, _: Press) -> Option<String> {
         let mut p = self.0.lock().unwrap();
@@ -218,6 +222,16 @@ fn the_last_one_is_changed_and_taken_back() {
         assert_eq!((d.scribe.undo(), d.text()), (Outcome::Written, "Vorher. Das Screen. Hallo Anna. ".into()), "with the button");
         assert!(d.clipboard().is_empty());
     }
+}
+
+#[test]
+fn a_program_that_takes_its_time_to_mark() {
+    let d = desk(ANY, Page { speaks: true, ..page("Vorher. ") });
+    d.say("", "Das ist ein langer Satz.");
+    d.page.lock().unwrap().lags = 3;
+    assert_eq!((d.say("change", "Das ist kurz."), d.text()), (Outcome::Written, "Vorher. Das ist kurz. ".into()));
+    d.page.lock().unwrap().lags = 2;
+    assert_eq!((d.say("delete", ""), d.text()), (Outcome::Written, "Vorher. ".into()));
 }
 
 #[test]

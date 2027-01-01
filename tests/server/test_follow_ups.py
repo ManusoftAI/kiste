@@ -83,7 +83,8 @@ def test_reaches_the_brain_at_once_and_gets_the_rest_of_the_answer(b):
     two = b.done(second)
     assert two["answer"] == "Gut, nur die. Fertig." and two["session_id"] == "s" and two["tries"] == 1
     assert two["part_texts"] == [de.PASSED_ON, "Gut, nur die.", "Fertig."]
-    assert len(b.turns) == 1 and b.w.pipeline.queue.unfinished_tasks == 0
+    assert len(b.turns) == 1
+    until(lambda: b.w.pipeline.queue.unfinished_tasks == 0)   # a moment after the answer is saved
 
 
 def test_nothing_said_before(b):
